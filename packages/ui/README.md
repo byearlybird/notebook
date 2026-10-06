@@ -1,0 +1,76 @@
+# @studio/ui
+
+The shared visual identity: a Tailwind v4 token layer, the base resets every app
+in the workspace starts from, and the primitives built on top of them.
+
+```css
+/* apps/<app>/src/index.css */
+@import "@studio/ui/theme.css";
+@source "../../../packages/ui/src";
+```
+
+Import the theme from a CSS file inside the app rather than from `main.tsx`
+directly. Tailwind roots its class-name detection at that entry file, which is
+what gets the app's own `src` scanned for free. The package's `src` is outside
+that root and has to be declared -- without the `@source` line, classes used by
+anything shipped from here are dropped from the build with no error.
+
+## The palette is closed
+
+`--color-*: initial` drops Tailwind's stock colors, so `bg-white` and
+`text-red-500` do not compile. Only the semantic tokens below exist. Add a token
+here rather than reaching for a raw value at a usage site.
+
+| Group  | Tokens                                                                   |
+| ------ | ------------------------------------------------------------------------ |
+| Ground | `bg`, `surface`, `surface-hover`, `border`, `border-strong`              |
+| Text   | `text`, `text-muted`, `text-disabled`, `on-fill`                         |
+| Action | `action`, `action-hover`, `fill-disabled`, `focus-ring`                  |
+| Status | `accent`, `info`, `danger`, `success` — each with `-hover` and `-border` |
+
+The type scale (`text-title`, `text-heading`, `text-subhead`, `text-body`,
+`text-label`, `text-control`, `text-caption`, `text-micro`) carries its own
+line-height, letter-spacing, and weight, so it needs no companion utilities.
+Two families: `font-sans` (Inter) for prose, `font-display` (Karla) for labels
+and headings. Two radii: `rounded-content` and `rounded-control`.
+
+The theme is dark-only by design — `color-scheme: dark` is fixed, and there is
+no light variant to fall back to.
+
+## Primitives
+
+```tsx
+import { Button, Input, InputGroup, InputIcon } from "@studio/ui";
+
+<Button intent="secondary" size="sm" onClick={save}>
+  Save
+</Button>;
+
+<InputGroup>
+  <InputIcon>
+    <MagnifyingGlassIcon />
+  </InputIcon>
+  <Input aria-label="Search" placeholder="Search" type="search" />
+</InputGroup>;
+```
+
+Primitives wrap [Base UI](https://base-ui.com) and carry only token classes, so
+they inherit the palette rather than restating it.
+
+`Button` takes `intent` (primary, secondary, ghost, ghost-danger, danger) and
+`size` (default, sm, icon, icon-sm). Both are string unions rather than
+booleans -- add a variant here before reaching for a flag at a call site.
+
+`Input` stands alone for a bare field. Adornments go through `InputGroup`, which
+takes over the border, radius, and focus ring and strips the same chrome off the
+input inside it, so the assembly reads as one control instead of a box within a
+box. It finds those parts by `data-slot`, which is why they pair with each other
+rather than with arbitrary children. `InputIcon` is decoration only -- inert and
+hidden from assistive tech, so the input still needs its own label.
+
+Two rules keep them composable, carried over from the design they came from:
+
+- Compose class names with `cx` from `class-variance-authority`. Never build them
+  with template literals, `+`, or `join`.
+- Write classes inline at the usage site. When a definition needs reusing, reach
+  for `cva`; do not extract bare strings into constants like `inputClassName`.

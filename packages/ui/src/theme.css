@@ -1,0 +1,114 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/karla";
+@import "tailwindcss";
+
+@theme {
+  /* The product palette is intentionally closed: use semantic tokens only. */
+  --color-*: initial;
+  --color-bg: #0f0e0d;
+  --color-surface: #201e1b;
+  --color-surface-hover: #2a2724;
+  --color-border: #322e2b;
+  --color-border-strong: #494540;
+  --color-text-disabled: #605a54;
+  --color-text-muted: #9a948d;
+  --color-text: #e6e5e4;
+
+  --color-action: #e6e5e4;
+  --color-action-hover: #f2f2f1;
+
+  --color-accent: #f5bb77;
+  --color-accent-hover: #f7c78f;
+  --color-accent-border: #644828;
+
+  --color-info: #69b5e5;
+  --color-info-hover: #7fbfe8;
+  --color-info-border: #264c64;
+
+  --color-danger: #ec6567;
+  --color-danger-hover: #ef7b7d;
+  --color-danger-border: #642628;
+
+  --color-success: #65ec7d;
+  --color-success-hover: #7bef90;
+  --color-success-border: #266432;
+
+  --color-on-fill: #0b0a09;
+  --color-focus-ring: #f5bb77;
+  --color-fill-disabled: #201e1b;
+
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Karla Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --text-title: 1.75rem;
+  --text-title--line-height: 1.15;
+  --text-title--letter-spacing: -0.02em;
+  --text-title--font-weight: 600;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.3;
+  --text-heading--letter-spacing: -0.015em;
+  --text-heading--font-weight: 600;
+  --text-subhead: 1.0625rem;
+  --text-subhead--line-height: 1.4;
+  --text-subhead--letter-spacing: -0.005em;
+  --text-subhead--font-weight: 600;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.55;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.4;
+  --text-label--letter-spacing: 0.01em;
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 1.4;
+  --text-micro--letter-spacing: 0.02em;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.4;
+  --text-caption--letter-spacing: 0.015em;
+  --text-control: 0.875rem;
+  --text-control--font-weight: 500;
+
+  --radius-content: 2px;
+  --radius-control: 999px;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  html,
+  body,
+  #root {
+    /* The window is the app frame. WebKit bounces the document whatever
+       overscroll-behavior says, so the document is never scrollable at all:
+       every view owns its own scrolling regions. */
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body {
+    min-width: 20rem;
+    margin: 0;
+    background: var(--color-bg);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-on-fill);
+  }
+}

@@ -1,0 +1,215 @@
+import { PlusIcon } from "@phosphor-icons/react";
+import { Button } from "@studio/ui";
+import { formatCalendarDate, localDayKey } from "@studio/utils";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import type { Ref } from "react";
+import { DayHeader } from "./day-header.tsx";
+import { EntryArea } from "./entry-area.tsx";
+import type { EntryAreaActions } from "./entry-area.tsx";
+import type { Draft, Entry, EntryDay } from "./entries.ts";
+
+/** A child draft is displayed wherever its current parent is displayed. */
+function dayKeyForDraft(days: EntryDay[], draft: Draft | null): string | null {
+  if (!draft) return null;
+  if (draft.parentId) {
+    for (const day of days) {
+      const pending = [...day.entries];
+      for (let node = pending.pop(); node; node = pending.pop()) {
+        if (node.id === draft.parentId) return day.key;
+        pending.push(...node.children);
+      }
+    }
+  }
+  return localDayKey(draft.date);
+}
+
+/** How close to an edge the reader gets before the next weeks are added. */
+const EXTEND_THRESHOLD_PX = 600;
+
+export function WeekView({
+  days,
+  editing,
+  draft,
+  actions,
+  scrollRequest,
+  scrollTarget,
+  onVisibleDateChange,
+  onExtendPast,
+  onExtendFuture,
+}: {
+  days: EntryDay[];
+  editing: Entry | null;
+  draft: Draft | null;
+  actions: EntryAreaActions;
+  scrollRequest: number;
+  scrollTarget: Date;
+  onVisibleDateChange: (date: Date) => void;
+  onExtendPast: () => void;
+  onExtendFuture: () => void;
+}) {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const targetRef = useRef<HTMLElement>(null);
+  const scrollFrameRef = useRef<number | null>(null);
+  // The scroll height measured just before earlier days were requested, and a
+  // latch so one request is not repeated on every frame until it lands.
+  const heightBeforePrependRef = useRef<number | null>(null);
+  const appendRequestedRef = useRef(false);
+  const targetKey = localDayKey(scrollTarget);
+  const firstKey = days.at(0)?.key;
+  const lastKey = days.at(-1)?.key;
+  const dayByKey = new Map(days.map((day) => [day.key, day.date]));
+  // A child draft follows its parent even if that root is dragged to another
+  // day while the draft is open. Its own date remains the fallback for a root
+  // draft or an orphan whose parent disappeared.
+  const draftDayKey = dayKeyForDraft(days, draft);
+
+  // Position a calendar target before paint so navigation never flashes the
+  // start of its three-week window first.
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    const target = targetRef.current;
+    // A jump replaces the window, so any prepend measured against the old one
+    // is stale. Clearing it here relies on this effect running first.
+    heightBeforePrependRef.current = null;
+    if (!scroller || !target) return;
+
+    scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  }, [scrollRequest, targetKey]);
+
+  // Earlier days push everything below them down by exactly the height they
+  // add, so restoring that much scroll leaves the reader where they were.
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    const heightBeforePrepend = heightBeforePrependRef.current;
+    heightBeforePrependRef.current = null;
+    if (!scroller || heightBeforePrepend === null) return;
+
+    scroller.scrollTop += scroller.scrollHeight - heightBeforePrepend;
+  }, [firstKey]);
+
+  useLayoutEffect(() => {
+    appendRequestedRef.current = false;
+  }, [lastKey]);
+
+  useEffect(
+    () => () => {
+      if (scrollFrameRef.current !== null) window.cancelAnimationFrame(scrollFrameRef.current);
+    },
+    [],
+  );
+
+  const followScroll = () => {
+    if (scrollFrameRef.current !== null) return;
+    scrollFrameRef.current = window.requestAnimationFrame(() => {
+      scrollFrameRef.current = null;
+      const scroller = scrollerRef.current;
+      if (!scroller) return;
+
+      const scrollerTop = scroller.getBoundingClientRect().top;
+      let closest: HTMLElement | null = null;
+      let closestDistance = Number.POSITIVE_INFINITY;
+      for (const section of scroller.querySelectorAll<HTMLElement>("[data-day-pane]")) {
+        const distance = Math.abs(section.getBoundingClientRect().top - scrollerTop);
+        if (distance < closestDistance) {
+          closest = section;
+          closestDistance = distance;
+        }
+      }
+
+      const visibleDate = dayByKey.get(closest?.dataset.dayKey ?? "");
+      if (visibleDate) onVisibleDateChange(visibleDate);
+      extendNearEdges(scroller);
+    });
+  };
+
+  // Measured on the way out, before the new days render, because the height
+  // they add is only knowable as a difference against this.
+  const extendNearEdges = (scroller: HTMLDivElement) => {
+    if (scroller.scrollTop < EXTEND_THRESHOLD_PX) {
+      if (heightBeforePrependRef.current !== null) return;
+      heightBeforePrependRef.current = scroller.scrollHeight;
+      onExtendPast();
+      return;
+    }
+
+    const distanceToEnd = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+    if (distanceToEnd >= EXTEND_THRESHOLD_PX || appendRequestedRef.current) return;
+    appendRequestedRef.current = true;
+    onExtendFuture();
+  };
+
+  return (
+    <div className="flex h-full min-w-0 flex-1 flex-col bg-bg">
+      {/* The scroller starts below this band rather than at the window top, so
+          a stuck day header lands on the same line as the sidebar headings.
+          Padding on the scroller could not do it: padding-top is inside the
+          scrollport, which is what a sticky header pins to. */}
+      <div className="h-4 shrink-0" aria-hidden="true" />
+      <div
+        ref={scrollerRef}
+        className="min-h-0 flex-1 snap-y snap-proximity overflow-y-auto overscroll-contain [overflow-anchor:none]"
+        onScroll={followScroll}
+      >
+        {days.map((day) => (
+          <DayPane
+            key={day.key}
+            sectionRef={day.key === targetKey ? targetRef : undefined}
+            day={day}
+            editing={editing}
+            draft={day.key === draftDayKey ? draft : null}
+            actions={actions}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DayPane({
+  sectionRef,
+  day,
+  editing,
+  draft,
+  actions,
+}: {
+  sectionRef?: Ref<HTMLElement>;
+  day: EntryDay;
+  editing: Entry | null;
+  draft: Draft | null;
+  actions: EntryAreaActions;
+}) {
+  return (
+    <section
+      ref={sectionRef}
+      data-day-key={day.key}
+      data-day-pane
+      // Spacing sits below the entries, never above the header: a pane snaps to
+      // its top edge, so anything above the header pushes it off the line the
+      // header is stuck on.
+      className="mx-auto min-h-64 w-full max-w-3xl snap-start px-3 pb-10 last:min-h-full sm:px-6"
+    >
+      <DayHeader
+        date={day.date}
+        action={
+          <Button
+            intent="ghost"
+            size="icon-sm"
+            aria-label={`Add entry on ${formatCalendarDate(day.date, { month: "long" })}`}
+            onClick={() => actions.startDraft(day.date)}
+          >
+            <PlusIcon />
+          </Button>
+        }
+      />
+      <EntryArea
+        date={day.date}
+        dayKey={day.key}
+        nodes={day.entries}
+        editing={editing}
+        draft={draft}
+        actions={actions}
+        period="day"
+      />
+    </section>
+  );
+}

@@ -1,0 +1,6 @@
+@import "@studio/ui/theme.css";
+
+/* This app's `src` is scanned automatically, but @studio/ui's is not: Tailwind
+   roots detection at this entry file, so anything shipped from the package
+   needs declaring or its classes are dropped silently. */
+@source "../../../packages/ui/src";

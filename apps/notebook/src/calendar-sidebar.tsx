@@ -1,0 +1,22 @@
+import { MonthCalendar } from "./month-calendar.tsx";
+
+export function CalendarSidebar({
+  selectedDate,
+  today,
+  onSelectDate,
+}: {
+  selectedDate: Date;
+  today: Date;
+  onSelectDate: (date: Date) => void;
+}) {
+  return (
+    <aside
+      aria-label="Date navigation"
+      className="flex h-full w-72 shrink-0 flex-col border-r border-border bg-surface px-4 pt-4 pb-6"
+    >
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <MonthCalendar selectedDate={selectedDate} today={today} onSelectDate={onSelectDate} />
+      </div>
+    </aside>
+  );
+}
