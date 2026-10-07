@@ -33,7 +33,9 @@ const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends Omit<BaseButton.Props, "size">, VariantProps<typeof buttonVariants> {}
+  extends Omit<BaseButton.Props, "className" | "size">, VariantProps<typeof buttonVariants> {
+  className?: string;
+}
 
 export function Button({ className, intent, ref, size, type = "button", ...props }: ButtonProps) {
   return (
@@ -41,13 +43,7 @@ export function Button({ className, intent, ref, size, type = "button", ...props
       {...props}
       ref={ref}
       type={type}
-      className={(state) =>
-        buttonVariants({
-          intent,
-          size,
-          className: typeof className === "function" ? className(state) : className,
-        })
-      }
+      className={buttonVariants({ intent, size, className })}
     />
   );
 }

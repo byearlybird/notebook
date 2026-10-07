@@ -1,8 +1,12 @@
+import { Button as BaseButton } from "@base-ui/react/button";
 import { Input as BaseInput } from "@base-ui/react/input";
-import { cx } from "class-variance-authority";
+import { cva, cx } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
 import type { ComponentPropsWithRef } from "react";
 
-export type InputProps = BaseInput.Props;
+export interface InputProps extends Omit<BaseInput.Props, "className"> {
+  className?: string;
+}
 
 export function Input({ className, ref, ...props }: InputProps) {
   return (
@@ -61,5 +65,69 @@ export function InputIcon({ children, className, ...props }: InputIconProps) {
     >
       {children}
     </span>
+  );
+}
+
+const inputActionVariants = cva(
+  "me-1 inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-control px-2 font-display text-label font-medium transition-colors duration-150 outline-none disabled:cursor-not-allowed motion-reduce:transition-none [&>svg]:size-4",
+  {
+    variants: {
+      intent: {
+        ghost:
+          "text-text-muted hover:bg-surface hover:text-text focus-visible:bg-surface focus-visible:text-text disabled:text-text-disabled disabled:hover:bg-transparent",
+        primary:
+          "bg-action px-4 text-on-fill hover:bg-action-hover focus-visible:bg-action-hover disabled:bg-fill-disabled disabled:text-text-disabled",
+      },
+    },
+    defaultVariants: {
+      intent: "ghost",
+    },
+  },
+);
+
+export interface InputActionProps
+  extends Omit<BaseButton.Props, "className">, VariantProps<typeof inputActionVariants> {
+  className?: string;
+}
+
+/**
+ * A button that sits inside an `InputGroup`, after the input: a clear, a
+ * submit, a disclosure chevron. The group already draws the focus ring for
+ * anything focused inside it, so the action marks focus with its fill instead
+ * of a second ring the group's clipping would cut off.
+ */
+export function InputAction({ className, intent, type = "button", ...props }: InputActionProps) {
+  return (
+    <BaseButton
+      {...props}
+      type={type}
+      data-slot="action"
+      className={inputActionVariants({ intent, className })}
+    />
+  );
+}
+
+export interface TextareaProps extends Omit<BaseInput.Props, "className" | "render"> {
+  className?: string;
+  rows?: number;
+}
+
+/**
+ * The multi-line counterpart to `Input`, with the same border, fill, and
+ * states. It stands alone -- `InputGroup` adornments assume a single line.
+ */
+export function Textarea({ className, rows = 4, ...props }: TextareaProps) {
+  return (
+    <BaseInput
+      {...props}
+      data-slot="textarea"
+      render={<textarea rows={rows} />}
+      className={cx(
+        // A pill radius would balloon on a tall box; 1.25rem keeps a single
+        // row reading as the same shape as `Input`.
+        "block min-h-10 w-full min-w-0 resize-y rounded-[1.25rem] border border-border bg-surface-hover px-4 py-2 text-body text-text caret-accent transition-colors duration-150 ease-in-out outline-none placeholder:text-text-disabled hover:not-data-disabled:border-border-strong focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-invalid:border-danger data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:bg-fill-disabled data-disabled:text-text-disabled data-invalid:border-danger motion-reduce:transition-none",
+        className,
+      )}
+    />
   );
 }

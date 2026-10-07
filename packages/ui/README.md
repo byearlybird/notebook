@@ -23,14 +23,15 @@ here rather than reaching for a raw value at a usage site.
 
 | Group  | Tokens                                                                   |
 | ------ | ------------------------------------------------------------------------ |
-| Ground | `bg`, `surface`, `surface-hover`, `border`, `border-strong`              |
+| Ground | `bg`, `surface`, `surface-hover`, `border`, `border-strong`, `scrim`     |
 | Text   | `text`, `text-muted`, `text-disabled`, `on-fill`                         |
 | Action | `action`, `action-hover`, `fill-disabled`, `focus-ring`                  |
 | Status | `accent`, `info`, `danger`, `success` — each with `-hover` and `-border` |
 
-The type scale (`text-title`, `text-heading`, `text-subhead`, `text-body`,
-`text-label`, `text-control`, `text-caption`, `text-micro`) carries its own
-line-height, letter-spacing, and weight, so it needs no companion utilities.
+The type scale (`text-display`, `text-title`, `text-heading`, `text-subhead`,
+`text-body`, `text-label`, `text-control`, `text-caption`, `text-micro`) carries
+its own line-height, letter-spacing, and weight, so it needs no companion
+utilities.
 Two families: `font-sans` (Inter) for prose, `font-display` (Karla) for labels
 and headings. Two radii: `rounded-content` and `rounded-control`.
 
@@ -67,6 +68,43 @@ input inside it, so the assembly reads as one control instead of a box within a
 box. It finds those parts by `data-slot`, which is why they pair with each other
 rather than with arbitrary children. `InputIcon` is decoration only -- inert and
 hidden from assistive tech, so the input still needs its own label.
+`InputAction` is the trailing button (a clear, a submit, a chevron); `Textarea`
+is the multi-line field, styled like `Input` but outside the group.
+
+The rest of the set, each a flat family of parts:
+
+| Family           | Parts                                                                                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Field            | `Field`, `FieldLabel`, `FieldDescription`, `FieldError`                                                                                        |
+| Dialog           | `Dialog`, `DialogTrigger`, `DialogPopup`, `DialogTitle`, `DialogDescription`, `DialogClose`, `DialogCloseButton`                               |
+| Drawer           | `Drawer` (`side`: left, right, bottom), `DrawerTrigger`, `DrawerPopup`, `DrawerTitle`, `DrawerDescription`, `DrawerClose`, `DrawerCloseButton` |
+| Menu             | `Menu`, `MenuTrigger`, `MenuPopup`, `MenuItem` (`intent`: default, danger), `MenuLinkItem`, `MenuSeparator`                                    |
+| Select           | `Select`, `SelectLabel`, `SelectTrigger`, `SelectValue`, `SelectPopup`, `SelectItem`                                                           |
+| Combobox         | `Combobox`, `ComboboxInput`, `ComboboxPopup`, `ComboboxEmpty`, `ComboboxList`, `ComboboxItem`                                                  |
+| Choices          | `Checkbox`, `RadioGroup`, `Radio`, `Switch`                                                                                                    |
+| SegmentedControl | `SegmentedControl`, `SegmentedControlItem`                                                                                                     |
+| ToggleButton     | `ToggleButton` (`intent`: neutral, primary, accent)                                                                                            |
+| Card             | `Card` (`elevation`: flat, raised), `CardImage`, `CardHeader`, `CardTitle`, `CardContent`                                                      |
+| TabBar           | `TabBar`, `TabBarItem` (`active`; `render` a router link)                                                                                      |
+
+Roots, triggers, and closes are Base UI's own parts, unstyled. Give a trigger a
+look by rendering a `Button` through it rather than restyling it:
+
+```tsx
+<Dialog>
+  <DialogTrigger render={<Button intent="secondary" />}>Delete</DialogTrigger>
+  <DialogPopup>
+    <DialogCloseButton />
+    <DialogTitle>Delete entry?</DialogTitle>
+    <DialogDescription>This can't be undone.</DialogDescription>
+    <DialogClose render={<Button intent="danger" />}>Delete</DialogClose>
+  </DialogPopup>
+</Dialog>
+```
+
+Each `*Popup` bundles the portal, backdrop or positioner, and panel, since those
+always travel together. `Checkbox`, `Radio`, and `Switch` are the control alone:
+label one by wrapping it in a `<label>` or placing it in a `Field`.
 
 Two rules keep them composable, carried over from the design they came from:
 
@@ -74,3 +112,8 @@ Two rules keep them composable, carried over from the design they came from:
   with template literals, `+`, or `join`.
 - Write classes inline at the usage site. When a definition needs reusing, reach
   for `cva`; do not extract bare strings into constants like `inputClassName`.
+
+`className` is a plain string on every primitive. Base UI also accepts a
+function of state there, but the primitives narrow it away: style a state
+through the data attribute Base UI sets for it (`data-checked:`,
+`data-disabled:`, `data-popup-open:`) so it stays readable on the element.
