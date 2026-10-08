@@ -1,13 +1,13 @@
 import { Dexie } from "dexie";
-import type { Table } from "dexie";
+import dexieCloud, { type DexieCloudTable } from "dexie-cloud-addon";
 import type { Entry } from "./entries/entry-schema.ts";
 
-/** The notebook's IndexedDB database. Entries are stored whole, keyed by id. */
+/** The notebook's IndexedDB database. Entries are stored whole, keyed by their client-generated id. */
 class NotebookDatabase extends Dexie {
-  declare entries: Table<Entry, string>;
+  declare entries: DexieCloudTable<Entry, "id">;
 
   constructor(name: string) {
-    super(name);
+    super(name, { addons: [dexieCloud] });
     this.version(1).stores({ entries: "id" });
   }
 }

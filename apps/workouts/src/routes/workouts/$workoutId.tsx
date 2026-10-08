@@ -1,0 +1,383 @@
+import {
+  EmptyMessage,
+  InstructionsDrawer,
+  NotFound,
+  Page,
+  PageHeader,
+  SetRow,
+  SetRowLabels,
+  Sheet,
+  Toolbar,
+  WeightUnitSelect,
+  WorkoutExerciseCard,
+} from "$lib/components";
+import {
+  addWorkoutExercise,
+  db,
+  deleteWorkout,
+  type Exercise,
+  type WorkoutExercise,
+  type WorkoutSet,
+} from "$lib/db";
+import { Button, Input, Menu, MenuItem, MenuPopup, MenuTrigger } from "@studio/ui";
+import { confirm, useExerciseSearch, useGoBack } from "$lib/state";
+import { dateFormatter, getCompletion, getDefaultWeightUnit } from "$lib/utils";
+import {
+  CheckCircleIcon,
+  DotsThreeCircleIcon,
+  InfoIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  TrashIcon,
+} from "@phosphor-icons/react";
+import { createFileRoute, getRouteApi } from "@tanstack/react-router";
+import { useLiveQuery } from "dexie-react-hooks";
+import { useMemo, useState } from "react";
+
+// Exercise data is loaded once by the parent /workouts route
+const workoutsRoute = getRouteApi("/workouts");
+
+export const Route = createFileRoute("/workouts/$workoutId")({
+  component: WorkoutDetail,
+});
+
+function withoutKey<T>(record: Record<string, T>, key: string): Record<string, T> {
+  const next = { ...record };
+  delete next[key];
+  return next;
+}
+
+function WorkoutDetail() {
+  const { workoutId } = Route.useParams();
+  const { allExercises } = workoutsRoute.useLoaderData();
+  const goBack = useGoBack("/");
+
+  const [addOpen, setAddOpen] = useState(false);
+  // Keyed by catalog id, and kept after close so the sheets can animate out
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [infoId, setInfoId] = useState<string | null>(null);
+  const [infoOpen, setInfoOpen] = useState(false);
+  // Exercises the user folded or unfolded; the rest fold once every set is done
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  // Deleting pops back; until then, the emptied page isn't "not found"
+  const [deleting, setDeleting] = useState(false);
+
+  // undefined while loading, null once it's gone (e.g. reached by swiping forward after a delete)
+  const workout = useLiveQuery(async () => (await db.workouts.get(workoutId)) ?? null, [workoutId]);
+  const exercises = useLiveQuery(
+    () => db.workoutExercises.where("workoutId").equals(workoutId).toArray(),
+    [workoutId],
+  );
+  const exerciseSets = useLiveQuery(
+    () => db.workoutSets.where("workoutId").equals(workoutId).toArray(),
+    [workoutId],
+  );
+
+  // Grouped once, since every logged rep or weight re-renders the page
+  const setsByExercise = useMemo(() => {
+    const groups = new Map<string, WorkoutSet[]>();
+    for (const set of exerciseSets ?? []) {
+      groups.set(set.exerciseId, [...(groups.get(set.exerciseId) ?? []), set]);
+    }
+    return groups;
+  }, [exerciseSets]);
+  const setsOf = (exerciseId: string) => setsByExercise.get(exerciseId) ?? [];
+  const withInstructions = useMemo(
+    () => new Set(allExercises.filter((e) => e.instructions.length > 0).map((e) => e.id)),
+    [allExercises],
+  );
+  const addedIds = useMemo(() => new Set(exercises?.map((e) => e.exerciseId)), [exercises]);
+  const editExercise = exercises?.find((e) => e.exerciseId === editId);
+  const infoExercise = allExercises.find((e) => e.id === infoId);
+
+  async function confirmDelete() {
+    const confirmed = await confirm("This action cannot be reverted. Are you sure?", {
+      title: "Delete workout",
+      okLabel: "Delete",
+    });
+
+    if (confirmed) {
+      setDeleting(true);
+      await deleteWorkout(workoutId);
+      goBack();
+    }
+  }
+
+  async function addExercise(exercise: Exercise) {
+    if (addedIds.has(exercise.id)) return;
+    await addWorkoutExercise(workoutId, exercise, getDefaultWeightUnit());
+  }
+
+  async function addSet(exercise: WorkoutExercise) {
+    const first = setsOf(exercise.exerciseId)[0];
+
+    await db.workoutSets.add({
+      workoutId,
+      workoutExerciseId: exercise.id,
+      exerciseId: exercise.exerciseId,
+      count: first?.count ?? 10,
+      weight: first?.weight ?? 40,
+      weightUnit: first?.weightUnit ?? getDefaultWeightUnit(),
+      countUnit: first?.countUnit ?? "reps",
+      isComplete: false,
+    });
+  }
+
+  function toggleComplete(set: WorkoutSet, isComplete: boolean) {
+    // Back to folding by completion, so finishing the last set folds the exercise away
+    setToggled((current) => withoutKey(current, set.exerciseId));
+    db.workoutSets.update(set.id, { isComplete });
+  }
+
+  if (workout === null && !deleting) return <NotFound />;
+
+  return (
+    <Page>
+      <PageHeader
+        title={workout?.name}
+        backHref="/"
+        actions={
+          <Menu>
+            <MenuTrigger
+              render={<Button intent="ghost" size="icon" aria-label="Workout options" />}
+            >
+              <DotsThreeCircleIcon />
+            </MenuTrigger>
+            <MenuPopup align="end">
+              <MenuItem intent="danger" onClick={confirmDelete}>
+                <TrashIcon />
+                Delete
+              </MenuItem>
+            </MenuPopup>
+          </Menu>
+        }
+      >
+        {workout && (
+          <p className="font-display text-subhead text-accent">
+            {dateFormatter.format(workout.startTime)}
+          </p>
+        )}
+      </PageHeader>
+
+      {exercises?.length === 0 && (
+        <EmptyMessage header="No exercises yet." message="Tap the plus button to add one." />
+      )}
+      <section className="flex flex-col gap-4">
+        {exercises?.map((exercise) => {
+          const sets = setsOf(exercise.exerciseId);
+          const completeSets = sets.filter((s) => s.isComplete).length;
+          const isComplete = getCompletion(completeSets, sets.length) === "complete";
+          const hasInstructions = withInstructions.has(exercise.exerciseId);
+
+          return (
+            <WorkoutExerciseCard
+              key={exercise.id}
+              exerciseName={exercise.name}
+              setCount={sets.length}
+              completeSets={completeSets}
+              collapsed={toggled[exercise.exerciseId] ?? isComplete}
+              onCollapsedChange={(collapsed) =>
+                setToggled((current) => ({ ...current, [exercise.exerciseId]: collapsed }))
+              }
+              actions={
+                <Menu>
+                  <MenuTrigger
+                    render={
+                      <Button intent="ghost" size="icon" aria-label={`${exercise.name} options`} />
+                    }
+                  >
+                    <DotsThreeCircleIcon />
+                  </MenuTrigger>
+                  <MenuPopup align="end">
+                    <MenuItem
+                      onClick={() => {
+                        setEditId(exercise.exerciseId);
+                        setEditOpen(true);
+                      }}
+                    >
+                      <PencilSimpleIcon />
+                      Edit sets
+                    </MenuItem>
+                    {hasInstructions && (
+                      <MenuItem
+                        onClick={() => {
+                          setInfoId(exercise.exerciseId);
+                          setInfoOpen(true);
+                        }}
+                      >
+                        <InfoIcon />
+                        Instructions
+                      </MenuItem>
+                    )}
+                  </MenuPopup>
+                </Menu>
+              }
+            >
+              {sets.length > 0 && <SetRowLabels />}
+              {sets.map((set, idx) => (
+                <SetRow
+                  key={set.id}
+                  setIndex={idx}
+                  reps={set.count}
+                  weight={set.weight}
+                  weightUnit={set.weightUnit}
+                  isComplete={set.isComplete}
+                  onToggleComplete={(isComplete) => toggleComplete(set, isComplete)}
+                  onRepsChange={(count) => db.workoutSets.update(set.id, { count })}
+                  onWeightChange={(weight) => db.workoutSets.update(set.id, { weight })}
+                />
+              ))}
+              <Button
+                intent="ghost"
+                size="sm"
+                className="-ml-4 self-start"
+                onClick={() => addSet(exercise)}
+              >
+                <PlusIcon />
+                Add set
+              </Button>
+            </WorkoutExerciseCard>
+          );
+        })}
+      </section>
+
+      <Toolbar>
+        <Button intent="secondary" className="flex-1" onClick={() => setAddOpen(true)}>
+          <PlusIcon />
+          Add exercise
+        </Button>
+      </Toolbar>
+
+      {editExercise && (
+        <EditSetsSheet
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          exerciseName={editExercise.name}
+          sets={setsOf(editExercise.exerciseId)}
+        />
+      )}
+
+      {infoExercise && (
+        <InstructionsDrawer
+          open={infoOpen}
+          onOpenChange={setInfoOpen}
+          name={infoExercise.name}
+          instructions={infoExercise.instructions}
+        />
+      )}
+
+      <AddExerciseSheet
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        exercises={allExercises}
+        addedIds={addedIds}
+        onAdd={(exercise) => {
+          setAddOpen(false);
+          addExercise(exercise);
+        }}
+      />
+    </Page>
+  );
+}
+
+function EditSetsSheet({
+  open,
+  onOpenChange,
+  exerciseName,
+  sets,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  exerciseName: string;
+  sets: WorkoutSet[];
+}) {
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={exerciseName}
+      description="Change units or remove sets."
+    >
+      {sets.map((set, idx) => (
+        <div key={set.id} className="flex items-center gap-3">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="font-display text-subhead">Set {idx + 1}</span>
+            <span className="text-text-muted">
+              {set.count} reps × {set.weight} {set.weightUnit}
+            </span>
+          </div>
+          <WeightUnitSelect
+            className="w-28"
+            label={`Set ${idx + 1} unit`}
+            labelHidden
+            value={set.weightUnit}
+            onValueChange={(weightUnit) => db.workoutSets.update(set.id, { weightUnit })}
+          />
+          <Button
+            intent="ghost-danger"
+            size="icon"
+            aria-label={`Remove set ${idx + 1}`}
+            disabled={sets.length === 1}
+            onClick={() => db.workoutSets.delete(set.id)}
+          >
+            <TrashIcon />
+          </Button>
+        </div>
+      ))}
+    </Sheet>
+  );
+}
+
+function AddExerciseSheet({
+  open,
+  onOpenChange,
+  exercises,
+  addedIds,
+  onAdd,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  exercises: Exercise[];
+  addedIds: Set<string>;
+  onAdd: (exercise: Exercise) => void;
+}) {
+  const search = useExerciseSearch(exercises);
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange} title="Add an exercise">
+      <Input
+        type="search"
+        aria-label="Search exercises"
+        placeholder="Search exercises"
+        value={search.term}
+        onChange={(event) => search.setTerm(event.currentTarget.value)}
+      />
+      <ul className="divide-y divide-border">
+        {search.filteredOptions.map((exercise) => {
+          const added = addedIds.has(exercise.id);
+          return (
+            <li key={exercise.id}>
+              <button
+                type="button"
+                disabled={added}
+                className="flex w-full cursor-pointer items-center justify-between gap-3 py-3 text-left text-body transition-opacity enabled:active:opacity-60 disabled:cursor-default disabled:text-text-disabled"
+                onClick={() => onAdd(exercise)}
+              >
+                {exercise.name}
+                {added && (
+                  <CheckCircleIcon
+                    size={20}
+                    weight="fill"
+                    className="shrink-0 text-accent"
+                    aria-label="Added"
+                  />
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </Sheet>
+  );
+}

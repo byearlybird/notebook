@@ -1,0 +1,49 @@
+@import "@studio/ui/theme.css";
+
+/* This app's `src` is scanned automatically, but @studio/ui's is not: Tailwind
+   roots detection at this entry file, so anything shipped from the package
+   needs declaring or its classes are dropped silently. */
+@source "../../../packages/ui/src";
+
+@theme {
+  /* Workouts sits one step lighter than the studio ground: the page shares the
+     surface colour, so cards, popups and the tab bar read by their borders
+     rather than by a darker field around them. */
+  --color-bg: var(--color-surface);
+
+  --animate-fade-in: fade-in 0.5s ease-out 0.1s both;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+:root {
+  --safe-top: max(env(safe-area-inset-top, 0px), 8px);
+  --safe-right: max(env(safe-area-inset-right, 0px), 8px);
+  /* An installed app on iOS 26+ reports a zero bottom inset even with the home
+     indicator over the page, so the floor has to clear the indicator itself. */
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), 1.5rem);
+  --safe-left: max(env(safe-area-inset-left, 0px), 8px);
+
+  /* Tallest bottom bar (60px TabNav) + safe area */
+  --bottom-bar-height: calc(var(--safe-bottom) + 3.75rem);
+}
+
+/* Own stacking context, so overlays (portalled to body) sit above everything */
+#root {
+  isolation: isolate;
+}
+
+body {
+  @apply select-none;
+  /* iOS's grey tap box gives away a web page; tappables show :active states instead */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Long-pressing a link would open iOS's link preview, offering "Open in Safari" */
+a {
+  -webkit-touch-callout: none;
+}

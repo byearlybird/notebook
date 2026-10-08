@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, user-scalable=no, viewport-fit=cover" />
+    <title>Workouts</title>
+    <meta name="description" content="Plan workouts and track every set, offline." />
+    <meta name="theme-color" content="#201e1b" />
+    <link rel="icon" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Installed on iOS the app sits below the status bar, which takes the theme colour.
+         Not black-translucent: iOS 26+ then sizes the page 62pt (the status bar) short of
+         the screen, leaving a band at the bottom no element can draw into. -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Workouts" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

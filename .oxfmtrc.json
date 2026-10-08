@@ -3,6 +3,7 @@
   "ignorePatterns": [
     ".agents/**",
     "apps/notebook/worker-configuration.d.ts",
-    "apps/sync/drizzle/**"
+    "apps/sync/drizzle/**",
+    "apps/workouts/src/routeTree.gen.ts"
   ]
 }

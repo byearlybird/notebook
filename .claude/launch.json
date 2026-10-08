@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "notebook",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": ["run", "dev:notebook"],
+      "port": 1420
+    },
+    {
+      "name": "preview",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": ["run", "dev:preview"],
+      "port": 1421
+    },
+    {
+      "name": "workouts",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": ["run", "dev:workouts"],
+      "port": 1422
+    }
+  ]
+}

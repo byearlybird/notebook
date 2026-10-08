@@ -21,6 +21,7 @@
     "@tanstack/react-db": "^0.3.7",
     "class-variance-authority": "^0.7.1",
     "dexie": "^4.4.6",
+    "dexie-cloud-addon": "^4.4.15",
     "jittered-fractional-indexing": "^1.0.1",
     "nanostores": "^1.5.2",
     "react": "^19.2.8",
