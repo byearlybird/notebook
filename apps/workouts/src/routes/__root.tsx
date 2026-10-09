@@ -35,7 +35,7 @@ function Welcome({ onStart }: { onStart: () => void }) {
     <div className="flex h-full animate-fade-in flex-col px-6 pt-[var(--safe-top)] pb-[calc(var(--safe-bottom)+1rem)]">
       <div className="flex flex-1 flex-col justify-center font-display text-display uppercase">
         <h1 className="text-accent">Workouts</h1>
-        <p>by Early Bird</p>
+        <p className="text-text-muted">by Early Bird</p>
       </div>
       <Button className="w-full" onClick={onStart}>
         Get started

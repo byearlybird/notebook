@@ -12,7 +12,7 @@ const entryBaseSchema = z.object({
 
 const taskStatusSchema = z.enum(["incomplete", "complete"]);
 
-/** The one entry shape shared by the app, collection, and CRDT hydration. */
+/** The one entry shape shared by the app and its IndexedDB table. */
 export const entrySchema = z.discriminatedUnion("type", [
   entryBaseSchema.extend({ type: z.literal("note"), status: z.null() }),
   entryBaseSchema.extend({ type: z.literal("task"), status: taskStatusSchema }),

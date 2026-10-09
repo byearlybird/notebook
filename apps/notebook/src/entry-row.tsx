@@ -1,12 +1,10 @@
-import { DotsSixVerticalIcon } from "@phosphor-icons/react";
 import { cva } from "class-variance-authority";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { TYPE_LABEL } from "./entries.ts";
 import type { Content, EntryType } from "./entries.ts";
 import { EntryGlyph } from "./entry-glyph.tsx";
-import { TypePicker } from "./type-picker.tsx";
-import type { TypePickerPlacement } from "./type-picker.tsx";
+import { EntryHandle } from "./entry-handle.tsx";
 
 /**
  * Shared by the input and the display so the text keeps its metrics -- and a
@@ -32,12 +30,25 @@ function rowsAround(row: HTMLLIElement): HTMLLIElement[] {
   return area ? [...area.querySelectorAll<HTMLLIElement>("li[data-entry-row]")] : [];
 }
 
+/** Typed at the start of a note, `[] ` or `[ ] ` turns it into a task, as in markdown. */
+const TASK_PREFIX = /^\[ ?\] /;
+
 /**
  * A shortcut fires only on the bare key. Shift is the exception for Tab, where
  * it selects the opposite direction rather than disqualifying the press.
  */
 function isPlainKey(event: KeyboardEvent<HTMLTextAreaElement>, allowShift = false): boolean {
   return (allowShift || !event.shiftKey) && !event.metaKey && !event.ctrlKey && !event.altKey;
+}
+
+/** ⌘⇧L, or Ctrl+Shift+L off the Mac -- the checklist shortcut from Apple Notes. */
+function isToggleTypeKey(event: KeyboardEvent<HTMLTextAreaElement>): boolean {
+  return (
+    event.key.toLowerCase() === "l" &&
+    event.shiftKey &&
+    (event.metaKey || event.ctrlKey) &&
+    !event.altKey
+  );
 }
 
 export function EntryRow({
@@ -54,7 +65,6 @@ export function EntryRow({
   onSetType,
   onStartEdit,
   onToggleStatus,
-  typePickerPlacement = "floating",
   children,
 }: {
   /** Present only after the row has been filed. */
@@ -69,15 +79,17 @@ export function EntryRow({
   onFocusEntry?: (id: string) => void;
   onIndent?: () => void;
   onOutdent?: () => void;
-  onSetType: (type: EntryType) => void;
+  /** `text` replaces the row's text in the same edit, for a conversion typed as a prefix. */
+  onSetType: (type: EntryType, text?: string) => void;
   onStartEdit?: () => void;
   onToggleStatus: () => void;
-  typePickerPlacement?: TypePickerPlacement;
   /** This entry's own nested list, if it has children. */
   children?: ReactNode;
 }) {
   const rowRef = useRef<HTMLLIElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  /** Where the caret belongs once a stripped task prefix re-renders the text. */
+  const caretAfterPrefixRef = useRef<number | null>(null);
   const status = content.type === "task" ? content.status : "incomplete";
 
   /** Reports whether the move happened, so a dead end leaves the caret alone. */
@@ -107,20 +119,26 @@ export function EntryRow({
     textarea.style.height = `${textarea.scrollHeight}px`;
   }, [content.text, editing]);
 
+  // Runs on every render: stripping the prefix can leave the text exactly as it
+  // was, so there may be no changed value to key this on.
+  useLayoutEffect(() => {
+    const caret = caretAfterPrefixRef.current;
+    if (caret === null) return;
+    caretAfterPrefixRef.current = null;
+    textareaRef.current?.setSelectionRange(caret, caret);
+  });
+
   return (
     <li ref={rowRef} data-id={id} data-entry-row className="mt-1 -mx-2 first:mt-0">
       <div className="group relative flex items-start gap-2 pl-4">
-        {id ? (
-          <span
-            aria-hidden="true"
-            className="absolute top-0 -left-3 flex h-8 w-6 cursor-grab items-center justify-center text-text-muted opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing motion-reduce:transition-none drag-handle"
-          >
-            <DotsSixVerticalIcon />
-          </span>
-        ) : null}
-        <EntryGlyph content={content} onToggleStatus={onToggleStatus} />
+        {id ? <EntryHandle type={content.type} onSetType={onSetType} /> : null}
+        <EntryGlyph
+          content={content}
+          onMakeTask={() => onSetType("task")}
+          onToggleStatus={onToggleStatus}
+        />
 
-        <div className="relative flex min-w-0 flex-1 px-1">
+        <div className="flex min-w-0 flex-1 px-1">
           {editing ? (
             <textarea
               ref={textareaRef}
@@ -133,10 +151,34 @@ export function EntryRow({
                 className:
                   "resize-none overflow-hidden bg-transparent outline-none placeholder:text-text-disabled",
               })}
-              onChange={(event) => onChangeText(event.target.value)}
+              onChange={(event) => {
+                const text = event.target.value;
+                const prefix = content.type === "note" ? TASK_PREFIX.exec(text) : null;
+                if (prefix) {
+                  const caret = event.target.selectionStart - prefix[0].length;
+                  caretAfterPrefixRef.current = Math.max(0, caret);
+                  onSetType("task", text.slice(prefix[0].length));
+                } else {
+                  onChangeText(text);
+                }
+              }}
               onBlur={onCommit}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && isPlainKey(event)) {
+                const textarea = event.currentTarget;
+                if (isToggleTypeKey(event)) {
+                  event.preventDefault();
+                  onSetType(content.type === "task" ? "note" : "task");
+                } else if (
+                  event.key === "Backspace" &&
+                  isPlainKey(event) &&
+                  content.type === "task" &&
+                  textarea.selectionStart === 0 &&
+                  textarea.selectionEnd === 0
+                ) {
+                  // Like a list marker: backspacing into it removes the checkbox.
+                  event.preventDefault();
+                  onSetType("note");
+                } else if (event.key === "Enter" && isPlainKey(event)) {
                   event.preventDefault();
                   onEnter();
                 } else if (event.key === "Escape" && onCancel) {
@@ -170,10 +212,6 @@ export function EntryRow({
               {content.text}
             </p>
           )}
-
-          {editing ? (
-            <TypePicker placement={typePickerPlacement} value={content.type} onChange={onSetType} />
-          ) : null}
         </div>
       </div>
 

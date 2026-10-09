@@ -1,14 +1,23 @@
-# preview
+# ui
 
-A local gallery of the `@studio/ui` components, for seeing every variant while
+A gallery of the `@studio/ui` components, for seeing every variant while
 building them.
 
 ```bash
-bun run dev:preview
+bun run dev:ui
 ```
 
 It serves on port 1421 and hot-reloads as the components or their previews
 change.
+
+## Deploying
+
+`bun run build` outputs a static `dist/`. It deploys as a Cloudflare Workers
+static-assets site (`wrangler.jsonc`), served from `ui.byearlybird.com`:
+
+```sh
+bun --filter=ui release # build, then wrangler deploy
+```
 
 ## Writing a preview
 

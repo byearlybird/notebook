@@ -3,7 +3,7 @@ type Props = { className?: string };
 export function BusinessClipboard({ className }: Props) {
   return (
     <svg
-      className={["animate-fade-in text-text-muted", className].filter(Boolean).join(" ")}
+      className={["text-text-muted", className].filter(Boolean).join(" ")}
       viewBox="0 0 350 350"
       xmlns="http://www.w3.org/2000/svg"
     >

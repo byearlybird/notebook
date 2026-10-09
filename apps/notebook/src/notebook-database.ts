@@ -8,7 +8,10 @@ class NotebookDatabase extends Dexie {
 
   constructor(name: string) {
     super(name, { addons: [dexieCloud] });
-    this.version(1).stores({ entries: "id" });
+    // Lets a view or an edit read only the rows it shows or places among. IndexedDB
+    // leaves null keys out of an index, so roots are found by their filing rather
+    // than parentId; period leads so a span of dates within one period is a range.
+    this.version(1).stores({ entries: "id, parentId, [period+date]" });
   }
 }
 

@@ -10,7 +10,7 @@
   "type": "module",
   "scripts": {
     "dev:notebook": "bun run --filter notebook dev",
-    "dev:preview": "bun run --filter preview dev",
+    "dev:ui": "bun run --filter ui dev",
     "dev:workouts": "bun run --filter workouts dev",
     "build": "bun --workspaces run build",
     "lint": "oxlint --deny-warnings",

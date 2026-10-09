@@ -11,4 +11,6 @@
   // One origin only: installed PWAs and their IndexedDB data are tied to it
   "workers_dev": false,
   "preview_urls": false,
+  // Workers Previews (per-PR builds on workers.dev) are separate from Version URLs above
+  "previews": {},
 }

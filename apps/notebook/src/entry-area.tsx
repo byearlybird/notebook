@@ -12,8 +12,8 @@ import type {
   EntryPeriod,
   EntryType,
 } from "./entries.ts";
+import { CLICK_SLOP_PX } from "./entry-handle.tsx";
 import { EntryRow } from "./entry-row.tsx";
-import type { TypePickerPlacement } from "./type-picker.tsx";
 
 /** Root, child, grandchild -- Tab stops indenting past this many levels. */
 const MAX_NESTING_DEPTH = 3;
@@ -39,7 +39,7 @@ export type EntryAreaActions = Pick<
   settleDraft: () => void;
   cancelDraft: () => void;
   changeDraftText: (text: string) => void;
-  setDraftType: (type: EntryType) => void;
+  setDraftType: (type: EntryType, text?: string) => void;
   placeDraft: (date: Date, parentId: string | null) => void;
   toggleDraftStatus: () => void;
 };
@@ -81,6 +81,9 @@ function useSortableList(
       draggable: "li[data-id]",
       handle: ".drag-handle",
       forceFallback: true,
+      // The handle is also a menu button, so a press has to travel a little
+      // before it stops being a click.
+      fallbackTolerance: CLICK_SLOP_PX,
       ...latestRef.current.options,
       onStart: (event) => {
         const entryId = event.item.dataset.id;
@@ -192,7 +195,6 @@ export function EntryArea({
   draft,
   actions,
   period,
-  typePickerPlacement = "floating",
 }: {
   date: Date;
   dayKey?: string;
@@ -205,7 +207,6 @@ export function EntryArea({
   draft: Draft | null;
   actions: EntryAreaActions;
   period: EntryPeriod;
-  typePickerPlacement?: TypePickerPlacement;
 }) {
   const listRef = useRef<HTMLUListElement>(null);
   const isRoot = parentId === null;
@@ -247,10 +248,13 @@ export function EntryArea({
         onFocusEntry={actions.startEditById}
         onIndent={canIndent ? () => actions.indentEntry(node.id) : undefined}
         onOutdent={canOutdent ? () => actions.outdentEntry(node.id) : undefined}
-        onSetType={(type) => actions.editNow(node, (content) => withType(content, type))}
+        onSetType={(type, text) =>
+          actions.editNow(node, (content) =>
+            withType(text === undefined ? content : { ...content, text }, type),
+          )
+        }
         onToggleStatus={() => actions.editNow(node, toggleStatus)}
         onStartEdit={() => actions.startEdit(node)}
-        typePickerPlacement={typePickerPlacement}
       >
         {node.children.length > 0 || hasDraftChild ? (
           <EntryArea
@@ -263,7 +267,6 @@ export function EntryArea({
             draft={draft}
             actions={actions}
             period={period}
-            typePickerPlacement={typePickerPlacement}
           />
         ) : null}
       </EntryRow>
@@ -298,7 +301,6 @@ export function EntryArea({
           }
           onSetType={actions.setDraftType}
           onToggleStatus={actions.toggleDraftStatus}
-          typePickerPlacement={typePickerPlacement}
         />
       ) : null}
     </ul>

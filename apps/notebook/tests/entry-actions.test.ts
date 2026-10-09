@@ -1,0 +1,154 @@
+import "./helpers/indexeddb.ts";
+import { afterEach, expect, test } from "bun:test";
+import { database } from "../src/db.ts";
+import { entryActions } from "../src/entries/entry-actions.ts";
+import type { Entry } from "../src/entries/entry-schema.ts";
+
+afterEach(() => database.entries.clear());
+
+let nextId = 0;
+
+function entry(overrides: Partial<Entry> = {}): Entry {
+  nextId += 1;
+  return {
+    id: `00000000-0000-4000-8000-${String(nextId).padStart(12, "0")}`,
+    text: "buy milk",
+    createdAt: "2026-09-01T10:00:00.000Z",
+    date: "2026-09-01",
+    period: "day",
+    sortKey: "a0",
+    parentId: null,
+    type: "note",
+    status: null,
+    ...overrides,
+  } as Entry;
+}
+
+const day = new Date(2026, 8, 1);
+
+test("createEntry appends after its siblings", async () => {
+  const first = entry({ sortKey: "a0" });
+  await database.entries.add(first);
+
+  await entryActions.createEntry(day, { type: "note", text: "second", status: null }, null);
+
+  const created = (await database.entries.toArray()).find((row) => row.text === "second");
+  expect(created).toMatchObject({ date: "2026-09-01", period: "day", parentId: null });
+  expect(created && created.sortKey > first.sortKey).toBe(true);
+});
+
+test("createEntry stores the entry under a caller-chosen id", async () => {
+  const id = crypto.randomUUID();
+
+  await entryActions.createEntry(
+    day,
+    { type: "note", text: "shown early", status: null },
+    null,
+    "day",
+    id,
+  );
+
+  expect(await database.entries.get(id)).toMatchObject({ text: "shown early" });
+});
+
+test("createEntry files a week entry under the day the week starts", async () => {
+  await entryActions.createEntry(
+    new Date(2026, 8, 3),
+    { type: "task", text: "plan", status: "incomplete" },
+    null,
+    "week",
+  );
+
+  const [created] = await database.entries.toArray();
+  expect(created).toMatchObject({ period: "week", type: "task", status: "incomplete" });
+  expect(created?.date).not.toBe("2026-09-03");
+});
+
+test("deleteEntry removes every descendant", async () => {
+  const parent = entry();
+  const child = entry({ parentId: parent.id });
+  const grandchild = entry({ parentId: child.id });
+  const other = entry({ sortKey: "a1" });
+  await database.entries.bulkAdd([parent, child, grandchild, other]);
+
+  await entryActions.deleteEntry(parent.id);
+
+  expect((await database.entries.toArray()).map((row) => row.id)).toEqual([other.id]);
+});
+
+test("indentEntry nests under the previous sibling and outdentEntry restores filing", async () => {
+  const first = entry({ sortKey: "a0" });
+  const second = entry({ sortKey: "a1" });
+  await database.entries.bulkAdd([first, second]);
+
+  await entryActions.indentEntry(second.id);
+  expect(await database.entries.get(second.id)).toMatchObject({ parentId: first.id });
+
+  await entryActions.outdentEntry(second.id);
+  const outdented = await database.entries.get(second.id);
+  expect(outdented).toMatchObject({ parentId: null, date: first.date, period: "day" });
+  expect(outdented && outdented.sortKey > first.sortKey).toBe(true);
+});
+
+test("indenting twice in a row nests under the latest placement", async () => {
+  const first = entry({ sortKey: "a0" });
+  const second = entry({ sortKey: "a1" });
+  const third = entry({ sortKey: "a2" });
+  await database.entries.bulkAdd([first, second, third]);
+
+  // Fired without awaiting, as keyboard handlers do.
+  const pending = [entryActions.indentEntry(second.id), entryActions.indentEntry(third.id)];
+  await Promise.all(pending);
+
+  expect(await database.entries.get(third.id)).toMatchObject({ parentId: first.id });
+});
+
+test("moveEntry files an entry under another day and period", async () => {
+  const moving = entry({ sortKey: "a0" });
+  const target = entry({ date: "2026-08-31", period: "week", sortKey: "a0" });
+  await database.entries.bulkAdd([moving, target]);
+
+  await entryActions.moveEntry(moving.id, new Date(2026, 7, 31), [target.id, moving.id], "week");
+
+  const moved = await database.entries.get(moving.id);
+  expect(moved).toMatchObject({ date: "2026-08-31", period: "week" });
+  expect(moved && moved.sortKey > target.sortKey).toBe(true);
+});
+
+test("moveEntry refiles the whole tree with its root", async () => {
+  const root = entry();
+  const child = entry({ parentId: root.id });
+  const grandchild = entry({ parentId: child.id });
+  await database.entries.bulkAdd([root, child, grandchild]);
+
+  await entryActions.moveEntry(root.id, new Date(2026, 8, 2), [root.id], "day");
+
+  const filed = await database.entries.bulkGet([child.id, grandchild.id]);
+  expect(filed.map((row) => row?.date)).toEqual(["2026-09-02", "2026-09-02"]);
+});
+
+test("createEntry files a child with its parent, not the date it was written on", async () => {
+  const parent = entry({ date: "2026-08-23", period: "week", type: "task", status: "incomplete" });
+  await database.entries.add(parent);
+
+  await entryActions.createEntry(
+    new Date(2026, 8, 1),
+    { type: "note", text: "child", status: null },
+    parent.id,
+    "week",
+  );
+
+  const child = (await database.entries.toArray()).find((row) => row.text === "child");
+  expect(child).toMatchObject({ date: "2026-08-23", period: "week", parentId: parent.id });
+});
+
+test("updateEntry writes only content, leaving placement changed elsewhere intact", async () => {
+  const row = entry({ type: "task", status: "incomplete" });
+  await database.entries.add(row);
+
+  // Another tab moves the row while this one still holds the old copy.
+  await database.entries.update(row.id, { sortKey: "b0" });
+  await entryActions.saveEntry({ ...row, text: "buy oat milk" });
+
+  expect(await database.entries.get(row.id)).toMatchObject({ text: "buy oat milk", sortKey: "b0" });
+});

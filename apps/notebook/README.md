@@ -58,16 +58,11 @@ bun run build # production web bundle
 bun --filter=notebook preview
 ```
 
-`bun run build` outputs a static `dist/` with no server-side component, so it
-deploys as a static site on Railway. Because the app is part of a bun
-workspace, point the service's build command at this package rather than
-restricting its root directory (which would hide `@studio/ui` and
-`@studio/utils`):
+`bun run build` outputs a static `dist/` with no server-side component. It
+deploys as a Cloudflare Workers static-assets site (`wrangler.jsonc`), served
+from `notebook.byearlybird.com`, with unknown paths falling back to
+`index.html`:
 
+```sh
+bun --filter=notebook release # build, then wrangler deploy
 ```
-build command: bun run --filter notebook build
-```
-
-Set `RAILPACK_SPA_OUTPUT_DIR=apps/notebook/dist` on the service so client-side
-routing (`@nanostores/router`) falls back to `index.html` on unknown paths,
-same as the old `not_found_handling: single-page-application` Worker config.

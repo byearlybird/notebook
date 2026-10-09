@@ -8,9 +8,9 @@
       "port": 1420
     },
     {
-      "name": "preview",
+      "name": "ui",
       "runtimeExecutable": "bun",
-      "runtimeArgs": ["run", "dev:preview"],
+      "runtimeArgs": ["run", "dev:ui"],
       "port": 1421
     },
     {

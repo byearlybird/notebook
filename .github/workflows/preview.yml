@@ -1,0 +1,96 @@
+name: Preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - apps/**
+      - packages/**
+      - package.json
+      - bun.lock
+      - tsconfig.base.json
+      - .github/workflows/preview.yml
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# Shared with preview-cleanup.yml, so closing a PR cancels a deploy still in flight
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  APPS: ui workouts notebook
+  PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+jobs:
+  deploy:
+    # Forks don't get repository secrets
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # An app is affected when the PR touches its folder, a @studio/* package it
+      # depends on, or shared root config. Diffing the whole PR (not just the last
+      # push) keeps the set stable across pushes.
+      - name: Find affected apps
+        id: affected
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          affected=""
+          for app in $APPS; do
+            paths="apps/$app/ package.json bun.lock tsconfig.base.json .github/workflows/preview.yml"
+            for pkg in $(jq -r '.dependencies // {} | keys[] | select(startswith("@studio/")) | sub("@studio/"; "")' "apps/$app/package.json"); do
+              paths="$paths packages/$pkg/"
+            done
+            for path in $paths; do
+              if awk -v p="$path" 'index($0, p) == 1 { found = 1 } END { exit !found }' <<<"$changed"; then
+                affected="$affected $app"
+                break
+              fi
+            done
+          done
+          echo "Affected apps:${affected:- none}"
+          echo "apps=${affected# }" >> "$GITHUB_OUTPUT"
+
+      - uses: oven-sh/setup-bun@v2
+        if: steps.affected.outputs.apps != ''
+        with:
+          bun-version-file: package.json
+      - if: steps.affected.outputs.apps != ''
+        run: bun install --frozen-lockfile
+
+      - name: Build and create Previews
+        if: steps.affected.outputs.apps != ''
+        env:
+          AFFECTED: ${{ steps.affected.outputs.apps }}
+        run: |
+          {
+            echo "### Previews"
+            echo
+            echo "| App | URL |"
+            echo "| --- | --- |"
+          } > comment.md
+          for app in $AFFECTED; do
+            bun run --filter "$app" build
+            url=$( (cd "apps/$app" && bunx wrangler preview --name "$PREVIEW_NAME" --json) | jq -r '.preview.urls[0]')
+            echo "| $app | $url |" >> comment.md
+          done
+          echo >> comment.md
+          echo "Updated for ${{ github.event.pull_request.head.sha }}" >> comment.md
+          cat comment.md
+
+      - name: Comment on PR
+        if: steps.affected.outputs.apps != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --body-file comment.md --edit-last --create-if-none

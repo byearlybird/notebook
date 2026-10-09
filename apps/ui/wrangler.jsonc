@@ -1,0 +1,15 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "earlybird-ui",
+  "compatibility_date": "2026-10-01",
+  // Static assets only: the Vite build. Routing lives in the hash, so every page is index.html.
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+  },
+  "routes": [{ "pattern": "ui.byearlybird.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  // Workers Previews (per-PR builds on workers.dev) are separate from Version URLs above
+  "previews": {},
+}

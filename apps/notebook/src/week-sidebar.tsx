@@ -59,7 +59,6 @@ export function WeekSidebar({ selectedDate, today }: { selectedDate: Date; today
           draft={draftWeekKey === weekKey ? draft : null}
           actions={actions}
           period="week"
-          typePickerPlacement="inline"
         />
       </section>
     </aside>

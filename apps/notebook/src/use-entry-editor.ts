@@ -1,8 +1,16 @@
-import { debounce } from "@studio/utils";
+import { debounce, localDayKey } from "@studio/utils";
 import { useEffect, useState } from "react";
+import { database } from "./db.ts";
 import type { EntryAreaActions } from "./entry-area.tsx";
-import { emptyContent, entryActions, toggleStatus, withContent, withType } from "./entries.ts";
-import { entriesCollection } from "./entries/entry-collection.ts";
+import {
+  emptyContent,
+  entryActions,
+  planDate,
+  showUntilSaved,
+  toggleStatus,
+  withContent,
+  withType,
+} from "./entries.ts";
 import type { Content, Draft, Entry, EntryPeriod, EntryType } from "./entries.ts";
 
 const SAVE_DELAY_MS = 300;
@@ -41,7 +49,7 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
 
   const editNow = (entry: Entry, transform: (content: Content) => Content) => {
     if (editing?.id !== entry.id) {
-      updateEntry(entry.id, transform);
+      showUntilSaved({ id: entry.id, content: transform(entry) }, updateEntry(entry.id, transform));
       return;
     }
     const next = withContent(editing, transform(editing));
@@ -54,8 +62,10 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
     if (!editing) return;
     save.cancel();
     const text = editing.text.trim();
-    if (text) saveEntry({ ...editing, text });
-    else deleteEntry(editing.id);
+    if (text) {
+      const next = { ...editing, text };
+      showUntilSaved({ id: editing.id, content: next }, saveEntry(next));
+    } else deleteEntry(editing.id);
     setEditing(null);
   };
 
@@ -65,7 +75,12 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
     const { date, parentId } = draft;
     setDraft(null);
     if (!text) return;
-    createEntry(date, { ...draft.content, text }, parentId, period);
+    const id = crypto.randomUUID();
+    const content = { ...draft.content, text };
+    showUntilSaved(
+      { id, content, filing: { date: localDayKey(planDate(date, period)), period, parentId } },
+      createEntry(date, content, parentId, period, id),
+    );
   };
 
   const startDraft = (date: Date, parentId: string | null = null, type: EntryType = lastType) => {
@@ -85,9 +100,12 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
     setDraft((current) => (current ? update(current) : current));
   };
 
-  const setDraftType = (type: EntryType) => {
+  const setDraftType = (type: EntryType, text?: string) => {
     setLastType(type);
-    updateDraft((current) => ({ ...current, content: withType(current.content, type) }));
+    updateDraft((current) => {
+      const content = text === undefined ? current.content : { ...current.content, text };
+      return { ...current, content: withType(content, type) };
+    });
   };
 
   const actions: EntryAreaActions = {
@@ -96,10 +114,14 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
     commitEntry,
     startEdit,
     // Keyboard navigation knows only the row it landed on, so the entry behind
-    // that id is resolved here rather than threaded through the tree.
+    // that id is read back rather than threaded through the tree.
     startEditById: (id) => {
-      const entry = entriesCollection.get(id);
-      if (entry) startEdit(entry);
+      database.entries.get(id).then(
+        (entry) => {
+          if (entry) startEdit(entry);
+        },
+        (error: unknown) => console.error("Failed to read entry", error),
+      );
     },
     startDraft,
     settleDraft,

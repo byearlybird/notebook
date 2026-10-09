@@ -3,24 +3,38 @@ import type { Content } from "./entries.ts";
 
 /**
  * The leading slot. A task's glyph is a checkbox, since checking things off is
- * the action you repeat; a note has no actionable status, so its glyph is a
- * label rather than a control.
+ * the action you repeat. A note's glyph turns it into a task, and previews the
+ * checkbox on hover so the click is never a surprise; going back to a note is
+ * left to the keyboard, so a stray click can't undo a task.
  */
 export function EntryGlyph({
   content,
+  onMakeTask,
   onToggleStatus,
 }: {
   content: Content;
+  onMakeTask: () => void;
   onToggleStatus: () => void;
 }) {
   if (content.type !== "task") {
     return (
-      <span
-        aria-hidden
-        className="mt-2 flex size-4 shrink-0 items-center justify-center text-text-muted"
+      <button
+        type="button"
+        aria-label="Note. Click to make a task."
+        className="group/glyph relative mt-2 flex h-4 w-4 shrink-0 items-center justify-center rounded-content text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+        // Keep focus in the input so converting a draft never settles it.
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={onMakeTask}
       >
-        <span className="size-1 rounded-full bg-current" />
-      </span>
+        <span
+          aria-hidden
+          className="size-1 rounded-full bg-current transition-opacity group-hover/glyph:opacity-0 group-focus-visible/glyph:opacity-0 motion-reduce:transition-none"
+        />
+        <CircleIcon
+          aria-hidden
+          className="absolute text-text-disabled opacity-0 transition-opacity group-hover/glyph:opacity-100 group-focus-visible/glyph:opacity-100 motion-reduce:transition-none"
+        />
+      </button>
     );
   }
 

@@ -32,13 +32,8 @@ export function compareEntries(left: Entry, right: Entry): number {
   return compareStrings(left.sortKey, right.sortKey) || compareStrings(left.id, right.id);
 }
 
-/** Every entry keyed by its own id. */
-export function entriesById(entries: Entry[]): Map<string, Entry> {
-  return new Map(entries.map((entry) => [entry.id, entry]));
-}
-
 /** Every entry keyed by its parentId, with root entries under null. */
-export function childrenByParent(entries: Entry[]): Map<string | null, Entry[]> {
+function childrenByParent(entries: Entry[]): Map<string | null, Entry[]> {
   const byParent = new Map<string | null, Entry[]>();
   for (const entry of entries) {
     const siblings = byParent.get(entry.parentId);
