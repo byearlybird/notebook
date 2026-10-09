@@ -58,6 +58,12 @@ bun run build # production web bundle
 bun --filter=notebook preview
 ```
 
+The app installs as a PWA: `vite-plugin-pwa` generates the manifest and a
+Workbox service worker that precaches the shell, so it opens offline.
+`src/pwa.ts` registers the worker, and `UpdatePrompt` asks before reloading into
+a new version. The dev server does not run the service worker, so test offline
+and install behaviour with `build` and `preview`.
+
 `bun run build` outputs a static `dist/` with no server-side component. It
 deploys as a Cloudflare Workers static-assets site (`wrangler.jsonc`), served
 from `notebook.byearlybird.com`, with unknown paths falling back to
