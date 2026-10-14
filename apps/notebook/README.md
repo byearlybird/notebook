@@ -52,10 +52,11 @@ any, since the color palette is deliberately closed.
 Run these from the repo root:
 
 ```sh
-bun install
-bun dev       # browser at http://localhost:1420
-bun run build # production web bundle
-bun --filter=notebook preview
+pnpm install
+pnpm dev:notebook                         # browser at http://localhost:1420
+pnpm exec vp run --filter notebook build  # production web bundle
+pnpm exec vp run --filter notebook test   # unit tests (Vitest)
+pnpm exec vp run --filter notebook preview
 ```
 
 The app installs as a PWA: `vite-plugin-pwa` generates the manifest and a
@@ -64,11 +65,10 @@ Workbox service worker that precaches the shell, so it opens offline.
 a new version. The dev server does not run the service worker, so test offline
 and install behaviour with `build` and `preview`.
 
-`bun run build` outputs a static `dist/` with no server-side component. It
-deploys as a Cloudflare Workers static-assets site (`wrangler.jsonc`), served
-from `notebook.byearlybird.com`, with unknown paths falling back to
-`index.html`:
+The build outputs a static `dist/` with no server-side component. It deploys as
+a Cloudflare Workers static-assets site (`wrangler.jsonc`), served from
+`notebook.byearlybird.com`, with unknown paths falling back to `index.html`:
 
 ```sh
-bun --filter=notebook release # build, then wrangler deploy
+pnpm exec vp run --filter notebook release # build, then wrangler deploy
 ```

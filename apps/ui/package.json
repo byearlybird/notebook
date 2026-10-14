@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "release": "bun run build && wrangler deploy"
+    "dev": "vp dev",
+    "build": "tsc -b && vp build",
+    "release": "vp run build && wrangler deploy"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
@@ -21,7 +21,8 @@
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.1.0",
     "typescript": "~6.0.2",
-    "vite": "^8.2.2",
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
     "wrangler": "^4.147.0"
   }
 }

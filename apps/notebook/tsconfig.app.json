@@ -5,7 +5,7 @@
     "lib": ["ES2023", "DOM"],
     "module": "esnext",
     "moduleResolution": "bundler",
-    "types": ["vite/client", "vite-plugin-pwa/client", "bun"],
+    "types": ["vite/client", "vite-plugin-pwa/client", "node"],
     "allowArbitraryExtensions": true,
     "jsx": "react-jsx"
   },

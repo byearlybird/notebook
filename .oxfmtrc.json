@@ -1,9 +1,0 @@
-{
-  "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "ignorePatterns": [
-    ".agents/**",
-    "apps/notebook/worker-configuration.d.ts",
-    "apps/sync/drizzle/**",
-    "apps/workouts/src/routeTree.gen.ts"
-  ]
-}

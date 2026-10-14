@@ -127,7 +127,7 @@ function WorkoutDetail() {
   function toggleComplete(set: WorkoutSet, isComplete: boolean) {
     // Back to folding by completion, so finishing the last set folds the exercise away
     setToggled((current) => withoutKey(current, set.exerciseId));
-    db.workoutSets.update(set.id, { isComplete });
+    void db.workoutSets.update(set.id, { isComplete });
   }
 
   if (workout === null && !deleting) return <NotFound />;
@@ -274,7 +274,7 @@ function WorkoutDetail() {
         addedIds={addedIds}
         onAdd={(exercise) => {
           setAddOpen(false);
-          addExercise(exercise);
+          void addExercise(exercise);
         }}
       />
     </Page>

@@ -26,17 +26,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
         with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
 
       # Apps the PR never previewed answer "Preview not found"; any other error fails the job
       - name: Delete Previews
         run: |
           failed=0
           for app in $APPS; do
-            if out=$( (cd "apps/$app" && bunx wrangler preview delete --name "$PREVIEW_NAME" --skip-confirmation) 2>&1); then
+            if out=$( (cd "apps/$app" && pnpm exec wrangler preview delete --name "$PREVIEW_NAME" --skip-confirmation) 2>&1); then
               echo "Deleted $app Preview"
             elif grep -q "Preview not found" <<<"$out"; then
               echo "No $app Preview to delete"

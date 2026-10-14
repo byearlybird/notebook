@@ -55,7 +55,7 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
     const next = withContent(editing, transform(editing));
     save.cancel();
     setEditing(next);
-    saveEntry(next);
+    void saveEntry(next);
   };
 
   const commitEntry = () => {
@@ -65,7 +65,7 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
     if (text) {
       const next = { ...editing, text };
       showUntilSaved({ id: editing.id, content: next }, saveEntry(next));
-    } else deleteEntry(editing.id);
+    } else void deleteEntry(editing.id);
     setEditing(null);
   };
 

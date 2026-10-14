@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vite-plus/test";
 import { toggleStatus, withContent } from "../src/entries/entry-model.ts";
 import type { Entry } from "../src/entries/entry-schema.ts";
 

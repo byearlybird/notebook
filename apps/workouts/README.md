@@ -21,10 +21,10 @@ On iOS, open it in Safari and choose **Share → Add to Home Screen** to install
 From the repository root:
 
 ```bash
-bun run dev:workouts                     # Dev server on port 1422
-bun run --filter workouts build          # Typecheck, then build to dist/ (includes the service worker)
-bun run --filter workouts preview        # Serve the build to test offline/install
-bun run --filter workouts release        # Build and deploy to workouts.byearlybird.com
+pnpm dev:workouts                           # Dev server on port 1422
+pnpm exec vp run --filter workouts build    # Typecheck, then build to dist/ (includes the service worker)
+pnpm exec vp run --filter workouts preview  # Serve the build to test offline/install
+pnpm exec vp run --filter workouts release  # Build and deploy to workouts.byearlybird.com
 ```
 
 Use `release` rather than `deploy`. The app ships to Cloudflare Workers static

@@ -15,7 +15,7 @@ function useGoBack(fallbackHref: string) {
     if (canGoBack) {
       router.history.back();
     } else {
-      navigate({ href: fallbackHref, replace: true });
+      void navigate({ href: fallbackHref, replace: true });
     }
   };
 }

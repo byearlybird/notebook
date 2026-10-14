@@ -1,11 +1,11 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, lazyPlugins } from "vite-plus";
 import { VitePWA } from "vite-plugin-pwa";
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [
+  plugins: lazyPlugins(() => [
     react(),
     tailwindcss(),
     VitePWA({
@@ -35,7 +35,7 @@ export default defineConfig({
         navigateFallback: "/index.html",
       },
     }),
-  ],
+  ]),
 
   server: {
     port: 1420,

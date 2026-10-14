@@ -60,7 +60,7 @@ function RoutineDetail() {
   // a later return to it (popping back from a started workout, say) from reopening it.
   useEffect(() => {
     if (add) {
-      navigate({
+      void navigate({
         to: "/routines/$routineId",
         params: { routineId },
         search: {},
@@ -120,7 +120,7 @@ function RoutineDetail() {
     } finally {
       starting.current = false;
     }
-    navigate({ to: "/workouts/$workoutId", params: { workoutId } });
+    void navigate({ to: "/workouts/$workoutId", params: { workoutId } });
   }
 
   function addExercise(exerciseId: string) {
@@ -130,7 +130,7 @@ function RoutineDetail() {
     // After the current last exercise, even if earlier ones were removed
     const lastOrder = Math.max(-1, ...(routineExercises?.map((e) => e.order) ?? []));
 
-    db.routineExercises.add({
+    void db.routineExercises.add({
       name: exercise.name,
       routineId,
       exerciseId: exercise.id,
@@ -144,7 +144,7 @@ function RoutineDetail() {
   }
 
   function removeExercise(exerciseId: string) {
-    db.routineExercises.where({ routineId, exerciseId }).delete();
+    void db.routineExercises.where({ routineId, exerciseId }).delete();
   }
 
   async function move(from: number, to: number) {
@@ -241,7 +241,7 @@ function RoutineDetail() {
           onRepsChange={(count) => db.routineExercises.update(selected.id, { count })}
           onRemove={() => {
             setDrawerOpen(false);
-            db.routineExercises.delete(selected.id);
+            void db.routineExercises.delete(selected.id);
           }}
         />
       )}
@@ -264,7 +264,7 @@ function RoutineDetail() {
         submitText="Save"
         defaultValue={routine?.name}
         onSubmit={(name) => {
-          if (name) db.routines.update(routineId, { name });
+          if (name) void db.routines.update(routineId, { name });
         }}
       />
 

@@ -215,12 +215,12 @@ export function EntryArea({
     listRef,
     (entryId, targetList, orderedIds) => {
       if (!isRoot) {
-        actions.reorderSiblings(parentId, entryId, orderedIds);
+        void actions.reorderSiblings(parentId, entryId, orderedIds);
         return;
       }
 
       const target = dropTarget(targetList);
-      if (target) actions.moveEntry(entryId, target.date, orderedIds, target.period);
+      if (target) void actions.moveEntry(entryId, target.date, orderedIds, target.period);
     },
     isRoot
       ? { group: ROOT_DRAG_GROUP, filter: "li:not([data-id])" }

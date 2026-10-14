@@ -1,5 +1,5 @@
 import "./helpers/indexeddb.ts";
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, test } from "vite-plus/test";
 import { database } from "../src/db.ts";
 import { entryActions } from "../src/entries/entry-actions.ts";
 import type { Entry } from "../src/entries/entry-schema.ts";

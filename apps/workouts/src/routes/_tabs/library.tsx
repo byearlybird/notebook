@@ -20,7 +20,11 @@ function Library() {
   async function createRoutine(name: string) {
     if (!name) return;
     const newId = await db.routines.add({ name });
-    navigate({ to: "/routines/$routineId", params: { routineId: newId }, search: { add: true } });
+    void navigate({
+      to: "/routines/$routineId",
+      params: { routineId: newId },
+      search: { add: true },
+    });
   }
 
   return (

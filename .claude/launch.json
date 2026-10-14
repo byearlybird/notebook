@@ -3,19 +3,19 @@
   "configurations": [
     {
       "name": "notebook",
-      "runtimeExecutable": "bun",
+      "runtimeExecutable": "pnpm",
       "runtimeArgs": ["run", "dev:notebook"],
       "port": 1420
     },
     {
       "name": "ui",
-      "runtimeExecutable": "bun",
+      "runtimeExecutable": "pnpm",
       "runtimeArgs": ["run", "dev:ui"],
       "port": 1421
     },
     {
       "name": "workouts",
-      "runtimeExecutable": "bun",
+      "runtimeExecutable": "pnpm",
       "runtimeArgs": ["run", "dev:workouts"],
       "port": 1422
     }

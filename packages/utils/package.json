@@ -8,9 +8,10 @@
   },
   "scripts": {
     "build": "tsc -b",
-    "test": "bun test tests/*.test.ts"
+    "test": "vp test run"
   },
   "devDependencies": {
-    "typescript": "~6.0.2"
+    "typescript": "~6.0.2",
+    "vite-plus": "catalog:"
   }
 }

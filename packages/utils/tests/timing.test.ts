@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vite-plus/test";
 import { coalesceAsync } from "../src/timing.ts";
 
 test("coalesceAsync exposes task failures to its caller", async () => {

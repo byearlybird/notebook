@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "test": "bun test tests/*.test.ts",
-    "preview": "vite preview",
-    "release": "bun run build && wrangler deploy"
+    "dev": "vp dev",
+    "build": "tsc -b && vp build",
+    "test": "vp test run",
+    "preview": "vp preview",
+    "release": "vp run build && wrangler deploy"
   },
   "dependencies": {
     "@nanostores/react": "^1.1.0",
@@ -35,8 +35,9 @@
     "@vitejs/plugin-react": "^6.1.0",
     "fake-indexeddb": "^6.2.5",
     "typescript": "~6.0.2",
-    "vite": "^8.2.2",
+    "vite": "catalog:",
     "vite-plugin-pwa": "^2.0.0",
+    "vite-plus": "catalog:",
     "workbox-build": "^7.4.1",
     "workbox-window": "^7.4.1",
     "wrangler": "^4.147.0"

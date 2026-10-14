@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "es2023",
     "lib": ["ES2023"],
-    "types": ["bun"],
+    "types": ["node"],
     "skipLibCheck": true,
 
     /* Bundler mode */

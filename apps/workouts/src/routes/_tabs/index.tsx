@@ -45,7 +45,7 @@ function Home() {
       starting.current = false;
     }
     setStartOpen(false);
-    navigate({ to: "/workouts/$workoutId", params: { workoutId } });
+    void navigate({ to: "/workouts/$workoutId", params: { workoutId } });
   }
 
   return (
