@@ -2,18 +2,13 @@ import { localDayFromKey } from "@studio/utils";
 import { useEffect, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import Sortable from "sortablejs";
-import { toggleStatus, withType } from "./entries.ts";
-import type {
-  Content,
-  Draft,
-  Entry,
-  EntryActions,
-  EntryNode,
-  EntryPeriod,
-  EntryType,
-} from "./entries.ts";
+import type { EntryActions } from "./entries/entry-actions.ts";
+import { toggleStatus, withKind } from "./entries/entry-model.ts";
+import type { Content, Draft, EntryNode } from "./entries/entry-model.ts";
+import type { Entry, EntryID, EntryKind, EntryPeriod } from "./entries/entry-schema.ts";
 import { CLICK_SLOP_PX } from "./entry-handle.tsx";
 import { EntryRow } from "./entry-row.tsx";
+import { rowEntryID } from "./row-entry-id.ts";
 
 /** Root, child, grandchild -- Tab stops indenting past this many levels. */
 const MAX_NESTING_DEPTH = 3;
@@ -34,33 +29,33 @@ export type EntryAreaActions = Pick<
   editNow: (entry: Entry, transform: (content: Content) => Content) => void;
   commitEntry: () => void;
   startEdit: (entry: Entry) => void;
-  startEditById: (id: string) => void;
-  startDraft: (date: Date, parentId?: string | null, type?: EntryType) => void;
+  startEditById: (id: EntryID) => void;
+  startDraft: (date: Date, parentId?: EntryID | null, kind?: EntryKind) => void;
   settleDraft: () => void;
   cancelDraft: () => void;
   changeDraftText: (text: string) => void;
-  setDraftType: (type: EntryType, text?: string) => void;
-  placeDraft: (date: Date, parentId: string | null) => void;
+  setDraftKind: (kind: EntryKind, text?: string) => void;
+  placeDraft: (date: Date, parentId: EntryID | null) => void;
   toggleDraftStatus: () => void;
 };
 
 type DragPreview = {
-  entryId: string;
+  entryId: EntryID;
   indicator: HTMLDivElement;
-  originalIds: string[];
+  originalIds: EntryID[];
   sourceList: HTMLElement;
-  targetIds: string[];
+  targetIds: EntryID[];
   targetList: HTMLElement;
 };
 
-function sameOrder(left: string[], right: string[]): boolean {
+function sameOrder(left: EntryID[], right: EntryID[]): boolean {
   return left.length === right.length && left.every((id, index) => id === right[index]);
 }
 
 /** Wires a list up once and keeps its drop behavior current. */
 function useSortableList(
   listRef: RefObject<HTMLUListElement | null>,
-  onDrop: (entryId: string, targetList: HTMLElement, orderedIds: string[]) => void,
+  onDrop: (entryId: EntryID, targetList: HTMLElement, orderedIds: EntryID[]) => void,
   options: Sortable.Options = {},
 ) {
   const latestRef = useRef({ listRef, onDrop, options });
@@ -86,7 +81,7 @@ function useSortableList(
       fallbackTolerance: CLICK_SLOP_PX,
       ...latestRef.current.options,
       onStart: (event) => {
-        const entryId = event.item.dataset.id;
+        const entryId = rowEntryID(event.item);
         if (!entryId) return;
 
         const indicator = document.createElement("div");
@@ -112,7 +107,7 @@ function useSortableList(
         if (!preview) return false;
 
         const targetIds = entryIds(event.to).filter((id) => id !== preview?.entryId);
-        const relatedId = event.related.dataset.id;
+        const relatedId = rowEntryID(event.related);
         const relatedIndex = relatedId ? targetIds.indexOf(relatedId) : -1;
         // An unknown neighbor means the pointer is past one end of the list.
         let targetIndex: number;
@@ -172,10 +167,10 @@ function dropTarget(list: HTMLElement): { date: Date; period: EntryPeriod } | nu
 }
 
 /** Only direct children are siblings; descendants belong to their own lists. */
-function entryIds(list: HTMLElement): string[] {
+function entryIds(list: HTMLElement): EntryID[] {
   return [...list.children].flatMap((item) => {
     if (!(item instanceof HTMLElement)) return [];
-    const id = item.dataset.id;
+    const id = rowEntryID(item);
     return id ? [id] : [];
   });
 }
@@ -200,8 +195,8 @@ export function EntryArea({
   dayKey?: string;
   nodes: EntryNode[];
   /** The nesting props default to the root level; only the recursive call sets them. */
-  parentId?: string | null;
-  outdentParentId?: string | null;
+  parentId?: EntryID | null;
+  outdentParentId?: EntryID | null;
   depth?: number;
   editing: Entry | null;
   draft: Draft | null;
@@ -244,13 +239,13 @@ export function EntryArea({
         editing={isEditing}
         onChangeText={actions.editText}
         onCommit={actions.commitEntry}
-        onEnter={() => actions.startDraft(date, node.parentId, current.type)}
+        onEnter={() => actions.startDraft(date, node.parentId, current.kind)}
         onFocusEntry={actions.startEditById}
         onIndent={canIndent ? () => actions.indentEntry(node.id) : undefined}
         onOutdent={canOutdent ? () => actions.outdentEntry(node.id) : undefined}
-        onSetType={(type, text) =>
+        onSetKind={(kind, text) =>
           actions.editNow(node, (content) =>
-            withType(text === undefined ? content : { ...content, text }, type),
+            withKind(text === undefined ? content : { ...content, text }, kind),
           )
         }
         onToggleStatus={() => actions.editNow(node, toggleStatus)}
@@ -289,7 +284,7 @@ export function EntryArea({
           onCancel={actions.cancelDraft}
           onChangeText={actions.changeDraftText}
           onCommit={actions.settleDraft}
-          onEnter={() => actions.startDraft(date, draft.parentId, draft.content.type)}
+          onEnter={() => actions.startDraft(date, draft.parentId, draft.content.kind)}
           onFocusEntry={actions.startEditById}
           onIndent={
             nodes.length > 0 && depth < MAX_NESTING_DEPTH - 1
@@ -299,7 +294,7 @@ export function EntryArea({
           onOutdent={
             draft.parentId !== null ? () => actions.placeDraft(date, outdentParentId) : undefined
           }
-          onSetType={actions.setDraftType}
+          onSetKind={actions.setDraftKind}
           onToggleStatus={actions.toggleDraftStatus}
         />
       ) : null}

@@ -1,5 +1,5 @@
 import { db } from "../db";
-import type { WeightUnit } from "../schema";
+import type { WeightUnit } from "../schema/common";
 
 /** Starts a workout from a routine, copying its planned sets in as incomplete. */
 async function startWorkout(routineId: string): Promise<string> {

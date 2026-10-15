@@ -1,14 +1,13 @@
-import type { DiscreteEquipment, DiscreteMuscle, Exercise } from "$lib/db";
-import { useExerciseSearch } from "$lib/state";
+import type { DiscreteEquipment, DiscreteMuscle, Exercise } from "$lib/db/schema/exercises";
+import { useExerciseSearch } from "$lib/state/useExerciseSearch";
+import { useSheetSelection } from "$lib/state/useSheetSelection";
 import { Input } from "@studio/ui";
-import { useMemo, useState } from "react";
-import {
-  EmptyMessage,
-  ExerciseSelectFilters,
-  ExerciseSelectList,
-  InstructionsDrawerSelect,
-  Sheet,
-} from "../../shared";
+import { useMemo } from "react";
+import { EmptyMessage } from "../../shared/EmptyMessage";
+import { ExerciseSelectFilters } from "../../shared/ExerciseSelectFilters";
+import { ExerciseSelectList } from "../../shared/ExerciseSelectList";
+import { InstructionsDrawerSelect } from "../../shared/instructions/InstructionsDrawerSelect";
+import { Sheet } from "../../shared/Sheet";
 
 type Props = {
   open: boolean;
@@ -34,16 +33,12 @@ export function ExerciseCatalogSheet({
   onRemove,
 }: Props) {
   const search = useExerciseSearch(exercises);
-  const [infoId, setInfoId] = useState<string | null>(null);
-  const [infoOpen, setInfoOpen] = useState(false);
+  const info = useSheetSelection((id) => exercises.find((e) => e.id === id));
 
   const options = useMemo(
     () => search.filteredOptions.map((e) => ({ value: e.id, label: e.name })),
     [search.filteredOptions],
   );
-
-  // Kept after close so the drawer can animate out
-  const infoExercise = exercises.find((e) => e.id === infoId);
 
   return (
     <>
@@ -75,21 +70,18 @@ export function ExerciseCatalogSheet({
           selected={selectedIds}
           onAdd={onAdd}
           onRemove={onRemove}
-          onSelectInfo={(id) => {
-            setInfoId(id);
-            setInfoOpen(true);
-          }}
+          onSelectInfo={info.select}
         />
       </Sheet>
 
-      {infoExercise && (
+      {info.item && (
         <InstructionsDrawerSelect
-          open={infoOpen}
-          onOpenChange={setInfoOpen}
-          name={infoExercise.name}
-          exerciseId={infoExercise.id}
-          instructions={infoExercise.instructions}
-          isSelected={selectedIds.includes(infoExercise.id)}
+          open={info.open}
+          onOpenChange={info.onOpenChange}
+          name={info.item.name}
+          exerciseId={info.item.id}
+          instructions={info.item.instructions}
+          isSelected={selectedIds.includes(info.item.id)}
           onAddExercise={onAdd}
           onRemoveExercise={onRemove}
         />

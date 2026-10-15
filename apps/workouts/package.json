@@ -14,16 +14,18 @@
     "@dnd-kit/modifiers": "^9.0.0",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@nanostores/react": "^1.1.0",
     "@phosphor-icons/react": "^2.1.10",
     "@studio/ui": "workspace:*",
+    "@studio/utils": "workspace:*",
     "@tanstack/react-router": "^1.170.41",
     "class-variance-authority": "^0.7.1",
     "dexie": "^4.4.6",
     "dexie-cloud-addon": "^4.4.15",
     "dexie-react-hooks": "^4.4.0",
+    "nanostores": "^1.5.5",
     "react": "^19.2.8",
-    "react-dom": "^19.2.8",
-    "zod": "^4.5.4"
+    "react-dom": "^19.2.8"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",

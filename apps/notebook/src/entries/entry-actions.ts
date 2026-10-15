@@ -3,19 +3,20 @@ import { localDayKey, startOfWeek } from "@studio/utils";
 import { generateKeyBetween } from "jittered-fractional-indexing";
 import { wholeEntries, type collections, type NotebookSpace } from "../db.ts";
 import { compareEntries, withContent } from "./entry-model.ts";
-import { entrySchema } from "./entry-schema.ts";
-import type { Content, Entry, EntryPeriod } from "./entry-model.ts";
+import { newEntryID } from "./entry-schema.ts";
+import type { Content } from "./entry-model.ts";
+import type { Entry, EntryID, EntryPeriod } from "./entry-schema.ts";
 
 type Tx = Transaction<typeof collections>;
 
 /** Writes only the content fields, so an edit never overwrites another device's placement changes. */
 async function writeContent(tx: Tx, entry: Entry, content: Content): Promise<void> {
-  const { type, text, status } = withContent(entry, content);
-  await tx.update("entries", entry.id, { type, text, status });
+  const { kind, text, status } = withContent(entry, content);
+  await tx.update("entries", entry.id, { kind, text, status });
 }
 
 /** The entries whose parent is one of parentIds. */
-async function childrenOf(tx: Tx, parentIds: string[]): Promise<Entry[]> {
+async function childrenOf(tx: Tx, parentIds: EntryID[]): Promise<Entry[]> {
   if (parentIds.length === 0) return [];
   return wholeEntries(
     await tx.query("entries", {
@@ -25,8 +26,8 @@ async function childrenOf(tx: Tx, parentIds: string[]): Promise<Entry[]> {
 }
 
 /** Every descendant id of id, at any depth, for a cascading delete. */
-async function descendantIds(tx: Tx, id: string): Promise<string[]> {
-  const ids: string[] = [];
+async function descendantIds(tx: Tx, id: EntryID): Promise<EntryID[]> {
+  const ids: EntryID[] = [];
   const visited = new Set([id]);
   for (let level = [id]; level.length > 0;) {
     const children = await childrenOf(tx, level);
@@ -38,7 +39,7 @@ async function descendantIds(tx: Tx, id: string): Promise<string[]> {
 }
 
 /** The stored entries behind ids, in order, skipping any that no longer exist. */
-async function storedEntries(tx: Tx, ids: string[]): Promise<Entry[]> {
+async function storedEntries(tx: Tx, ids: EntryID[]): Promise<Entry[]> {
   const rows: Entry[] = [];
   for (const id of ids) {
     const row = await tx.get("entries", id);
@@ -57,24 +58,19 @@ function makeEntry(
   date: string,
   period: EntryPeriod,
   sortKey: string,
-  parentId: string | null,
-  id: string,
+  parentId: EntryID | null,
+  id: EntryID,
 ): Entry {
-  return {
-    ...content,
-    id,
-    createdAt: new Date().toISOString(),
-    date,
-    period,
-    sortKey,
-    parentId,
-  };
+  return withContent(
+    { id, createdAt: new Date().toISOString(), date, period, sortKey, parentId },
+    content,
+  );
 }
 
 /** The entries whose fractional ranks can be compared directly. */
 async function entriesInScope(
   tx: Tx,
-  parentId: string | null,
+  parentId: EntryID | null,
   date: string,
   period: EntryPeriod,
 ): Promise<Entry[]> {
@@ -91,33 +87,35 @@ function appendSortKey(entries: Entry[]): string {
   return generateKeyBetween(last?.sortKey, null);
 }
 
-function sortKeyAt(ordered: Entry[], entryId: string): string | null {
+function sortKeyAt(ordered: Entry[], entryId: EntryID): string | null {
   const index = ordered.findIndex((entry) => entry.id === entryId);
   if (index === -1) return null;
   return generateKeyBetween(ordered[index - 1]?.sortKey, ordered[index + 1]?.sortKey);
 }
 
+export type NewEntry = {
+  date: Date;
+  content: Content;
+  parentId: EntryID | null;
+  period?: EntryPeriod;
+  /** Lets the editor show the entry under its final id before it is stored. */
+  id?: EntryID;
+};
+
 export type EntryActions = {
-  createEntry: (
-    date: Date,
-    content: Content,
-    parentId: string | null,
-    period?: EntryPeriod,
-    /** Lets the editor show the entry under its final id before it is stored. */
-    id?: string,
-  ) => Promise<void>;
+  createEntry: (entry: NewEntry) => Promise<void>;
   saveEntry: (entry: Entry) => Promise<void>;
-  updateEntry: (id: string, transform: (content: Content) => Content) => Promise<void>;
-  deleteEntry: (id: string) => Promise<void>;
+  updateEntry: (id: EntryID, transform: (content: Content) => Content) => Promise<void>;
+  deleteEntry: (id: EntryID) => Promise<void>;
   moveEntry: (
-    entryId: string,
+    entryId: EntryID,
     targetDate: Date,
-    orderedIds: string[],
+    orderedIds: EntryID[],
     targetPeriod: EntryPeriod,
   ) => Promise<void>;
-  indentEntry: (id: string) => Promise<void>;
-  outdentEntry: (id: string) => Promise<void>;
-  reorderSiblings: (parentId: string, entryId: string, orderedIds: string[]) => Promise<void>;
+  indentEntry: (id: EntryID) => Promise<void>;
+  outdentEntry: (id: EntryID) => Promise<void>;
+  reorderSiblings: (parentId: EntryID, entryId: EntryID, orderedIds: EntryID[]) => Promise<void>;
 };
 
 /**
@@ -128,7 +126,7 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
   const mutate = (operation: (tx: Tx) => Promise<void>) => space.transaction(operation);
 
   return {
-    createEntry: (date, content, parentId, period = "day", id = crypto.randomUUID()) =>
+    createEntry: ({ date, content, parentId, period = "day", id = newEntryID() }) =>
       mutate(async (tx) => {
         // A child is filed with its parent, so a view's filings hold whole trees.
         const parent = parentId === null ? undefined : await tx.get("entries", parentId);
@@ -142,9 +140,7 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
           parentId,
           id,
         );
-        // Records aren't validated on write, and parsing strips view-only keys,
-        // such as a tree node's children, before they persist.
-        await tx.insert("entries", entrySchema.parse(entry));
+        await tx.insert("entries", entry);
       }),
 
     saveEntry: (entry) =>

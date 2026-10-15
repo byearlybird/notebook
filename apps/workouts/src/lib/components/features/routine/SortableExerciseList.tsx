@@ -1,5 +1,4 @@
-import type { WeightUnit } from "$lib/db";
-import { haptic } from "$lib/utils";
+import type { WeightUnit } from "$lib/db/schema/common";
 import {
   closestCenter,
   DndContext,
@@ -69,7 +68,6 @@ export function SortableExerciseList({ exercises, onMove, onSelect }: Props) {
       collisionDetection={closestCenter}
       modifiers={[restrictToVerticalAxis, restrictToParentElement]}
       accessibility={{ announcements }}
-      onDragStart={() => haptic()}
       onDragEnd={handleDragEnd}
     >
       <SortableContext items={exercises} strategy={verticalListSortingStrategy}>

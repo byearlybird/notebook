@@ -1,7 +1,7 @@
 import { Card } from "@studio/ui";
 import { CaretRightIcon } from "@phosphor-icons/react";
-import { formatSetProgress } from "$lib/utils";
-import { CompletionIcon } from "../../shared";
+import { formatSetProgress } from "$lib/utils/completion";
+import { CompletionIcon } from "../../shared/CompletionIcon";
 
 type Props = {
   /** The workout's name on the timeline, its date in a routine's history */

@@ -1,5 +1,7 @@
-import { Page, PageHeader, WeightUnitSelect } from "$lib/components";
-import { getDefaultWeightUnit, setDefaultWeightUnit } from "$lib/utils";
+import { Page } from "$lib/components/page/Page";
+import { PageHeader } from "$lib/components/page/PageHeader";
+import { WeightUnitSelect } from "$lib/components/shared/WeightUnitSelect";
+import { getDefaultWeightUnit, setDefaultWeightUnit } from "$lib/utils/settings";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 

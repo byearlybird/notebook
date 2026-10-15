@@ -1,18 +1,21 @@
-import { z } from "zod";
+import { parseOneOf, type ParseError, type Result } from "@studio/utils";
 
-const weightUnitSchema = z.union([z.literal("kg"), z.literal("lbs")]);
-const countUnitSchema = z.union([z.literal("reps"), z.literal("sec")]);
+const WEIGHT_UNITS = ["kg", "lbs"] as const;
+
+type WeightUnit = (typeof WEIGHT_UNITS)[number];
+type CountUnit = "reps" | "sec";
 
 /** What a set is measured in, shared by a routine's plan and a workout's logged sets */
-const trackExerciseSchema = z.object({
-  weight: z.number().gte(0),
-  count: z.number().gte(0),
-  weightUnit: weightUnitSchema,
-  countUnit: countUnitSchema,
-});
+type TrackExercise = {
+  readonly weight: number;
+  readonly count: number;
+  readonly weightUnit: WeightUnit;
+  readonly countUnit: CountUnit;
+};
 
-type WeightUnit = z.infer<typeof weightUnitSchema>;
-type CountUnit = z.infer<typeof countUnitSchema>;
+function parseWeightUnit(value: unknown): Result<WeightUnit, ParseError> {
+  return parseOneOf(WEIGHT_UNITS, value, "weight unit");
+}
 
-export { countUnitSchema, trackExerciseSchema, weightUnitSchema };
-export type { CountUnit, WeightUnit };
+export { parseWeightUnit };
+export type { CountUnit, TrackExercise, WeightUnit };

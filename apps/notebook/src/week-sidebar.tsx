@@ -3,7 +3,7 @@ import { Button } from "@studio/ui";
 import { addDays, formatDateRange, localDayFromKey, localDayKey, startOfWeek } from "@studio/utils";
 import { useEffect, useEffectEvent, useMemo, useRef } from "react";
 import { EntryArea } from "./entry-area.tsx";
-import { useWeeklyEntryNodes } from "./entries.ts";
+import { useWeeklyEntryNodes } from "./entries/entry-queries.ts";
 import { useEntryEditor } from "./use-entry-editor.ts";
 
 export function WeekSidebar({ selectedDate, today }: { selectedDate: Date; today: Date }) {

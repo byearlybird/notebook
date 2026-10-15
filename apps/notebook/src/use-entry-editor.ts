@@ -1,17 +1,13 @@
 import { debounce, localDayKey } from "@studio/utils";
 import { useEffect, useState } from "react";
 import type { EntryAreaActions } from "./entry-area.tsx";
-import {
-  emptyContent,
-  planDate,
-  showUntilSaved,
-  toggleStatus,
-  useEntryActions,
-  useNotebookSpace,
-  withContent,
-  withType,
-} from "./entries.ts";
-import type { Content, Draft, Entry, EntryPeriod, EntryType } from "./entries.ts";
+import { planDate } from "./entries/entry-actions.ts";
+import { emptyContent, toggleStatus, withContent, withKind } from "./entries/entry-model.ts";
+import type { Content, Draft } from "./entries/entry-model.ts";
+import { newEntryID } from "./entries/entry-schema.ts";
+import type { Entry, EntryID, EntryKind, EntryPeriod } from "./entries/entry-schema.ts";
+import { showUntilSaved } from "./entries/unsaved-entries.ts";
+import { useEntryActions, useNotebookSpace } from "./entries/use-notebook.ts";
 
 const SAVE_DELAY_MS = 300;
 
@@ -36,7 +32,7 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
   } = useEntryActions();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editing, setEditing] = useState<Entry | null>(null);
-  const [lastType, setLastType] = useState<EntryType>("note");
+  const [lastKind, setLastKind] = useState<EntryKind>("note");
   const [save] = useState(() => debounce(saveEntry, SAVE_DELAY_MS));
 
   useEffect(() => () => save.flush(), [save]);
@@ -76,18 +72,18 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
     const { date, parentId } = draft;
     setDraft(null);
     if (!text) return;
-    const id = crypto.randomUUID();
+    const id = newEntryID();
     const content = { ...draft.content, text };
     showUntilSaved(
       { id, content, filing: { date: localDayKey(planDate(date, period)), period, parentId } },
-      createEntry(date, content, parentId, period, id),
+      createEntry({ date, content, parentId, period, id }),
     );
   };
 
-  const startDraft = (date: Date, parentId: string | null = null, type: EntryType = lastType) => {
+  const startDraft = (date: Date, parentId: EntryID | null = null, kind: EntryKind = lastKind) => {
     settleDraft();
     commitEntry();
-    setDraft({ date, parentId, content: emptyContent(type) });
+    setDraft({ date, parentId, content: emptyContent(kind) });
   };
 
   const startEdit = (entry: Entry) => {
@@ -101,11 +97,11 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
     setDraft((current) => (current ? update(current) : current));
   };
 
-  const setDraftType = (type: EntryType, text?: string) => {
-    setLastType(type);
+  const setDraftKind = (kind: EntryKind, text?: string) => {
+    setLastKind(kind);
     updateDraft((current) => {
       const content = text === undefined ? current.content : { ...current.content, text };
-      return { ...current, content: withType(content, type) };
+      return { ...current, content: withKind(content, kind) };
     });
   };
 
@@ -130,7 +126,7 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
     changeDraftText: (text) => {
       updateDraft((current) => ({ ...current, content: { ...current.content, text } }));
     },
-    setDraftType,
+    setDraftKind,
     placeDraft: (date, parentId) => {
       updateDraft((current) => ({ ...current, date, parentId }));
     },

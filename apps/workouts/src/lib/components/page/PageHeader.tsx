@@ -1,4 +1,4 @@
-import { useGoBack } from "$lib/state";
+import { useGoBack } from "$lib/state/useGoBack";
 import { Button } from "@studio/ui";
 import { ArrowLeftIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";

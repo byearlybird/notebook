@@ -1,4 +1,5 @@
-import { weightUnitSchema, type WeightUnit } from "$lib/db";
+import { parseWeightUnit, type WeightUnit } from "$lib/db/schema/common";
+import { orThrow } from "@studio/utils";
 import { SelectField } from "./SelectField";
 
 const items = [
@@ -19,7 +20,8 @@ export function WeightUnitSelect({ onValueChange, ...props }: Props) {
     <SelectField
       {...props}
       items={items}
-      onValueChange={(unit) => onValueChange(weightUnitSchema.parse(unit))}
+      // The items are the only values the select offers, so another is a bug
+      onValueChange={(unit) => onValueChange(orThrow(parseWeightUnit(unit), "Weight unit select"))}
     />
   );
 }

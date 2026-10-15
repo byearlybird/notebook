@@ -1,23 +1,32 @@
-import { z } from "zod";
+import { Err, Ok, type Branded, type ParseError, type Result } from "@studio/utils";
 
-const entryBaseSchema = z.object({
-  id: z.uuid(),
-  text: z.string(),
-  createdAt: z.iso.datetime(),
-  date: z.iso.date(),
-  period: z.enum(["day", "week"]),
-  sortKey: z.string().min(1),
-  parentId: z.uuid().nullable(),
-});
+/** An entry's ID, made by the device that created the entry. */
+export type EntryID = Branded<string, "EntryID">;
 
-const taskStatusSchema = z.enum(["incomplete", "complete"]);
+export type EntryKind = "note" | "task";
+export type EntryPeriod = "day" | "week";
+export type TaskStatus = "incomplete" | "complete";
 
-/** The one entry shape shared by the app and its IndexedDB table. */
-export const entrySchema = z.discriminatedUnion("type", [
-  entryBaseSchema.extend({ type: z.literal("note"), status: z.null() }),
-  entryBaseSchema.extend({ type: z.literal("task"), status: taskStatusSchema }),
-]);
+/** Where an entry sits: its identity, filing and rank, apart from what it says. */
+export type Placement = {
+  readonly id: EntryID;
+  readonly createdAt: string;
+  /** The local day the entry is filed under, as a `localDayKey`; a week's entries use its first day. */
+  readonly date: string;
+  readonly period: EntryPeriod;
+  readonly sortKey: string;
+  readonly parentId: EntryID | null;
+};
 
-export type Entry = z.output<typeof entrySchema>;
-export type EntryType = Entry["type"];
-export type EntryPeriod = Entry["period"];
+/** The one entry shape shared by the app and its stored collection. */
+export type Entry =
+  | (Placement & { readonly kind: "note"; readonly text: string; readonly status: null })
+  | (Placement & { readonly kind: "task"; readonly text: string; readonly status: TaskStatus });
+
+export function parseEntryID(value: unknown): Result<EntryID, ParseError> {
+  return typeof value === "string" && value.length > 0 && value.length <= 128
+    ? Ok(value as EntryID)
+    : Err({ kind: "invalid", label: "entry ID" });
+}
+
+export const newEntryID = (): EntryID => crypto.randomUUID() as EntryID;

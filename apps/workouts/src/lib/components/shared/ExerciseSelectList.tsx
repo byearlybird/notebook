@@ -1,5 +1,4 @@
 import { Button } from "@studio/ui";
-import { haptic } from "$lib/utils";
 import { CheckCircleIcon, CircleIcon, InfoIcon } from "@phosphor-icons/react";
 
 type Option = { value: string; label: string };
@@ -30,7 +29,6 @@ export function ExerciseSelectList({ options, selected, onAdd, onRemove, onSelec
                 } else {
                   onAdd(option.value);
                 }
-                haptic();
               }}
             >
               {isSelected ? (

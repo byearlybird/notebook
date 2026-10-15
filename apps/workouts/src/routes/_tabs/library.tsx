@@ -1,6 +1,11 @@
-import { SportsJogging } from "$lib/assets";
-import { EmptyMessage, InputDialog, Page, PageHeader, RoutineCard } from "$lib/components";
-import { db, getRoutinesInfo } from "$lib/db";
+import { SportsJogging } from "$lib/assets/SportsJogging";
+import { EmptyMessage } from "$lib/components/shared/EmptyMessage";
+import { InputDialog } from "$lib/components/shared/InputDialog";
+import { Page } from "$lib/components/page/Page";
+import { PageHeader } from "$lib/components/page/PageHeader";
+import { RoutineCard } from "$lib/components/features/routine/RoutineCard";
+import { db } from "$lib/db/db";
+import { getRoutinesInfo } from "$lib/db/queries/routines";
 import { Button } from "@studio/ui";
 import { PlusIcon } from "@phosphor-icons/react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";

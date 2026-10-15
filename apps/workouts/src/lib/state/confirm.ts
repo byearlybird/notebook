@@ -1,4 +1,4 @@
-import { Store } from "./Store";
+import { atom } from "nanostores";
 
 type ConfirmOptions = {
   title: string;
@@ -16,34 +16,27 @@ type ConfirmSnapshot = {
   request?: ConfirmRequest;
 };
 
-class ConfirmStore extends Store<ConfirmSnapshot> {
-  constructor() {
-    super({ open: false });
-  }
-
-  open(request: ConfirmRequest) {
-    // A newer request cancels one still open
-    this.getSnapshot().request?.resolve(false);
-    this.setSnapshot({ open: true, request });
-  }
-
-  answer(confirmed: boolean) {
-    const { open, request } = this.getSnapshot();
-    if (!open) return;
-    request?.resolve(confirmed);
-    this.setSnapshot({ open: false, request });
-  }
-}
-
-const confirmStore = new ConfirmStore();
+/** The confirm dialog's state, rendered by ConfirmHost. */
+const $confirm = atom<ConfirmSnapshot>({ open: false });
 
 /**
  * Asks the user to confirm in an in-app dialog (rendered by ConfirmHost).
  * Used instead of the browser's native confirm() to keep the app's look.
  */
 function confirm(message: string, options: ConfirmOptions): Promise<boolean> {
-  return new Promise((resolve) => confirmStore.open({ ...options, message, resolve }));
+  return new Promise((resolve) => {
+    // A newer request cancels one still open
+    $confirm.get().request?.resolve(false);
+    $confirm.set({ open: true, request: { ...options, message, resolve } });
+  });
 }
 
-export { confirm, confirmStore };
+function answerConfirm(confirmed: boolean) {
+  const { open, request } = $confirm.get();
+  if (!open) return;
+  request?.resolve(confirmed);
+  $confirm.set({ open: false, request });
+}
+
+export { $confirm, answerConfirm, confirm };
 export type { ConfirmOptions };

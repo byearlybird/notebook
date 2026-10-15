@@ -1,4 +1,9 @@
-import type { DiscreteEquipment, DiscreteMuscle, Equipment, Muscle } from "$lib/db";
+import type {
+  DiscreteEquipment,
+  DiscreteMuscle,
+  Equipment,
+  Muscle,
+} from "$lib/db/schema/exercises";
 import { Button, Checkbox } from "@studio/ui";
 import { FunnelIcon } from "@phosphor-icons/react";
 import { useState } from "react";

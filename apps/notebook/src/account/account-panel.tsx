@@ -1,9 +1,5 @@
-import {
-  absurd,
-  MIN_PASSPHRASE_LENGTH,
-  type Session,
-  type StarlingActions,
-} from "@byearlybird/starling-client";
+import type { Session, StarlingActions } from "@byearlybird/starling-client";
+import { absurd } from "@studio/utils";
 import { useStarling, useSyncStatus } from "@byearlybird/starling-react";
 import { CaretUpDownIcon } from "@phosphor-icons/react";
 import {
@@ -20,7 +16,16 @@ import {
 } from "@studio/ui";
 import { useState, type ReactNode } from "react";
 import type { NotebookStarling } from "../db.ts";
-import { DialogForm, type FormField } from "./dialog-form.tsx";
+import { DialogForm } from "./dialog-form.tsx";
+import {
+  CONFIRMATION,
+  NEW_PASSPHRASE,
+  NEW_PASSPHRASE_FIELDS,
+  NO_RECOVERY,
+  passphraseProblem,
+} from "./passphrase.ts";
+import { PassphraseStep } from "./passphrase-step.tsx";
+import { SignInForm } from "./sign-in-form.tsx";
 
 /** The dialog the account panel has open. */
 type AccountDialog =
@@ -33,33 +38,6 @@ type AccountDialog =
   | { readonly kind: "sign-out"; readonly unsynced: "none" | "some" | "unknown" };
 
 const CLOSED: AccountDialog = { kind: "closed" };
-
-const NEW_PASSPHRASE: FormField = {
-  name: "passphrase",
-  label: "Passphrase",
-  type: "password",
-  autoComplete: "new-password",
-};
-const CONFIRMATION: FormField = {
-  name: "confirmation",
-  label: "Repeat it",
-  type: "password",
-  autoComplete: "new-password",
-};
-const NEW_PASSPHRASE_FIELDS: readonly FormField[] = [NEW_PASSPHRASE, CONFIRMATION];
-
-const NO_RECOVERY =
-  "Nobody can recover it for you: if you forget it, you can only start over, which deletes your synced notes.";
-
-/** Why a new passphrase can't be used, or null when it can. */
-function passphraseProblem({ passphrase = "", confirmation = "" }: Record<string, string>) {
-  // Counts code points, as Starling does.
-  if (Array.from(passphrase).length < MIN_PASSPHRASE_LENGTH) {
-    return `A passphrase needs at least ${MIN_PASSPHRASE_LENGTH} characters`;
-  }
-  if (passphrase !== confirmation) return "The passphrases don't match";
-  return null;
-}
 
 /**
  * Who the notebook syncs as, at the foot of the sidebar: a way to sign in, the
@@ -263,7 +241,14 @@ function AccountDialogBody({ dialog, session, actions, onOpen, onDone }: Account
         />
       );
     case "passphrase":
-      return <PassphraseStep session={session} actions={actions} onOpen={onOpen} onDone={onDone} />;
+      return (
+        <PassphraseStep
+          session={session}
+          actions={actions}
+          onForgotPassphrase={() => onOpen({ kind: "reset-passphrase" })}
+          onDone={onDone}
+        />
+      );
     case "reset-passphrase":
       return (
         <DialogForm
@@ -336,118 +321,4 @@ function AccountDialogBody({ dialog, session, actions, onOpen, onDone }: Account
     default:
       return absurd(dialog);
   }
-}
-
-type PassphraseStepProps = {
-  session: Session;
-  actions: StarlingActions;
-  onOpen: (dialog: AccountDialog) => void;
-  onDone: () => void;
-};
-
-/** Sets up the account's passphrase or unlocks it on this device, as the session needs. */
-function PassphraseStep({ session, actions, onOpen, onDone }: PassphraseStepProps) {
-  switch (session.kind) {
-    case "starting":
-      // Right after sign-in, while Starling checks whether the account has a passphrase yet.
-      return (
-        <DialogPopup>
-          <DialogTitle>Signing in…</DialogTitle>
-          <DialogDescription>Checking your account.</DialogDescription>
-        </DialogPopup>
-      );
-    case "needs-passphrase":
-      return (
-        <DialogForm
-          title="Set up sync"
-          description={`Your passphrase encrypts your notes: only devices you unlock with it can read what syncs, and the server can't. ${NO_RECOVERY}`}
-          fields={NEW_PASSPHRASE_FIELDS}
-          submitLabel="Start syncing"
-          secondaryAction={
-            <DialogClose render={<Button intent="secondary" />}>Not now</DialogClose>
-          }
-          onSubmit={async (values) => {
-            const problem = passphraseProblem(values);
-            if (problem) return problem;
-            await actions.setUpPassphrase(values.passphrase ?? "");
-            onDone();
-          }}
-        />
-      );
-    case "locked":
-      return (
-        <DialogForm
-          title="Unlock sync"
-          description="Enter your passphrase to sync your notes on this device."
-          fields={[
-            {
-              name: "passphrase",
-              label: "Passphrase",
-              type: "password",
-              autoComplete: "current-password",
-            },
-          ]}
-          submitLabel="Unlock"
-          secondaryAction={
-            <Button intent="ghost" onClick={() => onOpen({ kind: "reset-passphrase" })}>
-              Forgot passphrase?
-            </Button>
-          }
-          onSubmit={async ({ passphrase = "" }) => {
-            await actions.unlock(passphrase);
-            onDone();
-          }}
-        />
-      );
-    default:
-      // The account panel closes the step once the session needs no passphrase.
-      return null;
-  }
-}
-
-type SignInFormProps = {
-  actions: StarlingActions;
-  onSignedIn: () => void;
-  cancel: ReactNode;
-};
-
-/** Signs in with a code sent to an email address, in two steps. */
-function SignInForm({ actions, onSignedIn, cancel }: SignInFormProps) {
-  const [email, setEmail] = useState<string | null>(null);
-
-  if (email === null) {
-    return (
-      <DialogForm
-        key="email"
-        title="Sign in to sync"
-        description="We'll email you a code. Your notes stay on this device while you sign in."
-        fields={[{ name: "email", label: "Email", type: "email", autoComplete: "email" }]}
-        submitLabel="Send code"
-        secondaryAction={cancel}
-        onSubmit={async ({ email: address = "" }) => {
-          await actions.requestCode(address);
-          setEmail(address.trim());
-        }}
-      />
-    );
-  }
-
-  return (
-    <DialogForm
-      key="code"
-      title="Check your email"
-      description={`Enter the 6-digit code sent to ${email}.`}
-      fields={[{ name: "code", label: "Code", type: "code", autoComplete: "one-time-code" }]}
-      submitLabel="Sign in"
-      secondaryAction={
-        <Button intent="ghost" onClick={() => setEmail(null)}>
-          Use another email
-        </Button>
-      }
-      onSubmit={async ({ code = "" }) => {
-        await actions.verifyCode(email, code);
-        onSignedIn();
-      }}
-    />
-  );
 }

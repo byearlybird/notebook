@@ -56,16 +56,17 @@ dev server does not run the service worker, so test offline behaviour with
   pieces like `Sheet`, `SelectField`, `InputDialog`, `ConfirmHost`,
   `CompletionIcon`, and `features/` for routine and workout views). Bottom
   drawers go through `Sheet`, which adds safe-area padding; confirmations use
-  `confirm()` from `$lib/state`, never `window.confirm`.
+  `confirm()` from `$lib/state/confirm`, never `window.confirm`.
 - **Data**: Dexie (IndexedDB) with the Dexie Cloud addon, local to the device
   until sync is configured. Tables: `routines`, `routineExercises`, `workouts`,
-  `workoutExercises` and `workoutSets`. Zod schemas in `src/lib/db/schema/`
-  define the types; writes that span tables (starting a workout, deleting) go
+  `workoutExercises` and `workoutSets`. `src/lib/db/schema/` defines the
+  types and the parsers for the static catalog, which return a `Result`
+  (see `docs/decisions/0001`); writes that span tables (starting a workout, deleting) go
   through `src/lib/db/mutations/`, and list screens read through
   `src/lib/db/queries/`. The exercise catalog is static JSON in `public/`,
   loaded once by `src/lib/data/exerciseData.ts` and referenced by id.
-- **State**: confirm prompts are an external store in
-  `src/lib/state/`, read with `useSyncExternalStore`.
+- **State**: confirm prompts are a nanostores atom in `src/lib/state/`,
+  rendered by `ConfirmHost`.
 - **PWA**: `vite-plugin-pwa` generates the manifest and a Workbox service
   worker that precaches the shell and exercise data; `src/pwa.ts` asks before
   reloading into a new version.

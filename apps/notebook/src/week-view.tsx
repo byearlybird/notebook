@@ -6,7 +6,8 @@ import type { Ref } from "react";
 import { DayHeader } from "./day-header.tsx";
 import { EntryArea } from "./entry-area.tsx";
 import type { EntryAreaActions } from "./entry-area.tsx";
-import type { Draft, Entry, EntryDay } from "./entries.ts";
+import type { Draft, EntryDay } from "./entries/entry-model.ts";
+import type { Entry } from "./entries/entry-schema.ts";
 
 /** A child draft is displayed wherever its current parent is displayed. */
 function dayKeyForDraft(days: EntryDay[], draft: Draft | null): string | null {

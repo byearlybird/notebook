@@ -1,4 +1,4 @@
-import { EmptyMessage } from "../shared";
+import { EmptyMessage } from "../shared/EmptyMessage";
 import { Page } from "./Page";
 import { PageHeader } from "./PageHeader";
 

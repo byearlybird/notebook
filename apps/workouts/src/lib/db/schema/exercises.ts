@@ -1,144 +1,148 @@
-import { z } from "zod";
+import {
+  Err,
+  isRecord,
+  Ok,
+  parseArray,
+  parseNullable,
+  parseOneOf,
+  parseString,
+  type ParseError,
+  type Result,
+} from "@studio/utils";
 
-const forceSchema = z.union([z.literal("pull"), z.literal("push"), z.literal("static")]);
+const FORCES = ["pull", "push", "static"] as const;
+const LEVELS = ["beginner", "intermediate", "expert"] as const;
+const MECHANICS = ["compound", "isolation"] as const;
 
-const levelSchema = z.union([
-  z.literal("beginner"),
-  z.literal("intermediate"),
-  z.literal("expert"),
-]);
+const EQUIPMENT = [
+  "machine",
+  "other",
+  "foam roll",
+  "kettlebells",
+  "dumbbell",
+  "cable",
+  "barbell",
+  "bands",
+  "medicine ball",
+  "exercise ball",
+  "e-z curl bar",
+] as const;
 
-const mechanicSchema = z.union([z.literal("compound"), z.literal("isolation")]);
+const MUSCLES = [
+  "abdominals",
+  "hamstrings",
+  "calves",
+  "shoulders",
+  "adductors",
+  "glutes",
+  "quadriceps",
+  "biceps",
+  "forearms",
+  "abductors",
+  "triceps",
+  "chest",
+  "lower back",
+  "traps",
+  "middle back",
+  "lats",
+  "neck",
+] as const;
 
-const equipmentSchema = z.union([
-  z.literal("machine"),
-  z.literal("other"),
-  z.literal("foam roll"),
-  z.literal("kettlebells"),
-  z.literal("dumbbell"),
-  z.literal("cable"),
-  z.literal("barbell"),
-  z.literal("bands"),
-  z.literal("medicine ball"),
-  z.literal("exercise ball"),
-  z.literal("e-z curl bar"),
-]);
+const CATEGORIES = [
+  "strength",
+  "stretching",
+  "plyometrics",
+  "strongman",
+  "powerlifting",
+  "cardio",
+  "olympic weightlifting",
+] as const;
 
-const muscleSchema = z.union([
-  z.literal("abdominals"),
-  z.literal("hamstrings"),
-  z.literal("calves"),
-  z.literal("shoulders"),
-  z.literal("adductors"),
-  z.literal("glutes"),
-  z.literal("quadriceps"),
-  z.literal("biceps"),
-  z.literal("forearms"),
-  z.literal("abductors"),
-  z.literal("triceps"),
-  z.literal("chest"),
-  z.literal("lower back"),
-  z.literal("traps"),
-  z.literal("middle back"),
-  z.literal("lats"),
-  z.literal("neck"),
-]);
+type Force = (typeof FORCES)[number];
+type Level = (typeof LEVELS)[number];
+type Mechanic = (typeof MECHANICS)[number];
+type Equipment = (typeof EQUIPMENT)[number];
+type Muscle = (typeof MUSCLES)[number];
+type Category = (typeof CATEGORIES)[number];
 
-const categorySchema = z.union([
-  z.literal("strength"),
-  z.literal("stretching"),
-  z.literal("plyometrics"),
-  z.literal("strongman"),
-  z.literal("powerlifting"),
-  z.literal("cardio"),
-  z.literal("olympic weightlifting"),
-]);
-
-const exerciseSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  force: forceSchema.nullable(),
-  level: levelSchema,
-  mechanic: mechanicSchema.nullable(),
-  equipment: equipmentSchema.nullable(),
-  primaryMuscles: z.array(muscleSchema),
-  secondaryMuscles: z.array(muscleSchema),
-  instructions: z.array(z.string()),
-  category: categorySchema,
-});
-
-const discreteForce = z.object({
-  label: z.string(),
-  value: forceSchema,
-});
-
-const discreteLevel = z.object({
-  label: z.string(),
-  value: levelSchema,
-});
-
-const discreteMechanic = z.object({
-  label: z.string(),
-  value: mechanicSchema,
-});
-
-const discreteEquipment = z.object({
-  label: z.string(),
-  value: equipmentSchema,
-});
-
-const discreteMuscle = z.object({
-  label: z.string(),
-  value: muscleSchema,
-});
-
-const discreteCategory = z.object({
-  label: z.string(),
-  value: categorySchema,
-});
-
-type Exercise = z.infer<typeof exerciseSchema>;
-type Force = z.infer<typeof forceSchema>;
-type Level = z.infer<typeof levelSchema>;
-type Mechanic = z.infer<typeof mechanicSchema>;
-type Equipment = z.infer<typeof equipmentSchema>;
-type Muscle = z.infer<typeof muscleSchema>;
-type Category = z.infer<typeof categorySchema>;
-type DiscreteForce = z.infer<typeof discreteForce>;
-type DiscreteLevel = z.infer<typeof discreteLevel>;
-type DiscreteMechanic = z.infer<typeof discreteMechanic>;
-type DiscreteEquipment = z.infer<typeof discreteEquipment>;
-type DiscreteMuscle = z.infer<typeof discreteMuscle>;
-type DiscreteCategory = z.infer<typeof discreteCategory>;
-
-export {
-  categorySchema,
-  discreteCategory,
-  discreteEquipment,
-  discreteForce,
-  discreteLevel,
-  discreteMechanic,
-  discreteMuscle,
-  equipmentSchema,
-  exerciseSchema,
-  forceSchema,
-  levelSchema,
-  mechanicSchema,
-  muscleSchema,
+type Exercise = {
+  readonly id: string;
+  readonly name: string;
+  readonly force: Force | null;
+  readonly level: Level;
+  readonly mechanic: Mechanic | null;
+  readonly equipment: Equipment | null;
+  readonly primaryMuscles: Muscle[];
+  readonly secondaryMuscles: Muscle[];
+  readonly instructions: string[];
+  readonly category: Category;
 };
 
-export type {
-  Category,
-  DiscreteCategory,
-  DiscreteEquipment,
-  DiscreteForce,
-  DiscreteLevel,
-  DiscreteMechanic,
-  DiscreteMuscle,
-  Equipment,
-  Exercise,
-  Force,
-  Level,
-  Mechanic,
-  Muscle,
-};
+/** A filter option: one of a field's values and how it reads. */
+type Discrete<T> = { readonly label: string; readonly value: T };
+type DiscreteEquipment = Discrete<Equipment>;
+type DiscreteMuscle = Discrete<Muscle>;
+
+const parseMuscles = (value: unknown, label: string) =>
+  parseArray(value, (item) => parseOneOf(MUSCLES, item, "muscle"), label);
+
+function parseExercise(value: unknown): Result<Exercise, ParseError> {
+  if (!isRecord(value)) return Err({ kind: "invalid", label: "exercise" });
+  const id = parseString(value.id, "exercise ID");
+  if (!id.ok) return id;
+  const name = parseString(value.name, "exercise name");
+  if (!name.ok) return name;
+  const force = parseNullable(value.force, (item) => parseOneOf(FORCES, item, "force"));
+  if (!force.ok) return force;
+  const level = parseOneOf(LEVELS, value.level, "level");
+  if (!level.ok) return level;
+  const mechanic = parseNullable(value.mechanic, (item) => parseOneOf(MECHANICS, item, "mechanic"));
+  if (!mechanic.ok) return mechanic;
+  const equipment = parseNullable(value.equipment, (item) =>
+    parseOneOf(EQUIPMENT, item, "equipment"),
+  );
+  if (!equipment.ok) return equipment;
+  const primaryMuscles = parseMuscles(value.primaryMuscles, "primary muscles");
+  if (!primaryMuscles.ok) return primaryMuscles;
+  const secondaryMuscles = parseMuscles(value.secondaryMuscles, "secondary muscles");
+  if (!secondaryMuscles.ok) return secondaryMuscles;
+  const instructions = parseArray(
+    value.instructions,
+    (item) => parseString(item, "instruction"),
+    "instructions",
+  );
+  if (!instructions.ok) return instructions;
+  const category = parseOneOf(CATEGORIES, value.category, "category");
+  if (!category.ok) return category;
+
+  return Ok({
+    id: id.value,
+    name: name.value,
+    force: force.value,
+    level: level.value,
+    mechanic: mechanic.value,
+    equipment: equipment.value,
+    primaryMuscles: primaryMuscles.value,
+    secondaryMuscles: secondaryMuscles.value,
+    instructions: instructions.value,
+    category: category.value,
+  });
+}
+
+/** Parses a filter option whose value is one of `values`. */
+function discreteParser<const T extends readonly string[]>(values: T, label: string) {
+  return (value: unknown): Result<Discrete<T[number]>, ParseError> => {
+    if (!isRecord(value)) return Err({ kind: "invalid", label });
+    const optionLabel = parseString(value.label, `${label} label`);
+    if (!optionLabel.ok) return optionLabel;
+    const optionValue = parseOneOf(values, value.value, label);
+    if (!optionValue.ok) return optionValue;
+    return Ok({ label: optionLabel.value, value: optionValue.value });
+  };
+}
+
+const parseDiscreteEquipment = discreteParser(EQUIPMENT, "equipment");
+const parseDiscreteMuscle = discreteParser(MUSCLES, "muscle");
+
+export { parseDiscreteEquipment, parseDiscreteMuscle, parseExercise };
+export type { DiscreteEquipment, DiscreteMuscle, Equipment, Exercise, Muscle };

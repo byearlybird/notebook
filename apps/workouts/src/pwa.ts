@@ -1,4 +1,4 @@
-import { confirm } from "$lib/state";
+import { confirm } from "$lib/state/confirm";
 import { registerSW } from "virtual:pwa-register";
 
 // Registers the service worker (offline support) and asks before switching to a new version

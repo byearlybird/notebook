@@ -1,31 +1,25 @@
-import { z } from "zod";
-import { trackExerciseSchema } from "./common";
+import type { TrackExercise } from "./common";
 
-const workoutSchema = z.object({
-  id: z.string(),
-  routineId: z.string(),
-  name: z.string(),
-  startTime: z.date(),
-});
+type Workout = {
+  readonly id: string;
+  readonly routineId: string;
+  readonly name: string;
+  readonly startTime: Date;
+};
 
-const workoutExerciseSchema = z.object({
-  id: z.string(),
-  workoutId: z.string(),
-  exerciseId: z.string(),
-  name: z.string(),
-});
+type WorkoutExercise = {
+  readonly id: string;
+  readonly workoutId: string;
+  readonly exerciseId: string;
+  readonly name: string;
+};
 
-const workoutSetSchema = trackExerciseSchema.extend({
-  id: z.string(),
-  workoutId: z.string(),
-  workoutExerciseId: z.string(),
-  exerciseId: z.string(),
-  isComplete: z.boolean(),
-});
+type WorkoutSet = TrackExercise & {
+  readonly id: string;
+  readonly workoutId: string;
+  readonly workoutExerciseId: string;
+  readonly exerciseId: string;
+  readonly isComplete: boolean;
+};
 
-type Workout = z.infer<typeof workoutSchema>;
-type WorkoutExercise = z.infer<typeof workoutExerciseSchema>;
-type WorkoutSet = z.infer<typeof workoutSetSchema>;
-
-export { workoutExerciseSchema, workoutSchema, workoutSetSchema };
 export type { Workout, WorkoutExercise, WorkoutSet };

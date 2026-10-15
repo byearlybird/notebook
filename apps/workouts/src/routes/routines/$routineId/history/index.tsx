@@ -1,7 +1,11 @@
-import { BusinessClipboard } from "$lib/assets";
-import { EmptyMessage, Page, PageHeader, WorkoutCard } from "$lib/components";
-import { db, getWorkoutsInfo } from "$lib/db";
-import { dateFormatter } from "$lib/utils";
+import { BusinessClipboard } from "$lib/assets/BusinessClipboard";
+import { EmptyMessage } from "$lib/components/shared/EmptyMessage";
+import { Page } from "$lib/components/page/Page";
+import { PageHeader } from "$lib/components/page/PageHeader";
+import { WorkoutCard } from "$lib/components/features/workout/WorkoutCard";
+import { db } from "$lib/db/db";
+import { getWorkoutsInfo } from "$lib/db/queries/workouts";
+import { dateFormatter } from "$lib/utils/format";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 

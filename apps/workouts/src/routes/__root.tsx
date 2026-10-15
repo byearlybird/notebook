@@ -1,4 +1,4 @@
-import { ConfirmHost } from "$lib/components";
+import { ConfirmHost } from "$lib/components/shared/ConfirmHost";
 import { Button } from "@studio/ui";
 import { ArrowRightIcon, IconContext } from "@phosphor-icons/react";
 import { createRootRoute, Outlet } from "@tanstack/react-router";

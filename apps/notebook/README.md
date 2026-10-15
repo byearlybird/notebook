@@ -18,9 +18,12 @@ and signing out, which removes the notes from that device.
 
 `src/db.ts` declares one collection, `entries`, keyed by id and indexed by
 `parentId` and by `[period, date]`. Each entry is stored whole, in the same shape
-the app uses. Starling doesn't validate records, so Zod parses each new entry
-before it is written; the notes and tasks discriminated union keeps `type` and
-`status` a valid pair.
+the app uses. `src/entries/entry-schema.ts` writes the type by hand: notes and
+tasks are a union on `kind`, which keeps `kind` and `status` a valid pair, and
+entry IDs are a branded `EntryID`, made only by `newEntryID` and `parseEntryID`
+(see `docs/decisions/0001`). Starling doesn't validate records, so new entries
+are built field by field, and view-only keys such as a tree node's `children`
+never reach storage.
 
 The domain is split across `src/entries/`. `createEntryActions` runs each edit
 as one Starling transaction, so a second keystroke never computes its placement
@@ -52,8 +55,8 @@ Rows carry fractional rank keys. Those ranks are comparable within one sibling
 scope, allowing a drag or nesting change to write only the moved entry instead
 of renumbering its neighbours.
 
-Days are separated by a sticky header -- Today and Yesterday by name, older
-ones by date with the weekday alongside. Each entry's date-time remains an ISO
+Days are separated by a sticky header -- Yesterday, Today and Tomorrow by
+name, other days by date with the weekday alongside. Each entry's date-time remains an ISO
 string rather than a `Date`, so what is stored is exactly what is in memory.
 Date labels come from `@studio/utils` (`formatCalendarDate`), so the formatting
 rules are stated once. The daily-notes view includes every date from last week,

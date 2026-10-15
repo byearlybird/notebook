@@ -3,7 +3,8 @@ import { memoryStorage, openSpace } from "@byearlybird/starling-client/testing";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 import { collections, wholeEntries, type NotebookSpace } from "../src/db.ts";
 import { createEntryActions, type EntryActions } from "../src/entries/entry-actions.ts";
-import type { Entry } from "../src/entries/entry-schema.ts";
+import { newEntryID, type Entry } from "../src/entries/entry-schema.ts";
+import { entryID } from "./test-utils.ts";
 
 let space: NotebookSpace;
 let entryActions: EntryActions;
@@ -35,14 +36,14 @@ let nextId = 0;
 function entry(overrides: Partial<Entry> = {}): Entry {
   nextId += 1;
   return {
-    id: `00000000-0000-4000-8000-${String(nextId).padStart(12, "0")}`,
+    id: entryID(`00000000-0000-4000-8000-${String(nextId).padStart(12, "0")}`),
     text: "buy milk",
     createdAt: "2026-09-01T10:00:00.000Z",
     date: "2026-09-01",
     period: "day",
     sortKey: "a0",
     parentId: null,
-    type: "note",
+    kind: "note",
     status: null,
     ...overrides,
   } as Entry;
@@ -54,7 +55,11 @@ test("createEntry appends after its siblings", async () => {
   const first = entry({ sortKey: "a0" });
   await space.insert("entries", first);
 
-  await entryActions.createEntry(day, { type: "note", text: "second", status: null }, null);
+  await entryActions.createEntry({
+    date: day,
+    content: { kind: "note", text: "second", status: null },
+    parentId: null,
+  });
 
   const created = (await allEntries()).find((row) => row.text === "second");
   expect(created).toMatchObject({ date: "2026-09-01", period: "day", parentId: null });
@@ -62,29 +67,28 @@ test("createEntry appends after its siblings", async () => {
 });
 
 test("createEntry stores the entry under a caller-chosen id", async () => {
-  const id = crypto.randomUUID();
+  const id = newEntryID();
 
-  await entryActions.createEntry(
-    day,
-    { type: "note", text: "shown early", status: null },
-    null,
-    "day",
+  await entryActions.createEntry({
+    date: day,
+    content: { kind: "note", text: "shown early", status: null },
+    parentId: null,
     id,
-  );
+  });
 
   expect(await space.get("entries", id)).toMatchObject({ text: "shown early" });
 });
 
 test("createEntry files a week entry under the day the week starts", async () => {
-  await entryActions.createEntry(
-    new Date(2026, 8, 3),
-    { type: "task", text: "plan", status: "incomplete" },
-    null,
-    "week",
-  );
+  await entryActions.createEntry({
+    date: new Date(2026, 8, 3),
+    content: { kind: "task", text: "plan", status: "incomplete" },
+    parentId: null,
+    period: "week",
+  });
 
   const [created] = await allEntries();
-  expect(created).toMatchObject({ period: "week", type: "task", status: "incomplete" });
+  expect(created).toMatchObject({ period: "week", kind: "task", status: "incomplete" });
   expect(created?.date).not.toBe("2026-09-03");
 });
 
@@ -152,22 +156,22 @@ test("moveEntry refiles the whole tree with its root", async () => {
 });
 
 test("createEntry files a child with its parent, not the date it was written on", async () => {
-  const parent = entry({ date: "2026-08-23", period: "week", type: "task", status: "incomplete" });
+  const parent = entry({ date: "2026-08-23", period: "week", kind: "task", status: "incomplete" });
   await space.insert("entries", parent);
 
-  await entryActions.createEntry(
-    new Date(2026, 8, 1),
-    { type: "note", text: "child", status: null },
-    parent.id,
-    "week",
-  );
+  await entryActions.createEntry({
+    date: new Date(2026, 8, 1),
+    content: { kind: "note", text: "child", status: null },
+    parentId: parent.id,
+    period: "week",
+  });
 
   const child = (await allEntries()).find((row) => row.text === "child");
   expect(child).toMatchObject({ date: "2026-08-23", period: "week", parentId: parent.id });
 });
 
 test("updateEntry writes only content, leaving placement changed elsewhere intact", async () => {
-  const row = entry({ type: "task", status: "incomplete" });
+  const row = entry({ kind: "task", status: "incomplete" });
   await space.insert("entries", row);
 
   // Another device moves the row while this one still holds the old copy.

@@ -1,27 +1,25 @@
-import {
-  EmptyMessage,
-  InstructionsDrawer,
-  NotFound,
-  Page,
-  PageHeader,
-  SetRow,
-  SetRowLabels,
-  Sheet,
-  Toolbar,
-  WeightUnitSelect,
-  WorkoutExerciseCard,
-} from "$lib/components";
-import {
-  addWorkoutExercise,
-  db,
-  deleteWorkout,
-  type Exercise,
-  type WorkoutExercise,
-  type WorkoutSet,
-} from "$lib/db";
+import { EmptyMessage } from "$lib/components/shared/EmptyMessage";
+import { InstructionsDrawer } from "$lib/components/shared/instructions/InstructionsDrawer";
+import { NotFound } from "$lib/components/page/NotFound";
+import { Page } from "$lib/components/page/Page";
+import { PageHeader } from "$lib/components/page/PageHeader";
+import { SetRow, SetRowLabels } from "$lib/components/features/workout/SetRow";
+import { Sheet } from "$lib/components/shared/Sheet";
+import { Toolbar } from "$lib/components/page/Toolbar";
+import { WeightUnitSelect } from "$lib/components/shared/WeightUnitSelect";
+import { WorkoutExerciseCard } from "$lib/components/features/workout/WorkoutExerciseCard";
+import { addWorkoutExercise, deleteWorkout } from "$lib/db/mutations/workouts";
+import { db } from "$lib/db/db";
+import type { Exercise } from "$lib/db/schema/exercises";
+import type { WorkoutExercise, WorkoutSet } from "$lib/db/schema/workouts";
 import { Button, Input, Menu, MenuItem, MenuPopup, MenuTrigger } from "@studio/ui";
-import { confirm, useExerciseSearch, useGoBack } from "$lib/state";
-import { dateFormatter, getCompletion, getDefaultWeightUnit } from "$lib/utils";
+import { confirm } from "$lib/state/confirm";
+import { useExerciseSearch } from "$lib/state/useExerciseSearch";
+import { useGoBack } from "$lib/state/useGoBack";
+import { useSheetSelection } from "$lib/state/useSheetSelection";
+import { dateFormatter } from "$lib/utils/format";
+import { getCompletion } from "$lib/utils/completion";
+import { getDefaultWeightUnit } from "$lib/utils/settings";
 import {
   CheckCircleIcon,
   DotsThreeCircleIcon,
@@ -53,11 +51,6 @@ function WorkoutDetail() {
   const goBack = useGoBack("/");
 
   const [addOpen, setAddOpen] = useState(false);
-  // Keyed by catalog id, and kept after close so the sheets can animate out
-  const [editId, setEditId] = useState<string | null>(null);
-  const [editOpen, setEditOpen] = useState(false);
-  const [infoId, setInfoId] = useState<string | null>(null);
-  const [infoOpen, setInfoOpen] = useState(false);
   // Exercises the user folded or unfolded; the rest fold once every set is done
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   // Deleting pops back; until then, the emptied page isn't "not found"
@@ -88,8 +81,9 @@ function WorkoutDetail() {
     [allExercises],
   );
   const addedIds = useMemo(() => new Set(exercises?.map((e) => e.exerciseId)), [exercises]);
-  const editExercise = exercises?.find((e) => e.exerciseId === editId);
-  const infoExercise = allExercises.find((e) => e.id === infoId);
+  // Both keyed by catalog id
+  const edit = useSheetSelection((id) => exercises?.find((e) => e.exerciseId === id));
+  const info = useSheetSelection((id) => allExercises.find((e) => e.id === id));
 
   async function confirmDelete() {
     const confirmed = await confirm("This action cannot be reverted. Are you sure?", {
@@ -190,22 +184,12 @@ function WorkoutDetail() {
                     <DotsThreeCircleIcon />
                   </MenuTrigger>
                   <MenuPopup align="end">
-                    <MenuItem
-                      onClick={() => {
-                        setEditId(exercise.exerciseId);
-                        setEditOpen(true);
-                      }}
-                    >
+                    <MenuItem onClick={() => edit.select(exercise.exerciseId)}>
                       <PencilSimpleIcon />
                       Edit sets
                     </MenuItem>
                     {hasInstructions && (
-                      <MenuItem
-                        onClick={() => {
-                          setInfoId(exercise.exerciseId);
-                          setInfoOpen(true);
-                        }}
-                      >
+                      <MenuItem onClick={() => info.select(exercise.exerciseId)}>
                         <InfoIcon />
                         Instructions
                       </MenuItem>
@@ -249,21 +233,21 @@ function WorkoutDetail() {
         </Button>
       </Toolbar>
 
-      {editExercise && (
+      {edit.item && (
         <EditSetsSheet
-          open={editOpen}
-          onOpenChange={setEditOpen}
-          exerciseName={editExercise.name}
-          sets={setsOf(editExercise.exerciseId)}
+          open={edit.open}
+          onOpenChange={edit.onOpenChange}
+          exerciseName={edit.item.name}
+          sets={setsOf(edit.item.exerciseId)}
         />
       )}
 
-      {infoExercise && (
+      {info.item && (
         <InstructionsDrawer
-          open={infoOpen}
-          onOpenChange={setInfoOpen}
-          name={infoExercise.name}
-          instructions={infoExercise.instructions}
+          open={info.open}
+          onOpenChange={info.onOpenChange}
+          name={info.item.name}
+          instructions={info.item.instructions}
         />
       )}
 

@@ -1,20 +1,23 @@
-import { NavigationMonitor } from "$lib/assets";
-import {
-  EmptyMessage,
-  ExerciseCatalogSheet,
-  ExerciseDrawer,
-  InputDialog,
-  NotFound,
-  Page,
-  PageHeader,
-  SortableExerciseList,
-  Toolbar,
-} from "$lib/components";
-import { db, deleteRoutine, startWorkout } from "$lib/db";
-import type { RoutineExercise } from "$lib/db";
+import { NavigationMonitor } from "$lib/assets/NavigationMonitor";
+import { EmptyMessage } from "$lib/components/shared/EmptyMessage";
+import { ExerciseCatalogSheet } from "$lib/components/features/routine/ExerciseCatalogSheet";
+import { ExerciseDrawer } from "$lib/components/features/routine/ExerciseDrawer";
+import { InputDialog } from "$lib/components/shared/InputDialog";
+import { NotFound } from "$lib/components/page/NotFound";
+import { Page } from "$lib/components/page/Page";
+import { PageHeader } from "$lib/components/page/PageHeader";
+import { SortableExerciseList } from "$lib/components/features/routine/SortableExerciseList";
+import { Toolbar } from "$lib/components/page/Toolbar";
+import { db } from "$lib/db/db";
+import { deleteRoutine } from "$lib/db/mutations/routines";
+import type { RoutineExercise } from "$lib/db/schema/routines";
 import { Button, Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "@studio/ui";
-import { confirm, useGoBack } from "$lib/state";
-import { arraymove, getDefaultWeightUnit } from "$lib/utils";
+import { confirm } from "$lib/state/confirm";
+import { useGoBack } from "$lib/state/useGoBack";
+import { useSheetSelection } from "$lib/state/useSheetSelection";
+import { useStartWorkout } from "$lib/state/useStartWorkout";
+import { arraymove } from "$lib/utils/array";
+import { getDefaultWeightUnit } from "$lib/utils/settings";
 import {
   ArrowRightIcon,
   ClockCounterClockwiseIcon,
@@ -25,7 +28,7 @@ import {
 } from "@phosphor-icons/react";
 import { createFileRoute, getRouteApi, useNavigate } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Search = {
   /** Open the catalog straight away, e.g. right after creating a routine */
@@ -48,11 +51,10 @@ function RoutineDetail() {
   const { allExercises, allMuscles, allEquipment } = routineRoute.useLoaderData();
   const navigate = useNavigate();
   const goBack = useGoBack("/library");
+  const start = useStartWorkout();
 
   const [showRename, setShowRename] = useState(false);
   const [addOpen, setAddOpen] = useState(add ?? false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   // Deleting pops back to the list; until then, the emptied page isn't "not found"
   const [deleting, setDeleting] = useState(false);
 
@@ -89,11 +91,8 @@ function RoutineDetail() {
     [routineExercises],
   );
 
-  // Kept after close, and after removal, so the drawer can animate out
-  const found = routineExercises?.find((e) => e.id === selectedId);
-  const [lastSelected, setLastSelected] = useState(found);
-  if (found && found !== lastSelected) setLastSelected(found);
-  const selected = found ?? lastSelected;
+  const drawer = useSheetSelection((id) => routineExercises?.find((e) => e.id === id));
+  const selected = drawer.item;
 
   async function confirmDelete() {
     const confirmed = await confirm("This action cannot be reverted. Are you sure?", {
@@ -106,21 +105,6 @@ function RoutineDetail() {
       await deleteRoutine(routineId);
       goBack();
     }
-  }
-
-  // A second tap before navigation lands would start a duplicate workout
-  const starting = useRef(false);
-
-  async function start() {
-    if (starting.current) return;
-    starting.current = true;
-    let workoutId: string;
-    try {
-      workoutId = await startWorkout(routineId);
-    } finally {
-      starting.current = false;
-    }
-    void navigate({ to: "/workouts/$workoutId", params: { workoutId } });
   }
 
   function addExercise(exerciseId: string) {
@@ -213,10 +197,7 @@ function RoutineDetail() {
             <SortableExerciseList
               exercises={routineExercises}
               onMove={move}
-              onSelect={(id) => {
-                setSelectedId(id);
-                setDrawerOpen(true);
-              }}
+              onSelect={drawer.select}
             />
           )}
         </section>
@@ -225,8 +206,8 @@ function RoutineDetail() {
       {selected && (
         <ExerciseDrawer
           key={selected.id}
-          open={drawerOpen}
-          onOpenChange={setDrawerOpen}
+          open={drawer.open}
+          onOpenChange={drawer.onOpenChange}
           name={selected.name}
           instructions={allExercises.find((e) => e.id === selected.exerciseId)?.instructions}
           defaultWeight={selected.weight}
@@ -240,7 +221,7 @@ function RoutineDetail() {
           onSetsChange={(sets) => db.routineExercises.update(selected.id, { sets })}
           onRepsChange={(count) => db.routineExercises.update(selected.id, { count })}
           onRemove={() => {
-            setDrawerOpen(false);
+            drawer.onOpenChange(false);
             void db.routineExercises.delete(selected.id);
           }}
         />
@@ -273,7 +254,7 @@ function RoutineDetail() {
           <PlusIcon />
           Add exercises
         </Button>
-        <Button className="flex-1" onClick={start}>
+        <Button className="flex-1" onClick={() => void start(routineId)}>
           Start workout
           <ArrowRightIcon />
         </Button>

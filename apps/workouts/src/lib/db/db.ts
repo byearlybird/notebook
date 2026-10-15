@@ -1,6 +1,7 @@
 import Dexie from "dexie";
 import dexieCloud, { type DexieCloudTable } from "dexie-cloud-addon";
-import type { Routine, RoutineExercise, Workout, WorkoutExercise, WorkoutSet } from "./schema";
+import type { Routine, RoutineExercise } from "./schema/routines";
+import type { Workout, WorkoutExercise, WorkoutSet } from "./schema/workouts";
 
 const db = new Dexie("earlybird-workouts", { addons: [dexieCloud] }) as Dexie & {
   routines: DexieCloudTable<Routine, "id">;
@@ -21,4 +22,3 @@ db.version(1).stores({
 });
 
 export { db };
-export type { Routine, RoutineExercise, Workout, WorkoutExercise, WorkoutSet };

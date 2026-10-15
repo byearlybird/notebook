@@ -1,4 +1,4 @@
-import { TabNav } from "$lib/components";
+import { TabNav } from "$lib/components/page/TabNav";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_tabs")({

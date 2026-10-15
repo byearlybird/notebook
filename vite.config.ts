@@ -8,7 +8,6 @@ export default defineConfig({
     ignorePatterns: [
       ".agents/**",
       "apps/notebook/worker-configuration.d.ts",
-      "apps/sync/drizzle/**",
       "apps/workouts/src/routeTree.gen.ts",
     ],
   },

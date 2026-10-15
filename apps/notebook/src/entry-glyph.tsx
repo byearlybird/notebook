@@ -1,5 +1,5 @@
 import { CheckCircleIcon, CircleIcon } from "@phosphor-icons/react";
-import type { Content } from "./entries.ts";
+import type { Content } from "./entries/entry-model.ts";
 
 /**
  * The leading slot. A task's glyph is a checkbox, since checking things off is
@@ -16,7 +16,7 @@ export function EntryGlyph({
   onMakeTask: () => void;
   onToggleStatus: () => void;
 }) {
-  if (content.type !== "task") {
+  if (content.kind !== "task") {
     return (
       <button
         type="button"

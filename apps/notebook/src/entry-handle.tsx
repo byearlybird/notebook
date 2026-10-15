@@ -1,7 +1,7 @@
 import { CircleIcon, DotIcon, DotsSixVerticalIcon } from "@phosphor-icons/react";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "@studio/ui";
 import { useRef, useState } from "react";
-import type { EntryType } from "./entries.ts";
+import type { EntryKind } from "./entries/entry-schema.ts";
 
 /** How far a press may travel and still count as a click rather than the start of a drag. */
 export const CLICK_SLOP_PX = 4;
@@ -16,15 +16,15 @@ const TOGGLE_TYPE_SHORTCUT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "âŒ˜â
  * usual.
  */
 export function EntryHandle({
-  type,
-  onSetType,
+  kind,
+  onSetKind,
 }: {
-  type: EntryType;
-  onSetType: (type: EntryType) => void;
+  kind: EntryKind;
+  onSetKind: (kind: EntryKind) => void;
 }) {
   const [open, setOpen] = useState(false);
   const pressRef = useRef<{ x: number; y: number; wasOpen: boolean } | null>(null);
-  const otherType = type === "task" ? "note" : "task";
+  const otherKind = kind === "task" ? "note" : "task";
 
   return (
     <Menu
@@ -59,9 +59,9 @@ export function EntryHandle({
         <DotsSixVerticalIcon />
       </MenuTrigger>
       <MenuPopup side="bottom" align="start" sideOffset={4}>
-        <MenuItem onClick={() => onSetType(otherType)}>
-          {otherType === "task" ? <CircleIcon /> : <DotIcon weight="bold" />}
-          Convert to {otherType}
+        <MenuItem onClick={() => onSetKind(otherKind)}>
+          {otherKind === "task" ? <CircleIcon /> : <DotIcon weight="bold" />}
+          Convert to {otherKind}
           <kbd className="ml-auto font-sans text-micro text-text-disabled">
             {TOGGLE_TYPE_SHORTCUT}
           </kbd>

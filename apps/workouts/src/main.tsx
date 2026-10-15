@@ -1,7 +1,7 @@
 import "./index.css";
 import "./pwa";
 
-import { NotFound } from "$lib/components";
+import { NotFound } from "$lib/components/page/NotFound";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

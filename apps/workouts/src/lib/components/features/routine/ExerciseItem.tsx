@@ -1,4 +1,4 @@
-import type { WeightUnit } from "$lib/db";
+import type { WeightUnit } from "$lib/db/schema/common";
 
 type Props = {
   name: string;

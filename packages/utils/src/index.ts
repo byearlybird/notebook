@@ -1,3 +1,4 @@
+export type { Branded } from "./brand.ts";
 export {
   addDays,
   addMonths,
@@ -11,5 +12,18 @@ export {
   startOfMonth,
   startOfWeek,
 } from "./date.ts";
-export { coalesceAsync, debounce, singleTimer } from "./timing.ts";
-export type { Coalesced, Debounced, SingleTimer } from "./timing.ts";
+export {
+  describeParseError,
+  isRecord,
+  orThrow,
+  parseArray,
+  parseCount,
+  parseNullable,
+  parseOneOf,
+  parseString,
+} from "./parse.ts";
+export type { ParseError } from "./parse.ts";
+export { absurd, Err, Ok } from "./result.ts";
+export type { Result } from "./result.ts";
+export { debounce } from "./timing.ts";
+export type { Debounced } from "./timing.ts";

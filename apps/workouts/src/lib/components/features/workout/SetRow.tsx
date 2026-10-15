@@ -1,4 +1,4 @@
-import type { WeightUnit } from "$lib/db";
+import type { WeightUnit } from "$lib/db/schema/common";
 import { Field, Input, InputGroup, ToggleButton } from "@studio/ui";
 import { CheckIcon } from "@phosphor-icons/react";
 

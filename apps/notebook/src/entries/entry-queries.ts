@@ -3,7 +3,8 @@ import { localDayKey } from "@studio/utils";
 import { useEffect, useMemo, useState } from "react";
 import { wholeEntries } from "../db.ts";
 import { compareEntries, nestEntries, topLevelEntries } from "./entry-model.ts";
-import type { Entry, EntryDay, EntryNode, EntryPeriod } from "./entry-model.ts";
+import type { EntryDay, EntryNode } from "./entry-model.ts";
+import type { Entry, EntryPeriod } from "./entry-schema.ts";
 import { confirmUnsaved, useUnsavedEntries, withUnsaved } from "./unsaved-entries.ts";
 import { useNotebookSpace } from "./use-notebook.ts";
 
@@ -70,7 +71,7 @@ function useEntryTree({ period, first, last, carryIncompleteTasks }: Filing): En
         entry.period === period &&
         entry.date <= last &&
         (entry.date >= first ||
-          (carryIncompleteTasks && entry.type === "task" && entry.status === "incomplete")),
+          (carryIncompleteTasks && entry.kind === "task" && entry.status === "incomplete")),
     );
     return nestEntries(rows, roots.toSorted(compareRoots));
   }, [stored, unsaved, period, first, last, carryIncompleteTasks]);

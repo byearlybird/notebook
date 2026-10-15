@@ -1,10 +1,12 @@
 import { cva } from "class-variance-authority";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
-import { TYPE_LABEL } from "./entries.ts";
-import type { Content, EntryType } from "./entries.ts";
+import { KIND_LABEL } from "./entries/entry-model.ts";
+import type { Content } from "./entries/entry-model.ts";
+import type { EntryID, EntryKind } from "./entries/entry-schema.ts";
 import { EntryGlyph } from "./entry-glyph.tsx";
 import { EntryHandle } from "./entry-handle.tsx";
+import { rowEntryID } from "./row-entry-id.ts";
 
 /**
  * Shared by the input and the display so the text keeps its metrics -- and a
@@ -42,7 +44,7 @@ function isPlainKey(event: KeyboardEvent<HTMLTextAreaElement>, allowShift = fals
 }
 
 /** ⌘⇧L, or Ctrl+Shift+L off the Mac -- the checklist shortcut from Apple Notes. */
-function isToggleTypeKey(event: KeyboardEvent<HTMLTextAreaElement>): boolean {
+function isToggleKindKey(event: KeyboardEvent<HTMLTextAreaElement>): boolean {
   return (
     event.key.toLowerCase() === "l" &&
     event.shiftKey &&
@@ -62,13 +64,13 @@ export function EntryRow({
   onFocusEntry,
   onIndent,
   onOutdent,
-  onSetType,
+  onSetKind,
   onStartEdit,
   onToggleStatus,
   children,
 }: {
   /** Present only after the row has been filed. */
-  id?: string;
+  id?: EntryID;
   content: Content;
   editing: boolean;
   onCancel?: () => void;
@@ -76,11 +78,11 @@ export function EntryRow({
   onCommit: () => void;
   onEnter: () => void;
   /** Hands editing to the row above or below, wherever it sits in the tree. */
-  onFocusEntry?: (id: string) => void;
+  onFocusEntry?: (id: EntryID) => void;
   onIndent?: () => void;
   onOutdent?: () => void;
   /** `text` replaces the row's text in the same edit, for a conversion typed as a prefix. */
-  onSetType: (type: EntryType, text?: string) => void;
+  onSetKind: (kind: EntryKind, text?: string) => void;
   onStartEdit?: () => void;
   onToggleStatus: () => void;
   /** This entry's own nested list, if it has children. */
@@ -90,14 +92,15 @@ export function EntryRow({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   /** Where the caret belongs once a stripped task prefix re-renders the text. */
   const caretAfterPrefixRef = useRef<number | null>(null);
-  const status = content.type === "task" ? content.status : "incomplete";
+  const status = content.kind === "task" ? content.status : "incomplete";
 
   /** Reports whether the move happened, so a dead end leaves the caret alone. */
   function focusAdjacentRow(step: 1 | -1): boolean {
     const row = rowRef.current;
     if (!row || !onFocusEntry) return false;
     const rows = rowsAround(row);
-    const targetId = rows[rows.indexOf(row) + step]?.dataset.id;
+    const target = rows[rows.indexOf(row) + step];
+    const targetId = target ? rowEntryID(target) : null;
     if (!targetId) return false;
     onFocusEntry(targetId);
     return true;
@@ -131,10 +134,10 @@ export function EntryRow({
   return (
     <li ref={rowRef} data-id={id} data-entry-row className="mt-1 -mx-2 first:mt-0">
       <div className="group relative flex items-start gap-2 pl-4">
-        {id ? <EntryHandle type={content.type} onSetType={onSetType} /> : null}
+        {id ? <EntryHandle kind={content.kind} onSetKind={onSetKind} /> : null}
         <EntryGlyph
           content={content}
-          onMakeTask={() => onSetType("task")}
+          onMakeTask={() => onSetKind("task")}
           onToggleStatus={onToggleStatus}
         />
 
@@ -144,8 +147,8 @@ export function EntryRow({
               ref={textareaRef}
               rows={1}
               value={content.text}
-              placeholder={TYPE_LABEL[content.type]}
-              aria-label={TYPE_LABEL[content.type]}
+              placeholder={KIND_LABEL[content.kind]}
+              aria-label={KIND_LABEL[content.kind]}
               className={entryText({
                 status,
                 className:
@@ -153,11 +156,11 @@ export function EntryRow({
               })}
               onChange={(event) => {
                 const text = event.target.value;
-                const prefix = content.type === "note" ? TASK_PREFIX.exec(text) : null;
+                const prefix = content.kind === "note" ? TASK_PREFIX.exec(text) : null;
                 if (prefix) {
                   const caret = event.target.selectionStart - prefix[0].length;
                   caretAfterPrefixRef.current = Math.max(0, caret);
-                  onSetType("task", text.slice(prefix[0].length));
+                  onSetKind("task", text.slice(prefix[0].length));
                 } else {
                   onChangeText(text);
                 }
@@ -165,19 +168,19 @@ export function EntryRow({
               onBlur={onCommit}
               onKeyDown={(event) => {
                 const textarea = event.currentTarget;
-                if (isToggleTypeKey(event)) {
+                if (isToggleKindKey(event)) {
                   event.preventDefault();
-                  onSetType(content.type === "task" ? "note" : "task");
+                  onSetKind(content.kind === "task" ? "note" : "task");
                 } else if (
                   event.key === "Backspace" &&
                   isPlainKey(event) &&
-                  content.type === "task" &&
+                  content.kind === "task" &&
                   textarea.selectionStart === 0 &&
                   textarea.selectionEnd === 0
                 ) {
                   // Like a list marker: backspacing into it removes the checkbox.
                   event.preventDefault();
-                  onSetType("note");
+                  onSetKind("note");
                 } else if (event.key === "Enter" && isPlainKey(event)) {
                   event.preventDefault();
                   onEnter();

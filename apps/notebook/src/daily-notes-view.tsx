@@ -1,7 +1,7 @@
 import { addDays, dateRange, isSameDay, startOfWeek } from "@studio/utils";
 import { useEffect, useMemo, useState } from "react";
 import { CalendarSidebar } from "./calendar-sidebar.tsx";
-import { useDailyEntryDays } from "./entries.ts";
+import { useDailyEntryDays } from "./entries/entry-queries.ts";
 import { useEntryEditor } from "./use-entry-editor.ts";
 import { WeekSidebar } from "./week-sidebar.tsx";
 import { WeekView } from "./week-view.tsx";

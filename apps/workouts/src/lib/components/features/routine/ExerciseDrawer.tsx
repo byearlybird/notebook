@@ -1,7 +1,10 @@
-import type { WeightUnit } from "$lib/db";
+import type { WeightUnit } from "$lib/db/schema/common";
 import { Button, Field, FieldLabel, Input } from "@studio/ui";
 import { TrashIcon } from "@phosphor-icons/react";
-import { InstructionsList, SelectField, Sheet, WeightUnitSelect } from "../../shared";
+import { InstructionsList } from "../../shared/instructions/InstructionsList";
+import { SelectField } from "../../shared/SelectField";
+import { Sheet } from "../../shared/Sheet";
+import { WeightUnitSelect } from "../../shared/WeightUnitSelect";
 
 const range = (count: number) =>
   Array.from({ length: count }, (_, idx) => ({

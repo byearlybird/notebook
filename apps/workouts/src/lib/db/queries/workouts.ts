@@ -1,5 +1,5 @@
 import { db } from "../db";
-import type { Workout, WorkoutSet } from "../schema";
+import type { Workout, WorkoutSet } from "../schema/workouts";
 
 type WorkoutInfo = Workout & {
   setCount: number;

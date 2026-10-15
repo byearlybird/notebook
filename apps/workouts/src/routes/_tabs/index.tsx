@@ -1,12 +1,18 @@
-import { BusinessClipboard } from "$lib/assets";
-import { EmptyMessage, Page, PageHeader, StartWorkoutSheet, WorkoutCard } from "$lib/components";
-import { getRoutinesInfo, getWorkoutsInfo, startWorkout, type WorkoutInfo } from "$lib/db";
-import { formatDay } from "$lib/utils";
+import { BusinessClipboard } from "$lib/assets/BusinessClipboard";
+import { EmptyMessage } from "$lib/components/shared/EmptyMessage";
+import { Page } from "$lib/components/page/Page";
+import { PageHeader } from "$lib/components/page/PageHeader";
+import { StartWorkoutSheet } from "$lib/components/features/routine/StartWorkoutSheet";
+import { WorkoutCard } from "$lib/components/features/workout/WorkoutCard";
+import { getRoutinesInfo } from "$lib/db/queries/routines";
+import { getWorkoutsInfo, type WorkoutInfo } from "$lib/db/queries/workouts";
+import { useStartWorkout } from "$lib/state/useStartWorkout";
+import { formatDay } from "$lib/utils/format";
 import { Button } from "@studio/ui";
 import { PlusIcon, SpinnerIcon } from "@phosphor-icons/react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 
 export const Route = createFileRoute("/_tabs/")({
   component: Home,
@@ -27,26 +33,11 @@ function groupByDay(workouts: WorkoutInfo[]) {
 function Home() {
   const navigate = useNavigate();
   const [startOpen, setStartOpen] = useState(false);
+  const start = useStartWorkout();
 
   const workouts = useLiveQuery(() => getWorkoutsInfo());
   const routines = useLiveQuery(() => getRoutinesInfo());
   const days = useMemo(() => groupByDay(workouts ?? []), [workouts]);
-
-  // A second tap before the sheet closes would start a duplicate workout
-  const starting = useRef(false);
-
-  async function start(routineId: string) {
-    if (starting.current) return;
-    starting.current = true;
-    let workoutId: string;
-    try {
-      workoutId = await startWorkout(routineId);
-    } finally {
-      starting.current = false;
-    }
-    setStartOpen(false);
-    void navigate({ to: "/workouts/$workoutId", params: { workoutId } });
-  }
 
   return (
     <Page>

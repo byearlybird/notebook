@@ -1,7 +1,7 @@
-import type { RoutineInfo } from "$lib/db";
+import type { RoutineInfo } from "$lib/db/queries/routines";
 import { Button } from "@studio/ui";
 import { ArrowRightIcon } from "@phosphor-icons/react";
-import { Sheet } from "../../shared";
+import { Sheet } from "../../shared/Sheet";
 
 type Props = {
   open: boolean;

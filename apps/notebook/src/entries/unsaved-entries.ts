@@ -1,7 +1,8 @@
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import { withContent } from "./entry-model.ts";
-import type { Content, Entry, EntryPeriod } from "./entry-model.ts";
+import type { Content } from "./entry-model.ts";
+import type { Entry, EntryID, EntryPeriod } from "./entry-schema.ts";
 
 /**
  * A write the live queries have not delivered yet: a new row, or new content
@@ -10,10 +11,10 @@ import type { Content, Entry, EntryPeriod } from "./entry-model.ts";
  * never blinks back to its stored state.
  */
 type UnsavedEntry = {
-  id: string;
+  id: EntryID;
   content: Content;
   /** Where a new row is filed; absent when the row is already stored. */
-  filing?: { date: string; period: EntryPeriod; parentId: string | null };
+  filing?: { date: string; period: EntryPeriod; parentId: EntryID | null };
 };
 
 // Shared by the day and week editors and every view, so each view finds the
@@ -42,7 +43,7 @@ export function showUntilSaved(entry: UnsavedEntry, write: Promise<void>): void 
 }
 
 function sameContent(left: Content, right: Content): boolean {
-  return left.type === right.type && left.text === right.text && left.status === right.status;
+  return left.kind === right.kind && left.text === right.text && left.status === right.status;
 }
 
 /** Drops whatever a query's rows now show as stored. */
@@ -72,7 +73,7 @@ export function withUnsaved(stored: Entry[], unsaved: UnsavedEntry[]): Entry[] {
     // Its real rank is picked when the write lands; until then it trails its
     // siblings, in the order the rows were written.
     const sortKey = `￿${String(index).padStart(4, "0")}`;
-    rows.push(withContent({ id, createdAt: "", sortKey, ...filing, ...content }, content));
+    rows.push(withContent({ id, createdAt: "", sortKey, ...filing }, content));
   });
   return rows;
 }
