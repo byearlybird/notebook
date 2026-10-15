@@ -20,3 +20,6 @@ dist-ssr
 *.sw?
 .env
 .gitignore
+
+# Wrangler's local state (Durable Objects, D1) and build scratch
+.wrangler/

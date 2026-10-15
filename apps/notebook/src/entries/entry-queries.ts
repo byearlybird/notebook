@@ -1,11 +1,11 @@
+import { useQuery } from "@byearlybird/starling-react";
 import { localDayKey } from "@studio/utils";
-import { Dexie } from "dexie";
-import { useLiveQuery } from "dexie-react-hooks";
-import { useEffect, useMemo } from "react";
-import { database } from "../db.ts";
-import { compareEntries, nestEntries } from "./entry-model.ts";
+import { useEffect, useMemo, useState } from "react";
+import { wholeEntries } from "../db.ts";
+import { compareEntries, nestEntries, topLevelEntries } from "./entry-model.ts";
 import type { Entry, EntryDay, EntryNode, EntryPeriod } from "./entry-model.ts";
 import { confirmUnsaved, useUnsavedEntries, withUnsaved } from "./unsaved-entries.ts";
+import { useNotebookSpace } from "./use-notebook.ts";
 
 // A stable result while a query first loads, so memoized readers don't rerun.
 const NO_ENTRIES: Entry[] = [];
@@ -33,17 +33,31 @@ type Filing = {
  * A child is filed with its root, so the read holds whole trees.
  */
 function useEntryTree({ period, first, last, carryIncompleteTasks }: Filing): EntryNode[] {
-  const stored = useLiveQuery(
-    async () => {
-      const rows = await database.entries
-        .where("[period+date]")
-        .between([period, carryIncompleteTasks ? Dexie.minKey : first], [period, last], true, true)
-        .toArray();
+  const space = useNotebookSpace();
+  const query = useQuery(
+    space,
+    async (tx) => {
+      const rows = wholeEntries(
+        await tx.query("entries", {
+          filter: (q) =>
+            carryIncompleteTasks
+              ? q.and(q.eq("period", period), q.lte("date", last))
+              : q.and(q.eq("period", period), q.gte("date", first), q.lte("date", last)),
+        }),
+      );
       return rows.sort(compareEntries);
     },
-    [period, first, last, carryIncompleteTasks],
-    NO_ENTRIES,
+    [space, period, first, last, carryIncompleteTasks],
   );
+  // A new filing starts from a loading state; the last rows stay on screen until
+  // it reads, and the roots below are picked by filing, so none show out of place.
+  const [stored, setStored] = useState(NO_ENTRIES);
+  const latest = query.kind === "loading" ? undefined : query.data;
+  if (latest !== undefined && latest !== stored) setStored(latest);
+  const error = query.kind === "error" ? query.error : undefined;
+  useEffect(() => {
+    if (error !== undefined) console.error("Failed to read entries", error);
+  }, [error]);
   const unsaved = useUnsavedEntries();
 
   // Once the stored rows are on screen, the unsaved rows standing in for them go.
@@ -51,9 +65,8 @@ function useEntryTree({ period, first, last, carryIncompleteTasks }: Filing): En
 
   return useMemo(() => {
     const rows = withUnsaved(stored, unsaved);
-    const roots = rows.filter(
+    const roots = topLevelEntries(rows).filter(
       (entry) =>
-        entry.parentId === null &&
         entry.period === period &&
         entry.date <= last &&
         (entry.date >= first ||

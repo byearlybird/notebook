@@ -1,4 +1,4 @@
-export { entryActions, planDate } from "./entries/entry-actions.ts";
+export { createEntryActions, planDate } from "./entries/entry-actions.ts";
 export type { EntryActions } from "./entries/entry-actions.ts";
 export {
   emptyContent,
@@ -18,3 +18,4 @@ export type {
 } from "./entries/entry-model.ts";
 export { useDailyEntryDays, useWeeklyEntryNodes } from "./entries/entry-queries.ts";
 export { showUntilSaved } from "./entries/unsaved-entries.ts";
+export { useEntryActions, useNotebookSpace } from "./entries/use-notebook.ts";

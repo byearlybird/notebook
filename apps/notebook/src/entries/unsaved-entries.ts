@@ -5,8 +5,8 @@ import type { Content, Entry, EntryPeriod } from "./entry-model.ts";
 
 /**
  * A write the live queries have not delivered yet: a new row, or new content
- * for a row already shown. Dexie re-reads a few frames after the write, so
- * views lay these over what is stored, and a settled draft or a committed edit
+ * for a row already shown. Live queries re-read only after the write commits,
+ * so views lay these over what is stored, and a settled draft or a committed edit
  * never blinks back to its stored state.
  */
 type UnsavedEntry = {

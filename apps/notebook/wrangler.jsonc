@@ -1,16 +1,74 @@
 {
-  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "$schema": "node_modules/wrangler/config-schema.json",
   "name": "earlybird-notebook",
+  "main": "./worker/index.ts",
+  "upload_source_maps": true,
   "compatibility_date": "2026-10-01",
-  // Static assets only: the Vite build, with unknown paths falling back to index.html
+  // Cloudflare serves the Vite build, and index.html for every navigation that matches no file.
+  // Requests that are not navigations and match no file, such as the client's calls to /relay/,
+  // reach the Worker.
   "assets": {
-    "directory": "./dist",
     "not_found_handling": "single-page-application",
   },
+  // One sync log per account, each in its own SQLite-backed Durable Object
+  "durable_objects": {
+    "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpaceObject"] }],
+  // Accounts, sessions, sign-in codes and key bundles; the schema is @byearlybird/starling-server's.
+  // Releases apply its migrations.
+  "d1_databases": [
+    {
+      "binding": "ACCOUNTS",
+      "database_name": "notebook-accounts",
+      "database_id": "0875d8f4-1561-4a79-9518-10d0ecbbb64f",
+      "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
+    },
+  ],
+  // Sign-in codes go out through Cloudflare Email Service. EMAIL_FROM must be on a domain onboarded
+  // with `wrangler email sending enable byearlybird.com`; until then, requesting a code fails.
+  "send_email": [{ "name": "EMAIL" }],
+  "vars": { "SIGN_IN_EMAIL": "email-service", "EMAIL_FROM": "notebook@byearlybird.com" },
   "routes": [{ "pattern": "notebook.byearlybird.com", "custom_domain": true }],
-  // One origin only: IndexedDB data is tied to it
+  // One origin only: local data is tied to it, and the relay refuses requests from other origins
   "workers_dev": false,
   "preview_urls": false,
-  // Workers Previews (per-PR builds on workers.dev) are separate from Version URLs above
-  "previews": {},
+  // Workers Previews (per-PR builds on workers.dev) are separate from Version URLs above. They get
+  // their own accounts database, created once with `wrangler d1 create notebook-accounts-preview`,
+  // and print sign-in codes to the Worker's logs instead of sending them.
+  "previews": {
+    "durable_objects": {
+      "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
+    },
+    "d1_databases": [
+      {
+        "binding": "ACCOUNTS",
+        "database_name": "notebook-accounts-preview",
+        "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
+      },
+    ],
+    "send_email": [{ "name": "EMAIL" }],
+    "vars": { "SIGN_IN_EMAIL": "console", "EMAIL_FROM": "" },
+  },
+  "env": {
+    // `pnpm dev:notebook`. Environments don't inherit bindings, so they are repeated here.
+    "development": {
+      // Never deployed; this keeps it from inheriting the custom domain if it ever is
+      "routes": [],
+      "durable_objects": {
+        "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
+      },
+      "d1_databases": [
+        {
+          "binding": "ACCOUNTS",
+          "database_name": "notebook-accounts",
+          "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
+        },
+      ],
+      "send_email": [{ "name": "EMAIL" }],
+      // Prints sign-in codes in the dev server's output instead of sending them, and lifts the
+      // limit on how many codes can be requested (see worker/index.ts)
+      "vars": { "SIGN_IN_EMAIL": "console", "EMAIL_FROM": "", "CODE_REQUEST_LIMITS": "off" },
+    },
+  },
 }

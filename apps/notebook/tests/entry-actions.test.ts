@@ -1,10 +1,34 @@
-import "./helpers/indexeddb.ts";
-import { afterEach, expect, test } from "vite-plus/test";
-import { database } from "../src/db.ts";
-import { entryActions } from "../src/entries/entry-actions.ts";
+import { httpRelay } from "@byearlybird/starling-client";
+import { memoryStorage, openSpace } from "@byearlybird/starling-client/testing";
+import { afterEach, beforeEach, expect, test } from "vite-plus/test";
+import { collections, wholeEntries, type NotebookSpace } from "../src/db.ts";
+import { createEntryActions, type EntryActions } from "../src/entries/entry-actions.ts";
 import type { Entry } from "../src/entries/entry-schema.ts";
 
-afterEach(() => database.entries.clear());
+let space: NotebookSpace;
+let entryActions: EntryActions;
+
+// Each test gets fresh in-memory data that never syncs.
+beforeEach(async () => {
+  space = await openSpace({
+    storage: memoryStorage(),
+    relay: httpRelay({ url: "http://localhost/relay/" }),
+    collections,
+  });
+  entryActions = createEntryActions(space);
+});
+
+afterEach(() => space.close());
+
+async function allEntries(): Promise<Entry[]> {
+  return wholeEntries(await space.query("entries"));
+}
+
+async function insertAll(entries: Entry[]): Promise<void> {
+  await space.transaction(async (tx) => {
+    for (const row of entries) await tx.insert("entries", row);
+  });
+}
 
 let nextId = 0;
 
@@ -28,11 +52,11 @@ const day = new Date(2026, 8, 1);
 
 test("createEntry appends after its siblings", async () => {
   const first = entry({ sortKey: "a0" });
-  await database.entries.add(first);
+  await space.insert("entries", first);
 
   await entryActions.createEntry(day, { type: "note", text: "second", status: null }, null);
 
-  const created = (await database.entries.toArray()).find((row) => row.text === "second");
+  const created = (await allEntries()).find((row) => row.text === "second");
   expect(created).toMatchObject({ date: "2026-09-01", period: "day", parentId: null });
   expect(created && created.sortKey > first.sortKey).toBe(true);
 });
@@ -48,7 +72,7 @@ test("createEntry stores the entry under a caller-chosen id", async () => {
     id,
   );
 
-  expect(await database.entries.get(id)).toMatchObject({ text: "shown early" });
+  expect(await space.get("entries", id)).toMatchObject({ text: "shown early" });
 });
 
 test("createEntry files a week entry under the day the week starts", async () => {
@@ -59,7 +83,7 @@ test("createEntry files a week entry under the day the week starts", async () =>
     "week",
   );
 
-  const [created] = await database.entries.toArray();
+  const [created] = await allEntries();
   expect(created).toMatchObject({ period: "week", type: "task", status: "incomplete" });
   expect(created?.date).not.toBe("2026-09-03");
 });
@@ -69,23 +93,23 @@ test("deleteEntry removes every descendant", async () => {
   const child = entry({ parentId: parent.id });
   const grandchild = entry({ parentId: child.id });
   const other = entry({ sortKey: "a1" });
-  await database.entries.bulkAdd([parent, child, grandchild, other]);
+  await insertAll([parent, child, grandchild, other]);
 
   await entryActions.deleteEntry(parent.id);
 
-  expect((await database.entries.toArray()).map((row) => row.id)).toEqual([other.id]);
+  expect((await allEntries()).map((row) => row.id)).toEqual([other.id]);
 });
 
 test("indentEntry nests under the previous sibling and outdentEntry restores filing", async () => {
   const first = entry({ sortKey: "a0" });
   const second = entry({ sortKey: "a1" });
-  await database.entries.bulkAdd([first, second]);
+  await insertAll([first, second]);
 
   await entryActions.indentEntry(second.id);
-  expect(await database.entries.get(second.id)).toMatchObject({ parentId: first.id });
+  expect(await space.get("entries", second.id)).toMatchObject({ parentId: first.id });
 
   await entryActions.outdentEntry(second.id);
-  const outdented = await database.entries.get(second.id);
+  const outdented = await space.get("entries", second.id);
   expect(outdented).toMatchObject({ parentId: null, date: first.date, period: "day" });
   expect(outdented && outdented.sortKey > first.sortKey).toBe(true);
 });
@@ -94,23 +118,23 @@ test("indenting twice in a row nests under the latest placement", async () => {
   const first = entry({ sortKey: "a0" });
   const second = entry({ sortKey: "a1" });
   const third = entry({ sortKey: "a2" });
-  await database.entries.bulkAdd([first, second, third]);
+  await insertAll([first, second, third]);
 
   // Fired without awaiting, as keyboard handlers do.
   const pending = [entryActions.indentEntry(second.id), entryActions.indentEntry(third.id)];
   await Promise.all(pending);
 
-  expect(await database.entries.get(third.id)).toMatchObject({ parentId: first.id });
+  expect(await space.get("entries", third.id)).toMatchObject({ parentId: first.id });
 });
 
 test("moveEntry files an entry under another day and period", async () => {
   const moving = entry({ sortKey: "a0" });
   const target = entry({ date: "2026-08-31", period: "week", sortKey: "a0" });
-  await database.entries.bulkAdd([moving, target]);
+  await insertAll([moving, target]);
 
   await entryActions.moveEntry(moving.id, new Date(2026, 7, 31), [target.id, moving.id], "week");
 
-  const moved = await database.entries.get(moving.id);
+  const moved = await space.get("entries", moving.id);
   expect(moved).toMatchObject({ date: "2026-08-31", period: "week" });
   expect(moved && moved.sortKey > target.sortKey).toBe(true);
 });
@@ -119,17 +143,17 @@ test("moveEntry refiles the whole tree with its root", async () => {
   const root = entry();
   const child = entry({ parentId: root.id });
   const grandchild = entry({ parentId: child.id });
-  await database.entries.bulkAdd([root, child, grandchild]);
+  await insertAll([root, child, grandchild]);
 
   await entryActions.moveEntry(root.id, new Date(2026, 8, 2), [root.id], "day");
 
-  const filed = await database.entries.bulkGet([child.id, grandchild.id]);
+  const filed = [await space.get("entries", child.id), await space.get("entries", grandchild.id)];
   expect(filed.map((row) => row?.date)).toEqual(["2026-09-02", "2026-09-02"]);
 });
 
 test("createEntry files a child with its parent, not the date it was written on", async () => {
   const parent = entry({ date: "2026-08-23", period: "week", type: "task", status: "incomplete" });
-  await database.entries.add(parent);
+  await space.insert("entries", parent);
 
   await entryActions.createEntry(
     new Date(2026, 8, 1),
@@ -138,17 +162,17 @@ test("createEntry files a child with its parent, not the date it was written on"
     "week",
   );
 
-  const child = (await database.entries.toArray()).find((row) => row.text === "child");
+  const child = (await allEntries()).find((row) => row.text === "child");
   expect(child).toMatchObject({ date: "2026-08-23", period: "week", parentId: parent.id });
 });
 
 test("updateEntry writes only content, leaving placement changed elsewhere intact", async () => {
   const row = entry({ type: "task", status: "incomplete" });
-  await database.entries.add(row);
+  await space.insert("entries", row);
 
-  // Another tab moves the row while this one still holds the old copy.
-  await database.entries.update(row.id, { sortKey: "b0" });
+  // Another device moves the row while this one still holds the old copy.
+  await space.update("entries", row.id, { sortKey: "b0" });
   await entryActions.saveEntry({ ...row, text: "buy oat milk" });
 
-  expect(await database.entries.get(row.id)).toMatchObject({ text: "buy oat milk", sortKey: "b0" });
+  expect(await space.get("entries", row.id)).toMatchObject({ text: "buy oat milk", sortKey: "b0" });
 });

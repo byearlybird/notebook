@@ -21,6 +21,9 @@ minimumReleaseAgeExclude:
   - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.2.0"
   - "@voidzero-dev/vite-plus-win32-x64-msvc@1.2.0"
   - vite-plus@1.2.0
+  - "@byearlybird/starling-client@0.2.0"
+  - "@byearlybird/starling-react@0.2.0"
+  - "@byearlybird/starling-server@0.2.0"
 overrides:
   vite@*: "catalog:"
 peerDependencyRules:

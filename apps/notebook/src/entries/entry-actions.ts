@@ -1,31 +1,36 @@
+import type { Transaction } from "@byearlybird/starling-client";
 import { localDayKey, startOfWeek } from "@studio/utils";
 import { generateKeyBetween } from "jittered-fractional-indexing";
-import { database } from "../db.ts";
+import { wholeEntries, type collections, type NotebookSpace } from "../db.ts";
 import { compareEntries, withContent } from "./entry-model.ts";
 import { entrySchema } from "./entry-schema.ts";
 import type { Content, Entry, EntryPeriod } from "./entry-model.ts";
 
-/**
- * Runs a read-then-write against the stored entries as one transaction, so a
- * second keystroke never computes its placement from rows the first is changing.
- */
-function mutate(operation: () => Promise<void>): Promise<void> {
-  return database.transaction("rw", database.entries, operation);
+type Tx = Transaction<typeof collections>;
+
+/** Writes only the content fields, so an edit never overwrites another device's placement changes. */
+async function writeContent(tx: Tx, entry: Entry, content: Content): Promise<void> {
+  const { type, text, status } = withContent(entry, content);
+  await tx.update("entries", entry.id, { type, text, status });
 }
 
-/** Writes only the content fields, so an edit never overwrites another tab's placement changes. */
-async function writeContent(entry: Entry, content: Content): Promise<void> {
-  const { type, text, status } = withContent(entry, content);
-  await database.entries.update(entry.id, { type, text, status });
+/** The entries whose parent is one of parentIds. */
+async function childrenOf(tx: Tx, parentIds: string[]): Promise<Entry[]> {
+  if (parentIds.length === 0) return [];
+  return wholeEntries(
+    await tx.query("entries", {
+      filter: (q) => q.or(...parentIds.map((parentId) => q.eq("parentId", parentId))),
+    }),
+  );
 }
 
 /** Every descendant id of id, at any depth, for a cascading delete. */
-async function descendantIds(id: string): Promise<string[]> {
+async function descendantIds(tx: Tx, id: string): Promise<string[]> {
   const ids: string[] = [];
   const visited = new Set([id]);
   for (let level = [id]; level.length > 0;) {
-    const children = await database.entries.where("parentId").anyOf(level).primaryKeys();
-    level = children.filter((childId) => !visited.has(childId));
+    const children = await childrenOf(tx, level);
+    level = children.map((child) => child.id).filter((childId) => !visited.has(childId));
     for (const childId of level) visited.add(childId);
     ids.push(...level);
   }
@@ -33,9 +38,13 @@ async function descendantIds(id: string): Promise<string[]> {
 }
 
 /** The stored entries behind ids, in order, skipping any that no longer exist. */
-async function storedEntries(ids: string[]): Promise<Entry[]> {
-  const rows = await database.entries.bulkGet(ids);
-  return rows.filter((row) => row !== undefined);
+async function storedEntries(tx: Tx, ids: string[]): Promise<Entry[]> {
+  const rows: Entry[] = [];
+  for (const id of ids) {
+    const row = await tx.get("entries", id);
+    if (row) rows.push(row);
+  }
+  return rows;
 }
 
 /** A week's entries are all filed under the day that week starts on. */
@@ -64,14 +73,17 @@ function makeEntry(
 
 /** The entries whose fractional ranks can be compared directly. */
 async function entriesInScope(
+  tx: Tx,
   parentId: string | null,
   date: string,
   period: EntryPeriod,
 ): Promise<Entry[]> {
-  if (parentId !== null) return database.entries.where("parentId").equals(parentId).toArray();
-  // Nested entries carry a date and period too, so the roots are picked out of the filing.
-  const filed = await database.entries.where("[period+date]").equals([period, date]).toArray();
-  return filed.filter((entry) => entry.parentId === null);
+  if (parentId !== null) return childrenOf(tx, [parentId]);
+  return wholeEntries(
+    await tx.query("entries", {
+      filter: (q) => q.and(q.eq("period", period), q.eq("date", date), q.eq("parentId", null)),
+    }),
+  );
 }
 
 function appendSortKey(entries: Entry[]): string {
@@ -108,111 +120,123 @@ export type EntryActions = {
   reorderSiblings: (parentId: string, entryId: string, orderedIds: string[]) => Promise<void>;
 };
 
-export const entryActions: EntryActions = {
-  createEntry: (date, content, parentId, period = "day", id = crypto.randomUUID()) =>
-    mutate(async () => {
-      // A child is filed with its parent, so a view's filings hold whole trees.
-      const parent = parentId === null ? undefined : await database.entries.get(parentId);
-      const dateKey = parent?.date ?? localDayKey(planDate(date, period));
-      const filedPeriod = parent?.period ?? period;
-      const entry = makeEntry(
-        content,
-        dateKey,
-        filedPeriod,
-        appendSortKey(await entriesInScope(parentId, dateKey, filedPeriod)),
-        parentId,
-        id,
-      );
-      // Parsing strips view-only keys, such as a tree node's children, before they persist.
-      await database.entries.add(entrySchema.parse(entry));
-    }),
+/**
+ * The writes behind every entry edit. Each runs as one transaction, so a second
+ * keystroke never computes its placement from rows the first is changing.
+ */
+export function createEntryActions(space: NotebookSpace): EntryActions {
+  const mutate = (operation: (tx: Tx) => Promise<void>) => space.transaction(operation);
 
-  saveEntry: (entry) =>
-    mutate(async () => {
-      const current = await database.entries.get(entry.id);
-      if (current) await writeContent(current, entry);
-    }),
+  return {
+    createEntry: (date, content, parentId, period = "day", id = crypto.randomUUID()) =>
+      mutate(async (tx) => {
+        // A child is filed with its parent, so a view's filings hold whole trees.
+        const parent = parentId === null ? undefined : await tx.get("entries", parentId);
+        const dateKey = parent?.date ?? localDayKey(planDate(date, period));
+        const filedPeriod = parent?.period ?? period;
+        const entry = makeEntry(
+          content,
+          dateKey,
+          filedPeriod,
+          appendSortKey(await entriesInScope(tx, parentId, dateKey, filedPeriod)),
+          parentId,
+          id,
+        );
+        // Records aren't validated on write, and parsing strips view-only keys,
+        // such as a tree node's children, before they persist.
+        await tx.insert("entries", entrySchema.parse(entry));
+      }),
 
-  updateEntry: (id, transform) =>
-    mutate(async () => {
-      const current = await database.entries.get(id);
-      if (current) await writeContent(current, transform(current));
-    }),
+    saveEntry: (entry) =>
+      mutate(async (tx) => {
+        const current = await tx.get("entries", entry.id);
+        if (current) await writeContent(tx, current, entry);
+      }),
 
-  deleteEntry: (id) =>
-    mutate(async () => {
-      await database.entries.bulkDelete([id, ...(await descendantIds(id))]);
-    }),
+    updateEntry: (id, transform) =>
+      mutate(async (tx) => {
+        const current = await tx.get("entries", id);
+        if (current) await writeContent(tx, current, transform(current));
+      }),
 
-  moveEntry: (entryId, targetDate, orderedIds, targetPeriod) =>
-    mutate(async () => {
-      // The moving entry is always one of the ids the drop reports.
-      const stored = await storedEntries(orderedIds);
-      const moving = stored.find((entry) => entry.id === entryId);
-      if (!moving) return;
-      const date = localDayKey(targetDate);
-      const period = targetPeriod;
-      const ordered = stored.filter(
-        (entry) =>
-          entry.id === entryId ||
-          (entry.parentId === null && entry.date === date && entry.period === period),
-      );
-      const sortKey = sortKeyAt(ordered, entryId);
-      if (!sortKey) return;
-      const refiled = date !== moving.date || period !== moving.period;
-      if (sortKey === moving.sortKey && !refiled) return;
-      await database.entries.update(entryId, { sortKey, date, period });
-      // Nested entries are filed with their root, so the whole tree moves together.
-      if (refiled) {
-        const ids = await descendantIds(entryId);
-        await database.entries.bulkUpdate(ids.map((key) => ({ key, changes: { date, period } })));
-      }
-    }),
+    deleteEntry: (id) =>
+      mutate(async (tx) => {
+        for (const entryId of [id, ...(await descendantIds(tx, id))]) {
+          await tx.delete("entries", entryId);
+        }
+      }),
 
-  indentEntry: (id) =>
-    mutate(async () => {
-      const entry = await database.entries.get(id);
-      if (!entry) return;
-      const siblings = (await entriesInScope(entry.parentId, entry.date, entry.period)).sort(
-        compareEntries,
-      );
-      const index = siblings.findIndex((candidate) => candidate.id === id);
-      const target = index > 0 ? siblings[index - 1] : undefined;
-      if (!target) return;
-      const children = await entriesInScope(target.id, entry.date, entry.period);
-      await database.entries.update(id, { parentId: target.id, sortKey: appendSortKey(children) });
-    }),
+    moveEntry: (entryId, targetDate, orderedIds, targetPeriod) =>
+      mutate(async (tx) => {
+        // The moving entry is always one of the ids the drop reports.
+        const stored = await storedEntries(tx, orderedIds);
+        const moving = stored.find((entry) => entry.id === entryId);
+        if (!moving) return;
+        const date = localDayKey(targetDate);
+        const period = targetPeriod;
+        const ordered = stored.filter(
+          (entry) =>
+            entry.id === entryId ||
+            (entry.parentId === null && entry.date === date && entry.period === period),
+        );
+        const sortKey = sortKeyAt(ordered, entryId);
+        if (!sortKey) return;
+        const refiled = date !== moving.date || period !== moving.period;
+        if (sortKey === moving.sortKey && !refiled) return;
+        await tx.update("entries", entryId, { sortKey, date, period });
+        // Nested entries are filed with their root, so the whole tree moves together.
+        if (refiled) {
+          for (const id of await descendantIds(tx, entryId)) {
+            await tx.update("entries", id, { date, period });
+          }
+        }
+      }),
 
-  outdentEntry: (id) =>
-    mutate(async () => {
-      const entry = await database.entries.get(id);
-      const parent = entry?.parentId ? await database.entries.get(entry.parentId) : undefined;
-      if (!entry || !parent) return;
+    indentEntry: (id) =>
+      mutate(async (tx) => {
+        const entry = await tx.get("entries", id);
+        if (!entry) return;
+        const siblings = (await entriesInScope(tx, entry.parentId, entry.date, entry.period)).sort(
+          compareEntries,
+        );
+        const index = siblings.findIndex((candidate) => candidate.id === id);
+        const target = index > 0 ? siblings[index - 1] : undefined;
+        if (!target) return;
+        const children = await entriesInScope(tx, target.id, entry.date, entry.period);
+        await tx.update("entries", id, { parentId: target.id, sortKey: appendSortKey(children) });
+      }),
 
-      const newParentId = parent.parentId;
-      const siblings = (await entriesInScope(newParentId, entry.date, entry.period))
-        .filter((candidate) => candidate.id !== id)
-        .sort(compareEntries);
-      const parentIndex = siblings.findIndex((candidate) => candidate.id === parent.id);
-      if (parentIndex === -1) return;
-      const ordered = [
-        ...siblings.slice(0, parentIndex + 1),
-        entry,
-        ...siblings.slice(parentIndex + 1),
-      ];
-      const sortKey = sortKeyAt(ordered, id);
-      if (!sortKey) return;
-      await database.entries.update(id, { parentId: newParentId, sortKey });
-    }),
+    outdentEntry: (id) =>
+      mutate(async (tx) => {
+        const entry = await tx.get("entries", id);
+        const parent = entry?.parentId ? await tx.get("entries", entry.parentId) : undefined;
+        if (!entry || !parent) return;
 
-  reorderSiblings: (parentId, entryId, orderedIds) =>
-    mutate(async () => {
-      const stored = await storedEntries(orderedIds);
-      const ordered = stored.filter((entry) => entry.parentId === parentId);
-      const entry = stored.find((candidate) => candidate.id === entryId);
-      const sortKey = sortKeyAt(ordered, entryId);
-      if (entry && sortKey && sortKey !== entry.sortKey) {
-        await database.entries.update(entryId, { sortKey });
-      }
-    }),
-};
+        const newParentId = parent.parentId;
+        const siblings = (await entriesInScope(tx, newParentId, entry.date, entry.period))
+          .filter((candidate) => candidate.id !== id)
+          .sort(compareEntries);
+        const parentIndex = siblings.findIndex((candidate) => candidate.id === parent.id);
+        if (parentIndex === -1) return;
+        const ordered = [
+          ...siblings.slice(0, parentIndex + 1),
+          entry,
+          ...siblings.slice(parentIndex + 1),
+        ];
+        const sortKey = sortKeyAt(ordered, id);
+        if (!sortKey) return;
+        await tx.update("entries", id, { parentId: newParentId, sortKey });
+      }),
+
+    reorderSiblings: (parentId, entryId, orderedIds) =>
+      mutate(async (tx) => {
+        const stored = await storedEntries(tx, orderedIds);
+        const ordered = stored.filter((entry) => entry.parentId === parentId);
+        const entry = stored.find((candidate) => candidate.id === entryId);
+        const sortKey = sortKeyAt(ordered, entryId);
+        if (entry && sortKey && sortKey !== entry.sortKey) {
+          await tx.update("entries", entryId, { sortKey });
+        }
+      }),
+  };
+}

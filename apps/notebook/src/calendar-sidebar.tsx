@@ -1,3 +1,4 @@
+import { AccountPanel } from "./account/account-panel.tsx";
 import { MonthCalendar } from "./month-calendar.tsx";
 
 export function CalendarSidebar({
@@ -17,6 +18,7 @@ export function CalendarSidebar({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <MonthCalendar selectedDate={selectedDate} today={today} onSelectDate={onSelectDate} />
       </div>
+      <AccountPanel />
     </aside>
   );
 }

@@ -1,9 +1,11 @@
+import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, lazyPlugins } from "vite-plus";
 import { VitePWA } from "vite-plugin-pwa";
 
-// https://vite.dev/config/
+// The Worker (worker/index.ts) runs in workerd beside the client in dev and preview, with its
+// Durable Objects and D1. Tests use vitest.config.ts, which leaves the Cloudflare plugin out.
 export default defineConfig({
   plugins: lazyPlugins(() => [
     react(),
@@ -33,8 +35,11 @@ export default defineConfig({
         // Precache the app shell so the app works offline
         globPatterns: ["**/*.{js,css,html,png,woff2}"],
         navigateFallback: "/index.html",
+        // The Worker answers /relay/, so the service worker never serves the app shell there
+        navigateFallbackDenylist: [/^\/relay\//],
       },
     }),
+    cloudflare(),
   ]),
 
   server: {

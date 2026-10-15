@@ -1,13 +1,13 @@
 import { debounce, localDayKey } from "@studio/utils";
 import { useEffect, useState } from "react";
-import { database } from "./db.ts";
 import type { EntryAreaActions } from "./entry-area.tsx";
 import {
   emptyContent,
-  entryActions,
   planDate,
   showUntilSaved,
   toggleStatus,
+  useEntryActions,
+  useNotebookSpace,
   withContent,
   withType,
 } from "./entries.ts";
@@ -23,6 +23,7 @@ type EntryEditor = {
 
 /** Shared editing behavior for an entry area filed under either a day or a week. */
 export function useEntryEditor(period: EntryPeriod): EntryEditor {
+  const space = useNotebookSpace();
   const {
     createEntry,
     deleteEntry,
@@ -32,7 +33,7 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
     reorderSiblings,
     saveEntry,
     updateEntry,
-  } = entryActions;
+  } = useEntryActions();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editing, setEditing] = useState<Entry | null>(null);
   const [lastType, setLastType] = useState<EntryType>("note");
@@ -116,7 +117,7 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
     // Keyboard navigation knows only the row it landed on, so the entry behind
     // that id is read back rather than threaded through the tree.
     startEditById: (id) => {
-      database.entries.get(id).then(
+      space.get("entries", id).then(
         (entry) => {
           if (entry) startEdit(entry);
         },

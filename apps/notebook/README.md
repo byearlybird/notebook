@@ -1,27 +1,40 @@
 # notebook
 
-A minimal notebook app built with React + Vite. Entries are a
+A minimal notebook app built with React + Vite, synced with Starling. Entries are a
 ruled list you edit in place, grouped under the day they are filed under: `+`
 opens a row, Enter commits it and opens the next, Shift+Enter inserts a line
 break, Escape discards a draft, and clearing a row's text deletes it. Long text
 wraps in both the editor and the settled row.
 
-Everything is stored locally in the browser; there are no accounts and no
-sync. Entries live in an IndexedDB database named `notebook`, managed by Dexie
-(`src/notebook-database.ts`). Each entry is stored whole, keyed by id, in the
-same shape the app uses, and Zod validates entries before they are written.
-The notes and tasks discriminated union keeps `type` and `status` a valid pair.
+Entries are stored on the device and sync, end-to-end encrypted, through
+[Starling](https://github.com/nickrmurphy/starling): `@byearlybird/starling-client`
+in the browser, `@byearlybird/starling-react` for hooks, and
+`@byearlybird/starling-server` in the Worker. The app works the same signed out;
+signing in with an emailed code and choosing a passphrase starts sync, and notes
+written before sign-in join the account. Nobody can recover a forgotten
+passphrase: starting over deletes the synced notes. The account panel at the
+foot of the calendar sidebar (`src/account/`) covers signing in, the passphrase,
+and signing out, which removes the notes from that device.
 
-The domain is split across `src/entries/`. An eager TanStack DB Query Collection
-is the in-memory view. Collection mutations update it optimistically and persist
-through a small Dexie repository, and updates write only the fields that
-changed, so concurrent edits from another tab are not overwritten. Every
-successful write refetches the table so the optimistic state is replaced by what
-was stored, and a Dexie `liveQuery` feeds the table into the view whenever it
-changes, so a change made in another tab appears here too. `useLiveQuery` owns
-root filtering and ordering for the daily and weekly views. A small tree
-materializer assembles the flat parent relation into an arbitrary-depth tree,
-and the daily view pads query results with empty calendar days for display.
+`src/db.ts` declares one collection, `entries`, keyed by id and indexed by
+`parentId` and by `[period, date]`. Each entry is stored whole, in the same shape
+the app uses. Starling doesn't validate records, so Zod parses each new entry
+before it is written; the notes and tasks discriminated union keeps `type` and
+`status` a valid pair.
+
+The domain is split across `src/entries/`. `createEntryActions` runs each edit
+as one Starling transaction, so a second keystroke never computes its placement
+from rows the first is changing, and updates write only the fields that change,
+so a content edit never overwrites a move made on another device. Conflicting
+edits to the same field resolve by the server's order: the later one wins.
+`useQuery` re-reads a view's filing after every commit, from this tab, another
+tab, or sync, and owns root filtering and ordering for the daily and weekly
+views. A small tree materializer assembles the flat parent relation into an
+arbitrary-depth tree. Edits on two devices can leave an entry whose parents
+never reach a root -- its parent deleted elsewhere, two entries indented under
+each other, or a child left on its root's old date -- so those show at the top
+level rather than disappearing. The daily view pads query results with empty
+calendar days for display.
 
 Edits save as you type, debounced, and flush on blur -- the row you are in
 renders from a local buffer rather than from the cache, so the caret never waits
@@ -54,7 +67,7 @@ Run these from the repo root:
 ```sh
 pnpm install
 pnpm dev:notebook                         # browser at http://localhost:1420
-pnpm exec vp run --filter notebook build  # production web bundle
+pnpm exec vp run --filter notebook build  # production bundle: client and Worker
 pnpm exec vp run --filter notebook test   # unit tests (Vitest)
 pnpm exec vp run --filter notebook preview
 ```
@@ -65,10 +78,29 @@ Workbox service worker that precaches the shell, so it opens offline.
 a new version. The dev server does not run the service worker, so test offline
 and install behaviour with `build` and `preview`.
 
-The build outputs a static `dist/` with no server-side component. It deploys as
-a Cloudflare Workers static-assets site (`wrangler.jsonc`), served from
-`notebook.byearlybird.com`, with unknown paths falling back to `index.html`:
+The Worker (`worker/index.ts`) serves Starling's routes under `/relay/`:
+sign-in, key bundles and sync. Each account's log lives in a SQLite-backed
+Durable Object, and accounts in a D1 database whose schema ships with
+`@byearlybird/starling-server`. The relay accepts writes only from its own
+origin, so the app and the Worker share `notebook.byearlybird.com`. In
+development, Cloudflare's Vite plugin runs the Worker beside the client, `pnpm
+dev:notebook` applies the D1 migrations locally first, and sign-in codes print
+in the dev server's output. Tests use `vitest.config.ts`, which leaves the
+Cloudflare plugin out. Run `pnpm exec vp run --filter notebook types` after
+changing bindings in `wrangler.jsonc`.
+
+In production Cloudflare serves the built client, with navigations that match
+no file falling back to `index.html`, and runs the Worker for other requests
+that match no file. Before the first release:
 
 ```sh
-pnpm exec vp run --filter notebook release # build, then wrangler deploy
+wrangler d1 create notebook-accounts          # add its database_id to wrangler.jsonc
+wrangler d1 create notebook-accounts-preview  # for Workers Previews, likewise
+wrangler email sending enable byearlybird.com # sign-in codes come from EMAIL_FROM
+```
+
+Then release:
+
+```sh
+pnpm exec vp run --filter notebook release # build, apply migrations, deploy
 ```

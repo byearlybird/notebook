@@ -43,15 +43,50 @@ function childrenByParent(entries: Entry[]): Map<string | null, Entry[]> {
   return byParent;
 }
 
-/** Preserves arbitrary-depth data even though the current editor caps new trees at three levels. */
+/**
+ * Entries that show at the top level: those filed as roots, and any whose chain
+ * of parents never reaches one. Synced edits from two devices can leave such a
+ * chain: a child added under an entry deleted elsewhere, two entries indented
+ * under each other, or a child left on its root's old date. Showing them as
+ * roots keeps them editable rather than silently hidden.
+ */
+export function topLevelEntries(entries: Entry[]): Entry[] {
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const reachesRoot = (entry: Entry): boolean => {
+    const visited = new Set<string>();
+    for (let current: Entry | undefined = entry; current;) {
+      if (current.parentId === null) return true;
+      if (visited.has(current.id)) return false;
+      visited.add(current.id);
+      current = byId.get(current.parentId);
+    }
+    return false;
+  };
+  return entries.filter((entry) => entry.parentId === null || !reachesRoot(entry));
+}
+
+/**
+ * Preserves arbitrary-depth data even though the current editor caps new trees
+ * at three levels. Each entry shows once: a root already nested under an
+ * earlier one is skipped, and a cycle of parents stops where it repeats.
+ */
 export function nestEntries(entries: Entry[], roots: Entry[]): EntryNode[] {
   const byParent = childrenByParent(entries);
-  const toNode = (entry: Entry): EntryNode => ({
-    ...entry,
+  const placed = new Set<string>();
+  const toNode = (entry: Entry): EntryNode => {
+    placed.add(entry.id);
+    const children: EntryNode[] = [];
     // The live query supplies sibling rank and id order before grouping.
-    children: (byParent.get(entry.id) ?? []).map(toNode),
-  });
-  return roots.map(toNode);
+    for (const child of byParent.get(entry.id) ?? []) {
+      if (!placed.has(child.id)) children.push(toNode(child));
+    }
+    return { ...entry, children };
+  };
+  const nodes: EntryNode[] = [];
+  for (const root of roots) {
+    if (!placed.has(root.id)) nodes.push(toNode(root));
+  }
+  return nodes;
 }
 
 export function emptyContent(type: EntryType): Content {
