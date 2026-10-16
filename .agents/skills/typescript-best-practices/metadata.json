@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "organization": "studio",
+  "organization": "byearlybird",
   "date": "August 2026",
   "abstract": "TypeScript coding standards that lean on the compiler rather than on discipline. Types describe what is actually known, expected failures appear in return types instead of being thrown past their callers, and module boundaries are written out explicitly so a package's surface is readable.",
   "references": [

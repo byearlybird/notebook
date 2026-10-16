@@ -17,7 +17,7 @@ export default defineConfig({
       injectRegister: false,
       manifest: {
         id: "/",
-        name: "Workouts by Earlybird",
+        name: "Workouts by Early Bird",
         short_name: "Workouts",
         description: "Plan workouts and track every set, offline.",
         start_url: "/",

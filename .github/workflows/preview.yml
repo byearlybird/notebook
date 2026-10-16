@@ -11,6 +11,7 @@ on:
       - pnpm-workspace.yaml
       - tsconfig.base.json
       - .github/workflows/preview.yml
+      - .github/workflows/test.yml
 
 permissions:
   contents: read
@@ -28,7 +29,11 @@ env:
   CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
   deploy:
+    needs: test
     # Forks don't get repository secrets
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
@@ -86,7 +91,16 @@ jobs:
           } > comment.md
           for app in $AFFECTED; do
             pnpm exec vp run --filter "$app" build
-            url=$( (cd "apps/$app" && pnpm exec wrangler preview --name "$PREVIEW_NAME" --json) | jq -r '.preview.urls[0]')
+            # All notebook Previews share one accounts database (preview_database_id in wrangler.jsonc)
+            if [ "$app" = notebook ]; then
+              (cd apps/notebook && pnpm exec wrangler d1 migrations apply ACCOUNTS --remote --preview)
+            fi
+            # Read the URL from Wrangler's output file: --json still prints upload progress to stdout
+            output="$RUNNER_TEMP/wrangler-$app.json"
+            (cd "apps/$app" && WRANGLER_OUTPUT_FILE_PATH="$output" pnpm exec wrangler preview --name "$PREVIEW_NAME")
+            # A Worker's preview_urls setting only takes effect on `wrangler deploy`, so a Preview has
+            # no URL until production has been deployed with it on
+            url=$(jq -r 'select(.type == "preview") | .preview_urls[0] // "No URL: deploy production with preview_urls on"' "$output")
             echo "| $app | $url |" >> comment.md
           done
           echo >> comment.md

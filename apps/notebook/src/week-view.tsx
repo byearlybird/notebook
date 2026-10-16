@@ -140,12 +140,13 @@ export function WeekView({
   };
 
   return (
-    <div className="flex h-full min-w-0 flex-1 flex-col bg-bg">
+    // On a narrow screen the week tray sits above the days, though it follows them in the DOM.
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg max-lg:order-last lg:h-full">
       {/* The scroller starts below this band rather than at the window top, so
           a stuck day header lands on the same line as the sidebar headings.
           Padding on the scroller could not do it: padding-top is inside the
           scrollport, which is what a sticky header pins to. */}
-      <div className="h-4 shrink-0" aria-hidden="true" />
+      <div className="h-4 shrink-0 max-lg:hidden" aria-hidden="true" />
       <div
         ref={scrollerRef}
         className="min-h-0 flex-1 snap-y snap-proximity overflow-y-auto overscroll-contain [overflow-anchor:none]"
@@ -187,7 +188,7 @@ function DayPane({
       // Spacing sits below the entries, never above the header: a pane snaps to
       // its top edge, so anything above the header pushes it off the line the
       // header is stuck on.
-      className="mx-auto min-h-64 w-full max-w-3xl snap-start px-3 pb-10 last:min-h-full sm:px-6"
+      className="mx-auto min-h-64 w-full max-w-3xl snap-start px-3 pb-10 last:min-h-full max-sm:pointer-coarse:px-5 sm:px-6"
     >
       <DayHeader
         date={day.date}

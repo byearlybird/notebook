@@ -2,6 +2,9 @@
 @import "@fontsource-variable/karla";
 @import "tailwindcss";
 
+/* The current page among links (`aria-current="page"`), e.g. a selected list item */
+@custom-variant aria-current (&[aria-current="page"]);
+
 @theme {
   /* The product palette is intentionally closed: use semantic tokens only. */
   --color-*: initial;
@@ -86,6 +89,15 @@
     font-synthesis: none;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  /* iOS zooms the page into any focused field set under 16px. Body text is
+     raised for touch as a whole, not just the fields, so text doesn't change
+     size when it turns into a field to edit. */
+  @media (pointer: coarse) {
+    :root {
+      --text-body: 1rem;
+    }
   }
 
   html,

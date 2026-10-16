@@ -32,3 +32,22 @@ export function WithImage() {
     </div>
   );
 }
+
+export function Pressable() {
+  return (
+    <div className="flex max-w-xs flex-col gap-3">
+      <Card interaction="pressable" render={<a href="#first" aria-current="page" />}>
+        <CardHeader>
+          <CardTitle>Current</CardTitle>
+        </CardHeader>
+        <CardContent>The link to the page you're on stays highlighted.</CardContent>
+      </Card>
+      <Card interaction="pressable" render={<a href="#second" />}>
+        <CardHeader>
+          <CardTitle>Pressable</CardTitle>
+        </CardHeader>
+        <CardContent>The whole card is the link, and darkens while pressed.</CardContent>
+      </Card>
+    </div>
+  );
+}

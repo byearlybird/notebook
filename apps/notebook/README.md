@@ -13,7 +13,7 @@ in the browser, `@byearlybird/starling-react` for hooks, and
 signing in with an emailed code and choosing a passphrase starts sync, and notes
 written before sign-in join the account. Nobody can recover a forgotten
 passphrase: starting over deletes the synced notes. The account panel at the
-foot of the calendar sidebar (`src/account/`) covers signing in, the passphrase,
+foot of the calendar sidebar, or in a sheet on a phone (`src/account/`), covers signing in, the passphrase,
 and signing out, which removes the notes from that device.
 
 `src/db.ts` declares one collection, `entries`, keyed by id and indexed by
@@ -62,6 +62,16 @@ Date labels come from `@studio/utils` (`formatCalendarDate`), so the formatting
 rules are stated once. The daily-notes view includes every date from last week,
 this week, and next week, opening at today and advancing at local midnight.
 
+Below Tailwind's `lg` breakpoint the three columns stack into one, still a
+single component tree so a draft survives a rotation: `MobileTopBar` stands in
+for the calendar sidebar, opening the month calendar and the account panel as
+bottom sheets, and "This week" becomes a tray above the days that collapses.
+Where the primary pointer is coarse, the drag handle stays visible, glyphs get
+larger hit areas, and the row being edited carries `EntryToolbar` -- indent,
+outdent and note/task as buttons, for a touch keyboard that cannot send Tab or
+⌘⇧L -- held above the keyboard by `useKeyboardInsetPx`. Shift+Enter line breaks
+and Escape have no touch equivalent; tapping away settles a draft.
+
 Styling comes from `@studio/ui` -- read that package's README before adding
 any, since the color palette is deliberately closed.
 
@@ -102,7 +112,8 @@ wrangler d1 create notebook-accounts-preview  # for Workers Previews, likewise
 wrangler email sending enable byearlybird.com # sign-in codes come from EMAIL_FROM
 ```
 
-Then release:
+Merging to `main` releases it once CI's checks pass (`.github/workflows/deploy.yml`).
+To release by hand:
 
 ```sh
 pnpm exec vp run --filter notebook release # build, apply migrations, deploy

@@ -1,7 +1,15 @@
-import { addDays, dateRange, isSameDay, startOfWeek } from "@studio/utils";
+import {
+  addDays,
+  dateRange,
+  isSameDay,
+  localDayFromKey,
+  localDayKey,
+  startOfWeek,
+} from "@studio/utils";
 import { useEffect, useMemo, useState } from "react";
 import { CalendarSidebar } from "./calendar-sidebar.tsx";
-import { useDailyEntryDays } from "./entries/entry-queries.ts";
+import { useDailyEntryDays, useWeeklyEntryNodes } from "./entries/entry-queries.ts";
+import { MobileTopBar } from "./mobile-top-bar.tsx";
 import { useEntryEditor } from "./use-entry-editor.ts";
 import { WeekSidebar } from "./week-sidebar.tsx";
 import { WeekView } from "./week-view.tsx";
@@ -29,12 +37,25 @@ export function DailyNotesView() {
     const timeout = window.setTimeout(() => setToday(new Date()), tomorrow.getTime() - Date.now());
     return () => window.clearTimeout(timeout);
   }, [today]);
+  // Timers don't fire while the machine sleeps, so catch up when the window
+  // regains focus. Keep the same Date on the same day to avoid re-rendering.
+  useEffect(() => {
+    const refreshToday = () => {
+      const now = new Date();
+      setToday((current) => (isSameDay(current, now) ? current : now));
+    };
+    window.addEventListener("focus", refreshToday);
+    return () => window.removeEventListener("focus", refreshToday);
+  }, []);
 
   const dates = useMemo(
     () => dateRange(dateWindow.start, dateWindow.days),
     [dateWindow.days, dateWindow.start],
   );
   const days = useDailyEntryDays(dates);
+  const weekKey = localDayKey(startOfWeek(selectedDate));
+  const weekStart = useMemo(() => localDayFromKey(weekKey), [weekKey]);
+  const weekNodes = useWeeklyEntryNodes(weekKey, weekKey === localDayKey(startOfWeek(today)));
 
   const selectDate = (date: Date) => {
     actions.settleDraft();
@@ -54,6 +75,13 @@ export function DailyNotesView() {
   return (
     <>
       <CalendarSidebar selectedDate={selectedDate} today={today} onSelectDate={selectDate} />
+      <MobileTopBar
+        selectedDate={selectedDate}
+        today={today}
+        weekStart={weekStart}
+        weekNodes={weekNodes}
+        onSelectDate={selectDate}
+      />
       <WeekView
         days={days}
         editing={editing}
@@ -72,7 +100,7 @@ export function DailyNotesView() {
           setDateWindow((current) => ({ ...current, days: current.days + DAYS_PER_PAGE }))
         }
       />
-      <WeekSidebar selectedDate={selectedDate} today={today} />
+      <WeekSidebar weekStart={weekStart} nodes={weekNodes} today={today} />
     </>
   );
 }

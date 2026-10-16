@@ -9,7 +9,7 @@ description:
   structure.
 license: MIT
 metadata:
-  author: studio
+  author: byearlybird
   version: '1.0.0'
 ---
 
@@ -39,7 +39,7 @@ Do **not** reach for this skill when:
 - The code is plain JavaScript with no TypeScript involved
 - Debugging a runtime error — that is a debugging task, not a typing one
 - The question is framework-specific; see `vercel-react-best-practices` and
-  `vercel-composition-patterns` for React, and `studio-styling-conventions`
+  `vercel-composition-patterns` for React, and `styling-conventions`
   for class names
 
 ## Rule Categories by Priority

@@ -84,7 +84,7 @@ The rest of the set, each a flat family of parts:
 | Choices          | `Checkbox`, `RadioGroup`, `Radio`, `Switch`                                                                                                    |
 | SegmentedControl | `SegmentedControl`, `SegmentedControlItem`                                                                                                     |
 | ToggleButton     | `ToggleButton` (`intent`: neutral, primary, accent)                                                                                            |
-| Card             | `Card` (`elevation`: flat, raised), `CardImage`, `CardHeader`, `CardTitle`, `CardContent`                                                      |
+| Card             | `Card` (`elevation`: flat, raised; `interaction`: static, pressable), `CardImage`, `CardHeader`, `CardTitle`, `CardContent`                    |
 | TabBar           | `TabBar`, `TabBarItem` (`active`; `render` a router link)                                                                                      |
 
 Roots, triggers, and closes are Base UI's own parts, unstyled. Give a trigger a

@@ -1,8 +1,9 @@
-import { ConfirmHost } from "$lib/components/shared/ConfirmHost";
+import { ConfirmHost } from "$lib/components/shared/confirm-host";
 import { Button } from "@studio/ui";
 import { ArrowRightIcon, IconContext } from "@phosphor-icons/react";
 import { createRootRoute, Outlet } from "@tanstack/react-router";
 import { useState } from "react";
+import { UpdatePrompt } from "../update-prompt";
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -26,6 +27,7 @@ function RootLayout() {
           }}
         />
       )}
+      <UpdatePrompt />
     </IconContext.Provider>
   );
 }

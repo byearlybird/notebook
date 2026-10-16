@@ -3,7 +3,7 @@ import { UpdatePrompt } from "./update-prompt.tsx";
 
 export function App() {
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="flex h-full flex-col overflow-hidden lg:flex-row">
       <DailyNotesView />
       <UpdatePrompt />
     </div>

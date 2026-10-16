@@ -56,18 +56,45 @@ export function monthGrid(date: Date): Date[][] {
 /**
  * Formats a calendar date against a reference point, dropping the year the
  * reader can infer: `Aug 24` within the same year, `Aug 24, 2025` for anything
- * older. `month` picks the width -- `"long"` gives `August 24`.
+ * older. `month` picks the width -- `"long"` gives `August 24` -- and `weekday`
+ * leads with the day's name: `Monday, August 24`.
  *
  * Relative in the calendar sense, not the elapsed sense -- it never says
  * "2 hours ago".
  */
 export function formatCalendarDate(
   date: Date,
-  { month = "short", now = new Date() }: { month?: "short" | "long"; now?: Date } = {},
+  {
+    month = "short",
+    weekday = false,
+    now = new Date(),
+  }: { month?: "short" | "long"; weekday?: boolean; now?: Date } = {},
 ): string {
   const options: Intl.DateTimeFormatOptions = { month, day: "numeric" };
+  if (weekday) options.weekday = "long";
   if (date.getFullYear() !== now.getFullYear()) options.year = "numeric";
   return date.toLocaleDateString(undefined, options);
+}
+
+/**
+ * A date with its year always stated, for where the reader has no "now" to
+ * infer it from: `August 24, 2026`, or with `weekday`, `Monday, August 24, 2026`.
+ */
+export function formatFullDate(
+  date: Date,
+  { weekday = false }: { weekday?: boolean } = {},
+): string {
+  return date.toLocaleDateString(undefined, { dateStyle: weekday ? "full" : "long" });
+}
+
+/** The month and year alone, as a calendar titles a page: `August 2026`. */
+export function formatMonthYear(date: Date): string {
+  return date.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+}
+
+/** The day's name: `Monday`. */
+export function formatWeekday(date: Date): string {
+  return date.toLocaleDateString(undefined, { weekday: "long" });
 }
 
 /**

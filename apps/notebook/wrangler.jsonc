@@ -22,6 +22,8 @@
       "binding": "ACCOUNTS",
       "database_name": "notebook-accounts",
       "database_id": "0875d8f4-1561-4a79-9518-10d0ecbbb64f",
+      // notebook-accounts-preview, so `d1 migrations apply --preview` reaches the Previews' database
+      "preview_database_id": "971f0eea-3ae7-47e6-8fc6-5e9d5a962833",
       "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
     },
   ],
@@ -32,10 +34,11 @@
   "routes": [{ "pattern": "notebook.byearlybird.com", "custom_domain": true }],
   // One origin only: local data is tied to it, and the relay refuses requests from other origins
   "workers_dev": false,
-  "preview_urls": false,
-  // Workers Previews (per-PR builds on workers.dev) are separate from Version URLs above. They get
-  // their own accounts database, created once with `wrangler d1 create notebook-accounts-preview`,
-  // and print sign-in codes to the Worker's logs instead of sending them.
+  // Gives Workers Previews (per-PR builds) their workers.dev URLs. A Worker's URL settings change
+  // on `wrangler deploy`, not `wrangler preview`.
+  "preview_urls": true,
+  // Previews get their own accounts database (notebook-accounts-preview), and print sign-in codes
+  // to the Worker's logs instead of sending them.
   "previews": {
     "durable_objects": {
       "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
@@ -44,6 +47,7 @@
       {
         "binding": "ACCOUNTS",
         "database_name": "notebook-accounts-preview",
+        "database_id": "971f0eea-3ae7-47e6-8fc6-5e9d5a962833",
         "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
       },
     ],

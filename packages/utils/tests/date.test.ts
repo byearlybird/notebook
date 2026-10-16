@@ -3,6 +3,7 @@ import {
   addDays,
   addMonths,
   dateRange,
+  formatCalendarDate,
   formatDateRange,
   localDayFromKey,
   localDayKey,
@@ -88,5 +89,16 @@ test("formatDateRange states a year the reader cannot infer, once", () => {
   );
   expect(formatDateRange(new Date(2025, 11, 28), new Date(2026, 0, 3), { now })).toBe(
     "Dec 28, 2025 - Jan 3",
+  );
+});
+
+test("formatCalendarDate leads with the weekday and still drops an inferable year", () => {
+  const now = new Date(2026, 9, 15);
+
+  expect(formatCalendarDate(new Date(2026, 9, 12), { month: "long", weekday: true, now })).toBe(
+    "Monday, October 12",
+  );
+  expect(formatCalendarDate(new Date(2025, 9, 13), { month: "long", weekday: true, now })).toBe(
+    "Monday, October 13, 2025",
   );
 });

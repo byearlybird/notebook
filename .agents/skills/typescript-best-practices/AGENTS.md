@@ -2,7 +2,7 @@
 
 TypeScript coding standards that lean on the compiler rather than on discipline. Types describe what is actually known, expected failures appear in return types instead of being thrown past their callers, and module boundaries are written out explicitly so a package's surface is readable.
 
-Version 1.0.0 — studio, August 2026
+Version 1.0.0 — byearlybird, August 2026
 
 ---
 

@@ -1,0 +1,40 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    # Queue rather than cancel: a deploy stopped halfway can leave notebook's migrations applied
+    # without the Worker that expects them
+    concurrency:
+      group: deploy-${{ matrix.app }}
+      cancel-in-progress: false
+    strategy:
+      # One app failing to deploy shouldn't hold back the others
+      fail-fast: false
+      # Every merge deploys every app, so a failed deploy is repaired by the next merge rather than
+      # waiting for one that touches that app. Unchanged assets aren't re-uploaded.
+      matrix:
+        app: [notebook, workouts, ui]
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vp run --filter ${{ matrix.app }} release

@@ -9,248 +9,281 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as TabsRouteRouteImport } from './routes/_tabs/route'
-import { Route as WorkoutsRouteRouteImport } from './routes/workouts/route'
-import { Route as TabsIndexRouteImport } from './routes/_tabs/index'
-import { Route as TabsLibraryRouteImport } from './routes/_tabs/library'
-import { Route as TabsSettingsRouteImport } from './routes/_tabs/settings'
-import { Route as RoutinesRoutineIdRouteRouteImport } from './routes/routines/$routineId/route'
-import { Route as WorkoutsWorkoutIdRouteImport } from './routes/workouts/$workoutId'
-import { Route as RoutinesRoutineIdIndexRouteImport } from './routes/routines/$routineId/index'
-import { Route as RoutinesRoutineIdHistoryIndexRouteImport } from './routes/routines/$routineId/history/index'
+import { Route as AppRouteRouteImport } from './routes/_app/route'
+import { Route as AppHomeRouteRouteImport } from './routes/_app/_home/route'
+import { Route as AppRoutinesRouteRouteImport } from './routes/_app/_routines/route'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppHomeIndexRouteImport } from './routes/_app/_home/index'
+import { Route as AppHomeWorkoutsRouteRouteImport } from './routes/_app/_home/workouts/route'
+import { Route as AppRoutinesLibraryRouteImport } from './routes/_app/_routines/library'
+import { Route as AppHomeWorkoutsWorkoutIdRouteImport } from './routes/_app/_home/workouts/$workoutId'
+import { Route as AppRoutinesRoutinesRoutineIdRouteRouteImport } from './routes/_app/_routines/routines/$routineId/route'
+import { Route as AppRoutinesRoutinesRoutineIdIndexRouteImport } from './routes/_app/_routines/routines/$routineId/index'
 
-const TabsRouteRoute = TabsRouteRouteImport.update({
-  id: '/_tabs',
+const AppRouteRoute = AppRouteRouteImport.update({
+  id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
-const WorkoutsRouteRoute = WorkoutsRouteRouteImport.update({
-  id: '/workouts',
-  path: '/workouts',
-  getParentRoute: () => rootRouteImport,
+const AppHomeRouteRoute = AppHomeRouteRouteImport.update({
+  id: '/_home',
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const TabsIndexRoute = TabsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => TabsRouteRoute,
+const AppRoutinesRouteRoute = AppRoutinesRouteRouteImport.update({
+  id: '/_routines',
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const TabsLibraryRoute = TabsLibraryRouteImport.update({
-  id: '/library',
-  path: '/library',
-  getParentRoute: () => TabsRouteRoute,
-} as any)
-const TabsSettingsRoute = TabsSettingsRouteImport.update({
+const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
-  getParentRoute: () => TabsRouteRoute,
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const RoutinesRoutineIdRouteRoute = RoutinesRoutineIdRouteRouteImport.update({
-  id: '/routines/$routineId',
-  path: '/routines/$routineId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const WorkoutsWorkoutIdRoute = WorkoutsWorkoutIdRouteImport.update({
-  id: '/$workoutId',
-  path: '/$workoutId',
-  getParentRoute: () => WorkoutsRouteRoute,
-} as any)
-const RoutinesRoutineIdIndexRoute = RoutinesRoutineIdIndexRouteImport.update({
+const AppHomeIndexRoute = AppHomeIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => RoutinesRoutineIdRouteRoute,
+  getParentRoute: () => AppHomeRouteRoute,
 } as any)
-const RoutinesRoutineIdHistoryIndexRoute =
-  RoutinesRoutineIdHistoryIndexRouteImport.update({
-    id: '/history/',
-    path: '/history/',
-    getParentRoute: () => RoutinesRoutineIdRouteRoute,
+const AppHomeWorkoutsRouteRoute = AppHomeWorkoutsRouteRouteImport.update({
+  id: '/workouts',
+  path: '/workouts',
+  getParentRoute: () => AppHomeRouteRoute,
+} as any)
+const AppRoutinesLibraryRoute = AppRoutinesLibraryRouteImport.update({
+  id: '/library',
+  path: '/library',
+  getParentRoute: () => AppRoutinesRouteRoute,
+} as any)
+const AppHomeWorkoutsWorkoutIdRoute =
+  AppHomeWorkoutsWorkoutIdRouteImport.update({
+    id: '/$workoutId',
+    path: '/$workoutId',
+    getParentRoute: () => AppHomeWorkoutsRouteRoute,
+  } as any)
+const AppRoutinesRoutinesRoutineIdRouteRoute =
+  AppRoutinesRoutinesRoutineIdRouteRouteImport.update({
+    id: '/routines/$routineId',
+    path: '/routines/$routineId',
+    getParentRoute: () => AppRoutinesRouteRoute,
+  } as any)
+const AppRoutinesRoutinesRoutineIdIndexRoute =
+  AppRoutinesRoutinesRoutineIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AppRoutinesRoutinesRoutineIdRouteRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof TabsIndexRoute
-  '/workouts': typeof WorkoutsRouteRouteWithChildren
-  '/routines/$routineId': typeof RoutinesRoutineIdRouteRouteWithChildren
-  '/library': typeof TabsLibraryRoute
-  '/settings': typeof TabsSettingsRoute
-  '/workouts/$workoutId': typeof WorkoutsWorkoutIdRoute
-  '/routines/$routineId/': typeof RoutinesRoutineIdIndexRoute
-  '/routines/$routineId/history/': typeof RoutinesRoutineIdHistoryIndexRoute
+  '/': typeof AppHomeIndexRoute
+  '/settings': typeof AppSettingsRoute
+  '/workouts': typeof AppHomeWorkoutsRouteRouteWithChildren
+  '/library': typeof AppRoutinesLibraryRoute
+  '/routines/$routineId': typeof AppRoutinesRoutinesRoutineIdRouteRouteWithChildren
+  '/workouts/$workoutId': typeof AppHomeWorkoutsWorkoutIdRoute
+  '/routines/$routineId/': typeof AppRoutinesRoutinesRoutineIdIndexRoute
 }
 export interface FileRoutesByTo {
-  '/workouts': typeof WorkoutsRouteRouteWithChildren
-  '/library': typeof TabsLibraryRoute
-  '/settings': typeof TabsSettingsRoute
-  '/workouts/$workoutId': typeof WorkoutsWorkoutIdRoute
-  '/': typeof TabsIndexRoute
-  '/routines/$routineId': typeof RoutinesRoutineIdIndexRoute
-  '/routines/$routineId/history': typeof RoutinesRoutineIdHistoryIndexRoute
+  '/': typeof AppHomeIndexRoute
+  '/settings': typeof AppSettingsRoute
+  '/workouts': typeof AppHomeWorkoutsRouteRouteWithChildren
+  '/library': typeof AppRoutinesLibraryRoute
+  '/workouts/$workoutId': typeof AppHomeWorkoutsWorkoutIdRoute
+  '/routines/$routineId': typeof AppRoutinesRoutinesRoutineIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/_tabs': typeof TabsRouteRouteWithChildren
-  '/workouts': typeof WorkoutsRouteRouteWithChildren
-  '/routines/$routineId': typeof RoutinesRoutineIdRouteRouteWithChildren
-  '/_tabs/library': typeof TabsLibraryRoute
-  '/_tabs/settings': typeof TabsSettingsRoute
-  '/workouts/$workoutId': typeof WorkoutsWorkoutIdRoute
-  '/_tabs/': typeof TabsIndexRoute
-  '/routines/$routineId/': typeof RoutinesRoutineIdIndexRoute
-  '/routines/$routineId/history/': typeof RoutinesRoutineIdHistoryIndexRoute
+  '/_app': typeof AppRouteRouteWithChildren
+  '/_app/_home': typeof AppHomeRouteRouteWithChildren
+  '/_app/_routines': typeof AppRoutinesRouteRouteWithChildren
+  '/_app/settings': typeof AppSettingsRoute
+  '/_app/_home/workouts': typeof AppHomeWorkoutsRouteRouteWithChildren
+  '/_app/_routines/library': typeof AppRoutinesLibraryRoute
+  '/_app/_home/': typeof AppHomeIndexRoute
+  '/_app/_routines/routines/$routineId': typeof AppRoutinesRoutinesRoutineIdRouteRouteWithChildren
+  '/_app/_home/workouts/$workoutId': typeof AppHomeWorkoutsWorkoutIdRoute
+  '/_app/_routines/routines/$routineId/': typeof AppRoutinesRoutinesRoutineIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/workouts'
-    | '/routines/$routineId'
-    | '/library'
     | '/settings'
+    | '/workouts'
+    | '/library'
+    | '/routines/$routineId'
     | '/workouts/$workoutId'
     | '/routines/$routineId/'
-    | '/routines/$routineId/history/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/'
+    | '/settings'
     | '/workouts'
     | '/library'
-    | '/settings'
     | '/workouts/$workoutId'
-    | '/'
     | '/routines/$routineId'
-    | '/routines/$routineId/history'
   id:
     | '__root__'
-    | '/_tabs'
-    | '/workouts'
-    | '/routines/$routineId'
-    | '/_tabs/library'
-    | '/_tabs/settings'
-    | '/workouts/$workoutId'
-    | '/_tabs/'
-    | '/routines/$routineId/'
-    | '/routines/$routineId/history/'
+    | '/_app'
+    | '/_app/_home'
+    | '/_app/_routines'
+    | '/_app/settings'
+    | '/_app/_home/workouts'
+    | '/_app/_routines/library'
+    | '/_app/_home/'
+    | '/_app/_routines/routines/$routineId'
+    | '/_app/_home/workouts/$workoutId'
+    | '/_app/_routines/routines/$routineId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  TabsRouteRoute: typeof TabsRouteRouteWithChildren
-  WorkoutsRouteRoute: typeof WorkoutsRouteRouteWithChildren
-  RoutinesRoutineIdRouteRoute: typeof RoutinesRoutineIdRouteRouteWithChildren
+  AppRouteRoute: typeof AppRouteRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/_tabs': {
-      id: '/_tabs'
+    '/_app': {
+      id: '/_app'
       path: ''
       fullPath: '/'
-      preLoaderRoute: typeof TabsRouteRouteImport
+      preLoaderRoute: typeof AppRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/workouts': {
-      id: '/workouts'
-      path: '/workouts'
-      fullPath: '/workouts'
-      preLoaderRoute: typeof WorkoutsRouteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_tabs/': {
-      id: '/_tabs/'
-      path: '/'
+    '/_app/_home': {
+      id: '/_app/_home'
+      path: ''
       fullPath: '/'
-      preLoaderRoute: typeof TabsIndexRouteImport
-      parentRoute: typeof TabsRouteRoute
+      preLoaderRoute: typeof AppHomeRouteRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/_tabs/library': {
-      id: '/_tabs/library'
-      path: '/library'
-      fullPath: '/library'
-      preLoaderRoute: typeof TabsLibraryRouteImport
-      parentRoute: typeof TabsRouteRoute
+    '/_app/_routines': {
+      id: '/_app/_routines'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRoutinesRouteRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/_tabs/settings': {
-      id: '/_tabs/settings'
+    '/_app/settings': {
+      id: '/_app/settings'
       path: '/settings'
       fullPath: '/settings'
-      preLoaderRoute: typeof TabsSettingsRouteImport
-      parentRoute: typeof TabsRouteRoute
+      preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/routines/$routineId': {
-      id: '/routines/$routineId'
-      path: '/routines/$routineId'
-      fullPath: '/routines/$routineId'
-      preLoaderRoute: typeof RoutinesRoutineIdRouteRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_app/_home/': {
+      id: '/_app/_home/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof AppHomeIndexRouteImport
+      parentRoute: typeof AppHomeRouteRoute
     }
-    '/workouts/$workoutId': {
-      id: '/workouts/$workoutId'
+    '/_app/_home/workouts': {
+      id: '/_app/_home/workouts'
+      path: '/workouts'
+      fullPath: '/workouts'
+      preLoaderRoute: typeof AppHomeWorkoutsRouteRouteImport
+      parentRoute: typeof AppHomeRouteRoute
+    }
+    '/_app/_routines/library': {
+      id: '/_app/_routines/library'
+      path: '/library'
+      fullPath: '/library'
+      preLoaderRoute: typeof AppRoutinesLibraryRouteImport
+      parentRoute: typeof AppRoutinesRouteRoute
+    }
+    '/_app/_home/workouts/$workoutId': {
+      id: '/_app/_home/workouts/$workoutId'
       path: '/$workoutId'
       fullPath: '/workouts/$workoutId'
-      preLoaderRoute: typeof WorkoutsWorkoutIdRouteImport
-      parentRoute: typeof WorkoutsRouteRoute
+      preLoaderRoute: typeof AppHomeWorkoutsWorkoutIdRouteImport
+      parentRoute: typeof AppHomeWorkoutsRouteRoute
     }
-    '/routines/$routineId/': {
-      id: '/routines/$routineId/'
+    '/_app/_routines/routines/$routineId': {
+      id: '/_app/_routines/routines/$routineId'
+      path: '/routines/$routineId'
+      fullPath: '/routines/$routineId'
+      preLoaderRoute: typeof AppRoutinesRoutinesRoutineIdRouteRouteImport
+      parentRoute: typeof AppRoutinesRouteRoute
+    }
+    '/_app/_routines/routines/$routineId/': {
+      id: '/_app/_routines/routines/$routineId/'
       path: '/'
       fullPath: '/routines/$routineId/'
-      preLoaderRoute: typeof RoutinesRoutineIdIndexRouteImport
-      parentRoute: typeof RoutinesRoutineIdRouteRoute
-    }
-    '/routines/$routineId/history/': {
-      id: '/routines/$routineId/history/'
-      path: '/history'
-      fullPath: '/routines/$routineId/history/'
-      preLoaderRoute: typeof RoutinesRoutineIdHistoryIndexRouteImport
-      parentRoute: typeof RoutinesRoutineIdRouteRoute
+      preLoaderRoute: typeof AppRoutinesRoutinesRoutineIdIndexRouteImport
+      parentRoute: typeof AppRoutinesRoutinesRoutineIdRouteRoute
     }
   }
 }
 
-interface TabsRouteRouteChildren {
-  TabsLibraryRoute: typeof TabsLibraryRoute
-  TabsSettingsRoute: typeof TabsSettingsRoute
-  TabsIndexRoute: typeof TabsIndexRoute
+interface AppHomeWorkoutsRouteRouteChildren {
+  AppHomeWorkoutsWorkoutIdRoute: typeof AppHomeWorkoutsWorkoutIdRoute
 }
 
-const TabsRouteRouteChildren: TabsRouteRouteChildren = {
-  TabsLibraryRoute: TabsLibraryRoute,
-  TabsSettingsRoute: TabsSettingsRoute,
-  TabsIndexRoute: TabsIndexRoute,
+const AppHomeWorkoutsRouteRouteChildren: AppHomeWorkoutsRouteRouteChildren = {
+  AppHomeWorkoutsWorkoutIdRoute: AppHomeWorkoutsWorkoutIdRoute,
 }
 
-const TabsRouteRouteWithChildren = TabsRouteRoute._addFileChildren(
-  TabsRouteRouteChildren,
+const AppHomeWorkoutsRouteRouteWithChildren =
+  AppHomeWorkoutsRouteRoute._addFileChildren(AppHomeWorkoutsRouteRouteChildren)
+
+interface AppHomeRouteRouteChildren {
+  AppHomeWorkoutsRouteRoute: typeof AppHomeWorkoutsRouteRouteWithChildren
+  AppHomeIndexRoute: typeof AppHomeIndexRoute
+}
+
+const AppHomeRouteRouteChildren: AppHomeRouteRouteChildren = {
+  AppHomeWorkoutsRouteRoute: AppHomeWorkoutsRouteRouteWithChildren,
+  AppHomeIndexRoute: AppHomeIndexRoute,
+}
+
+const AppHomeRouteRouteWithChildren = AppHomeRouteRoute._addFileChildren(
+  AppHomeRouteRouteChildren,
 )
 
-interface WorkoutsRouteRouteChildren {
-  WorkoutsWorkoutIdRoute: typeof WorkoutsWorkoutIdRoute
+interface AppRoutinesRoutinesRoutineIdRouteRouteChildren {
+  AppRoutinesRoutinesRoutineIdIndexRoute: typeof AppRoutinesRoutinesRoutineIdIndexRoute
 }
 
-const WorkoutsRouteRouteChildren: WorkoutsRouteRouteChildren = {
-  WorkoutsWorkoutIdRoute: WorkoutsWorkoutIdRoute,
-}
-
-const WorkoutsRouteRouteWithChildren = WorkoutsRouteRoute._addFileChildren(
-  WorkoutsRouteRouteChildren,
-)
-
-interface RoutinesRoutineIdRouteRouteChildren {
-  RoutinesRoutineIdIndexRoute: typeof RoutinesRoutineIdIndexRoute
-  RoutinesRoutineIdHistoryIndexRoute: typeof RoutinesRoutineIdHistoryIndexRoute
-}
-
-const RoutinesRoutineIdRouteRouteChildren: RoutinesRoutineIdRouteRouteChildren =
+const AppRoutinesRoutinesRoutineIdRouteRouteChildren: AppRoutinesRoutinesRoutineIdRouteRouteChildren =
   {
-    RoutinesRoutineIdIndexRoute: RoutinesRoutineIdIndexRoute,
-    RoutinesRoutineIdHistoryIndexRoute: RoutinesRoutineIdHistoryIndexRoute,
+    AppRoutinesRoutinesRoutineIdIndexRoute:
+      AppRoutinesRoutinesRoutineIdIndexRoute,
   }
 
-const RoutinesRoutineIdRouteRouteWithChildren =
-  RoutinesRoutineIdRouteRoute._addFileChildren(
-    RoutinesRoutineIdRouteRouteChildren,
+const AppRoutinesRoutinesRoutineIdRouteRouteWithChildren =
+  AppRoutinesRoutinesRoutineIdRouteRoute._addFileChildren(
+    AppRoutinesRoutinesRoutineIdRouteRouteChildren,
   )
 
+interface AppRoutinesRouteRouteChildren {
+  AppRoutinesLibraryRoute: typeof AppRoutinesLibraryRoute
+  AppRoutinesRoutinesRoutineIdRouteRoute: typeof AppRoutinesRoutinesRoutineIdRouteRouteWithChildren
+}
+
+const AppRoutinesRouteRouteChildren: AppRoutinesRouteRouteChildren = {
+  AppRoutinesLibraryRoute: AppRoutinesLibraryRoute,
+  AppRoutinesRoutinesRoutineIdRouteRoute:
+    AppRoutinesRoutinesRoutineIdRouteRouteWithChildren,
+}
+
+const AppRoutinesRouteRouteWithChildren =
+  AppRoutinesRouteRoute._addFileChildren(AppRoutinesRouteRouteChildren)
+
+interface AppRouteRouteChildren {
+  AppHomeRouteRoute: typeof AppHomeRouteRouteWithChildren
+  AppRoutinesRouteRoute: typeof AppRoutinesRouteRouteWithChildren
+  AppSettingsRoute: typeof AppSettingsRoute
+}
+
+const AppRouteRouteChildren: AppRouteRouteChildren = {
+  AppHomeRouteRoute: AppHomeRouteRouteWithChildren,
+  AppRoutinesRouteRoute: AppRoutinesRouteRouteWithChildren,
+  AppSettingsRoute: AppSettingsRoute,
+}
+
+const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(
+  AppRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
-  TabsRouteRoute: TabsRouteRouteWithChildren,
-  WorkoutsRouteRoute: WorkoutsRouteRouteWithChildren,
-  RoutinesRoutineIdRouteRoute: RoutinesRoutineIdRouteRouteWithChildren,
+  AppRouteRoute: AppRouteRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

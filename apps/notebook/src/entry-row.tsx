@@ -6,6 +6,7 @@ import type { Content } from "./entries/entry-model.ts";
 import type { EntryID, EntryKind } from "./entries/entry-schema.ts";
 import { EntryGlyph } from "./entry-glyph.tsx";
 import { EntryHandle } from "./entry-handle.tsx";
+import { EntryToolbar } from "./entry-toolbar.tsx";
 import { rowEntryID } from "./row-entry-id.ts";
 
 /**
@@ -152,7 +153,7 @@ export function EntryRow({
               className={entryText({
                 status,
                 className:
-                  "resize-none overflow-hidden bg-transparent outline-none placeholder:text-text-disabled",
+                  "resize-none overflow-hidden bg-transparent outline-none placeholder:text-text-disabled pointer-coarse:scroll-mb-16",
               })}
               onChange={(event) => {
                 const text = event.target.value;
@@ -217,6 +218,15 @@ export function EntryRow({
           )}
         </div>
       </div>
+
+      {editing ? (
+        <EntryToolbar
+          kind={content.kind}
+          onIndent={onIndent}
+          onOutdent={onOutdent}
+          onSetKind={onSetKind}
+        />
+      ) : null}
 
       {children ? <div className="pl-8">{children}</div> : null}
     </li>

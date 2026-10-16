@@ -16,7 +16,7 @@ export default defineConfig({
       injectRegister: false,
       manifest: {
         id: "/",
-        name: "Notebook by Earlybird",
+        name: "Notebook by Early Bird",
         short_name: "Notebook",
         description: "Daily notes and tasks, kept on your device.",
         start_url: "/",

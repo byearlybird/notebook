@@ -1,5 +1,6 @@
+import { setTonnage } from "$lib/utils/tonnage";
 import { db } from "../db";
-import type { Workout, WorkoutSet } from "../schema/workouts";
+import type { Workout } from "../schema/workouts";
 
 type WorkoutInfo = Workout & {
   setCount: number;
@@ -7,12 +8,6 @@ type WorkoutInfo = Workout & {
   /** Weight moved in completed sets, in lbs */
   tonnage: number;
 };
-
-function setTonnage(set: WorkoutSet) {
-  if (!set.isComplete) return 0;
-  const lbs = set.weightUnit === "lbs" ? set.weight : set.weight * 2.20462;
-  return set.count * lbs;
-}
 
 async function readWorkoutsAndSets(routineId?: string) {
   if (!routineId) {

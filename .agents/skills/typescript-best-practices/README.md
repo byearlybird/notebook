@@ -75,7 +75,7 @@ in someone else's.
 
 ## Related
 
-- `studio-styling-conventions` - Tailwind class names in this workspace
+- `styling-conventions` - Tailwind class names in this workspace
 - `vercel-react-best-practices` - React and Next.js performance rules
 - `vercel-composition-patterns` - React component API design
 

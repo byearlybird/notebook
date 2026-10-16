@@ -10,7 +10,8 @@
   "routes": [{ "pattern": "workouts.byearlybird.com", "custom_domain": true }],
   // One origin only: installed PWAs and their IndexedDB data are tied to it
   "workers_dev": false,
-  "preview_urls": false,
-  // Workers Previews (per-PR builds on workers.dev) are separate from Version URLs above
+  // Gives Workers Previews (per-PR builds) their workers.dev URLs. A Worker's URL settings change
+  // on `wrangler deploy`, not `wrangler preview`.
+  "preview_urls": true,
   "previews": {},
 }

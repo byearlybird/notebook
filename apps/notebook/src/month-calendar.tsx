@@ -1,13 +1,21 @@
 import { CalendarDotIcon, CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { Button } from "@studio/ui";
-import { addMonths, isSameDay, localDayKey, monthGrid, startOfMonth } from "@studio/utils";
+import {
+  addMonths,
+  formatFullDate,
+  formatMonthYear,
+  isSameDay,
+  localDayKey,
+  monthGrid,
+  startOfMonth,
+} from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useMemo, useState } from "react";
 
 const weekdayInitials = ["S", "M", "T", "W", "T", "F", "S"] as const;
 
 const dayCellVariants = cva(
-  "relative size-8 rounded-content text-caption transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+  "relative size-8 rounded-content max-lg:pointer-coarse:size-11 text-caption transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
   {
     variants: {
       selected: {
@@ -58,15 +66,11 @@ export function MonthCalendar({
   }
 
   const grid = useMemo(() => monthGrid(visibleMonth), [visibleMonth]);
-  const monthLabel = visibleMonth.toLocaleDateString(undefined, {
-    month: "long",
-    year: "numeric",
-  });
 
   return (
     <section aria-label="Calendar">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-display text-body font-medium">{monthLabel}</h2>
+        <h2 className="font-display text-body font-medium">{formatMonthYear(visibleMonth)}</h2>
         <div className="flex items-center gap-1">
           <Button
             aria-label="Previous month"
@@ -148,12 +152,7 @@ function DayCell({
   today: boolean;
   onSelect: (date: Date) => void;
 }) {
-  const label = date.toLocaleDateString(undefined, {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
+  const label = formatFullDate(date, { weekday: true });
 
   return (
     <button

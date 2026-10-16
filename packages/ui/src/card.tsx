@@ -1,3 +1,4 @@
+import { useRender } from "@base-ui/react/use-render";
 import { cva, cx } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import type { ComponentPropsWithRef } from "react";
@@ -10,22 +11,40 @@ const cardVariants = cva(
         flat: "bg-surface",
         raised: "bg-surface-hover shadow-xl",
       },
+      interaction: {
+        static: "",
+        pressable:
+          "outline-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring active:bg-surface-hover aria-current:border-border-strong aria-current:bg-surface-hover motion-reduce:transition-none",
+      },
     },
     defaultVariants: {
       elevation: "flat",
+      interaction: "static",
     },
   },
 );
 
 export interface CardProps
-  extends ComponentPropsWithRef<"div">, VariantProps<typeof cardVariants> {}
+  extends Omit<useRender.ComponentProps<"div">, "className">, VariantProps<typeof cardVariants> {
+  className?: string;
+}
 
 /**
  * A bounded group of related content. `raised` is for a card that floats over
  * other content or is meant to be picked up -- most cards are `flat`.
+ *
+ * A card that opens something is `pressable` and is the link or button itself:
+ * hand it to `render` (`render={<Link to="/posts/$postId" … />}`). It darkens
+ * while pressed and stays highlighted while its link is the current page
+ * (`aria-current="page"`, which router links set).
  */
-export function Card({ className, elevation, ...props }: CardProps) {
-  return <div {...props} className={cardVariants({ elevation, className })} />;
+export function Card({ className, elevation, interaction, ref, render, ...props }: CardProps) {
+  return useRender({
+    defaultTagName: "div",
+    ref,
+    render,
+    props: { ...props, className: cardVariants({ elevation, interaction, className }) },
+  });
 }
 
 export type CardImageProps = ComponentPropsWithRef<"div">;
@@ -36,7 +55,7 @@ export function CardImage({ className, ...props }: CardImageProps) {
     <div
       {...props}
       className={cx(
-        "aspect-[16/10] overflow-hidden bg-surface-hover [&>img]:block [&>img]:size-full [&>img]:object-cover",
+        "aspect-16/10 overflow-hidden bg-surface-hover [&>img]:block [&>img]:size-full [&>img]:object-cover",
         className,
       )}
     />

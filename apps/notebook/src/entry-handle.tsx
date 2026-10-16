@@ -40,7 +40,7 @@ export function EntryHandle({
       <MenuTrigger
         aria-label="Drag to move, or click for options"
         // Sortable reads this class to know where a drag may start.
-        className="drag-handle absolute top-0 -left-3 flex h-8 w-6 cursor-grab items-center justify-center rounded-content text-text-muted opacity-0 transition-opacity group-hover:opacity-100 hover:text-text focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-focus-ring active:cursor-grabbing data-popup-open:opacity-100 motion-reduce:transition-none"
+        className="drag-handle absolute top-0 -left-3 flex h-8 w-6 cursor-grab items-center justify-center rounded-content text-text-muted opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100 hover:text-text focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-focus-ring active:cursor-grabbing data-popup-open:opacity-100 motion-reduce:transition-none"
         onPointerDown={(event) => {
           pressRef.current = { x: event.clientX, y: event.clientY, wasOpen: open };
         }}
@@ -62,7 +62,7 @@ export function EntryHandle({
         <MenuItem onClick={() => onSetKind(otherKind)}>
           {otherKind === "task" ? <CircleIcon /> : <DotIcon weight="bold" />}
           Convert to {otherKind}
-          <kbd className="ml-auto font-sans text-micro text-text-disabled">
+          <kbd className="ml-auto font-sans text-micro text-text-disabled pointer-coarse:hidden">
             {TOGGLE_TYPE_SHORTCUT}
           </kbd>
         </MenuItem>

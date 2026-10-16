@@ -69,7 +69,7 @@ export function AccountPanel() {
   };
 
   return (
-    <section aria-label="Account" className="flex flex-col gap-3 border-t border-border pt-4">
+    <section aria-label="Account" className="flex flex-col gap-3">
       <AccountStatus
         session={session}
         actions={actions}
@@ -191,7 +191,7 @@ function AccountStatus({ session, actions, onOpen, onSignOut }: AccountStatusPro
           {/* Disabled while the server can't confirm the saved account, which both actions need. */}
           <MenuTrigger
             disabled={!session.confirmed}
-            render={<Button size="sm" intent="ghost" className="min-w-0 justify-between" />}
+            render={<Button size="sm" intent="secondary" className="min-w-0 justify-between" />}
           >
             <span className="truncate">{session.account.email}</span>
             <CaretUpDownIcon />

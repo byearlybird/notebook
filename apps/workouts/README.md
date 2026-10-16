@@ -27,6 +27,7 @@ pnpm exec vp run --filter workouts preview  # Serve the build to test offline/in
 pnpm exec vp run --filter workouts release  # Build and deploy to workouts.byearlybird.com
 ```
 
+Merging to `main` runs `release` once CI's checks pass (`.github/workflows/deploy.yml`).
 Use `release` rather than `deploy`. The app ships to Cloudflare Workers static
 assets on the custom domain only (`wrangler.jsonc`). There are no workers.dev or
 preview URLs, because installs and IndexedDB data are tied to one origin. The
@@ -42,7 +43,7 @@ dev server does not run the service worker, so test offline behaviour with
   comes from how many of its sets are done. Deleting a routine keeps the
   workouts started from it.
 - **Routing**: TanStack Router, file-based routes in `src/routes/` (generating
-  `src/routeTree.gen.ts`). The tabs are Home (`/`, the timeline of workouts),
+  `src/routeTree.gen.ts`). The sections are Home (`/`, the timeline of workouts),
   Library (`/library`, routines) and Settings. Routines open at
   `/routines/$routineId` and workouts at `/workouts/$workoutId`, pushed from
   Home, a routine, or a routine's history. History mirrors the screen
@@ -50,9 +51,18 @@ dev server does not run the service worker, so test offline behaviour with
   (`useGoBack`), and anything that isn't drilling down (tab switches) replaces
   the entry instead of pushing one. Any screen can be reached by swiping through
   history, so one whose record is gone renders `NotFound` rather than an empty
-  page.
+  page. Pathless layouts group the routes without changing URLs: `_app` holds
+  the navigation, `_home` the timeline and workouts, `_routines` the library and
+  routines. A pushed screen renders inside its section's layout, which is how
+  the sidebar knows that a workout belongs to Home.
+- **Layout**: the component tree is the same at every width. The route decides
+  what's open (`SplitView` takes whether a workout or routine is open beside
+  its list); CSS decides the arrangement. Phones get the tab bar and one column
+  at a time; from Tailwind's `lg` breakpoint the sidebar replaces the tab bar
+  and the list sits beside what's open. Behaviour that differs by width (sheets
+  from the right, where delete leads) reads `useIsDesktop`.
 - **UI**: `@studio/ui` primitives and tokens. Screens compose them in
-  `src/lib/components/` (`page/` for the shell, `shared/` for reusable
+  `src/lib/components/` (`page/` for the shell and navigation, `shared/` for reusable
   pieces like `Sheet`, `SelectField`, `InputDialog`, `ConfirmHost`,
   `CompletionIcon`, and `features/` for routine and workout views). Bottom
   drawers go through `Sheet`, which adds safe-area padding; confirmations use
@@ -64,7 +74,7 @@ dev server does not run the service worker, so test offline behaviour with
   (see `docs/decisions/0001`); writes that span tables (starting a workout, deleting) go
   through `src/lib/db/mutations/`, and list screens read through
   `src/lib/db/queries/`. The exercise catalog is static JSON in `public/`,
-  loaded once by `src/lib/data/exerciseData.ts` and referenced by id.
+  loaded once by `src/lib/data/exercise-data.ts` and referenced by id.
 - **State**: confirm prompts are a nanostores atom in `src/lib/state/`,
   rendered by `ConfirmHost`.
 - **PWA**: `vite-plugin-pwa` generates the manifest and a Workbox service

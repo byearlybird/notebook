@@ -8,9 +8,12 @@ Studio follows the conventions Starling settled on in its decision 0010: a `Resu
 
 Functions that can fail on bad input return a `Result` instead of throwing.
 
+<!-- oxfmt 0.73.0 formats this union differently on macOS and Linux, so CI and local runs disagree -->
+<!-- prettier-ignore -->
 ```ts
 export type Result<T, E> =
-  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: E };
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: E };
 
 export const Ok = <T>(value: T): Result<T, never> => ({ ok: true, value });
 export const Err = <E>(error: E): Result<never, E> => ({ ok: false, error });

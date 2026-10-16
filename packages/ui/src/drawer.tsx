@@ -72,6 +72,12 @@ export function DrawerPopup({ children, className, container, ...props }: Drawer
       <BaseDrawer.Backdrop className="fixed inset-0 z-50 bg-scrim/70 opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-150 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
       <BaseDrawer.Viewport className={drawerViewportVariants({ side })}>
         <BaseDrawer.Popup {...props} className={drawerPopupVariants({ side, className })}>
+          {side === "bottom" && (
+            <span
+              aria-hidden="true"
+              className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-border-strong"
+            />
+          )}
           <BaseDrawer.Content className="flex flex-col gap-4">{children}</BaseDrawer.Content>
         </BaseDrawer.Popup>
       </BaseDrawer.Viewport>

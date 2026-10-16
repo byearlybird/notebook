@@ -86,7 +86,7 @@ function useSortableList(
 
         const indicator = document.createElement("div");
         indicator.className =
-          "pointer-events-none fixed z-50 h-0.5 rounded-full bg-accent shadow-[0_0_0_1px_var(--color-bg)]";
+          "pointer-events-none fixed z-50 h-0.5 rounded-full bg-accent ring-1 ring-bg";
         document.body.append(indicator);
 
         const itemRect = event.item.getBoundingClientRect();

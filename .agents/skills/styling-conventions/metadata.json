@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "organization": "byearlybird",
+  "date": "August 2026",
+  "abstract": "Tailwind class-name conventions for this workspace. Class names stay on the element they style; variation is declared with cva rather than assembled with string operators; values come from theme tokens rather than arbitrary one-offs; and styles that always travel together become a component rather than a shared string constant.",
+  "references": [
+    "https://cva.style/docs",
+    "https://tailwindcss.com/docs/styling-with-utility-classes"
+  ]
+}
