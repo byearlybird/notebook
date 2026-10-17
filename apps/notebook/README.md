@@ -66,11 +66,18 @@ Below Tailwind's `lg` breakpoint the three columns stack into one, still a
 single component tree so a draft survives a rotation: `MobileTopBar` stands in
 for the calendar sidebar, opening the month calendar and the account panel as
 bottom sheets, and "This week" becomes a tray above the days that collapses.
-Where the primary pointer is coarse, the drag handle stays visible, glyphs get
-larger hit areas, and the row being edited carries `EntryToolbar` -- indent,
-outdent and note/task as buttons, for a touch keyboard that cannot send Tab or
-⌘⇧L -- held above the keyboard by `useKeyboardInsetPx`. Shift+Enter line breaks
-and Escape have no touch equivalent; tapping away settles a draft.
+Clicking the bullet of a note with nested entries folds them away, and the
+bullet wears a ring while folded. The fold is stored on the entry's
+`collapsed` field and syncs like any other edit; a task never folds, and Tab
+into a folded note unfolds it.
+
+Pressing and holding any saved row for 300ms lifts it to drag, with a mouse or
+a finger. The row being edited carries `EntryToolbar` -- indent, outdent and
+note/task as buttons for Tab, Shift+Tab and ⌘⇧L. With a mouse it floats just
+under the row; where the primary pointer is coarse it spans the screen, held
+above the keyboard by `useKeyboardInsetPx`, and glyphs get larger hit areas.
+Shift+Enter line breaks and Escape have no touch equivalent; tapping away
+settles a draft.
 
 Styling comes from `@studio/ui` -- read that package's README before adding
 any, since the color palette is deliberately closed.

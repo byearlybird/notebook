@@ -1,58 +1,68 @@
 import { CheckCircleIcon, CircleIcon } from "@phosphor-icons/react";
-import type { Content } from "./entries/entry-model.ts";
+import { cva } from "class-variance-authority";
+import type { TaskStatus } from "./entries/entry-schema.ts";
 
-/**
- * The leading slot. A task's glyph is a checkbox, since checking things off is
- * the action you repeat. A note's glyph turns it into a task, and previews the
- * checkbox on hover so the click is never a surprise; going back to a note is
- * left to the keyboard, so a stray click can't undo a task.
+/*
+ * The marks that lead a row. A task's is a checkbox, since checking things off
+ * is the action you repeat. A note's bullet folds its children away if it has
+ * any; turning a note into a task is left to the toolbar and the keyboard.
+ *
+ * Both buttons keep focus in the input on press, so neither commits the row
+ * being edited or settles a draft. On a touch screen their hit area grows to
+ * the row's height and to the gaps either side, short of the text.
  */
-export function EntryGlyph({
-  content,
-  onMakeTask,
-  onToggleStatus,
-}: {
-  content: Content;
-  onMakeTask: () => void;
-  onToggleStatus: () => void;
-}) {
-  if (content.kind !== "task") {
-    return (
-      // On a touch screen the hit area grows to the row's height and to the gaps
-      // either side, short of the drag handle and the text.
-      <button
-        type="button"
-        aria-label="Note. Click to make a task."
-        className="group/glyph relative mt-2 flex h-4 w-4 pointer-coarse:before:absolute pointer-coarse:before:-inset-y-2 pointer-coarse:before:-right-3 pointer-coarse:before:-left-1 shrink-0 items-center justify-center rounded-content text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-        // Keep focus in the input so converting a draft never settles it.
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={onMakeTask}
-      >
-        <span
-          aria-hidden
-          className="size-1 rounded-full bg-current transition-opacity group-hover/glyph:opacity-0 group-focus-visible/glyph:opacity-0 motion-reduce:transition-none"
-        />
-        <CircleIcon
-          aria-hidden
-          className="absolute text-text-disabled opacity-0 transition-opacity group-hover/glyph:opacity-100 group-focus-visible/glyph:opacity-100 motion-reduce:transition-none"
-        />
-      </button>
-    );
-  }
 
-  const complete = content.status === "complete";
+/** A folded note's bullet wears a ring, so the hidden children are never a surprise. */
+const bullet = cva("size-1 rounded-full bg-current", {
+  variants: {
+    collapsed: {
+      true: "ring-4 ring-border-strong",
+      false: "",
+    },
+  },
+  defaultVariants: { collapsed: false },
+});
 
+export function TaskCheckbox({ status, onToggle }: { status: TaskStatus; onToggle: () => void }) {
+  const complete = status === "complete";
   return (
     <button
       type="button"
       aria-label={complete ? "Completed. Click to reopen." : "Click to complete."}
       aria-pressed={complete}
       className="relative mt-2 w-4 shrink-0 rounded-content pointer-coarse:before:absolute pointer-coarse:before:-inset-y-2 pointer-coarse:before:-right-3 pointer-coarse:before:-left-1 text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-      // Keep focus in the input so checking a draft off never settles it.
       onMouseDown={(event) => event.preventDefault()}
-      onClick={onToggleStatus}
+      onClick={onToggle}
     >
       {complete ? <CheckCircleIcon weight="fill" /> : <CircleIcon />}
     </button>
+  );
+}
+
+/** A note with children: the bullet shows and hides them. */
+export function FoldBullet({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={!collapsed}
+      aria-label={collapsed ? "Expand" : "Collapse"}
+      className="relative mt-2 flex size-4 shrink-0 items-center justify-center rounded-content pointer-coarse:before:absolute pointer-coarse:before:-inset-y-2 pointer-coarse:before:-right-3 pointer-coarse:before:-left-1 text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onToggle}
+    >
+      <span className={bullet({ collapsed })} />
+    </button>
+  );
+}
+
+/** A note with nothing to fold: only a mark. */
+export function NoteBullet() {
+  return (
+    <span
+      aria-hidden
+      className="mt-2 flex size-4 shrink-0 items-center justify-center text-text-muted"
+    >
+      <span className={bullet()} />
+    </span>
   );
 }

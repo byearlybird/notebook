@@ -43,6 +43,7 @@ function entry(overrides: Partial<Entry> = {}): Entry {
     period: "day",
     sortKey: "a0",
     parentId: null,
+    collapsed: false,
     kind: "note",
     status: null,
     ...overrides,
@@ -64,6 +65,23 @@ test("createEntry appends after its siblings", async () => {
   const created = (await allEntries()).find((row) => row.text === "second");
   expect(created).toMatchObject({ date: "2026-09-01", period: "day", parentId: null });
   expect(created && created.sortKey > first.sortKey).toBe(true);
+});
+
+test("createEntry places an entry right after a chosen sibling", async () => {
+  const one = entry({ sortKey: "a0" });
+  const two = entry({ sortKey: "a1" });
+  const three = entry({ sortKey: "a2" });
+  await insertAll([one, two, three]);
+
+  await entryActions.createEntry({
+    date: day,
+    content: { kind: "note", text: "after one", status: null },
+    parentId: null,
+    after: one.id,
+  });
+
+  const created = (await allEntries()).find((row) => row.text === "after one");
+  expect(created && created.sortKey > one.sortKey && created.sortKey < two.sortKey).toBe(true);
 });
 
 test("createEntry stores the entry under a caller-chosen id", async () => {
@@ -118,6 +136,39 @@ test("indentEntry nests under the previous sibling and outdentEntry restores fil
   expect(outdented && outdented.sortKey > first.sortKey).toBe(true);
 });
 
+test("an entry stored before folding existed reads as unfolded and can be folded", async () => {
+  const { collapsed: _, ...legacy } = entry();
+  // Written as an older version of the app would have, with no flag at all.
+  await space.insert("entries", legacy as Entry);
+
+  expect(await space.get("entries", legacy.id)).toMatchObject({ collapsed: false });
+  await entryActions.setCollapsed(legacy.id, true);
+  expect(await space.get("entries", legacy.id)).toMatchObject({ collapsed: true });
+});
+
+test("setCollapsed stores the fold on the entry, leaving its content intact", async () => {
+  const note = entry();
+  await space.insert("entries", note);
+
+  await entryActions.setCollapsed(note.id, true);
+  await entryActions.updateEntry(note.id, (content) => ({ ...content, text: "edited" }));
+  expect(await space.get("entries", note.id)).toMatchObject({ collapsed: true, text: "edited" });
+
+  await entryActions.setCollapsed(note.id, false);
+  expect(await space.get("entries", note.id)).toMatchObject({ collapsed: false });
+});
+
+test("indentEntry unfolds a folded note it nests under", async () => {
+  const parent = entry({ sortKey: "a0", collapsed: true });
+  const second = entry({ sortKey: "a1" });
+  await insertAll([parent, second]);
+
+  await entryActions.indentEntry(second.id);
+
+  expect(await space.get("entries", second.id)).toMatchObject({ parentId: parent.id });
+  expect(await space.get("entries", parent.id)).toMatchObject({ collapsed: false });
+});
+
 test("indenting twice in a row nests under the latest placement", async () => {
   const first = entry({ sortKey: "a0" });
   const second = entry({ sortKey: "a1" });
@@ -136,7 +187,11 @@ test("moveEntry files an entry under another day and period", async () => {
   const target = entry({ date: "2026-08-31", period: "week", sortKey: "a0" });
   await insertAll([moving, target]);
 
-  await entryActions.moveEntry(moving.id, new Date(2026, 7, 31), [target.id, moving.id], "week");
+  await entryActions.moveEntry(
+    moving.id,
+    { kind: "root", date: new Date(2026, 7, 31), period: "week" },
+    [target.id, moving.id],
+  );
 
   const moved = await space.get("entries", moving.id);
   expect(moved).toMatchObject({ date: "2026-08-31", period: "week" });
@@ -149,10 +204,61 @@ test("moveEntry refiles the whole tree with its root", async () => {
   const grandchild = entry({ parentId: child.id });
   await insertAll([root, child, grandchild]);
 
-  await entryActions.moveEntry(root.id, new Date(2026, 8, 2), [root.id], "day");
+  await entryActions.moveEntry(
+    root.id,
+    { kind: "root", date: new Date(2026, 8, 2), period: "day" },
+    [root.id],
+  );
 
   const filed = [await space.get("entries", child.id), await space.get("entries", grandchild.id)];
   expect(filed.map((row) => row?.date)).toEqual(["2026-09-02", "2026-09-02"]);
+});
+
+test("moveEntry nests an entry under another parent, filed with that parent", async () => {
+  const parent = entry({ date: "2026-08-31", period: "week" });
+  const sibling = entry({ date: "2026-08-31", period: "week", parentId: parent.id, sortKey: "a0" });
+  const moving = entry();
+  const movingChild = entry({ parentId: moving.id });
+  await insertAll([parent, sibling, moving, movingChild]);
+
+  await entryActions.moveEntry(moving.id, { kind: "child", parentId: parent.id }, [
+    moving.id,
+    sibling.id,
+  ]);
+
+  const moved = await space.get("entries", moving.id);
+  expect(moved).toMatchObject({ parentId: parent.id, date: "2026-08-31", period: "week" });
+  expect(moved && moved.sortKey < sibling.sortKey).toBe(true);
+  expect(await space.get("entries", movingChild.id)).toMatchObject({
+    parentId: moving.id,
+    date: "2026-08-31",
+    period: "week",
+  });
+});
+
+test("moveEntry takes a child out to the top level", async () => {
+  const root = entry({ sortKey: "a0" });
+  const child = entry({ parentId: root.id });
+  await insertAll([root, child]);
+
+  await entryActions.moveEntry(child.id, { kind: "root", date: day, period: "day" }, [
+    root.id,
+    child.id,
+  ]);
+
+  const moved = await space.get("entries", child.id);
+  expect(moved?.parentId).toBeNull();
+  expect(moved && moved.sortKey > root.sortKey).toBe(true);
+});
+
+test("moveEntry refuses to nest an entry under its own descendant", async () => {
+  const root = entry();
+  const child = entry({ parentId: root.id });
+  await insertAll([root, child]);
+
+  await entryActions.moveEntry(root.id, { kind: "child", parentId: child.id }, [root.id]);
+
+  expect(await space.get("entries", root.id)).toMatchObject({ parentId: null });
 });
 
 test("createEntry files a child with its parent, not the date it was written on", async () => {

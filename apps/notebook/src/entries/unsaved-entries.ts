@@ -14,7 +14,7 @@ type UnsavedEntry = {
   id: EntryID;
   content: Content;
   /** Where a new row is filed; absent when the row is already stored. */
-  filing?: { date: string; period: EntryPeriod; parentId: EntryID | null };
+  filing?: { date: string; period: EntryPeriod; parentId: EntryID | null; after?: EntryID };
 };
 
 // Shared by the day and week editors and every view, so each view finds the
@@ -68,12 +68,23 @@ export function withUnsaved(stored: Entry[], unsaved: UnsavedEntry[]): Entry[] {
     return shown ? withContent(row, shown.content) : row;
   });
   const storedIds = new Set(stored.map((row) => row.id));
+  const rowsById = new Map(rows.map((row) => [row.id, row]));
   unsaved.forEach(({ id, content, filing }, index) => {
     if (!filing || storedIds.has(id)) return;
-    // Its real rank is picked when the write lands; until then it trails its
-    // siblings, in the order the rows were written.
-    const sortKey = `￿${String(index).padStart(4, "0")}`;
-    rows.push(withContent({ id, createdAt: "", sortKey, ...filing }, content));
+    const { after, ...placement } = filing;
+    // Its real rank is picked when the write lands. Until then a row placed
+    // after a sibling sorts just behind it: appending the lowest character
+    // ranks above that sibling and below any key that follows it, including
+    // another unsaved row's. Any other row trails its siblings, in the order
+    // the rows were written.
+    const anchor = after ? rowsById.get(after) : undefined;
+    const sortKey = anchor ? `${anchor.sortKey}\u0000` : `￿${String(index).padStart(4, "0")}`;
+    const row = withContent(
+      { id, createdAt: "", sortKey, collapsed: false, ...placement },
+      content,
+    );
+    rows.push(row);
+    rowsById.set(id, row);
   });
   return rows;
 }

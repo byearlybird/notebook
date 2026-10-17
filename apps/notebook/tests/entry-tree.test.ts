@@ -12,6 +12,7 @@ function entry(id: string, parentId: string | null, date = "2026-09-01"): Entry 
     period: "day",
     sortKey: "a0",
     parentId: parentId === null ? null : entryID(parentId),
+    collapsed: false,
     kind: "note",
     status: null,
   };

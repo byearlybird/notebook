@@ -4,8 +4,6 @@ import type { KeyboardEvent, ReactNode } from "react";
 import { KIND_LABEL } from "./entries/entry-model.ts";
 import type { Content } from "./entries/entry-model.ts";
 import type { EntryID, EntryKind } from "./entries/entry-schema.ts";
-import { EntryGlyph } from "./entry-glyph.tsx";
-import { EntryHandle } from "./entry-handle.tsx";
 import { EntryToolbar } from "./entry-toolbar.tsx";
 import { rowEntryID } from "./row-entry-id.ts";
 
@@ -67,7 +65,7 @@ export function EntryRow({
   onOutdent,
   onSetKind,
   onStartEdit,
-  onToggleStatus,
+  glyph,
   children,
 }: {
   /** Present only after the row has been filed. */
@@ -85,7 +83,8 @@ export function EntryRow({
   /** `text` replaces the row's text in the same edit, for a conversion typed as a prefix. */
   onSetKind: (kind: EntryKind, text?: string) => void;
   onStartEdit?: () => void;
-  onToggleStatus: () => void;
+  /** The mark that leads the row: a task's checkbox or a note's bullet. */
+  glyph: ReactNode;
   /** This entry's own nested list, if it has children. */
   children?: ReactNode;
 }) {
@@ -134,13 +133,8 @@ export function EntryRow({
 
   return (
     <li ref={rowRef} data-id={id} data-entry-row className="mt-1 -mx-2 first:mt-0">
-      <div className="group relative flex items-start gap-2 pl-4">
-        {id ? <EntryHandle kind={content.kind} onSetKind={onSetKind} /> : null}
-        <EntryGlyph
-          content={content}
-          onMakeTask={() => onSetKind("task")}
-          onToggleStatus={onToggleStatus}
-        />
+      <div className="group relative flex items-start gap-2 rounded-content pl-4 transition-colors motion-reduce:transition-none [.drag-chosen>&]:bg-surface-hover">
+        {glyph}
 
         <div className="flex min-w-0 flex-1 px-1">
           {editing ? (
@@ -209,7 +203,9 @@ export function EntryRow({
             <p
               className={entryText({
                 status,
-                className: "cursor-text whitespace-pre-wrap wrap-anywhere",
+                // A long press lifts the row to drag, so it can't also select text or open the iOS callout.
+                className:
+                  "cursor-text whitespace-pre-wrap wrap-anywhere pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]",
               })}
               onClick={onStartEdit}
             >
@@ -217,18 +213,19 @@ export function EntryRow({
             </p>
           )}
         </div>
+
+        {editing ? (
+          <EntryToolbar
+            kind={content.kind}
+            onIndent={onIndent}
+            onOutdent={onOutdent}
+            onSetKind={onSetKind}
+          />
+        ) : null}
       </div>
 
-      {editing ? (
-        <EntryToolbar
-          kind={content.kind}
-          onIndent={onIndent}
-          onOutdent={onOutdent}
-          onSetKind={onSetKind}
-        />
-      ) : null}
-
-      {children ? <div className="pl-8">{children}</div> : null}
+      {/* pr-2 takes back the -mx-2 each nested row bleeds out by, so deeper rows don't push past the right edge. */}
+      {children ? <div className="pr-2 pl-8">{children}</div> : null}
     </li>
   );
 }

@@ -62,7 +62,7 @@ function makeEntry(
   id: EntryID,
 ): Entry {
   return withContent(
-    { id, createdAt: new Date().toISOString(), date, period, sortKey, parentId },
+    { id, createdAt: new Date().toISOString(), date, period, sortKey, parentId, collapsed: false },
     content,
   );
 }
@@ -87,35 +87,66 @@ function appendSortKey(entries: Entry[]): string {
   return generateKeyBetween(last?.sortKey, null);
 }
 
+/** A rank right after `after` and before the sibling that follows it; null when `after` isn't among siblings. */
+function sortKeyAfter(siblings: Entry[], after: EntryID | undefined): string | null {
+  const ordered = siblings.toSorted(compareEntries);
+  const index = ordered.findIndex((entry) => entry.id === after);
+  if (index === -1) return null;
+  return generateKeyBetween(ordered[index].sortKey, ordered[index + 1]?.sortKey);
+}
+
 function sortKeyAt(ordered: Entry[], entryId: EntryID): string | null {
   const index = ordered.findIndex((entry) => entry.id === entryId);
   if (index === -1) return null;
   return generateKeyBetween(ordered[index - 1]?.sortKey, ordered[index + 1]?.sortKey);
 }
 
+/**
+ * Where a move files the entry. A child is filed with its new parent, and an
+ * entry can't move under itself or its own descendants, which would cut the
+ * tree off from its root.
+ */
+async function movePlacement(
+  tx: Tx,
+  entryId: EntryID,
+  target: MoveTarget,
+): Promise<{ parentId: EntryID | null; date: string; period: EntryPeriod } | null> {
+  if (target.kind === "root") {
+    return { parentId: null, date: localDayKey(target.date), period: target.period };
+  }
+  if (target.parentId === entryId) return null;
+  if ((await descendantIds(tx, entryId)).includes(target.parentId)) return null;
+  const parent = await tx.get("entries", target.parentId);
+  if (!parent) return null;
+  return { parentId: parent.id, date: parent.date, period: parent.period };
+}
+
 export type NewEntry = {
   date: Date;
   content: Content;
   parentId: EntryID | null;
+  /** The sibling the entry goes right after; it goes after them all when absent or no longer a sibling. */
+  after?: EntryID;
   period?: EntryPeriod;
   /** Lets the editor show the entry under its final id before it is stored. */
   id?: EntryID;
 };
+
+/** The list a dragged entry lands in: the top level of a day or week, or under another entry. */
+export type MoveTarget =
+  | { kind: "root"; date: Date; period: EntryPeriod }
+  | { kind: "child"; parentId: EntryID };
 
 export type EntryActions = {
   createEntry: (entry: NewEntry) => Promise<void>;
   saveEntry: (entry: Entry) => Promise<void>;
   updateEntry: (id: EntryID, transform: (content: Content) => Content) => Promise<void>;
   deleteEntry: (id: EntryID) => Promise<void>;
-  moveEntry: (
-    entryId: EntryID,
-    targetDate: Date,
-    orderedIds: EntryID[],
-    targetPeriod: EntryPeriod,
-  ) => Promise<void>;
+  setCollapsed: (id: EntryID, collapsed: boolean) => Promise<void>;
+  /** orderedIds is the target list as it reads after the drop, including the moving entry. */
+  moveEntry: (entryId: EntryID, target: MoveTarget, orderedIds: EntryID[]) => Promise<void>;
   indentEntry: (id: EntryID) => Promise<void>;
   outdentEntry: (id: EntryID) => Promise<void>;
-  reorderSiblings: (parentId: EntryID, entryId: EntryID, orderedIds: EntryID[]) => Promise<void>;
 };
 
 /**
@@ -126,17 +157,18 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
   const mutate = (operation: (tx: Tx) => Promise<void>) => space.transaction(operation);
 
   return {
-    createEntry: ({ date, content, parentId, period = "day", id = newEntryID() }) =>
+    createEntry: ({ date, content, parentId, after, period = "day", id = newEntryID() }) =>
       mutate(async (tx) => {
         // A child is filed with its parent, so a view's filings hold whole trees.
         const parent = parentId === null ? undefined : await tx.get("entries", parentId);
         const dateKey = parent?.date ?? localDayKey(planDate(date, period));
         const filedPeriod = parent?.period ?? period;
+        const siblings = await entriesInScope(tx, parentId, dateKey, filedPeriod);
         const entry = makeEntry(
           content,
           dateKey,
           filedPeriod,
-          appendSortKey(await entriesInScope(tx, parentId, dateKey, filedPeriod)),
+          sortKeyAfter(siblings, after) ?? appendSortKey(siblings),
           parentId,
           id,
         );
@@ -155,6 +187,15 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         if (current) await writeContent(tx, current, transform(current));
       }),
 
+    // Written alone, like content, so folding never overwrites an edit made elsewhere.
+    setCollapsed: (id, collapsed) =>
+      mutate(async (tx) => {
+        const current = await tx.get("entries", id);
+        if (current && current.collapsed !== collapsed) {
+          await tx.update("entries", id, { collapsed });
+        }
+      }),
+
     deleteEntry: (id) =>
       mutate(async (tx) => {
         for (const entryId of [id, ...(await descendantIds(tx, id))]) {
@@ -162,24 +203,26 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         }
       }),
 
-    moveEntry: (entryId, targetDate, orderedIds, targetPeriod) =>
+    moveEntry: (entryId, target, orderedIds) =>
       mutate(async (tx) => {
         // The moving entry is always one of the ids the drop reports.
         const stored = await storedEntries(tx, orderedIds);
         const moving = stored.find((entry) => entry.id === entryId);
         if (!moving) return;
-        const date = localDayKey(targetDate);
-        const period = targetPeriod;
+        const placement = await movePlacement(tx, entryId, target);
+        if (!placement) return;
+        const { parentId, date, period } = placement;
         const ordered = stored.filter(
           (entry) =>
             entry.id === entryId ||
-            (entry.parentId === null && entry.date === date && entry.period === period),
+            (entry.parentId === parentId &&
+              (parentId !== null || (entry.date === date && entry.period === period))),
         );
         const sortKey = sortKeyAt(ordered, entryId);
         if (!sortKey) return;
         const refiled = date !== moving.date || period !== moving.period;
-        if (sortKey === moving.sortKey && !refiled) return;
-        await tx.update("entries", entryId, { sortKey, date, period });
+        if (sortKey === moving.sortKey && parentId === moving.parentId && !refiled) return;
+        await tx.update("entries", entryId, { parentId, sortKey, date, period });
         // Nested entries are filed with their root, so the whole tree moves together.
         if (refiled) {
           for (const id of await descendantIds(tx, entryId)) {
@@ -200,6 +243,8 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         if (!target) return;
         const children = await entriesInScope(tx, target.id, entry.date, entry.period);
         await tx.update("entries", id, { parentId: target.id, sortKey: appendSortKey(children) });
+        // The entry joins the end of its new parent's children, which must be on screen.
+        if (target.collapsed) await tx.update("entries", target.id, { collapsed: false });
       }),
 
     outdentEntry: (id) =>
@@ -222,17 +267,6 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         const sortKey = sortKeyAt(ordered, id);
         if (!sortKey) return;
         await tx.update("entries", id, { parentId: newParentId, sortKey });
-      }),
-
-    reorderSiblings: (parentId, entryId, orderedIds) =>
-      mutate(async (tx) => {
-        const stored = await storedEntries(tx, orderedIds);
-        const ordered = stored.filter((entry) => entry.parentId === parentId);
-        const entry = stored.find((candidate) => candidate.id === entryId);
-        const sortKey = sortKeyAt(ordered, entryId);
-        if (entry && sortKey && sortKey !== entry.sortKey) {
-          await tx.update("entries", entryId, { sortKey });
-        }
       }),
   };
 }

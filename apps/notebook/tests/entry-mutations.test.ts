@@ -11,6 +11,7 @@ const task: Entry = {
   period: "day",
   sortKey: "a0",
   parentId: null,
+  collapsed: false,
   kind: "task",
   status: "incomplete",
 };
@@ -19,6 +20,7 @@ test("withContent drops keys that are not part of an entry", () => {
   const node = { ...task, children: [{ ...task, id: entryID("child") }] };
 
   expect(Object.keys(withContent(node, toggleStatus(node))).sort()).toEqual([
+    "collapsed",
     "createdAt",
     "date",
     "id",

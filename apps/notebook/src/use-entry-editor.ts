@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { EntryAreaActions } from "./entry-area.tsx";
 import { planDate } from "./entries/entry-actions.ts";
 import { emptyContent, toggleStatus, withContent, withKind } from "./entries/entry-model.ts";
-import type { Content, Draft } from "./entries/entry-model.ts";
+import type { Content, Draft, DraftPosition } from "./entries/entry-model.ts";
 import { newEntryID } from "./entries/entry-schema.ts";
 import type { Entry, EntryID, EntryKind, EntryPeriod } from "./entries/entry-schema.ts";
 import { showUntilSaved } from "./entries/unsaved-entries.ts";
@@ -26,8 +26,8 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
     indentEntry,
     moveEntry,
     outdentEntry,
-    reorderSiblings,
     saveEntry,
+    setCollapsed,
     updateEntry,
   } = useEntryActions();
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -69,21 +69,39 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
   const settleDraft = () => {
     if (!draft) return;
     const text = draft.content.text.trim();
-    const { date, parentId } = draft;
+    const { id, date, parentId, position } = draft;
     setDraft(null);
     if (!text) return;
-    const id = newEntryID();
     const content = { ...draft.content, text };
+    const after = position.kind === "after" ? position.entryId : undefined;
     showUntilSaved(
-      { id, content, filing: { date: localDayKey(planDate(date, period)), period, parentId } },
-      createEntry({ date, content, parentId, period, id }),
+      {
+        id,
+        content,
+        filing: { date: localDayKey(planDate(date, period)), period, parentId, after },
+      },
+      createEntry({ date, content, parentId, after, period, id }),
     );
   };
 
-  const startDraft = (date: Date, parentId: EntryID | null = null, kind: EntryKind = lastKind) => {
+  const openDraft = (
+    date: Date,
+    parentId: EntryID | null,
+    kind: EntryKind,
+    position: DraftPosition,
+  ) => {
     settleDraft();
     commitEntry();
-    setDraft({ date, parentId, content: emptyContent(kind) });
+    setDraft({ id: newEntryID(), date, parentId, position, content: emptyContent(kind) });
+  };
+
+  /** Enter in a draft saves it and opens the next one below it; an empty draft just stays put. */
+  const continueDraft = () => {
+    if (!draft) return;
+    const position: DraftPosition = draft.content.text.trim()
+      ? { kind: "after", entryId: draft.id }
+      : draft.position;
+    openDraft(draft.date, draft.parentId, draft.content.kind, position);
   };
 
   const startEdit = (entry: Entry) => {
@@ -120,15 +138,18 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
         (error: unknown) => console.error("Failed to read entry", error),
       );
     },
-    startDraft,
+    startDraft: (date) => openDraft(date, null, lastKind, { kind: "end" }),
+    startDraftAfter: (date, entry) =>
+      openDraft(date, entry.parentId, entry.kind, { kind: "after", entryId: entry.id }),
+    continueDraft,
     settleDraft,
     cancelDraft: () => setDraft(null),
     changeDraftText: (text) => {
       updateDraft((current) => ({ ...current, content: { ...current.content, text } }));
     },
     setDraftKind,
-    placeDraft: (date, parentId) => {
-      updateDraft((current) => ({ ...current, date, parentId }));
+    placeDraft: (date, parentId, position) => {
+      updateDraft((current) => ({ ...current, date, parentId, position }));
     },
     toggleDraftStatus: () => {
       updateDraft((current) => ({ ...current, content: toggleStatus(current.content) }));
@@ -138,7 +159,7 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
     moveEntry,
     indentEntry,
     outdentEntry,
-    reorderSiblings,
+    setCollapsed,
   };
 
   return { actions, draft, editing };

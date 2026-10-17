@@ -102,3 +102,5 @@ export { TabBar, TabBarItem } from "./tab-bar.tsx";
 export type { TabBarItemProps, TabBarProps } from "./tab-bar.tsx";
 export { ToggleButton } from "./toggle-button.tsx";
 export type { ToggleButtonProps } from "./toggle-button.tsx";
+export { ToggleGroup, ToggleGroupItem } from "./toggle-group.tsx";
+export type { ToggleGroupItemProps, ToggleGroupProps } from "./toggle-group.tsx";

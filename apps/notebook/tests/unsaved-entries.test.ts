@@ -1,0 +1,52 @@
+import { expect, test } from "vite-plus/test";
+import { compareEntries } from "../src/entries/entry-model.ts";
+import type { Entry } from "../src/entries/entry-schema.ts";
+import { withUnsaved } from "../src/entries/unsaved-entries.ts";
+import { entryID } from "./test-utils.ts";
+
+function stored(id: string, sortKey: string): Entry {
+  return {
+    id: entryID(id),
+    text: id,
+    createdAt: "2026-09-01T10:00:00.000Z",
+    date: "2026-09-01",
+    period: "day",
+    sortKey,
+    parentId: null,
+    collapsed: false,
+    kind: "note",
+    status: null,
+  };
+}
+
+const filing = { date: "2026-09-01", period: "day", parentId: null } as const;
+const note = (text: string) => ({ kind: "note", text, status: null }) as const;
+
+test("unsaved rows placed after a sibling show right behind it, in the order written", () => {
+  // "a0V" shares a0's prefix, the case where a naive suffix would sort past it.
+  const rows = withUnsaved(
+    [stored("one", "a0"), stored("two", "a0V"), stored("three", "a1")],
+    [
+      {
+        id: entryID("new-1"),
+        content: note("new-1"),
+        filing: { ...filing, after: entryID("one") },
+      },
+      {
+        id: entryID("new-2"),
+        content: note("new-2"),
+        filing: { ...filing, after: entryID("new-1") },
+      },
+      { id: entryID("added"), content: note("added"), filing },
+    ],
+  );
+
+  expect(rows.toSorted(compareEntries).map((row) => row.text)).toEqual([
+    "one",
+    "new-1",
+    "new-2",
+    "two",
+    "three",
+    "added",
+  ]);
+});

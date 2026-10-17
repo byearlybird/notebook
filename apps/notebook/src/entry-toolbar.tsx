@@ -1,5 +1,6 @@
-import { CircleIcon, DotIcon, TextIndentIcon, TextOutdentIcon } from "@phosphor-icons/react";
-import { Button, SegmentedControl, SegmentedControlItem } from "@studio/ui";
+import { CheckCircleIcon, NoteIcon, TextIndentIcon, TextOutdentIcon } from "@phosphor-icons/react";
+import { Button, ToggleGroup, ToggleGroupItem } from "@studio/ui";
+import { cva } from "class-variance-authority";
 import type { MouseEvent } from "react";
 import type { EntryKind } from "./entries/entry-schema.ts";
 import { useKeyboardInsetPx } from "./use-keyboard-inset.ts";
@@ -7,16 +8,32 @@ import { useKeyboardInsetPx } from "./use-keyboard-inset.ts";
 /** The toolbar floats clear of the keyboard rather than docking to it. */
 const FLOAT_GAP_PX = 8;
 
+/**
+ * A touch keyboard can't send the row's shortcuts and covers the bottom of the
+ * screen, so there the toolbar spans the width just above it. Elsewhere it
+ * floats under the row being edited, as wide as its buttons.
+ */
+const toolbar = cva(
+  "z-40 flex items-center gap-1 rounded-control border border-border bg-surface p-1 shadow-xl",
+  {
+    variants: {
+      placement: {
+        aboveKeyboard: "fixed inset-x-2",
+        belowRow: "absolute top-full left-4 mt-1 w-max",
+      },
+    },
+  },
+);
+
+/** Read once, like Sortable's setup: a device doesn't swap its primary pointer mid-session. */
+const IS_COARSE_POINTER = window.matchMedia("(pointer: coarse)").matches;
+
 /** Leaving the textarea commits the row, so a press here must not take focus from it. */
 function keepFocus(event: MouseEvent) {
   event.preventDefault();
 }
 
-/**
- * The row's keyboard shortcuts -- Tab, Shift+Tab, ⌘⇧L -- as buttons, for a
- * touch keyboard that cannot send them. It floats just above that keyboard and
- * shows only where the primary pointer is coarse.
- */
+/** The row's keyboard shortcuts -- Tab, Shift+Tab, ⌘⇧L -- as buttons. */
 export function EntryToolbar({
   kind,
   onIndent,
@@ -34,25 +51,24 @@ export function EntryToolbar({
     <div
       role="toolbar"
       aria-label="Entry tools"
-      className="fixed inset-x-2 z-40 hidden items-center gap-1 rounded-control border border-border bg-surface p-1 shadow-xl pointer-coarse:flex"
-      style={{ bottom: keyboardInsetPx + FLOAT_GAP_PX }}
+      className={toolbar({ placement: IS_COARSE_POINTER ? "aboveKeyboard" : "belowRow" })}
+      style={IS_COARSE_POINTER ? { bottom: keyboardInsetPx + FLOAT_GAP_PX } : undefined}
     >
-      <SegmentedControl
+      <ToggleGroup<EntryKind>
         aria-label="Entry type"
-        value={kind}
-        onValueChange={(value: unknown) => {
-          if (value === "note" || value === "task") onSetKind(value);
+        value={[kind]}
+        onValueChange={([nextKind]) => {
+          // Pressing the pressed kind again empties the group; a row always has a kind.
+          if (nextKind) onSetKind(nextKind);
         }}
       >
-        <SegmentedControlItem value="note" onMouseDown={keepFocus}>
-          <DotIcon weight="bold" />
-          Note
-        </SegmentedControlItem>
-        <SegmentedControlItem value="task" onMouseDown={keepFocus}>
-          <CircleIcon />
-          Task
-        </SegmentedControlItem>
-      </SegmentedControl>
+        <ToggleGroupItem aria-label="Note" value="note" onMouseDown={keepFocus}>
+          <NoteIcon />
+        </ToggleGroupItem>
+        <ToggleGroupItem aria-label="Task" value="task" onMouseDown={keepFocus}>
+          <CheckCircleIcon />
+        </ToggleGroupItem>
+      </ToggleGroup>
       <span className="flex-1" />
       <Button
         intent="ghost"

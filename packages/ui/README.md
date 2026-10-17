@@ -84,6 +84,7 @@ The rest of the set, each a flat family of parts:
 | Choices          | `Checkbox`, `RadioGroup`, `Radio`, `Switch`                                                                                                    |
 | SegmentedControl | `SegmentedControl`, `SegmentedControlItem`                                                                                                     |
 | ToggleButton     | `ToggleButton` (`intent`: neutral, primary, accent)                                                                                            |
+| ToggleGroup      | `ToggleGroup`, `ToggleGroupItem`                                                                                                               |
 | Card             | `Card` (`elevation`: flat, raised; `interaction`: static, pressable), `CardImage`, `CardHeader`, `CardTitle`, `CardContent`                    |
 | TabBar           | `TabBar`, `TabBarItem` (`active`; `render` a router link)                                                                                      |
 

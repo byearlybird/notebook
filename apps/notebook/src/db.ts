@@ -19,6 +19,10 @@ export const collections = {
     schema: type<Entry>(),
     key: "id",
     indexes: ["parentId", ["period", "date"]],
+    // Starling applies this to every read, never to writes or sync, so old
+    // records are read in today's shape without being rewritten. Entries stored
+    // before folding existed have no flag; they read as unfolded.
+    upgrade: (stored) => ({ collapsed: false, ...stored }) as Entry,
   }),
 };
 

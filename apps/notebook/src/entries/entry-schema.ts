@@ -18,10 +18,20 @@ export type Placement = {
   readonly parentId: EntryID | null;
 };
 
+/**
+ * How an entry is shown, kept on the entry so it syncs. Only a note with
+ * children folds, but a task keeps the flag, so converting it back to a note
+ * folds it again.
+ */
+export type Display = {
+  readonly collapsed: boolean;
+};
+
 /** The one entry shape shared by the app and its stored collection. */
 export type Entry =
-  | (Placement & { readonly kind: "note"; readonly text: string; readonly status: null })
-  | (Placement & { readonly kind: "task"; readonly text: string; readonly status: TaskStatus });
+  | (Placement & Display & { readonly kind: "note"; readonly text: string; readonly status: null })
+  | (Placement &
+      Display & { readonly kind: "task"; readonly text: string; readonly status: TaskStatus });
 
 export function parseEntryID(value: unknown): Result<EntryID, ParseError> {
   return typeof value === "string" && value.length > 0 && value.length <= 128

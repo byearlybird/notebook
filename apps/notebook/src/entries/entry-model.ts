@@ -1,4 +1,4 @@
-import type { Entry, EntryID, EntryKind, Placement, TaskStatus } from "./entry-schema.ts";
+import type { Display, Entry, EntryID, EntryKind, Placement, TaskStatus } from "./entry-schema.ts";
 
 /** What a row says, independent of its identity, filing and placement. */
 export type Content =
@@ -8,8 +8,21 @@ export type Content =
 /** An entry together with its nested children, with ordering already applied. */
 export type EntryNode = Entry & { children: EntryNode[] };
 
-/** A row being composed at a particular day and nesting level, not yet an Entry. */
-export type Draft = { date: Date; parentId: EntryID | null; content: Content };
+/** Where a draft sits among its siblings: right after one of them, or after them all. */
+export type DraftPosition = { kind: "end" } | { kind: "after"; entryId: EntryID };
+
+/**
+ * A row being composed at a particular day and nesting level, not yet an Entry.
+ * It holds the id it will be stored under, so a draft can be placed after one
+ * that is still saving.
+ */
+export type Draft = {
+  id: EntryID;
+  date: Date;
+  parentId: EntryID | null;
+  position: DraftPosition;
+  content: Content;
+};
 
 export type EntryDay = {
   key: string;
@@ -102,13 +115,14 @@ export function withKind(content: Content, kind: EntryKind): Content {
 }
 
 /**
- * An entry from its placement and content, so kind and status remain one valid
- * pair. Both are taken field by field because callers pass whole rows, and a
- * row rendered as a tree node carries `children` that must not reach the entry.
+ * An entry from its placement, display and content, so kind and status remain
+ * one valid pair. Each is taken field by field because callers pass whole rows,
+ * and a row rendered as a tree node carries `children` that must not reach the
+ * entry.
  */
-export function withContent(placement: Placement, content: Content): Entry {
-  const { id, createdAt, date, period, sortKey, parentId } = placement;
-  const base = { id, createdAt, date, period, sortKey, parentId };
+export function withContent(placement: Placement & Display, content: Content): Entry {
+  const { id, createdAt, date, period, sortKey, parentId, collapsed } = placement;
+  const base = { id, createdAt, date, period, sortKey, parentId, collapsed };
   return content.kind === "task"
     ? { ...base, kind: "task", text: content.text, status: content.status }
     : { ...base, kind: "note", text: content.text, status: null };
