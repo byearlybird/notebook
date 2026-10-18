@@ -3,24 +3,25 @@ import { InputDialog } from "$lib/components/shared/input-dialog";
 import { Page } from "$lib/components/page/page";
 import { PageHeader } from "$lib/components/page/page-header";
 import { RoutineCard } from "$lib/components/features/routine/routine-card";
-import { db } from "$lib/db/db";
-import { getRoutinesInfo } from "$lib/db/queries/routines";
+import { useLiveData, useWorkoutsSpace } from "$lib/db/db";
+import { readRoutinesInfo } from "$lib/db/queries/routines";
 import { Button } from "@studio/ui";
 import { PlusIcon } from "@phosphor-icons/react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 
 /** Routines: every routine in the library. On desktop it's the list beside the open routine. */
 export function RoutineListPage() {
+  const space = useWorkoutsSpace();
   const navigate = useNavigate();
   const [showCreate, setShowCreate] = useState(false);
 
-  const routines = useLiveQuery(() => getRoutinesInfo());
+  const routines = useLiveData(readRoutinesInfo, []);
 
   async function createRoutine(name: string) {
     if (!name) return;
-    const newId = await db.routines.add({ name });
+    const newId = crypto.randomUUID();
+    await space.insert("routines", { id: newId, name, createdAt: new Date().toISOString() });
     void navigate({
       to: "/routines/$routineId",
       params: { routineId: newId },

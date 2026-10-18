@@ -3,7 +3,7 @@ import { cva } from "class-variance-authority";
 import { sections } from "./sections";
 
 const navLinkVariants = cva(
-  "flex h-10 items-center gap-3 rounded-control px-4 font-display text-control transition-colors duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none [&>svg]:size-5",
+  "flex h-10 items-center gap-3 rounded-control px-4 font-display text-control outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring [&>svg]:size-5",
   {
     variants: {
       active: {

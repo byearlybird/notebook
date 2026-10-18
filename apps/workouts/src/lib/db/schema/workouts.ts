@@ -4,7 +4,8 @@ type Workout = {
   readonly id: string;
   readonly routineId: string;
   readonly name: string;
-  readonly startTime: Date;
+  /** ISO timestamp */
+  readonly startTime: string;
 };
 
 type WorkoutExercise = {
@@ -12,6 +13,8 @@ type WorkoutExercise = {
   readonly workoutId: string;
   readonly exerciseId: string;
   readonly name: string;
+  /** Position within the workout */
+  readonly order: number;
 };
 
 type WorkoutSet = TrackExercise & {
@@ -20,6 +23,8 @@ type WorkoutSet = TrackExercise & {
   readonly workoutExerciseId: string;
   readonly exerciseId: string;
   readonly isComplete: boolean;
+  /** Position among its exercise's sets */
+  readonly order: number;
 };
 
 export type { Workout, WorkoutExercise, WorkoutSet };

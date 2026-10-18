@@ -1,3 +1,4 @@
+import { AccountPanel } from "$lib/components/account/account-panel";
 import { Page } from "$lib/components/page/page";
 import { PageHeader } from "$lib/components/page/page-header";
 import { WeightUnitSelect } from "$lib/components/shared/weight-unit-select";
@@ -23,6 +24,8 @@ function Settings() {
           setDefaultUnit(unit);
         }}
       />
+      <h2 className="font-display text-label font-medium text-text-muted">Sync</h2>
+      <AccountPanel />
     </Page>
   );
 }

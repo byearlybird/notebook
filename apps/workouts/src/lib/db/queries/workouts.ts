@@ -1,6 +1,6 @@
 import { setTonnage } from "$lib/utils/tonnage";
-import { db } from "../db";
-import type { Workout } from "../schema/workouts";
+import type { ReadTx } from "../db";
+import type { Workout, WorkoutSet } from "../schema/workouts";
 
 type WorkoutInfo = Workout & {
   setCount: number;
@@ -9,28 +9,30 @@ type WorkoutInfo = Workout & {
   tonnage: number;
 };
 
-async function readWorkoutsAndSets(routineId?: string) {
+async function readWorkoutsAndSets(
+  tx: ReadTx,
+  routineId?: string,
+): Promise<[Workout[], WorkoutSet[]]> {
+  const orderBy = { field: "startTime", direction: "desc" } as const;
   if (!routineId) {
-    return Promise.all([
-      db.workouts.orderBy("startTime").reverse().toArray(),
-      db.workoutSets.toArray(),
-    ]);
+    const workouts = await tx.query("workouts", { orderBy });
+    const sets = await tx.query("workoutSets");
+    return [workouts.data, sets.data];
   }
-  const workouts = await db.workouts
-    .where("routineId")
-    .equals(routineId)
-    .reverse()
-    .sortBy("startTime");
-  const sets = await db.workoutSets
-    .where("workoutId")
-    .anyOf(workouts.map((w) => w.id))
-    .toArray();
-  return [workouts, sets] as const;
+  const workouts = await tx.query("workouts", {
+    filter: (q) => q.eq("routineId", routineId),
+    orderBy,
+  });
+  if (workouts.data.length === 0) return [[], []];
+  const sets = await tx.query("workoutSets", {
+    filter: (q) => q.or(...workouts.data.map((workout) => q.eq("workoutId", workout.id))),
+  });
+  return [workouts.data, sets.data];
 }
 
 /** Workouts newest first, all of them or one routine's, with their set progress and tonnage */
-async function getWorkoutsInfo(routineId?: string): Promise<WorkoutInfo[]> {
-  const [workouts, sets] = await readWorkoutsAndSets(routineId);
+async function readWorkoutsInfo(tx: ReadTx, routineId?: string): Promise<WorkoutInfo[]> {
+  const [workouts, sets] = await readWorkoutsAndSets(tx, routineId);
 
   const stats = new Map<string, Omit<WorkoutInfo, keyof Workout>>();
   for (const set of sets) {
@@ -47,5 +49,5 @@ async function getWorkoutsInfo(routineId?: string): Promise<WorkoutInfo[]> {
   }));
 }
 
-export { getWorkoutsInfo };
+export { readWorkoutsInfo };
 export type { WorkoutInfo };

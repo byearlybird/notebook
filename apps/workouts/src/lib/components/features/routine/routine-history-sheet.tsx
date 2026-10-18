@@ -1,8 +1,8 @@
 import { EmptyMessage } from "$lib/components/shared/empty-message";
-import { getWorkoutsInfo } from "$lib/db/queries/workouts";
+import { useLiveData } from "$lib/db/db";
+import { readWorkoutsInfo } from "$lib/db/queries/workouts";
 import { formatFullDate } from "@studio/utils";
 import { Link } from "@tanstack/react-router";
-import { useLiveQuery } from "dexie-react-hooks";
 import { Sheet } from "../../shared/sheet";
 import { WorkoutCard } from "../workout/workout-card";
 
@@ -14,7 +14,7 @@ type Props = {
 
 /** The workouts started from a routine, newest first; each opens the workout. */
 export function RoutineHistorySheet({ open, onOpenChange, routineId }: Props) {
-  const workouts = useLiveQuery(() => getWorkoutsInfo(routineId), [routineId]);
+  const workouts = useLiveData((tx) => readWorkoutsInfo(tx, routineId), [routineId]);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="History">
@@ -29,7 +29,7 @@ export function RoutineHistorySheet({ open, onOpenChange, routineId }: Props) {
           <WorkoutCard
             key={workout.id}
             render={<Link to="/workouts/$workoutId" params={{ workoutId: workout.id }} />}
-            title={formatFullDate(workout.startTime)}
+            title={formatFullDate(new Date(workout.startTime))}
             setCount={workout.setCount}
             completeSets={workout.completeSets}
             tonnage={workout.tonnage}

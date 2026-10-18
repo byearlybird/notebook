@@ -3,6 +3,8 @@ import type { TrackExercise } from "./common";
 type Routine = {
   readonly id: string;
   readonly name: string;
+  /** ISO timestamp; the library lists routines in the order they were made */
+  readonly createdAt: string;
 };
 
 type RoutineExercise = TrackExercise & {

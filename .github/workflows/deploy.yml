@@ -14,7 +14,7 @@ jobs:
   deploy:
     needs: test
     runs-on: ubuntu-latest
-    # Queue rather than cancel: a deploy stopped halfway can leave notebook's migrations applied
+    # Queue rather than cancel: a deploy stopped halfway can leave an app's migrations applied
     # without the Worker that expects them
     concurrency:
       group: deploy-${{ matrix.app }}

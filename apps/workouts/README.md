@@ -7,7 +7,8 @@ Installable, offline-first fitness tracking PWA built with React and TypeScript.
 - **Routines**: Build reusable routines from 873 exercises in the Library
 - **Timeline**: Starting a routine adds a workout to Home, its planned sets ready to tick off; each shows whether none, some or all of its sets are done
 - **Comprehensive Tracking**: Log sets, weights and reps, in any workout, at any time
-- **Offline-First**: Full functionality without internet; your data stays on your device
+- **Offline-First**: Full functionality without internet, signed in or not
+- **Sync**: Sign in with an emailed code and choose a passphrase to sync, end-to-end encrypted, across devices
 - **Installable**: Add to your home screen on iOS, Android, or desktop for a full-screen app
 
 ## Try it Out
@@ -21,18 +22,21 @@ On iOS, open it in Safari and choose **Share → Add to Home Screen** to install
 From the repository root:
 
 ```bash
-pnpm dev:workouts                           # Dev server on port 1422
-pnpm exec vp run --filter workouts build    # Typecheck, then build to dist/ (includes the service worker)
+pnpm dev:workouts                           # Dev server and Worker on port 1422
+pnpm exec vp run --filter workouts build    # Typecheck, then build the client and Worker to dist/
 pnpm exec vp run --filter workouts preview  # Serve the build to test offline/install
-pnpm exec vp run --filter workouts release  # Build and deploy to workouts.byearlybird.com
+pnpm exec vp run --filter workouts release  # Build, apply migrations, deploy to workouts.byearlybird.com
+pnpm exec vp run --filter workouts types    # Regenerate worker-configuration.d.ts after changing bindings
 ```
 
 Merging to `main` runs `release` once CI's checks pass (`.github/workflows/deploy.yml`).
-Use `release` rather than `deploy`. The app ships to Cloudflare Workers static
-assets on the custom domain only (`wrangler.jsonc`). There are no workers.dev or
-preview URLs, because installs and IndexedDB data are tied to one origin. The
-dev server does not run the service worker, so test offline behaviour with
-`build` and `preview`.
+Use `release` rather than `deploy`. The app ships to Cloudflare Workers on the
+custom domain (`wrangler.jsonc`), the only origin installs, local data and the
+relay accept; pull requests get Workers Previews with their own accounts
+database. In development, Cloudflare's Vite plugin runs the Worker beside the
+client, `dev` applies the D1 migrations locally first, and sign-in codes print
+in the dev server's output. The dev server does not run the service worker, so
+test offline behaviour with `build` and `preview`.
 
 ## Architecture
 
@@ -67,14 +71,29 @@ dev server does not run the service worker, so test offline behaviour with
   `CompletionIcon`, and `features/` for routine and workout views). Bottom
   drawers go through `Sheet`, which adds safe-area padding; confirmations use
   `confirm()` from `$lib/state/confirm`, never `window.confirm`.
-- **Data**: Dexie (IndexedDB) with the Dexie Cloud addon, local to the device
-  until sync is configured. Tables: `routines`, `routineExercises`, `workouts`,
-  `workoutExercises` and `workoutSets`. `src/lib/db/schema/` defines the
-  types and the parsers for the static catalog, which return a `Result`
-  (see `docs/decisions/0001`); writes that span tables (starting a workout, deleting) go
-  through `src/lib/db/mutations/`, and list screens read through
+- **Data**: [Starling](https://github.com/nickrmurphy/starling)
+  (`@byearlybird/starling-client`, with `@byearlybird/starling-react`'s
+  `useQuery`), on the device (see **Sync**). `src/lib/db/db.ts` declares the
+  collections (`routines`, `routineExercises`, `workouts`, `workoutExercises`
+  and `workoutSets`, each indexed by its parent's id) and `useLiveData`, the
+  read that reruns after every write. Records are plain JSON with client-made
+  UUIDs, so dates are ISO strings and order is stored explicitly: routines by
+  `createdAt`, workouts by `startTime`, exercises and sets by `order`.
+  `src/lib/db/schema/` defines the types and the parsers for the static
+  catalog, which return a `Result` (see `docs/decisions/0001`); writes that
+  span records (starting a workout, deleting, reordering) go through
+  `src/lib/db/mutations/` as one transaction, and list screens read through
   `src/lib/db/queries/`. The exercise catalog is static JSON in `public/`,
   loaded once by `src/lib/data/exercise-data.ts` and referenced by id.
+- **Sync**: end-to-end encrypted, through the Worker in `worker/index.ts`
+  (`@byearlybird/starling-server`), which serves sign-in, key bundles and sync
+  under `/relay/`. Each account's log lives in a SQLite-backed Durable Object,
+  and accounts in the `workouts-accounts` D1 database, whose schema ships with
+  the server package. Signed out, everything works locally; signing in joins
+  what the device made to the account. The account panel in Settings
+  (`src/lib/components/account/`, adapted from the notebook's) covers sign-in,
+  the passphrase and sign-out, which removes the data from that device. Nobody
+  can recover a forgotten passphrase: starting over deletes everything synced.
 - **State**: confirm prompts are a nanostores atom in `src/lib/state/`,
   rendered by `ConfirmHost`.
 - **PWA**: `vite-plugin-pwa` generates the manifest and a Workbox service

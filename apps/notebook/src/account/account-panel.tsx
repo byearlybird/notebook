@@ -30,6 +30,8 @@ import { SignInForm } from "./sign-in-form.tsx";
 /** The dialog the account panel has open. */
 type AccountDialog =
   | { readonly kind: "closed" }
+  /** The first-launch invitation to sign in; see `WelcomeDialog`. */
+  | { readonly kind: "welcome" }
   | { readonly kind: "sign-in" }
   /** Sets up or unlocks the passphrase, whichever the session needs; sign-in goes straight on to it. */
   | { readonly kind: "passphrase" }
@@ -39,6 +41,32 @@ type AccountDialog =
 
 const CLOSED: AccountDialog = { kind: "closed" };
 
+const WELCOMED_KEY = "welcomed";
+
+/**
+ * Shown once, on first launch: the app's name, and an invitation to sign in to
+ * sync that leads straight into sign-in. Either answer, or dismissing it,
+ * keeps it from showing again.
+ */
+export function WelcomeDialog() {
+  const { session, actions } = useStarling<NotebookStarling>();
+  const [dialog, setDialog] = useAccountDialog(session, () =>
+    localStorage.getItem(WELCOMED_KEY) === "true" ? CLOSED : { kind: "welcome" },
+  );
+  const open = (next: AccountDialog) => {
+    if (dialog.kind === "welcome") localStorage.setItem(WELCOMED_KEY, "true");
+    setDialog(next);
+  };
+
+  // Someone already signed in on this device has nothing to be invited to. The
+  // session can still be starting on first render, which says nothing yet.
+  const welcoming = dialog.kind === "welcome";
+  if (welcoming && session.kind !== "signed-out" && session.kind !== "starting") open(CLOSED);
+  const shown = welcoming && session.kind === "starting" ? CLOSED : dialog;
+
+  return <AccountDialogs dialog={shown} session={session} actions={actions} onOpen={open} />;
+}
+
 /**
  * Who the notebook syncs as, at the foot of the sidebar: a way to sign in, the
  * passphrase sync needs on this device, and sign-out. Notes work the same
@@ -47,15 +75,7 @@ const CLOSED: AccountDialog = { kind: "closed" };
 export function AccountPanel() {
   const { space, session, actions } = useStarling<NotebookStarling>();
   const status = useSyncStatus(space);
-  const [dialog, setDialog] = useState<AccountDialog>(CLOSED);
-  const close = () => setDialog(CLOSED);
-
-  // A session can need no passphrase step after all, such as when this device
-  // already holds the key, so the step closes rather than wait for one. Set
-  // during render, as React suggests for state that follows a changed value.
-  const awaitsPassphrase =
-    session.kind === "starting" || session.kind === "needs-passphrase" || session.kind === "locked";
-  if (dialog.kind === "passphrase" && !awaitsPassphrase) setDialog(CLOSED);
+  const [dialog, setDialog] = useAccountDialog(session, CLOSED);
 
   const confirmSignOut = () => {
     actions.hasUnsyncedChanges().then(
@@ -87,21 +107,49 @@ export function AccountPanel() {
           </Button>
         </div>
       )}
-      <Dialog
-        open={dialog.kind !== "closed"}
-        onOpenChange={(open) => {
-          if (!open) close();
-        }}
-      >
-        <AccountDialogBody
-          dialog={dialog}
-          session={session}
-          actions={actions}
-          onOpen={setDialog}
-          onDone={close}
-        />
-      </Dialog>
+      <AccountDialogs dialog={dialog} session={session} actions={actions} onOpen={setDialog} />
     </section>
+  );
+}
+
+/** The open account dialog, which closes the passphrase step once the session needs none. */
+function useAccountDialog(session: Session, initial: AccountDialog | (() => AccountDialog)) {
+  const [dialog, setDialog] = useState(initial);
+
+  // A session can need no passphrase step after all, such as when this device
+  // already holds the key, so the step closes rather than wait for one. Set
+  // during render, as React suggests for state that follows a changed value.
+  const awaitsPassphrase =
+    session.kind === "starting" || session.kind === "needs-passphrase" || session.kind === "locked";
+  if (dialog.kind === "passphrase" && !awaitsPassphrase) setDialog(CLOSED);
+
+  return [dialog, setDialog] as const;
+}
+
+type AccountDialogsProps = {
+  dialog: AccountDialog;
+  session: Session;
+  actions: StarlingActions;
+  onOpen: (dialog: AccountDialog) => void;
+};
+
+function AccountDialogs({ dialog, session, actions, onOpen }: AccountDialogsProps) {
+  const close = () => onOpen(CLOSED);
+  return (
+    <Dialog
+      open={dialog.kind !== "closed"}
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <AccountDialogBody
+        dialog={dialog}
+        session={session}
+        actions={actions}
+        onOpen={onOpen}
+        onDone={close}
+      />
+    </Dialog>
   );
 }
 
@@ -232,6 +280,24 @@ function AccountDialogBody({ dialog, session, actions, onOpen, onDone }: Account
   switch (dialog.kind) {
     case "closed":
       return null;
+    case "welcome":
+      return (
+        <DialogPopup>
+          <div className="mb-8 font-display text-display uppercase">
+            <p className="text-accent">Notebook</p>
+            <p className="text-text-muted">by Early Bird</p>
+          </div>
+          <DialogTitle>Sign in to sync</DialogTitle>
+          <DialogDescription>
+            Keep your notes on all your devices. Everything works without an account, and you can
+            sign in any time.
+          </DialogDescription>
+          <div className="flex justify-end gap-3">
+            <DialogClose render={<Button intent="secondary" />}>Not now</DialogClose>
+            <Button onClick={() => onOpen({ kind: "sign-in" })}>Sign in</Button>
+          </div>
+        </DialogPopup>
+      );
     case "sign-in":
       return (
         <SignInForm

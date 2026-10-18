@@ -3,31 +3,32 @@ import { Page } from "$lib/components/page/page";
 import { PageHeader } from "$lib/components/page/page-header";
 import { StartWorkoutSheet } from "$lib/components/features/routine/start-workout-sheet";
 import { WorkoutCard } from "$lib/components/features/workout/workout-card";
-import { getRoutinesInfo } from "$lib/db/queries/routines";
-import { getWorkoutsInfo, type WorkoutInfo } from "$lib/db/queries/workouts";
+import { useLiveData } from "$lib/db/db";
+import { readRoutinesInfo } from "$lib/db/queries/routines";
+import { readWorkoutsInfo, type WorkoutInfo } from "$lib/db/queries/workouts";
 import { useStartWorkout } from "$lib/state/use-start-workout";
 import { formatDay } from "$lib/utils/format";
 import { Button } from "@studio/ui";
 import { PlusIcon, SpinnerIcon } from "@phosphor-icons/react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo, useState } from "react";
 
 /** Runs of workouts started on the same day, newest first like the list itself */
 function groupByDay(workouts: WorkoutInfo[]) {
   const days: { key: string; date: Date; workouts: WorkoutInfo[] }[] = [];
   for (const workout of workouts) {
-    const key = workout.startTime.toDateString();
+    const date = new Date(workout.startTime);
+    const key = date.toDateString();
     const last = days.at(-1);
     if (last?.key === key) last.workouts.push(workout);
-    else days.push({ key, date: workout.startTime, workouts: [workout] });
+    else days.push({ key, date, workouts: [workout] });
   }
   return days;
 }
 
 /** Home: every workout, newest first. On desktop it's the list beside the open workout. */
 export function TimelinePage() {
-  const workouts = useLiveQuery(() => getWorkoutsInfo());
+  const workouts = useLiveData((tx) => readWorkoutsInfo(tx), []);
   const days = useMemo(() => groupByDay(workouts ?? []), [workouts]);
 
   return (
@@ -68,7 +69,7 @@ function StartWorkoutButton() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const start = useStartWorkout();
-  const routines = useLiveQuery(() => getRoutinesInfo());
+  const routines = useLiveData(readRoutinesInfo, []);
 
   return (
     <>

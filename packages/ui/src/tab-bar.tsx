@@ -44,7 +44,7 @@ export function TabBarItem({ active = false, className, ref, render, ...props }:
       ...props,
       "aria-current": active ? "page" : undefined,
       className: cx(
-        "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-control px-2 py-1.5 font-display text-caption font-medium whitespace-nowrap text-text-muted no-underline transition-colors duration-150 outline-none select-none hover:not-data-active:bg-surface-hover hover:not-data-active:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-active:bg-action data-active:text-on-fill motion-reduce:transition-none [&>svg]:size-5",
+        "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-control px-2 py-1.5 font-display text-caption font-medium whitespace-nowrap text-text-muted no-underline outline-none select-none hover:not-data-active:bg-surface-hover hover:not-data-active:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-active:bg-action data-active:text-on-fill [&>svg]:size-5",
         className,
       ),
     },

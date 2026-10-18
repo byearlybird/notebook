@@ -1,3 +1,4 @@
+import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
@@ -5,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, lazyPlugins } from "vite-plus";
 import { VitePWA } from "vite-plugin-pwa";
 
-// https://vite.dev/config/
+// The Worker (worker/index.ts) runs in workerd beside the client in dev and preview, with its
+// Durable Objects and D1.
 export default defineConfig({
   plugins: lazyPlugins(() => [
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
@@ -39,8 +41,11 @@ export default defineConfig({
         // exercises.json is ~0.9 MB
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: "/index.html",
+        // The Worker answers /relay/, so the service worker never serves the app shell there
+        navigateFallbackDenylist: [/^\/relay\//],
       },
     }),
+    cloudflare(),
   ]),
 
   resolve: {

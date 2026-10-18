@@ -1,9 +1,11 @@
+import { useWorkoutsSpace } from "$lib/db/db";
 import { startWorkout } from "$lib/db/mutations/workouts";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef } from "react";
 
 /** Starts a workout from a routine and opens it. */
 function useStartWorkout() {
+  const space = useWorkoutsSpace();
   const navigate = useNavigate();
   // A second tap before navigation lands would start a duplicate workout
   const starting = useRef(false);
@@ -12,7 +14,7 @@ function useStartWorkout() {
     if (starting.current) return;
     starting.current = true;
     try {
-      const workoutId = await startWorkout(routineId);
+      const workoutId = await startWorkout(space, routineId);
       await navigate({ to: "/workouts/$workoutId", params: { workoutId } });
     } finally {
       starting.current = false;

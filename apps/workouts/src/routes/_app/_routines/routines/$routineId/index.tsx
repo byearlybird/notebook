@@ -8,8 +8,12 @@ import { Page } from "$lib/components/page/page";
 import { PageHeader } from "$lib/components/page/page-header";
 import { SortableExerciseList } from "$lib/components/features/routine/sortable-exercise-list";
 import { Toolbar } from "$lib/components/page/toolbar";
-import { db } from "$lib/db/db";
-import { deleteRoutine } from "$lib/db/mutations/routines";
+import { useLiveData, useWorkoutsSpace } from "$lib/db/db";
+import {
+  deleteRoutine,
+  removeRoutineExercise,
+  reorderRoutineExercises,
+} from "$lib/db/mutations/routines";
 import type { RoutineExercise } from "$lib/db/schema/routines";
 import { Button, Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "@studio/ui";
 import { confirm } from "$lib/state/confirm";
@@ -28,7 +32,6 @@ import {
   TrashIcon,
 } from "@phosphor-icons/react";
 import { createFileRoute, getRouteApi, useNavigate } from "@tanstack/react-router";
-import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useMemo, useState } from "react";
 
 type Search = {
@@ -52,6 +55,7 @@ function RoutineDetail() {
   const { routineId } = Route.useParams();
   const { add } = Route.useSearch();
   const { allExercises, allMuscles, allEquipment } = routineRoute.useLoaderData();
+  const space = useWorkoutsSpace();
   const navigate = useNavigate();
   const goBack = useGoBack("/library");
   const isDesktop = useIsDesktop();
@@ -76,12 +80,21 @@ function RoutineDetail() {
     }
   }, [add, navigate, routineId]);
 
-  // undefined while loading, null once it's gone (e.g. reached by swiping forward after a delete)
-  const routine = useLiveQuery(async () => (await db.routines.get(routineId)) ?? null, [routineId]);
-  const storedExercises = useLiveQuery(
-    () => db.routineExercises.where("routineId").equals(routineId).sortBy("order"),
+  const stored = useLiveData(
+    async (tx) => ({
+      routine: (await tx.get("routines", routineId)) ?? null,
+      exercises: (
+        await tx.query("routineExercises", {
+          filter: (q) => q.eq("routineId", routineId),
+          orderBy: { field: "order" },
+        })
+      ).data,
+    }),
     [routineId],
   );
+  // undefined while loading, null once it's gone (e.g. reached by swiping forward after a delete)
+  const routine = stored?.routine;
+  const storedExercises = stored?.exercises;
 
   // A drop shows its new order straight away, until the live query catches up with the write
   const [reordered, setReordered] = useState<{
@@ -107,7 +120,7 @@ function RoutineDetail() {
 
     if (confirmed) {
       setDeleting(true);
-      await deleteRoutine(routineId);
+      await deleteRoutine(space, routineId);
       // On desktop the entry behind may be another routine opened from the list,
       // not the list itself, so return to it directly
       if (isDesktop) void navigate({ to: "/library", replace: true });
@@ -122,7 +135,8 @@ function RoutineDetail() {
     // After the current last exercise, even if earlier ones were removed
     const lastOrder = Math.max(-1, ...(routineExercises?.map((e) => e.order) ?? []));
 
-    void db.routineExercises.add({
+    void space.insert("routineExercises", {
+      id: crypto.randomUUID(),
       name: exercise.name,
       routineId,
       exerciseId: exercise.id,
@@ -136,7 +150,7 @@ function RoutineDetail() {
   }
 
   function removeExercise(exerciseId: string) {
-    void db.routineExercises.where({ routineId, exerciseId }).delete();
+    void removeRoutineExercise(space, routineId, exerciseId);
   }
 
   async function move(from: number, to: number) {
@@ -145,9 +159,9 @@ function RoutineDetail() {
     arraymove(next, from, to);
     setReordered({ from: storedExercises, to: next });
 
-    // Renumber everything, so older routines with gaps or ties end up in order
-    await db.routineExercises.bulkUpdate(
-      next.map((exercise, i) => ({ key: exercise.id, changes: { order: i } })),
+    await reorderRoutineExercises(
+      space,
+      next.map((exercise) => exercise.id),
     );
   }
 
@@ -240,15 +254,15 @@ function RoutineDetail() {
           weightUnit={selected.weightUnit}
           sets={selected.sets}
           reps={selected.count}
-          onWeightChange={(weight) => db.routineExercises.update(selected.id, { weight })}
+          onWeightChange={(weight) => space.update("routineExercises", selected.id, { weight })}
           onWeightUnitChange={(weightUnit) =>
-            db.routineExercises.update(selected.id, { weightUnit })
+            space.update("routineExercises", selected.id, { weightUnit })
           }
-          onSetsChange={(sets) => db.routineExercises.update(selected.id, { sets })}
-          onRepsChange={(count) => db.routineExercises.update(selected.id, { count })}
+          onSetsChange={(sets) => space.update("routineExercises", selected.id, { sets })}
+          onRepsChange={(count) => space.update("routineExercises", selected.id, { count })}
           onRemove={() => {
             drawer.onOpenChange(false);
-            void db.routineExercises.delete(selected.id);
+            void space.delete("routineExercises", selected.id);
           }}
         />
       )}
@@ -273,7 +287,7 @@ function RoutineDetail() {
         submitText="Save"
         defaultValue={routine?.name}
         onSubmit={(name) => {
-          if (name) void db.routines.update(routineId, { name });
+          if (name) void space.update("routines", routineId, { name });
         }}
       />
 

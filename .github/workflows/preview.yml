@@ -91,9 +91,10 @@ jobs:
           } > comment.md
           for app in $AFFECTED; do
             pnpm exec vp run --filter "$app" build
-            # All notebook Previews share one accounts database (preview_database_id in wrangler.jsonc)
-            if [ "$app" = notebook ]; then
-              (cd apps/notebook && pnpm exec wrangler d1 migrations apply ACCOUNTS --remote --preview)
+            # Each synced app's Previews share one accounts database (preview_database_id in its
+            # wrangler.jsonc)
+            if [ "$app" = notebook ] || [ "$app" = workouts ]; then
+              (cd "apps/$app" && pnpm exec wrangler d1 migrations apply ACCOUNTS --remote --preview)
             fi
             # Read the URL from Wrangler's output file: --json still prints upload progress to stdout
             output="$RUNNER_TEMP/wrangler-$app.json"

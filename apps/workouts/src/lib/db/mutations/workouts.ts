@@ -1,70 +1,78 @@
-import { db } from "../db";
+import type { WorkoutsSpace } from "../db";
 import type { WeightUnit } from "../schema/common";
 
 /** Starts a workout from a routine, copying its planned sets in as incomplete. */
-async function startWorkout(routineId: string): Promise<string> {
-  return db.transaction(
-    "rw",
-    [db.routines, db.routineExercises, db.workouts, db.workoutExercises, db.workoutSets],
-    async (tx) => {
-      const routine = await tx.routines.get(routineId);
+function startWorkout(space: WorkoutsSpace, routineId: string): Promise<string> {
+  return space.transaction(async (tx) => {
+    const routine = await tx.get("routines", routineId);
 
-      if (!routine) throw new Error("Routine not found");
+    if (!routine) throw new Error("Routine not found");
 
-      const exercises = await tx.routineExercises
-        .where("routineId")
-        .equals(routine.id)
-        .sortBy("order");
+    const exercises = await tx.query("routineExercises", {
+      filter: (q) => q.eq("routineId", routine.id),
+      orderBy: { field: "order" },
+    });
 
-      const workoutId = await tx.workouts.add({
-        routineId: routine.id,
-        name: routine.name,
-        startTime: new Date(),
+    const workoutId = crypto.randomUUID();
+    await tx.insert("workouts", {
+      id: workoutId,
+      routineId: routine.id,
+      name: routine.name,
+      startTime: new Date().toISOString(),
+    });
+
+    for (const [exerciseOrder, exercise] of exercises.data.entries()) {
+      const workoutExerciseId = crypto.randomUUID();
+      await tx.insert("workoutExercises", {
+        id: workoutExerciseId,
+        workoutId,
+        exerciseId: exercise.exerciseId,
+        name: exercise.name,
+        order: exerciseOrder,
       });
 
-      const workoutExerciseIds = await tx.workoutExercises.bulkAdd(
-        exercises.map((exercise) => ({
+      for (let setOrder = 0; setOrder < exercise.sets; setOrder++) {
+        await tx.insert("workoutSets", {
+          id: crypto.randomUUID(),
           workoutId,
+          workoutExerciseId,
           exerciseId: exercise.exerciseId,
-          name: exercise.name,
-        })),
-        { allKeys: true },
-      );
+          weight: exercise.weight,
+          count: exercise.count,
+          weightUnit: exercise.weightUnit,
+          countUnit: exercise.countUnit,
+          isComplete: false,
+          order: setOrder,
+        });
+      }
+    }
 
-      await tx.workoutSets.bulkAdd(
-        exercises.flatMap((exercise, i) =>
-          Array.from({ length: exercise.sets }, () => ({
-            workoutId,
-            workoutExerciseId: workoutExerciseIds[i],
-            exerciseId: exercise.exerciseId,
-            weight: exercise.weight,
-            count: exercise.count,
-            weightUnit: exercise.weightUnit,
-            countUnit: exercise.countUnit,
-            isComplete: false,
-          })),
-        ),
-      );
-
-      return workoutId;
-    },
-  );
+    return workoutId;
+  });
 }
 
 /** Adds a catalog exercise to a workout, with one set to start logging */
-async function addWorkoutExercise(
+function addWorkoutExercise(
+  space: WorkoutsSpace,
   workoutId: string,
   exercise: { id: string; name: string },
   weightUnit: WeightUnit,
 ) {
-  return db.transaction("rw", [db.workoutExercises, db.workoutSets], async () => {
-    const workoutExerciseId = await db.workoutExercises.add({
+  return space.transaction(async (tx) => {
+    const added = await tx.query("workoutExercises", {
+      filter: (q) => q.eq("workoutId", workoutId),
+    });
+    const workoutExerciseId = crypto.randomUUID();
+    await tx.insert("workoutExercises", {
+      id: workoutExerciseId,
       workoutId,
       exerciseId: exercise.id,
       name: exercise.name,
+      order: Math.max(-1, ...added.data.map((e) => e.order)) + 1,
     });
 
-    await db.workoutSets.add({
+    await tx.insert("workoutSets", {
+      id: crypto.randomUUID(),
       workoutId,
       workoutExerciseId,
       exerciseId: exercise.id,
@@ -73,15 +81,20 @@ async function addWorkoutExercise(
       weightUnit,
       countUnit: "reps",
       isComplete: false,
+      order: 0,
     });
   });
 }
 
-async function deleteWorkout(workoutId: string) {
-  return db.transaction("rw", [db.workouts, db.workoutSets, db.workoutExercises], async () => {
-    await db.workoutSets.where("workoutId").equals(workoutId).delete();
-    await db.workoutExercises.where("workoutId").equals(workoutId).delete();
-    await db.workouts.delete(workoutId);
+function deleteWorkout(space: WorkoutsSpace, workoutId: string) {
+  return space.transaction(async (tx) => {
+    const sets = await tx.query("workoutSets", { filter: (q) => q.eq("workoutId", workoutId) });
+    for (const set of sets.data) await tx.delete("workoutSets", set.id);
+    const exercises = await tx.query("workoutExercises", {
+      filter: (q) => q.eq("workoutId", workoutId),
+    });
+    for (const exercise of exercises.data) await tx.delete("workoutExercises", exercise.id);
+    await tx.delete("workouts", workoutId);
   });
 }
 

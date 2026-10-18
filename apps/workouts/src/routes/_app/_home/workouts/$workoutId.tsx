@@ -9,7 +9,7 @@ import { Toolbar } from "$lib/components/page/toolbar";
 import { WeightUnitSelect } from "$lib/components/shared/weight-unit-select";
 import { WorkoutExerciseCard } from "$lib/components/features/workout/workout-exercise-card";
 import { addWorkoutExercise, deleteWorkout } from "$lib/db/mutations/workouts";
-import { db } from "$lib/db/db";
+import { useLiveData, useWorkoutsSpace } from "$lib/db/db";
 import type { Exercise } from "$lib/db/schema/exercises";
 import type { WorkoutExercise, WorkoutSet } from "$lib/db/schema/workouts";
 import { Button, Input, Menu, MenuItem, MenuPopup, MenuTrigger } from "@studio/ui";
@@ -31,7 +31,6 @@ import {
   TrashIcon,
 } from "@phosphor-icons/react";
 import { createFileRoute, getRouteApi, useNavigate } from "@tanstack/react-router";
-import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo, useState } from "react";
 
 // Exercise data is loaded once by the parent /workouts route
@@ -52,6 +51,7 @@ function withoutKey<T>(record: Record<string, T>, key: string): Record<string, T
 function WorkoutDetail() {
   const { workoutId } = Route.useParams();
   const { allExercises } = workoutsRoute.useLoaderData();
+  const space = useWorkoutsSpace();
   const goBack = useGoBack("/");
   const navigate = useNavigate();
   const isDesktop = useIsDesktop();
@@ -62,16 +62,28 @@ function WorkoutDetail() {
   // Deleting pops back; until then, the emptied page isn't "not found"
   const [deleting, setDeleting] = useState(false);
 
+  const stored = useLiveData(
+    async (tx) => ({
+      workout: (await tx.get("workouts", workoutId)) ?? null,
+      exercises: (
+        await tx.query("workoutExercises", {
+          filter: (q) => q.eq("workoutId", workoutId),
+          orderBy: { field: "order" },
+        })
+      ).data,
+      sets: (
+        await tx.query("workoutSets", {
+          filter: (q) => q.eq("workoutId", workoutId),
+          orderBy: { field: "order" },
+        })
+      ).data,
+    }),
+    [workoutId],
+  );
   // undefined while loading, null once it's gone (e.g. reached by swiping forward after a delete)
-  const workout = useLiveQuery(async () => (await db.workouts.get(workoutId)) ?? null, [workoutId]);
-  const exercises = useLiveQuery(
-    () => db.workoutExercises.where("workoutId").equals(workoutId).toArray(),
-    [workoutId],
-  );
-  const exerciseSets = useLiveQuery(
-    () => db.workoutSets.where("workoutId").equals(workoutId).toArray(),
-    [workoutId],
-  );
+  const workout = stored?.workout;
+  const exercises = stored?.exercises;
+  const exerciseSets = stored?.sets;
 
   // Grouped once, since every logged rep or weight re-renders the page
   const setsByExercise = useMemo(() => {
@@ -99,7 +111,7 @@ function WorkoutDetail() {
 
     if (confirmed) {
       setDeleting(true);
-      await deleteWorkout(workoutId);
+      await deleteWorkout(space, workoutId);
       // On desktop the entry behind may be another workout opened from the timeline,
       // not the timeline itself, so return to Home directly
       if (isDesktop) void navigate({ to: "/", replace: true });
@@ -109,13 +121,15 @@ function WorkoutDetail() {
 
   async function addExercise(exercise: Exercise) {
     if (addedIds.has(exercise.id)) return;
-    await addWorkoutExercise(workoutId, exercise, getDefaultWeightUnit());
+    await addWorkoutExercise(space, workoutId, exercise, getDefaultWeightUnit());
   }
 
   async function addSet(exercise: WorkoutExercise) {
-    const first = setsOf(exercise.exerciseId)[0];
+    const sets = setsOf(exercise.exerciseId);
+    const first = sets[0];
 
-    await db.workoutSets.add({
+    await space.insert("workoutSets", {
+      id: crypto.randomUUID(),
       workoutId,
       workoutExerciseId: exercise.id,
       exerciseId: exercise.exerciseId,
@@ -124,13 +138,14 @@ function WorkoutDetail() {
       weightUnit: first?.weightUnit ?? getDefaultWeightUnit(),
       countUnit: first?.countUnit ?? "reps",
       isComplete: false,
+      order: (sets.at(-1)?.order ?? -1) + 1,
     });
   }
 
   function toggleComplete(set: WorkoutSet, isComplete: boolean) {
     // Back to folding by completion, so finishing the last set folds the exercise away
     setToggled((current) => withoutKey(current, set.exerciseId));
-    void db.workoutSets.update(set.id, { isComplete });
+    void space.update("workoutSets", set.id, { isComplete });
   }
 
   if (workout === null && !deleting) return <NotFound />;
@@ -159,7 +174,7 @@ function WorkoutDetail() {
       >
         {workout && exerciseSets && (
           <div className="flex justify-between gap-4 text-text-muted tabular-nums">
-            <p>{formatFullDate(workout.startTime)}</p>
+            <p>{formatFullDate(new Date(workout.startTime))}</p>
             <p>
               {formatSetProgress(
                 exerciseSets.filter((set) => set.isComplete).length,
@@ -227,8 +242,8 @@ function WorkoutDetail() {
                       weightUnit={set.weightUnit}
                       isComplete={set.isComplete}
                       onToggleComplete={(isComplete) => toggleComplete(set, isComplete)}
-                      onRepsChange={(count) => db.workoutSets.update(set.id, { count })}
-                      onWeightChange={(weight) => db.workoutSets.update(set.id, { weight })}
+                      onRepsChange={(count) => space.update("workoutSets", set.id, { count })}
+                      onWeightChange={(weight) => space.update("workoutSets", set.id, { weight })}
                     />
                   ))}
                 </div>
@@ -306,6 +321,8 @@ function EditSetsSheet({
   exerciseName: string;
   sets: WorkoutSet[];
 }) {
+  const space = useWorkoutsSpace();
+
   return (
     <Sheet
       open={open}
@@ -326,14 +343,14 @@ function EditSetsSheet({
             label={`Set ${idx + 1} unit`}
             labelHidden
             value={set.weightUnit}
-            onValueChange={(weightUnit) => db.workoutSets.update(set.id, { weightUnit })}
+            onValueChange={(weightUnit) => space.update("workoutSets", set.id, { weightUnit })}
           />
           <Button
             intent="ghost-danger"
             size="icon"
             aria-label={`Remove set ${idx + 1}`}
             disabled={sets.length === 1}
-            onClick={() => db.workoutSets.delete(set.id)}
+            onClick={() => space.delete("workoutSets", set.id)}
           >
             <TrashIcon />
           </Button>
