@@ -7,12 +7,14 @@ import {
   type Starling,
 } from "@byearlybird/starling-client";
 import type { Entry } from "./entries/entry-schema.ts";
+import type { Habit, HabitCompletion } from "./habits/habit-schema.ts";
 
 /**
  * The notebook's collections. Entries are stored whole, keyed by their
  * client-generated id. The indexes let a view or an edit read only the rows it
  * shows or places among: a node's children by parentId, and a filing's rows by
- * period and date.
+ * period and date. Habit completions are read by the days on screen, and by
+ * habit when one is removed.
  */
 export const collections = {
   entries: collection({
@@ -23,6 +25,12 @@ export const collections = {
     // records are read in today's shape without being rewritten. Entries stored
     // before folding existed have no flag; they read as unfolded.
     upgrade: (stored) => ({ collapsed: false, ...stored }) as Entry,
+  }),
+  habits: collection({ schema: type<Habit>(), key: "id" }),
+  habitCompletions: collection({
+    schema: type<HabitCompletion>(),
+    key: "id",
+    indexes: ["date", "habitId"],
   }),
 };
 

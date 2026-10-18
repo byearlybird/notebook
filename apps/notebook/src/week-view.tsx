@@ -8,6 +8,9 @@ import { EntryArea } from "./entry-area.tsx";
 import type { EntryAreaActions } from "./entry-area.tsx";
 import type { Draft, EntryDay } from "./entries/entry-model.ts";
 import type { Entry } from "./entries/entry-schema.ts";
+import { HabitIcon } from "./habits/habit-icon.tsx";
+import type { DayHabit } from "./habits/habit-queries.ts";
+import type { HabitID } from "./habits/habit-schema.ts";
 
 /** A child draft is displayed wherever its current parent is displayed. */
 function dayKeyForDraft(days: EntryDay[], draft: Draft | null): string | null {
@@ -29,9 +32,11 @@ const EXTEND_THRESHOLD_PX = 600;
 
 export function WeekView({
   days,
+  habitsByDay,
   editing,
   draft,
   actions,
+  onToggleHabit,
   scrollRequest,
   scrollTarget,
   onVisibleDateChange,
@@ -39,9 +44,11 @@ export function WeekView({
   onExtendFuture,
 }: {
   days: EntryDay[];
+  habitsByDay: Map<string, DayHabit[]>;
   editing: Entry | null;
   draft: Draft | null;
   actions: EntryAreaActions;
+  onToggleHabit: (id: HabitID, dayKey: string) => void;
   scrollRequest: number;
   scrollTarget: Date;
   onVisibleDateChange: (date: Date) => void;
@@ -157,9 +164,11 @@ export function WeekView({
             key={day.key}
             sectionRef={day.key === targetKey ? targetRef : undefined}
             day={day}
+            habits={habitsByDay.get(day.key) ?? []}
             editing={editing}
             draft={day.key === draftDayKey ? draft : null}
             actions={actions}
+            onToggleHabit={onToggleHabit}
           />
         ))}
       </div>
@@ -170,15 +179,19 @@ export function WeekView({
 function DayPane({
   sectionRef,
   day,
+  habits,
   editing,
   draft,
   actions,
+  onToggleHabit,
 }: {
   sectionRef?: Ref<HTMLElement>;
   day: EntryDay;
+  habits: DayHabit[];
   editing: Entry | null;
   draft: Draft | null;
   actions: EntryAreaActions;
+  onToggleHabit: (id: HabitID, dayKey: string) => void;
 }) {
   return (
     <section
@@ -193,14 +206,28 @@ function DayPane({
       <DayHeader
         date={day.date}
         action={
-          <Button
-            intent="ghost"
-            size="icon-sm"
-            aria-label={`Add entry on ${formatCalendarDate(day.date, { month: "long" })}`}
-            onClick={() => actions.startDraft(day.date)}
-          >
-            <PlusIcon />
-          </Button>
+          <span className="flex items-center gap-0.5">
+            {habits.map(({ habit, done }) => (
+              <Button
+                key={habit.id}
+                intent="ghost"
+                size="icon-sm"
+                aria-label={habit.name}
+                aria-pressed={done}
+                onClick={() => onToggleHabit(habit.id, day.key)}
+              >
+                <HabitIcon icon={habit.icon} filled={done} />
+              </Button>
+            ))}
+            <Button
+              intent="ghost"
+              size="icon-sm"
+              aria-label={`Add entry on ${formatCalendarDate(day.date, { month: "long" })}`}
+              onClick={() => actions.startDraft(day.date)}
+            >
+              <PlusIcon />
+            </Button>
+          </span>
         }
       />
       <EntryArea

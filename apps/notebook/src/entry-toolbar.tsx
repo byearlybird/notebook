@@ -1,4 +1,10 @@
-import { CheckCircleIcon, NoteIcon, TextIndentIcon, TextOutdentIcon } from "@phosphor-icons/react";
+import {
+  CheckCircleIcon,
+  CircleHalfIcon,
+  NoteIcon,
+  TextIndentIcon,
+  TextOutdentIcon,
+} from "@phosphor-icons/react";
 import { Button, ToggleGroup, ToggleGroupItem } from "@studio/ui";
 import { cva } from "class-variance-authority";
 import type { MouseEvent } from "react";
@@ -67,6 +73,9 @@ export function EntryToolbar({
         </ToggleGroupItem>
         <ToggleGroupItem aria-label="Task" value="task" onMouseDown={keepFocus}>
           <CheckCircleIcon />
+        </ToggleGroupItem>
+        <ToggleGroupItem aria-label="Mood" value="mood" onMouseDown={keepFocus}>
+          <CircleHalfIcon className="rotate-90" />
         </ToggleGroupItem>
       </ToggleGroup>
       <span className="flex-1" />

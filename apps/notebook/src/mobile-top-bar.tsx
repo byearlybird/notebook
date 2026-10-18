@@ -4,6 +4,7 @@ import { formatMonthYear } from "@studio/utils";
 import { useState } from "react";
 import { AccountPanel } from "./account/account-panel.tsx";
 import type { EntryNode } from "./entries/entry-model.ts";
+import { HabitPanel } from "./habits/habit-panel.tsx";
 import { MonthCalendar } from "./month-calendar.tsx";
 import { WeekEntries } from "./week-sidebar.tsx";
 
@@ -104,6 +105,10 @@ export function MobileTopBar({
           <div className="flex flex-col gap-2">
             <h3 className="text-caption font-medium text-text-muted">Account</h3>
             <AccountPanel />
+          </div>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-caption font-medium text-text-muted">Habits</h3>
+            <HabitPanel />
           </div>
         </DrawerPopup>
       </Drawer>

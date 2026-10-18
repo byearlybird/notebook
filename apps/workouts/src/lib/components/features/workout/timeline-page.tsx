@@ -2,6 +2,7 @@ import { EmptyMessage } from "$lib/components/shared/empty-message";
 import { Page } from "$lib/components/page/page";
 import { PageHeader } from "$lib/components/page/page-header";
 import { StartWorkoutSheet } from "$lib/components/features/routine/start-workout-sheet";
+import { SettingsButton } from "$lib/components/features/settings/settings-button";
 import { WorkoutCard } from "$lib/components/features/workout/workout-card";
 import { useLiveData } from "$lib/db/db";
 import { readRoutinesInfo } from "$lib/db/queries/routines";
@@ -33,7 +34,15 @@ export function TimelinePage() {
 
   return (
     <Page>
-      <PageHeader title="Home" actions={<StartWorkoutButton />} />
+      <PageHeader
+        title="Home"
+        actions={
+          <>
+            <SettingsButton />
+            <StartWorkoutButton />
+          </>
+        }
+      />
       {!workouts ? (
         <SpinnerIcon className="mx-auto mt-30 animate-spin" />
       ) : workouts.length === 0 ? (

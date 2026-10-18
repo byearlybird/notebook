@@ -3,7 +3,8 @@ import type { Display, Entry, EntryID, EntryKind, Placement, TaskStatus } from "
 /** What a row says, independent of its identity, filing and placement. */
 export type Content =
   | { readonly kind: "note"; readonly text: string; readonly status: null }
-  | { readonly kind: "task"; readonly text: string; readonly status: TaskStatus };
+  | { readonly kind: "task"; readonly text: string; readonly status: TaskStatus }
+  | { readonly kind: "mood"; readonly text: string; readonly status: null };
 
 /** An entry together with its nested children, with ordering already applied. */
 export type EntryNode = Entry & { children: EntryNode[] };
@@ -33,6 +34,7 @@ export type EntryDay = {
 export const KIND_LABEL = {
   note: "Note",
   task: "Task",
+  mood: "Mood",
 } as const satisfies Record<EntryKind, string>;
 
 function compareStrings(left: string, right: string): number {
@@ -100,18 +102,24 @@ export function nestEntries(entries: Entry[], roots: Entry[]): EntryNode[] {
   return nodes;
 }
 
-export function emptyContent(kind: EntryKind): Content {
-  return kind === "task"
-    ? { kind, text: "", status: "incomplete" }
-    : { kind, text: "", status: null };
+/** A task always starts incomplete; a note or mood has a null status. */
+function contentOfKind(kind: EntryKind, text: string): Content {
+  switch (kind) {
+    case "task":
+      return { kind, text, status: "incomplete" };
+    case "note":
+    case "mood":
+      return { kind, text, status: null };
+  }
 }
 
-/** Switching to a task always starts it incomplete; a note has a null status. */
+export function emptyContent(kind: EntryKind): Content {
+  return contentOfKind(kind, "");
+}
+
 export function withKind(content: Content, kind: EntryKind): Content {
   if (content.kind === kind) return content;
-  return kind === "task"
-    ? { kind, text: content.text, status: "incomplete" }
-    : { kind, text: content.text, status: null };
+  return contentOfKind(kind, content.text);
 }
 
 /**
@@ -123,9 +131,13 @@ export function withKind(content: Content, kind: EntryKind): Content {
 export function withContent(placement: Placement & Display, content: Content): Entry {
   const { id, createdAt, date, period, sortKey, parentId, collapsed } = placement;
   const base = { id, createdAt, date, period, sortKey, parentId, collapsed };
-  return content.kind === "task"
-    ? { ...base, kind: "task", text: content.text, status: content.status }
-    : { ...base, kind: "note", text: content.text, status: null };
+  switch (content.kind) {
+    case "task":
+      return { ...base, kind: "task", text: content.text, status: content.status };
+    case "note":
+    case "mood":
+      return { ...base, kind: content.kind, text: content.text, status: null };
+  }
 }
 
 export function toggleStatus(content: Content): Content {

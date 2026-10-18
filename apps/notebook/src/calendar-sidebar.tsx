@@ -1,6 +1,14 @@
+import { GearIcon } from "@phosphor-icons/react";
+import { Button, Drawer, DrawerCloseButton, DrawerPopup, DrawerTitle } from "@studio/ui";
+import { useState } from "react";
 import { AccountPanel } from "./account/account-panel.tsx";
+import { HabitPanel } from "./habits/habit-panel.tsx";
 import { MonthCalendar } from "./month-calendar.tsx";
 
+/**
+ * The account stays at the foot of the sidebar rather than in settings, since
+ * what it asks for, such as unlocking sync, shouldn't wait for settings to open.
+ */
 export function CalendarSidebar({
   selectedDate,
   today,
@@ -10,6 +18,8 @@ export function CalendarSidebar({
   today: Date;
   onSelectDate: (date: Date) => void;
 }) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
   return (
     <aside
       aria-label="Date navigation"
@@ -18,9 +28,31 @@ export function CalendarSidebar({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <MonthCalendar selectedDate={selectedDate} today={today} onSelectDate={onSelectDate} />
       </div>
-      <div className="border-t border-border pt-4">
-        <AccountPanel />
+      <div className="flex items-start gap-2 border-t border-border pt-4">
+        <div className="min-w-0 flex-1">
+          <AccountPanel />
+        </div>
+        <Button
+          intent="ghost"
+          size="icon"
+          aria-label="Settings"
+          aria-haspopup="dialog"
+          onClick={() => setSettingsOpen(true)}
+        >
+          <GearIcon aria-hidden="true" />
+        </Button>
       </div>
+
+      <Drawer side="left" open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <DrawerPopup>
+          <DrawerTitle>Settings</DrawerTitle>
+          <DrawerCloseButton />
+          <div className="flex flex-col gap-2">
+            <h3 className="text-caption font-medium text-text-muted">Habits</h3>
+            <HabitPanel />
+          </div>
+        </DrawerPopup>
+      </Drawer>
     </aside>
   );
 }

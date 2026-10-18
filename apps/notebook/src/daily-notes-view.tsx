@@ -9,6 +9,8 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { CalendarSidebar } from "./calendar-sidebar.tsx";
 import { useDailyEntryDays, useWeeklyEntryNodes } from "./entries/entry-queries.ts";
+import { useHabitActions } from "./entries/use-notebook.ts";
+import { useDayHabits } from "./habits/habit-queries.ts";
 import { MobileTopBar } from "./mobile-top-bar.tsx";
 import { useEntryEditor } from "./use-entry-editor.ts";
 import { WeekSidebar } from "./week-sidebar.tsx";
@@ -53,6 +55,8 @@ export function DailyNotesView() {
     [dateWindow.days, dateWindow.start],
   );
   const days = useDailyEntryDays(dates);
+  const habitsByDay = useDayHabits(dates);
+  const habitActions = useHabitActions();
   const weekKey = localDayKey(startOfWeek(selectedDate));
   const weekStart = useMemo(() => localDayFromKey(weekKey), [weekKey]);
   const weekNodes = useWeeklyEntryNodes(weekKey, weekKey === localDayKey(startOfWeek(today)));
@@ -84,9 +88,15 @@ export function DailyNotesView() {
       />
       <WeekView
         days={days}
+        habitsByDay={habitsByDay}
         editing={editing}
         draft={draft}
         actions={actions}
+        onToggleHabit={(id, dayKey) => {
+          habitActions.toggleHabit(id, dayKey).catch((error: unknown) => {
+            console.error("Failed to save habit", error);
+          });
+        }}
         scrollRequest={scrollRequest}
         scrollTarget={scrollTargetDate}
         onVisibleDateChange={followVisibleDate}

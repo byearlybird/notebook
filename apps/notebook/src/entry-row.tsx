@@ -83,7 +83,7 @@ export function EntryRow({
   /** `text` replaces the row's text in the same edit, for a conversion typed as a prefix. */
   onSetKind: (kind: EntryKind, text?: string) => void;
   onStartEdit?: () => void;
-  /** The mark that leads the row: a task's checkbox or a note's bullet. */
+  /** The mark that leads the row: a task's checkbox, a note's bullet, or a mood's half circle. */
   glyph: ReactNode;
   /** This entry's own nested list, if it has children. */
   children?: ReactNode;
@@ -169,11 +169,11 @@ export function EntryRow({
                 } else if (
                   event.key === "Backspace" &&
                   isPlainKey(event) &&
-                  content.kind === "task" &&
+                  content.kind !== "note" &&
                   textarea.selectionStart === 0 &&
                   textarea.selectionEnd === 0
                 ) {
-                  // Like a list marker: backspacing into it removes the checkbox.
+                  // Like a list marker: backspacing into it removes the checkbox or half circle.
                   event.preventDefault();
                   onSetKind("note");
                 } else if (event.key === "Enter" && isPlainKey(event)) {

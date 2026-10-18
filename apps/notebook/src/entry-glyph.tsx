@@ -1,11 +1,12 @@
-import { CheckCircleIcon, CircleIcon } from "@phosphor-icons/react";
+import { CheckCircleIcon, CircleHalfIcon, CircleIcon } from "@phosphor-icons/react";
 import { cva } from "class-variance-authority";
 import type { TaskStatus } from "./entries/entry-schema.ts";
 
 /*
  * The marks that lead a row. A task's is a checkbox, since checking things off
  * is the action you repeat. A note's bullet folds its children away if it has
- * any; turning a note into a task is left to the toolbar and the keyboard.
+ * any; turning a note into a task is left to the toolbar and the keyboard. A
+ * mood's half circle is only a mark, so a mood, like a task, always shows its children.
  *
  * Both buttons keep focus in the input on press, so neither commits the row
  * being edited or settles a draft. On a touch screen their hit area grows to
@@ -63,6 +64,17 @@ export function NoteBullet() {
       className="mt-2 flex size-4 shrink-0 items-center justify-center text-text-muted"
     >
       <span className={bullet()} />
+    </span>
+  );
+}
+
+export function MoodMark() {
+  return (
+    <span
+      aria-hidden
+      className="mt-2 flex size-4 shrink-0 items-center justify-center text-text-muted"
+    >
+      <CircleHalfIcon className="rotate-90" />
     </span>
   );
 }

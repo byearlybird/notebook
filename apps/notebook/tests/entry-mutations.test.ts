@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { toggleStatus, withContent } from "../src/entries/entry-model.ts";
+import { toggleStatus, withContent, withKind } from "../src/entries/entry-model.ts";
 import type { Entry } from "../src/entries/entry-schema.ts";
 import { entryID } from "./test-utils.ts";
 
@@ -38,4 +38,11 @@ test("switching a task to a note clears its status", () => {
 
   expect(note.kind).toBe("note");
   expect(note.status).toBe(null);
+});
+
+test("switching a task to a mood keeps it a mood with no status", () => {
+  const mood = withContent(task, withKind(task, "mood"));
+
+  expect(mood.kind).toBe("mood");
+  expect(mood.status).toBe(null);
 });

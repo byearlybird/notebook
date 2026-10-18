@@ -47,8 +47,9 @@ test offline behaviour with `build` and `preview`.
   comes from how many of its sets are done. Deleting a routine keeps the
   workouts started from it.
 - **Routing**: TanStack Router, file-based routes in `src/routes/` (generating
-  `src/routeTree.gen.ts`). The sections are Home (`/`, the timeline of workouts),
-  Library (`/library`, routines) and Settings. Routines open at
+  `src/routeTree.gen.ts`). The sections are Home (`/`, the timeline of workouts,
+  whose gear button opens the settings sheet on phones) and Library
+  (`/library`, routines). Routines open at
   `/routines/$routineId` and workouts at `/workouts/$workoutId`, pushed from
   Home, a routine, or a routine's history. History mirrors the screen
   hierarchy, so iOS's edge swipe and the back button agree: back pops
@@ -63,8 +64,9 @@ test offline behaviour with `build` and `preview`.
   what's open (`SplitView` takes whether a workout or routine is open beside
   its list); CSS decides the arrangement. Phones get the tab bar and one column
   at a time; from Tailwind's `lg` breakpoint the sidebar replaces the tab bar
-  and the list sits beside what's open. Behaviour that differs by width (sheets
-  from the right, where delete leads) reads `useIsDesktop`.
+  and the list sits beside what's open, with the account and the settings gear
+  at its foot, as in the notebook. Behaviour that differs by width (sheets from
+  the right, where delete leads) reads `useIsDesktop`.
 - **UI**: `@studio/ui` primitives and tokens. Screens compose them in
   `src/lib/components/` (`page/` for the shell and navigation, `shared/` for reusable
   pieces like `Sheet`, `SelectField`, `InputDialog`, `ConfirmHost`,
@@ -90,7 +92,7 @@ test offline behaviour with `build` and `preview`.
   under `/relay/`. Each account's log lives in a SQLite-backed Durable Object,
   and accounts in the `workouts-accounts` D1 database, whose schema ships with
   the server package. Signed out, everything works locally; signing in joins
-  what the device made to the account. The account panel in Settings
+  what the device made to the account. The account panel
   (`src/lib/components/account/`, adapted from the notebook's) covers sign-in,
   the passphrase and sign-out, which removes the data from that device. Nobody
   can recover a forgotten passphrase: starting over deletes everything synced.

@@ -7,7 +7,7 @@ import { toggleStatus, withKind } from "./entries/entry-model.ts";
 import type { Content, Draft, DraftPosition, EntryNode } from "./entries/entry-model.ts";
 import { parseEntryID } from "./entries/entry-schema.ts";
 import type { Entry, EntryID, EntryKind, EntryPeriod } from "./entries/entry-schema.ts";
-import { FoldBullet, NoteBullet, TaskCheckbox } from "./entry-glyph.tsx";
+import { FoldBullet, MoodMark, NoteBullet, TaskCheckbox } from "./entry-glyph.tsx";
 import { EntryRow } from "./entry-row.tsx";
 import { rowEntryID } from "./row-entry-id.ts";
 
@@ -312,8 +312,8 @@ export function EntryArea({
     const previousSibling = nodes[index - 1];
     const canIndent = depth < MAX_NESTING_DEPTH - 1 && previousSibling !== undefined;
     const canOutdent = parentId !== null;
-    // Only a note folds; a task always shows its children, so converting a
-    // folded note to a task unfolds it without touching what is stored.
+    // Only a note folds; a task or mood always shows its children, so converting
+    // a folded note to either unfolds it without touching what is stored.
     const foldable = current.kind === "note" && node.children.length > 0;
     const collapsed = foldable && node.collapsed && !hasDraftChild;
 
@@ -325,6 +325,8 @@ export function EntryArea({
           onToggle={() => actions.editNow(node, toggleStatus)}
         />
       );
+    } else if (current.kind === "mood") {
+      glyph = <MoodMark />;
     } else if (foldable) {
       glyph = (
         <FoldBullet
@@ -376,6 +378,14 @@ export function EntryArea({
   function renderDraft(current: Draft): ReactNode {
     // Tab nests under the row the draft follows, as it would for a saved row there.
     const previousId = draftAfterId ?? nodes.at(-1)?.id ?? null;
+    let glyph: ReactNode;
+    if (current.content.kind === "task") {
+      glyph = <TaskCheckbox status={current.content.status} onToggle={actions.toggleDraftStatus} />;
+    } else if (current.content.kind === "mood") {
+      glyph = <MoodMark />;
+    } else {
+      glyph = <NoteBullet />;
+    }
     return (
       <EntryRow
         key="draft"
@@ -401,13 +411,7 @@ export function EntryArea({
             : undefined
         }
         onSetKind={actions.setDraftKind}
-        glyph={
-          current.content.kind === "task" ? (
-            <TaskCheckbox status={current.content.status} onToggle={actions.toggleDraftStatus} />
-          ) : (
-            <NoteBullet />
-          )
-        }
+        glyph={glyph}
       />
     );
   }

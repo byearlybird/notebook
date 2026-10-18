@@ -1,3 +1,4 @@
+import { SidebarSettings } from "$lib/components/features/settings/settings-button";
 import { Link, useMatches } from "@tanstack/react-router";
 import { cva } from "class-variance-authority";
 import { sections } from "./sections";
@@ -14,7 +15,7 @@ const navLinkVariants = cva(
   },
 );
 
-/** Desktop navigation between the sections, in place of the tab bar. */
+/** Desktop navigation between the sections, in place of the tab bar, above the account and settings. */
 export function Sidebar() {
   const matchedRouteIds = useMatches({
     select: (matches) => matches.map((match) => match.routeId),
@@ -22,7 +23,7 @@ export function Sidebar() {
 
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-border px-4 py-6 max-lg:hidden">
-      <nav aria-label="Primary" className="flex flex-col gap-1">
+      <nav aria-label="Primary" className="flex flex-1 flex-col gap-1">
         {sections.map((section) => {
           const active = matchedRouteIds.includes(section.layoutRouteId);
           return (
@@ -40,6 +41,7 @@ export function Sidebar() {
           );
         })}
       </nav>
+      <SidebarSettings />
     </aside>
   );
 }

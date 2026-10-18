@@ -68,9 +68,9 @@ export function WelcomeDialog() {
 }
 
 /**
- * Who the app syncs as, in Settings: a way to sign in, the passphrase sync
- * needs on this device, and sign-out. Routines and workouts work the same
- * whether or not anyone is signed in.
+ * Who the app syncs as, in Settings on phones and at the foot of the sidebar on
+ * desktop: a way to sign in, the passphrase sync needs on this device, and
+ * sign-out. Routines and workouts work the same whether or not anyone is signed in.
  */
 export function AccountPanel() {
   const { space, session, actions } = useStarling<WorkoutsStarling>();
@@ -290,7 +290,7 @@ function AccountDialogBody({ dialog, session, actions, onOpen, onDone }: Account
           <DialogTitle>Sign in to sync</DialogTitle>
           <DialogDescription>
             Keep your routines and workouts on all your devices. Everything works without an
-            account, and you can sign in later from Settings.
+            account, and you can sign in any time.
           </DialogDescription>
           <div className="flex justify-end gap-3">
             <DialogClose render={<Button intent="secondary" />}>Not now</DialogClose>

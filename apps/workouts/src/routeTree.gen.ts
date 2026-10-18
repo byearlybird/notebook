@@ -12,7 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as AppHomeRouteRouteImport } from './routes/_app/_home/route'
 import { Route as AppRoutinesRouteRouteImport } from './routes/_app/_routines/route'
-import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppHomeIndexRouteImport } from './routes/_app/_home/index'
 import { Route as AppHomeWorkoutsRouteRouteImport } from './routes/_app/_home/workouts/route'
 import { Route as AppRoutinesLibraryRouteImport } from './routes/_app/_routines/library'
@@ -30,11 +29,6 @@ const AppHomeRouteRoute = AppHomeRouteRouteImport.update({
 } as any)
 const AppRoutinesRouteRoute = AppRoutinesRouteRouteImport.update({
   id: '/_routines',
-  getParentRoute: () => AppRouteRoute,
-} as any)
-const AppSettingsRoute = AppSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppHomeIndexRoute = AppHomeIndexRouteImport.update({
@@ -73,7 +67,6 @@ const AppRoutinesRoutinesRoutineIdIndexRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof AppHomeIndexRoute
-  '/settings': typeof AppSettingsRoute
   '/workouts': typeof AppHomeWorkoutsRouteRouteWithChildren
   '/library': typeof AppRoutinesLibraryRoute
   '/routines/$routineId': typeof AppRoutinesRoutinesRoutineIdRouteRouteWithChildren
@@ -82,7 +75,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof AppHomeIndexRoute
-  '/settings': typeof AppSettingsRoute
   '/workouts': typeof AppHomeWorkoutsRouteRouteWithChildren
   '/library': typeof AppRoutinesLibraryRoute
   '/workouts/$workoutId': typeof AppHomeWorkoutsWorkoutIdRoute
@@ -93,7 +85,6 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteRouteWithChildren
   '/_app/_home': typeof AppHomeRouteRouteWithChildren
   '/_app/_routines': typeof AppRoutinesRouteRouteWithChildren
-  '/_app/settings': typeof AppSettingsRoute
   '/_app/_home/workouts': typeof AppHomeWorkoutsRouteRouteWithChildren
   '/_app/_routines/library': typeof AppRoutinesLibraryRoute
   '/_app/_home/': typeof AppHomeIndexRoute
@@ -105,7 +96,6 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/settings'
     | '/workouts'
     | '/library'
     | '/routines/$routineId'
@@ -114,7 +104,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/settings'
     | '/workouts'
     | '/library'
     | '/workouts/$workoutId'
@@ -124,7 +113,6 @@ export interface FileRouteTypes {
     | '/_app'
     | '/_app/_home'
     | '/_app/_routines'
-    | '/_app/settings'
     | '/_app/_home/workouts'
     | '/_app/_routines/library'
     | '/_app/_home/'
@@ -158,13 +146,6 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRoutinesRouteRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
-    '/_app/settings': {
-      id: '/_app/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/_home/': {
@@ -269,13 +250,11 @@ const AppRoutinesRouteRouteWithChildren =
 interface AppRouteRouteChildren {
   AppHomeRouteRoute: typeof AppHomeRouteRouteWithChildren
   AppRoutinesRouteRoute: typeof AppRoutinesRouteRouteWithChildren
-  AppSettingsRoute: typeof AppSettingsRoute
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppHomeRouteRoute: AppHomeRouteRouteWithChildren,
   AppRoutinesRouteRoute: AppRoutinesRouteRouteWithChildren,
-  AppSettingsRoute: AppSettingsRoute,
 }
 
 const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(
