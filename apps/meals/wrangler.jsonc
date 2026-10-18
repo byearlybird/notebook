@@ -1,0 +1,83 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "earlybird-meals",
+  "main": "./worker/index.ts",
+  "upload_source_maps": true,
+  "compatibility_date": "2026-10-01",
+  // Cloudflare serves the Vite build, and index.html for every navigation that matches no file.
+  // Requests that are not navigations and match no file, such as the client's calls to /relay/,
+  // reach the Worker.
+  "assets": {
+    "not_found_handling": "single-page-application",
+  },
+  // One sync log per account, each in its own SQLite-backed Durable Object
+  "durable_objects": {
+    "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpaceObject"] }],
+  // Accounts, sessions, sign-in codes and key bundles; the schema is @byearlybird/starling-server's.
+  // Releases apply its migrations.
+  "d1_databases": [
+    {
+      "binding": "ACCOUNTS",
+      "database_name": "meals-accounts",
+      // Wrangler resolves this entry's database_id before it reads preview_database_id, so
+      // `d1 migrations apply --preview` fails without it even though it never touches this database
+      "database_id": "b873a2ed-8ac9-45f5-a8ac-c14f28a4841b",
+      // meals-accounts-preview, so `d1 migrations apply --preview` reaches the Previews' database
+      "preview_database_id": "1f6d1857-d109-4f3d-8090-e6c8c915a1bb",
+      "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
+    },
+  ],
+  // Recipe photos, encrypted on the device before they upload
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "meals-files" }],
+  // Sign-in codes go out through Cloudflare Email Service, from the domain Notebook onboarded.
+  "send_email": [{ "name": "EMAIL" }],
+  "vars": { "SIGN_IN_EMAIL": "email-service", "EMAIL_FROM": "meals@byearlybird.com" },
+  "routes": [{ "pattern": "meals.byearlybird.com", "custom_domain": true }],
+  // One origin only: local data is tied to it, and the relay refuses requests from other origins
+  "workers_dev": false,
+  // Gives Workers Previews (per-PR builds) their workers.dev URLs. A Worker's URL settings change
+  // on `wrangler deploy`, not `wrangler preview`.
+  "preview_urls": true,
+  // Previews get their own accounts database and photo bucket (meals-accounts-preview,
+  // meals-files-preview), and print sign-in codes to the Worker's logs instead of sending them.
+  "previews": {
+    "durable_objects": {
+      "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
+    },
+    "d1_databases": [
+      {
+        "binding": "ACCOUNTS",
+        "database_name": "meals-accounts-preview",
+        "database_id": "1f6d1857-d109-4f3d-8090-e6c8c915a1bb",
+        "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
+      },
+    ],
+    "r2_buckets": [{ "binding": "FILES", "bucket_name": "meals-files-preview" }],
+    "send_email": [{ "name": "EMAIL" }],
+    "vars": { "SIGN_IN_EMAIL": "console", "EMAIL_FROM": "" },
+  },
+  "env": {
+    // `pnpm dev:meals`. Environments don't inherit bindings, so they are repeated here.
+    "development": {
+      // Never deployed; this keeps it from inheriting the custom domain if it ever is
+      "routes": [],
+      "durable_objects": {
+        "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
+      },
+      "d1_databases": [
+        {
+          "binding": "ACCOUNTS",
+          "database_name": "meals-accounts",
+          "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
+        },
+      ],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "meals-files" }],
+      "send_email": [{ "name": "EMAIL" }],
+      // Prints sign-in codes in the dev server's output instead of sending them, and lifts the
+      // limit on how many codes can be requested (see worker/index.ts)
+      "vars": { "SIGN_IN_EMAIL": "console", "EMAIL_FROM": "", "CODE_REQUEST_LIMITS": "off" },
+    },
+  },
+}

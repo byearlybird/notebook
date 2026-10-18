@@ -5,6 +5,7 @@
   "license": "ISC",
   "type": "module",
   "scripts": {
+    "dev:meals": "vp run --filter meals dev",
     "dev:notebook": "vp run --filter notebook dev",
     "dev:ui": "vp run --filter ui dev",
     "dev:workouts": "vp run --filter workouts dev",

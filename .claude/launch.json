@@ -2,6 +2,12 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "meals",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["run", "dev:meals"],
+      "port": 1423
+    },
+    {
       "name": "notebook",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["run", "dev:notebook"],

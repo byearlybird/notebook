@@ -7,6 +7,7 @@ export default defineConfig({
   fmt: {
     ignorePatterns: [
       ".agents/**",
+      "apps/meals/worker-configuration.d.ts",
       "apps/notebook/worker-configuration.d.ts",
       "apps/workouts/src/routeTree.gen.ts",
     ],
@@ -29,7 +30,8 @@ export default defineConfig({
     },
     overrides: [
       {
-        files: ["apps/workouts/src/routes/**"],
+        // Route files hold route definitions beside the components they mount
+        files: ["apps/meals/src/router.tsx", "apps/workouts/src/routes/**"],
         rules: {
           "react/only-export-components": "off",
         },

@@ -1,0 +1,23 @@
+@import "@studio/ui/theme.css";
+
+/* This app's `src` is scanned automatically, but @studio/ui's is not: Tailwind
+   roots detection at this entry file, so anything shipped from the package
+   needs declaring or its classes are dropped silently. */
+@source "../../../packages/ui/src";
+
+:root {
+  --safe-top: max(env(safe-area-inset-top, 0px), 8px);
+  /* An installed app on iOS 26+ reports a zero bottom inset even with the home
+     indicator over the page, so the floor has to clear the indicator itself. */
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), 1.5rem);
+}
+
+/* Own stacking context, so overlays (portalled to body) sit above everything */
+#root {
+  isolation: isolate;
+}
+
+body {
+  /* iOS's grey tap box gives away a web page; tappables show :active states instead */
+  -webkit-tap-highlight-color: transparent;
+}
