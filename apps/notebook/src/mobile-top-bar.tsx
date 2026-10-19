@@ -1,8 +1,9 @@
 import { CaretDownIcon, GearIcon, ListBulletsIcon } from "@phosphor-icons/react";
+import { AccountPanel } from "@studio/app";
 import { Button, Drawer, DrawerPopup, DrawerTitle } from "@studio/ui";
 import { formatMonthYear } from "@studio/utils";
 import { useState } from "react";
-import { AccountPanel } from "./account/account-panel.tsx";
+import { NOTEBOOK_APP } from "./db.ts";
 import type { EntryNode } from "./entries/entry-model.ts";
 import { HabitPanel } from "./habits/habit-panel.tsx";
 import { MonthCalendar } from "./month-calendar.tsx";
@@ -104,7 +105,7 @@ export function MobileTopBar({
           <DrawerTitle>Settings</DrawerTitle>
           <div className="flex flex-col gap-2">
             <h3 className="text-caption font-medium text-text-muted">Account</h3>
-            <AccountPanel />
+            <AccountPanel app={NOTEBOOK_APP} />
           </div>
           <div className="flex flex-col gap-2">
             <h3 className="text-caption font-medium text-text-muted">Habits</h3>

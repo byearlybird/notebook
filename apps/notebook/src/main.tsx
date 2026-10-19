@@ -1,10 +1,12 @@
 import { StarlingProvider } from "@byearlybird/starling-react";
+import { registerServiceWorker } from "@studio/app/pwa";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
-import "./pwa.ts";
 import { App } from "./App.tsx";
 import { openNotebook } from "./db.ts";
+
+registerServiceWorker();
 
 const element = document.getElementById("root");
 if (!element) throw new Error("Missing #root element");

@@ -24,8 +24,9 @@ jobs:
       fail-fast: false
       # Every merge deploys every app, so a failed deploy is repaired by the next merge rather than
       # waiting for one that touches that app. Unchanged assets aren't re-uploaded.
+      # Keep in step with APPS in preview.yml and preview-cleanup.yml.
       matrix:
-        app: [notebook, workouts, ui]
+        app: [ui, ai, workouts, notebook, meals]
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -10,8 +10,7 @@ tap Done.
 Recipes are stored on the device and sync, end-to-end encrypted, through
 [Starling](https://github.com/nickrmurphy/starling), set up the way Notebook
 sets it up: the same Worker, sign-in with an emailed code, and a passphrase.
-`src/account/` is a copy of Notebook's account panel with the wording changed.
-Workouts has a third copy, so it is due to move into a shared package.
+The account panel, update prompt and PWA registration come from `@studio/app`.
 
 `src/db.ts` declares one collection, `recipes`, stored whole and keyed by a
 branded `RecipeID` (see `docs/decisions/0001`). The list reads every recipe and
@@ -32,12 +31,14 @@ syncs: it lives in `localStorage` as line positions, not text, so leaving
 cooking mode, a reload or the back gesture keeps it, and Done clears it. An
 edit that moves lines mid-cook can leave a check on the wrong line.
 
-Routes are declared in `src/router.tsx`: the list, beside the open recipe or
-its edit screen (`SplitView`, from Workouts), and cooking mode outside that
-layout so it fills the screen. Below Tailwind's `lg` breakpoint one column
-shows at a time, and history mirrors the screens so iOS's edge swipe and the
-back buttons agree. The account panel sits at the foot of the list on desktop
-and, as in Notebook, behind a Settings button on phones.
+Routes are files in `src/routes/`, as in Workouts; TanStack Router's Vite
+plugin generates `src/routeTree.gen.ts` from them, which is committed. The list
+sits beside the open recipe or its edit screen (`_list/route.tsx`, a
+`SplitView` from Workouts), and cooking mode is outside that layout so it fills
+the screen. Below Tailwind's `lg` breakpoint one column shows at a time, and
+history mirrors the screens so iOS's edge swipe and the back buttons agree. The
+account panel sits at the foot of the list on desktop and, as in Notebook,
+behind a Settings button on phones.
 
 Styling comes from `@studio/ui`; read that package's README before adding any.
 

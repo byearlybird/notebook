@@ -9,6 +9,7 @@ import { parseEntryID } from "./entries/entry-schema.ts";
 import type { Entry, EntryID, EntryKind, EntryPeriod } from "./entries/entry-schema.ts";
 import { FoldBullet, MoodMark, NoteBullet, TaskCheckbox } from "./entry-glyph.tsx";
 import { EntryRow } from "./entry-row.tsx";
+import { ExtractButton } from "./extract/extract-button.tsx";
 import { rowEntryID } from "./row-entry-id.ts";
 
 /** Root, child, grandchild -- Tab stops indenting past this many levels. */
@@ -312,9 +313,9 @@ export function EntryArea({
     const previousSibling = nodes[index - 1];
     const canIndent = depth < MAX_NESTING_DEPTH - 1 && previousSibling !== undefined;
     const canOutdent = parentId !== null;
-    // Only a note folds; a task or mood always shows its children, so converting
-    // a folded note to either unfolds it without touching what is stored.
-    const foldable = current.kind === "note" && node.children.length > 0;
+    // A task always shows its children, so converting a folded note or mood to
+    // a task unfolds it without touching what is stored.
+    const foldable = current.kind !== "task" && node.children.length > 0;
     const collapsed = foldable && node.collapsed && !hasDraftChild;
 
     let glyph: ReactNode;
@@ -325,15 +326,16 @@ export function EntryArea({
           onToggle={() => actions.editNow(node, toggleStatus)}
         />
       );
-    } else if (current.kind === "mood") {
-      glyph = <MoodMark />;
     } else if (foldable) {
       glyph = (
         <FoldBullet
+          kind={current.kind}
           collapsed={collapsed}
           onToggle={() => void actions.setCollapsed(node.id, !collapsed)}
         />
       );
+    } else if (current.kind === "mood") {
+      glyph = <MoodMark />;
     } else {
       glyph = <NoteBullet />;
     }
@@ -357,6 +359,12 @@ export function EntryArea({
         }
         onStartEdit={() => actions.startEdit(node)}
         glyph={glyph}
+        toolbarExtra={
+          // Top-level notes only, so what's pulled out always has a level to nest in
+          depth === 0 && current.kind === "note" ? (
+            <ExtractButton entryId={node.id} text={current.text} />
+          ) : undefined
+        }
       >
         {(node.children.length > 0 && !collapsed) || hasDraftChild ? (
           <EntryArea

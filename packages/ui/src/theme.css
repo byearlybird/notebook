@@ -8,9 +8,9 @@
 @theme {
   /* The product palette is intentionally closed: use semantic tokens only. */
   --color-*: initial;
-  --color-bg: #0f0e0d;
-  /* What overlays dim the page with. Kept apart from `bg` so an app that
-     lightens its ground still gets a backdrop that darkens. */
+  --color-bg: #161514;
+  /* What overlays dim the page with. Kept apart from `bg` so the backdrop
+     stays darker than the page. */
   --color-scrim: #0f0e0d;
   --color-surface: #201e1b;
   --color-surface-hover: #2a2724;

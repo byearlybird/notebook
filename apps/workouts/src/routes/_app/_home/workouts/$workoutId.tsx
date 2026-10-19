@@ -1,27 +1,28 @@
-import { EmptyMessage } from "$lib/components/shared/empty-message";
-import { InstructionsDrawer } from "$lib/components/shared/instructions/instructions-drawer";
-import { NotFound } from "$lib/components/page/not-found";
-import { Page } from "$lib/components/page/page";
-import { PageHeader } from "$lib/components/page/page-header";
-import { SetRow, SetRowLabels } from "$lib/components/features/workout/set-row";
-import { Sheet } from "$lib/components/shared/sheet";
-import { Toolbar } from "$lib/components/page/toolbar";
-import { WeightUnitSelect } from "$lib/components/shared/weight-unit-select";
-import { WorkoutExerciseCard } from "$lib/components/features/workout/workout-exercise-card";
-import { addWorkoutExercise, deleteWorkout } from "$lib/db/mutations/workouts";
-import { useLiveData, useWorkoutsSpace } from "$lib/db/db";
-import type { Exercise } from "$lib/db/schema/exercises";
-import type { WorkoutExercise, WorkoutSet } from "$lib/db/schema/workouts";
+import { EmptyMessage } from "../../../../page/empty-message.tsx";
+import { InstructionsDrawer } from "../../../../exercises/instructions-drawer.tsx";
+import { NotFound } from "../../../../page/not-found.tsx";
+import { Page } from "../../../../page/page.tsx";
+import { BackButton, PageHeader } from "../../../../page/page-header.tsx";
+import { SetRow, SetRowLabels } from "../../../../workouts/set-row.tsx";
+import { Sheet } from "../../../../page/sheet.tsx";
+import { Toolbar } from "../../../../page/toolbar.tsx";
+import { WeightUnitSelect } from "../../../../settings/weight-unit-select.tsx";
+import { WorkoutExerciseCard } from "../../../../workouts/workout-exercise-card.tsx";
+import { addWorkoutExercise, deleteWorkout } from "../../../../workouts/workout-mutations.ts";
+import { useWorkoutsSpace } from "../../../../db.ts";
+import type { Exercise } from "../../../../exercises/exercise-schema.ts";
+import type { WorkoutExercise, WorkoutSet } from "../../../../workouts/workout-schema.ts";
+import { useLiveQuery } from "@studio/app";
 import { Button, Input, Menu, MenuItem, MenuPopup, MenuTrigger } from "@studio/ui";
 import { formatFullDate } from "@studio/utils";
-import { confirm } from "$lib/state/confirm";
-import { useExerciseSearch } from "$lib/state/use-exercise-search";
-import { useGoBack } from "$lib/state/use-go-back";
-import { useIsDesktop } from "$lib/state/use-is-desktop";
-import { useSheetSelection } from "$lib/state/use-sheet-selection";
-import { totalTonnage } from "$lib/utils/tonnage";
-import { formatSetProgress, getCompletion } from "$lib/utils/completion";
-import { getDefaultWeightUnit } from "$lib/utils/settings";
+import { confirm } from "../../../../page/confirm.ts";
+import { useExerciseSearch } from "../../../../exercises/use-exercise-search.ts";
+import { useGoBack } from "../../../../page/use-go-back.ts";
+import { useIsDesktop } from "../../../../page/use-is-desktop.ts";
+import { useSheetSelection } from "../../../../page/use-sheet-selection.ts";
+import { totalTonnage } from "../../../../workouts/tonnage.ts";
+import { formatSetProgress, getCompletion } from "../../../../workouts/completion.ts";
+import { getDefaultWeightUnit } from "../../../../settings/default-weight-unit.ts";
 import {
   CheckCircleIcon,
   DotsThreeVerticalIcon,
@@ -62,7 +63,8 @@ function WorkoutDetail() {
   // Deleting pops back; until then, the emptied page isn't "not found"
   const [deleting, setDeleting] = useState(false);
 
-  const stored = useLiveData(
+  const stored = useLiveQuery(
+    space,
     async (tx) => ({
       workout: (await tx.get("workouts", workoutId)) ?? null,
       exercises: (
@@ -155,7 +157,7 @@ function WorkoutDetail() {
       <PageHeader
         title={workout?.name}
         // On desktop the timeline is beside it, so there's nothing to go back to
-        backHref={isDesktop ? undefined : "/"}
+        leading={isDesktop ? undefined : <BackButton fallbackHref="/" />}
         actions={
           <Menu>
             <MenuTrigger

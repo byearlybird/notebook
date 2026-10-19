@@ -1,28 +1,29 @@
-import { EmptyMessage } from "$lib/components/shared/empty-message";
-import { ExerciseCatalogSheet } from "$lib/components/features/routine/exercise-catalog-sheet";
-import { ExerciseDrawer } from "$lib/components/features/routine/exercise-drawer";
-import { RoutineHistorySheet } from "$lib/components/features/routine/routine-history-sheet";
-import { InputDialog } from "$lib/components/shared/input-dialog";
-import { NotFound } from "$lib/components/page/not-found";
-import { Page } from "$lib/components/page/page";
-import { PageHeader } from "$lib/components/page/page-header";
-import { SortableExerciseList } from "$lib/components/features/routine/sortable-exercise-list";
-import { Toolbar } from "$lib/components/page/toolbar";
-import { useLiveData, useWorkoutsSpace } from "$lib/db/db";
+import { EmptyMessage } from "../../../../../page/empty-message.tsx";
+import { ExerciseCatalogSheet } from "../../../../../routines/exercise-catalog-sheet.tsx";
+import { ExerciseDrawer } from "../../../../../routines/exercise-drawer.tsx";
+import { RoutineHistorySheet } from "../../../../../routines/routine-history-sheet.tsx";
+import { InputDialog } from "../../../../../page/input-dialog.tsx";
+import { NotFound } from "../../../../../page/not-found.tsx";
+import { Page } from "../../../../../page/page.tsx";
+import { BackButton, PageHeader } from "../../../../../page/page-header.tsx";
+import { SortableExerciseList } from "../../../../../routines/sortable-exercise-list.tsx";
+import { Toolbar } from "../../../../../page/toolbar.tsx";
+import { useWorkoutsSpace } from "../../../../../db.ts";
 import {
   deleteRoutine,
   removeRoutineExercise,
   reorderRoutineExercises,
-} from "$lib/db/mutations/routines";
-import type { RoutineExercise } from "$lib/db/schema/routines";
+} from "../../../../../routines/routine-mutations.ts";
+import type { RoutineExercise } from "../../../../../routines/routine-schema.ts";
+import { useLiveQuery } from "@studio/app";
 import { Button, Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "@studio/ui";
-import { confirm } from "$lib/state/confirm";
-import { useGoBack } from "$lib/state/use-go-back";
-import { useIsDesktop } from "$lib/state/use-is-desktop";
-import { useSheetSelection } from "$lib/state/use-sheet-selection";
-import { useStartWorkout } from "$lib/state/use-start-workout";
-import { arraymove } from "$lib/utils/array";
-import { getDefaultWeightUnit } from "$lib/utils/settings";
+import { confirm } from "../../../../../page/confirm.ts";
+import { useGoBack } from "../../../../../page/use-go-back.ts";
+import { useIsDesktop } from "../../../../../page/use-is-desktop.ts";
+import { useSheetSelection } from "../../../../../page/use-sheet-selection.ts";
+import { useStartWorkout } from "../../../../../workouts/use-start-workout.ts";
+import { arraymove } from "../../../../../routines/array.ts";
+import { getDefaultWeightUnit } from "../../../../../settings/default-weight-unit.ts";
 import {
   ArrowRightIcon,
   ClockCounterClockwiseIcon,
@@ -80,7 +81,8 @@ function RoutineDetail() {
     }
   }, [add, navigate, routineId]);
 
-  const stored = useLiveData(
+  const stored = useLiveQuery(
+    space,
     async (tx) => ({
       routine: (await tx.get("routines", routineId)) ?? null,
       exercises: (
@@ -173,7 +175,7 @@ function RoutineDetail() {
         <PageHeader
           title={routine.name}
           // On desktop the list is beside it, so there's nothing to go back to
-          backHref={isDesktop ? undefined : "/library"}
+          leading={isDesktop ? undefined : <BackButton fallbackHref="/library" />}
           actions={
             // Phones keep the main actions in the toolbar, desktop in the header
             <>

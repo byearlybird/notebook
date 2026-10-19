@@ -1,7 +1,7 @@
 import { SunIcon } from "@phosphor-icons/react";
 import { Checkbox } from "@studio/ui";
 import { cva } from "class-variance-authority";
-import { NotFound, RecipeReadError } from "../page/not-found.tsx";
+import { NotFound } from "../page/not-found.tsx";
 import { DoneButton, PageHeader } from "../page/page-header.tsx";
 import { Page } from "../page/page.tsx";
 import { SectionHeader } from "../page/section-header.tsx";
@@ -32,13 +32,9 @@ export function CookPage({ recipeId }: { recipeId: RecipeID }) {
     goBack();
   }
 
-  if (recipe.kind === "loading") return null;
-  if (recipe.kind === "error") {
-    // Leaves without finishing, so a read that fails once doesn't cost the checks
-    return <RecipeReadError title="Cooking" leading={<DoneButton onClick={goBack} />} />;
-  }
-  if (recipe.data === null) return <NotFound />;
-  return <Checklist recipe={recipe.data} onFinish={finish} />;
+  if (recipe === undefined) return null;
+  if (recipe === null) return <NotFound />;
+  return <Checklist recipe={recipe} onFinish={finish} />;
 }
 
 function Checklist({ recipe, onFinish }: { recipe: Recipe; onFinish: () => void }) {

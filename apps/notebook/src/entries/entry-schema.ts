@@ -19,9 +19,9 @@ export type Placement = {
 };
 
 /**
- * How an entry is shown, kept on the entry so it syncs. Only a note with
- * children folds, but a task or mood keeps the flag, so converting it back to a
- * note folds it again.
+ * How an entry is shown, kept on the entry so it syncs. Only a note or mood with
+ * children folds, but a task keeps the flag, so converting it back folds it
+ * again.
  */
 export type Display = {
   readonly collapsed: boolean;

@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "earlybird-ai",
+  "main": "./src/index.ts",
+  "compatibility_date": "2026-10-01",
+  // The only binding. No database, storage or Durable Object: the Worker has nowhere to keep a
+  // request, and nothing to tell one sender from another. Models only run on Cloudflare, so
+  // `wrangler dev` reaches the account's Workers AI (and spends its neurons) even in development.
+  "ai": { "binding": "AI", "remote": true },
+  // Workers Logs are on by default for a new Worker and would persist every invocation's request
+  // metadata for days. This Worker's purpose is to retain nothing, so they stay off.
+  "observability": { "enabled": false },
+  "routes": [{ "pattern": "ai.byearlybird.com", "custom_domain": true }],
+  "workers_dev": false,
+  // Gives Workers Previews (per-PR builds) their workers.dev URLs. A Worker's URL settings change
+  // on `wrangler deploy`, not `wrangler preview`.
+  "preview_urls": true,
+  // Environments don't inherit bindings, so the AI binding is repeated here
+  "previews": {
+    "ai": { "binding": "AI" },
+    "observability": { "enabled": false },
+  },
+}

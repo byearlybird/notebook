@@ -1,5 +1,5 @@
-import { RoutineListPage } from "$lib/components/features/routine/routine-list-page";
-import { SplitView } from "$lib/components/page/split-view";
+import { RoutineListPage } from "../../../routines/routine-list-page.tsx";
+import { SplitView } from "../../../page/split-view.tsx";
 import { createFileRoute, Outlet, useMatch } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_app/_routines")({

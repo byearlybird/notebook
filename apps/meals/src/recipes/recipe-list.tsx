@@ -1,4 +1,3 @@
-import type { QueryState } from "@byearlybird/starling-react";
 import { CookingPotIcon, GearIcon, MagnifyingGlassIcon, PlusIcon } from "@phosphor-icons/react";
 import {
   Button,
@@ -13,10 +12,10 @@ import {
   InputGroup,
   InputIcon,
 } from "@studio/ui";
-import { absurd } from "@studio/utils";
+import { AccountPanel } from "@studio/app";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { AccountPanel } from "../account/account-panel.tsx";
+import { MEALS_APP } from "../db.ts";
 import { PageHeader } from "../page/page-header.tsx";
 import { Page } from "../page/page.tsx";
 import { NewRecipeDialog } from "./new-recipe-dialog.tsx";
@@ -93,7 +92,7 @@ export function RecipeList() {
       </div>
 
       <div className="border-t border-border px-6 pt-4 pb-6 max-lg:hidden">
-        <AccountPanel />
+        <AccountPanel app={MEALS_APP} />
       </div>
 
       <Drawer
@@ -105,7 +104,7 @@ export function RecipeList() {
           <DrawerTitle>Settings</DrawerTitle>
           <div className="flex flex-col gap-2">
             <h3 className="text-caption font-medium text-text-muted">Account</h3>
-            <AccountPanel />
+            <AccountPanel app={MEALS_APP} />
           </div>
         </DrawerPopup>
       </Drawer>
@@ -118,42 +117,26 @@ export function RecipeList() {
   );
 }
 
-function RecipeCards({ recipes, search }: { recipes: QueryState<Recipe[]>; search: string }) {
-  switch (recipes.kind) {
-    case "loading":
-      return null;
-    case "error":
-      return (
-        <p role="alert" className="text-danger">
-          Couldn't read your recipes. Reload to try again.
-        </p>
-      );
-    case "ready": {
-      if (recipes.data.length === 0) {
-        return <Message title="No recipes yet." detail="Tap the plus button to add one." />;
-      }
-      const matches = recipes.data.filter((recipe) => matchesSearch(recipe, search));
-      if (matches.length === 0) {
-        return (
-          <Message
-            title="No matches."
-            detail="Search looks in titles, descriptions and ingredients."
-          />
-        );
-      }
-      return (
-        <ul className="flex flex-col gap-4">
-          {matches.map((recipe) => (
-            <li key={recipe.id}>
-              <RecipeCard recipe={recipe} />
-            </li>
-          ))}
-        </ul>
-      );
-    }
-    default:
-      return absurd(recipes);
+function RecipeCards({ recipes, search }: { recipes: Recipe[] | undefined; search: string }) {
+  if (recipes === undefined) return null;
+  if (recipes.length === 0) {
+    return <Message title="No recipes yet." detail="Tap the plus button to add one." />;
   }
+  const matches = recipes.filter((recipe) => matchesSearch(recipe, search));
+  if (matches.length === 0) {
+    return (
+      <Message title="No matches." detail="Search looks in titles, descriptions and ingredients." />
+    );
+  }
+  return (
+    <ul className="flex flex-col gap-4">
+      {matches.map((recipe) => (
+        <li key={recipe.id}>
+          <RecipeCard recipe={recipe} />
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /**

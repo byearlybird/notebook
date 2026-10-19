@@ -1,16 +1,10 @@
 @import "@studio/ui/theme.css";
 
-/* This app's `src` is scanned automatically, but @studio/ui's is not: Tailwind
-   roots detection at this entry file, so anything shipped from the package
-   needs declaring or its classes are dropped silently. */
+/* This app's `src` is scanned automatically, but @studio/ui's and @studio/app's
+   are not: Tailwind roots detection at this entry file, so anything shipped from
+   a package needs declaring or its classes are dropped silently. */
 @source "../../../packages/ui/src";
-
-@theme {
-  /* Workouts sits one step lighter than the studio ground: the page shares the
-     surface colour, so cards, popups and the tab bar read by their borders
-     rather than by a darker field around them. */
-  --color-bg: var(--color-surface);
-}
+@source "../../../packages/app/src";
 
 :root {
   --safe-top: max(env(safe-area-inset-top, 0px), 8px);

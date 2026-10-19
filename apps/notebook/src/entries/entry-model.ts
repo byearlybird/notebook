@@ -103,7 +103,7 @@ export function nestEntries(entries: Entry[], roots: Entry[]): EntryNode[] {
 }
 
 /** A task always starts incomplete; a note or mood has a null status. */
-function contentOfKind(kind: EntryKind, text: string): Content {
+export function contentOfKind(kind: EntryKind, text: string): Content {
   switch (kind) {
     case "task":
       return { kind, text, status: "incomplete" };

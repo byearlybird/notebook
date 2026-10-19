@@ -1,4 +1,4 @@
-import { useQuery } from "@byearlybird/starling-react";
+import { useLiveQuery } from "@studio/app";
 import { localDayKey } from "@studio/utils";
 import { useEffect, useMemo, useState } from "react";
 import { wholeEntries } from "../db.ts";
@@ -34,9 +34,8 @@ type Filing = {
  * A child is filed with its root, so the read holds whole trees.
  */
 function useEntryTree({ period, first, last, carryIncompleteTasks }: Filing): EntryNode[] {
-  const space = useNotebookSpace();
-  const query = useQuery(
-    space,
+  const latest = useLiveQuery(
+    useNotebookSpace(),
     async (tx) => {
       const rows = wholeEntries(
         await tx.query("entries", {
@@ -48,17 +47,12 @@ function useEntryTree({ period, first, last, carryIncompleteTasks }: Filing): En
       );
       return rows.sort(compareEntries);
     },
-    [space, period, first, last, carryIncompleteTasks],
+    [period, first, last, carryIncompleteTasks],
   );
   // A new filing starts from a loading state; the last rows stay on screen until
   // it reads, and the roots below are picked by filing, so none show out of place.
   const [stored, setStored] = useState(NO_ENTRIES);
-  const latest = query.kind === "loading" ? undefined : query.data;
   if (latest !== undefined && latest !== stored) setStored(latest);
-  const error = query.kind === "error" ? query.error : undefined;
-  useEffect(() => {
-    if (error !== undefined) console.error("Failed to read entries", error);
-  }, [error]);
   const unsaved = useUnsavedEntries();
 
   // Once the stored rows are on screen, the unsaved rows standing in for them go.

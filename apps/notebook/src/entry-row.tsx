@@ -66,6 +66,7 @@ export function EntryRow({
   onSetKind,
   onStartEdit,
   glyph,
+  toolbarExtra,
   children,
 }: {
   /** Present only after the row has been filed. */
@@ -85,6 +86,8 @@ export function EntryRow({
   onStartEdit?: () => void;
   /** The mark that leads the row: a task's checkbox, a note's bullet, or a mood's half circle. */
   glyph: ReactNode;
+  /** A tool only this row offers, added to its toolbar while it is edited. */
+  toolbarExtra?: ReactNode;
   /** This entry's own nested list, if it has children. */
   children?: ReactNode;
 }) {
@@ -220,6 +223,7 @@ export function EntryRow({
             onIndent={onIndent}
             onOutdent={onOutdent}
             onSetKind={onSetKind}
+            extra={toolbarExtra}
           />
         ) : null}
       </div>

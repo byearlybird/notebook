@@ -1,8 +1,8 @@
-import { WelcomeDialog } from "$lib/components/account/account-panel";
-import { ConfirmHost } from "$lib/components/shared/confirm-host";
+import { ConfirmHost } from "../page/confirm-host.tsx";
+import { WORKOUTS_APP } from "../db.ts";
 import { IconContext } from "@phosphor-icons/react";
+import { UpdatePrompt, WelcomeDialog } from "@studio/app";
 import { createRootRoute, Outlet } from "@tanstack/react-router";
-import { UpdatePrompt } from "../update-prompt";
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -15,8 +15,8 @@ function RootLayout() {
         <Outlet />
         <ConfirmHost />
       </div>
-      <WelcomeDialog />
-      <UpdatePrompt />
+      <WelcomeDialog app={WORKOUTS_APP} />
+      <UpdatePrompt appName={WORKOUTS_APP.name} />
     </IconContext.Provider>
   );
 }

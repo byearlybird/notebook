@@ -1,17 +1,31 @@
 import "./index.css";
-import "./pwa";
 
-import { openWorkouts } from "$lib/db/db";
-import { NotFound } from "$lib/components/page/not-found";
+import { openWorkouts } from "./db.ts";
+import { NotFound } from "./page/not-found.tsx";
+import { Page } from "./page/page.tsx";
+import { BackButton, PageHeader } from "./page/page-header.tsx";
 import { StarlingProvider } from "@byearlybird/starling-react";
+import { registerServiceWorker } from "@studio/app/pwa";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { routeTree } from "./routeTree.gen";
+import { routeTree } from "./routeTree.gen.ts";
+
+registerServiceWorker();
 
 const router = createRouter({
   routeTree,
   defaultNotFoundComponent: NotFound,
+  // Mostly a failed read from this device's storage, thrown by useLiveQuery. React logs
+  // every error a boundary catches, so this only shows it.
+  defaultErrorComponent: () => (
+    <Page>
+      <PageHeader title="Something went wrong" leading={<BackButton fallbackHref="/" />} />
+      <p role="alert" className="text-danger">
+        Couldn't read your routines and workouts. Reload to try again.
+      </p>
+    </Page>
+  ),
 });
 
 declare module "@tanstack/react-router" {

@@ -67,6 +67,28 @@ test("createEntry appends after its siblings", async () => {
   expect(created && created.sortKey > first.sortKey).toBe(true);
 });
 
+test("appendChildren adds entries after the parent's children, in order, filed with it", async () => {
+  const parent = entry({ sortKey: "a0", date: "2026-09-01", period: "week" });
+  const existing = entry({ sortKey: "a0", parentId: parent.id, date: parent.date, period: "week" });
+  await insertAll([parent, existing]);
+
+  await entryActions.appendChildren(parent.id, [
+    { kind: "task", text: "Walk the dog", status: "incomplete" },
+    { kind: "mood", text: "Frustrated", status: null },
+  ]);
+
+  const children = (await allEntries())
+    .filter((row) => row.parentId === parent.id)
+    .toSorted((left, right) => (left.sortKey < right.sortKey ? -1 : 1));
+  expect(children.map((row) => row.text)).toEqual(["buy milk", "Walk the dog", "Frustrated"]);
+  expect(children[1]).toMatchObject({ kind: "task", date: "2026-09-01", period: "week" });
+});
+
+test("appendChildren does nothing once the parent is gone", async () => {
+  await entryActions.appendChildren(newEntryID(), [{ kind: "mood", text: "Fine", status: null }]);
+  expect(await allEntries()).toEqual([]);
+});
+
 test("createEntry places an entry right after a chosen sibling", async () => {
   const one = entry({ sortKey: "a0" });
   const two = entry({ sortKey: "a1" });

@@ -7,11 +7,7 @@
     "moduleResolution": "bundler",
     "types": ["vite/client", "vite-plugin-pwa/client"],
     "allowArbitraryExtensions": true,
-    "jsx": "react-jsx",
-    "paths": {
-      "$lib": ["./src/lib"],
-      "$lib/*": ["./src/lib/*"]
-    }
+    "jsx": "react-jsx"
   },
   "include": ["src"]
 }

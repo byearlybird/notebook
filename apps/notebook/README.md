@@ -13,8 +13,8 @@ in the browser, `@byearlybird/starling-react` for hooks, and
 signing in with an emailed code and choosing a passphrase starts sync, and notes
 written before sign-in join the account. Nobody can recover a forgotten
 passphrase: starting over deletes the synced notes. The account panel at the
-foot of the calendar sidebar, or in a sheet on a phone (`src/account/`), covers signing in, the passphrase,
-and signing out, which removes the notes from that device.
+foot of the calendar sidebar, or in a sheet on a phone (from `@studio/app`),
+covers signing in, the passphrase, and signing out, which removes the notes from that device.
 
 `src/db.ts` declares one collection, `entries`, keyed by id and indexed by
 `parentId` and by `[period, date]`. Each entry is stored whole, in the same shape
@@ -94,8 +94,8 @@ pnpm exec vp run --filter notebook preview
 
 The app installs as a PWA: `vite-plugin-pwa` generates the manifest and a
 Workbox service worker that precaches the shell, so it opens offline.
-`src/pwa.ts` registers the worker, and `UpdatePrompt` asks before reloading into
-a new version. The dev server does not run the service worker, so test offline
+`registerServiceWorker` from `@studio/app/pwa` registers the worker, and
+`UpdatePrompt` asks before reloading into a new version. The dev server does not run the service worker, so test offline
 and install behaviour with `build` and `preview`.
 
 The Worker (`worker/index.ts`) serves Starling's routes under `/relay/`:

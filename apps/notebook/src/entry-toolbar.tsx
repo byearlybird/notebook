@@ -7,7 +7,7 @@ import {
 } from "@phosphor-icons/react";
 import { Button, ToggleGroup, ToggleGroupItem } from "@studio/ui";
 import { cva } from "class-variance-authority";
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import type { EntryKind } from "./entries/entry-schema.ts";
 import { useKeyboardInsetPx } from "./use-keyboard-inset.ts";
 
@@ -45,11 +45,14 @@ export function EntryToolbar({
   onIndent,
   onOutdent,
   onSetKind,
+  extra,
 }: {
   kind: EntryKind;
   onIndent?: () => void;
   onOutdent?: () => void;
   onSetKind: (kind: EntryKind) => void;
+  /** A tool only some rows offer, shown after the kinds. */
+  extra?: ReactNode;
 }) {
   const keyboardInsetPx = useKeyboardInsetPx();
 
@@ -78,6 +81,7 @@ export function EntryToolbar({
           <CircleHalfIcon className="rotate-90" />
         </ToggleGroupItem>
       </ToggleGroup>
+      {extra}
       <span className="flex-1" />
       <Button
         intent="ghost"

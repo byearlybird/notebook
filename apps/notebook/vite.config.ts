@@ -11,7 +11,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      // A new version waits until the user accepts the in-app prompt (src/pwa.ts)
+      // A new version waits until the user accepts the in-app prompt (@studio/app's UpdatePrompt)
       registerType: "prompt",
       injectRegister: false,
       manifest: {
@@ -23,8 +23,8 @@ export default defineConfig({
         scope: "/",
         display: "standalone",
         categories: ["productivity"],
-        background_color: "#0f0e0d",
-        theme_color: "#0f0e0d",
+        background_color: "#161514",
+        theme_color: "#161514",
         icons: [
           { src: "pwa-192.png", sizes: "192x192", type: "image/png" },
           { src: "pwa-512.png", sizes: "512x512", type: "image/png" },

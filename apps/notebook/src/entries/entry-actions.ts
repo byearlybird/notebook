@@ -139,6 +139,11 @@ export type MoveTarget =
 
 export type EntryActions = {
   createEntry: (entry: NewEntry) => Promise<void>;
+  /**
+   * Appends entries under parentId, in order, in one transaction, so a
+   * failure leaves none of them behind. Does nothing if the parent is gone.
+   */
+  appendChildren: (parentId: EntryID, contents: Content[]) => Promise<void>;
   saveEntry: (entry: Entry) => Promise<void>;
   updateEntry: (id: EntryID, transform: (content: Content) => Content) => Promise<void>;
   deleteEntry: (id: EntryID) => Promise<void>;
@@ -173,6 +178,21 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
           id,
         );
         await tx.insert("entries", entry);
+      }),
+
+    appendChildren: (parentId, contents) =>
+      mutate(async (tx) => {
+        const parent = await tx.get("entries", parentId);
+        if (!parent) return;
+        // A child is filed with its parent, so a view's filings hold whole trees.
+        let sortKey = appendSortKey(await childrenOf(tx, [parentId]));
+        for (const content of contents) {
+          await tx.insert(
+            "entries",
+            makeEntry(content, parent.date, parent.period, sortKey, parentId, newEntryID()),
+          );
+          sortKey = generateKeyBetween(sortKey, null);
+        }
       }),
 
     saveEntry: (entry) =>

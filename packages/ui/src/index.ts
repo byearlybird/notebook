@@ -81,6 +81,8 @@ export { Radio, RadioGroup } from "./radio.tsx";
 export type { RadioGroupProps, RadioProps } from "./radio.tsx";
 export { SegmentedControl, SegmentedControlItem } from "./segmented-control.tsx";
 export type { SegmentedControlItemProps, SegmentedControlProps } from "./segmented-control.tsx";
+export { ScrollArea, ScrollAreaViewport } from "./scroll-area.tsx";
+export type { ScrollAreaProps, ScrollAreaViewportProps } from "./scroll-area.tsx";
 export {
   Select,
   SelectItem,

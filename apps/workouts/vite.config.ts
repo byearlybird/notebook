@@ -2,7 +2,6 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
-import { fileURLToPath } from "node:url";
 import { defineConfig, lazyPlugins } from "vite-plus";
 import { VitePWA } from "vite-plugin-pwa";
 
@@ -14,7 +13,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      // A new version waits until the user accepts the in-app prompt (src/pwa.ts)
+      // A new version waits until the user accepts the in-app prompt (@studio/app's UpdatePrompt)
       registerType: "prompt",
       injectRegister: false,
       manifest: {
@@ -27,8 +26,8 @@ export default defineConfig({
         display: "standalone",
         orientation: "portrait",
         categories: ["fitness", "health"],
-        background_color: "#201e1b",
-        theme_color: "#201e1b",
+        background_color: "#161514",
+        theme_color: "#161514",
         icons: [
           { src: "pwa-192.png", sizes: "192x192", type: "image/png" },
           { src: "pwa-512.png", sizes: "512x512", type: "image/png" },
@@ -47,12 +46,6 @@ export default defineConfig({
     }),
     cloudflare(),
   ]),
-
-  resolve: {
-    alias: {
-      $lib: fileURLToPath(new URL("./src/lib", import.meta.url)),
-    },
-  },
 
   server: {
     port: 1422,

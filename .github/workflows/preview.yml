@@ -23,7 +23,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APPS: ui workouts notebook meals
+  # Keep in step with the deploy matrix in deploy.yml
+  APPS: ui ai workouts notebook meals
   PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
   CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
   CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -103,6 +104,11 @@ jobs:
             # no URL until production has been deployed with it on
             url=$(jq -r 'select(.type == "preview") | .preview_urls[0] // "No URL: deploy production with preview_urls on"' "$output")
             echo "| $app | $url |" >> comment.md
+            # The notebook, built later in this loop, calls this PR's ai Preview instead of
+            # production (see apps/notebook/src/extract/extract-client.ts). APPS lists ai first.
+            if [ "$app" = ai ] && [[ "$url" = https://* ]]; then
+              export VITE_AI_URL="$url/"
+            fi
           done
           echo >> comment.md
           echo "Updated for ${{ github.event.pull_request.head.sha }}" >> comment.md

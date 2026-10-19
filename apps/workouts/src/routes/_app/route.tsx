@@ -1,5 +1,5 @@
-import { Sidebar } from "$lib/components/page/sidebar";
-import { TabNav } from "$lib/components/page/tab-nav";
+import { Sidebar } from "../../page/sidebar.tsx";
+import { TabNav } from "../../page/tab-nav.tsx";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_app")({

@@ -67,37 +67,40 @@ test offline behaviour with `build` and `preview`.
   and the list sits beside what's open, with the account and the settings gear
   at its foot, as in the notebook. Behaviour that differs by width (sheets from
   the right, where delete leads) reads `useIsDesktop`.
-- **UI**: `@studio/ui` primitives and tokens. Screens compose them in
-  `src/lib/components/` (`page/` for the shell and navigation, `shared/` for reusable
-  pieces like `Sheet`, `SelectField`, `InputDialog`, `ConfirmHost`,
-  `CompletionIcon`, and `features/` for routine and workout views). Bottom
-  drawers go through `Sheet`, which adds safe-area padding; confirmations use
-  `confirm()` from `$lib/state/confirm`, never `window.confirm`.
+- **UI**: `@studio/ui` primitives and tokens. `src/` is laid out by feature, as
+  the other apps are: `page/` holds the shell, navigation and the generic
+  pieces every screen uses (`Sheet`, `SelectField`, `InputDialog`,
+  `ConfirmHost`); `routines/`, `workouts/`, `exercises/` and `settings/` each
+  hold their views, schema, queries and mutations together. Bottom drawers go
+  through `Sheet`, which adds safe-area padding; confirmations use `confirm()`
+  from `src/page/confirm.ts`, never `window.confirm`.
 - **Data**: [Starling](https://github.com/nickrmurphy/starling)
   (`@byearlybird/starling-client`, with `@byearlybird/starling-react`'s
-  `useQuery`), on the device (see **Sync**). `src/lib/db/db.ts` declares the
+  `useQuery`), on the device (see **Sync**). `src/db.ts` declares the
   collections (`routines`, `routineExercises`, `workouts`, `workoutExercises`
-  and `workoutSets`, each indexed by its parent's id) and `useLiveData`, the
-  read that reruns after every write. Records are plain JSON with client-made
+  and `workoutSets`, each indexed by its parent's id); screens read them with
+  `@studio/app`'s `useLiveQuery`, which reruns after every write and throws a
+  failed read to the route's error boundary. Records are plain JSON with client-made
   UUIDs, so dates are ISO strings and order is stored explicitly: routines by
   `createdAt`, workouts by `startTime`, exercises and sets by `order`.
-  `src/lib/db/schema/` defines the types and the parsers for the static
-  catalog, which return a `Result` (see `docs/decisions/0001`); writes that
-  span records (starting a workout, deleting, reordering) go through
-  `src/lib/db/mutations/` as one transaction, and list screens read through
-  `src/lib/db/queries/`. The exercise catalog is static JSON in `public/`,
-  loaded once by `src/lib/data/exercise-data.ts` and referenced by id.
+  Each feature's `*-schema.ts` defines its types, and the exercise catalog's
+  parsers return a `Result` (see `docs/decisions/0001`); writes that span
+  records (starting a workout, deleting, reordering) go through its
+  `*-mutations.ts` as one transaction, and list screens read through its
+  `*-queries.ts`. What a set is measured in, shared by routines and workouts,
+  is in `src/set-units.ts`. The exercise catalog is static JSON in `public/`,
+  loaded once by `src/exercises/exercise-data.ts` and referenced by id.
 - **Sync**: end-to-end encrypted, through the Worker in `worker/index.ts`
   (`@byearlybird/starling-server`), which serves sign-in, key bundles and sync
   under `/relay/`. Each account's log lives in a SQLite-backed Durable Object,
   and accounts in the `workouts-accounts` D1 database, whose schema ships with
   the server package. Signed out, everything works locally; signing in joins
-  what the device made to the account. The account panel
-  (`src/lib/components/account/`, adapted from the notebook's) covers sign-in,
+  what the device made to the account. The account panel (from `@studio/app`,
+  shared with the other apps) covers sign-in,
   the passphrase and sign-out, which removes the data from that device. Nobody
   can recover a forgotten passphrase: starting over deletes everything synced.
-- **State**: confirm prompts are a nanostores atom in `src/lib/state/`,
+- **State**: confirm prompts are a nanostores atom in `src/page/confirm.ts`,
   rendered by `ConfirmHost`.
 - **PWA**: `vite-plugin-pwa` generates the manifest and a Workbox service
-  worker that precaches the shell and exercise data; `src/pwa.ts` asks before
-  reloading into a new version.
+  worker that precaches the shell and exercise data; `@studio/app/pwa`
+  registers it and `UpdatePrompt` asks before reloading into a new version.

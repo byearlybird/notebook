@@ -1,5 +1,5 @@
 import { PlusIcon } from "@phosphor-icons/react";
-import { Button } from "@studio/ui";
+import { Button, ScrollArea, ScrollAreaViewport } from "@studio/ui";
 import { formatCalendarDate, localDayKey } from "@studio/utils";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { Ref } from "react";
@@ -154,24 +154,26 @@ export function WeekView({
           Padding on the scroller could not do it: padding-top is inside the
           scrollport, which is what a sticky header pins to. */}
       <div className="h-4 shrink-0 max-lg:hidden" aria-hidden="true" />
-      <div
-        ref={scrollerRef}
-        className="min-h-0 flex-1 snap-y snap-proximity overflow-y-auto overscroll-contain [overflow-anchor:none]"
-        onScroll={followScroll}
-      >
-        {days.map((day) => (
-          <DayPane
-            key={day.key}
-            sectionRef={day.key === targetKey ? targetRef : undefined}
-            day={day}
-            habits={habitsByDay.get(day.key) ?? []}
-            editing={editing}
-            draft={day.key === draftDayKey ? draft : null}
-            actions={actions}
-            onToggleHabit={onToggleHabit}
-          />
-        ))}
-      </div>
+      <ScrollArea className="flex-1">
+        <ScrollAreaViewport
+          ref={scrollerRef}
+          className="snap-y snap-proximity overscroll-contain [overflow-anchor:none]"
+          onScroll={followScroll}
+        >
+          {days.map((day) => (
+            <DayPane
+              key={day.key}
+              sectionRef={day.key === targetKey ? targetRef : undefined}
+              day={day}
+              habits={habitsByDay.get(day.key) ?? []}
+              editing={editing}
+              draft={day.key === draftDayKey ? draft : null}
+              actions={actions}
+              onToggleHabit={onToggleHabit}
+            />
+          ))}
+        </ScrollAreaViewport>
+      </ScrollArea>
     </div>
   );
 }

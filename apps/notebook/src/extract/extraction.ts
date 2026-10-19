@@ -1,0 +1,55 @@
+import { useStore } from "@nanostores/react";
+import { atom } from "nanostores";
+import { contentOfKind, type Content } from "../entries/entry-model.ts";
+import type { EntryID } from "../entries/entry-schema.ts";
+import { ExtractRequestError, requestExtraction } from "./extract-client.ts";
+
+/** An extraction under way or failed, for the entry it was asked of; settled ones are dropped. */
+export type Extraction =
+  | { readonly kind: "working" }
+  | { readonly kind: "failed"; readonly message: string };
+
+// Module state rather than component state: the toolbar that started an
+// extraction unmounts as soon as editing moves on, and the result still lands.
+const $extractions = atom<ReadonlyMap<EntryID, Extraction>>(new Map());
+
+function setExtraction(entryId: EntryID, extraction: Extraction | null): void {
+  const next = new Map($extractions.get());
+  if (extraction) next.set(entryId, extraction);
+  else next.delete(entryId);
+  $extractions.set(next);
+}
+
+export function useExtraction(entryId: EntryID): Extraction | undefined {
+  return useStore($extractions).get(entryId);
+}
+
+/**
+ * Sends text to the ai service and files the tasks and moods it finds under
+ * the entry. Only this entry's text leaves the device, and only on request.
+ * A second request for the same entry while one is under way is ignored.
+ */
+export async function extractInto(
+  entryId: EntryID,
+  text: string,
+  appendChildren: (parentId: EntryID, contents: Content[]) => Promise<void>,
+): Promise<void> {
+  if ($extractions.get().get(entryId)?.kind === "working") return;
+  setExtraction(entryId, { kind: "working" });
+  try {
+    const items = await requestExtraction(text);
+    const contents = items
+      .filter((item) => item.text.trim() !== "")
+      .map((item) => contentOfKind(item.kind, item.text));
+    if (contents.length > 0) await appendChildren(entryId, contents);
+    setExtraction(entryId, null);
+  } catch (failure) {
+    console.error("Failed to pull out tasks and moods", failure);
+    // A reply of the wrong shape, or a failed write, is a bug; the user can still try again.
+    const message =
+      failure instanceof ExtractRequestError
+        ? failure.message
+        : "Couldn't pull out tasks and moods. Try again.";
+    setExtraction(entryId, { kind: "failed", message });
+  }
+}

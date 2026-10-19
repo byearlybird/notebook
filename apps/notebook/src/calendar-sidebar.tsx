@@ -1,7 +1,8 @@
 import { GearIcon } from "@phosphor-icons/react";
+import { AccountPanel } from "@studio/app";
 import { Button, Drawer, DrawerCloseButton, DrawerPopup, DrawerTitle } from "@studio/ui";
 import { useState } from "react";
-import { AccountPanel } from "./account/account-panel.tsx";
+import { NOTEBOOK_APP } from "./db.ts";
 import { HabitPanel } from "./habits/habit-panel.tsx";
 import { MonthCalendar } from "./month-calendar.tsx";
 
@@ -30,7 +31,7 @@ export function CalendarSidebar({
       </div>
       <div className="flex items-start gap-2 border-t border-border pt-4">
         <div className="min-w-0 flex-1">
-          <AccountPanel />
+          <AccountPanel app={NOTEBOOK_APP} />
         </div>
         <Button
           intent="ghost"

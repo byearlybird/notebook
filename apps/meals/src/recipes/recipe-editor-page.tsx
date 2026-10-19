@@ -1,7 +1,7 @@
 import { Field, FieldDescription, FieldLabel, Input, Textarea } from "@studio/ui";
 import { debounce } from "@studio/utils";
 import { useEffect, useState } from "react";
-import { NotFound, RecipeReadError } from "../page/not-found.tsx";
+import { NotFound } from "../page/not-found.tsx";
 import { DoneButton, PageHeader } from "../page/page-header.tsx";
 import { Page } from "../page/page.tsx";
 import { useGoBack } from "../page/use-go-back.ts";
@@ -19,13 +19,9 @@ const SAVE_DELAY_MS = 400;
 
 export function RecipeEditorPage({ recipeId }: { recipeId: RecipeID }) {
   const recipe = useRecipe(recipeId);
-  const goBack = useGoBack(`/recipes/${recipeId}`);
-  if (recipe.kind === "loading") return null;
-  if (recipe.kind === "error") {
-    return <RecipeReadError title="Edit recipe" leading={<DoneButton onClick={goBack} />} />;
-  }
-  if (recipe.data === null) return <NotFound />;
-  return <RecipeEditor recipe={recipe.data} />;
+  if (recipe === undefined) return null;
+  if (recipe === null) return <NotFound />;
+  return <RecipeEditor recipe={recipe} />;
 }
 
 /** The text in each field, exactly as typed. */

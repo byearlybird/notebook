@@ -23,7 +23,7 @@ import {
   countChecked,
   useCookingProgress,
 } from "../cooking/cooking-progress.ts";
-import { NotFound, RecipeReadError } from "../page/not-found.tsx";
+import { NotFound } from "../page/not-found.tsx";
 import { BackButton, PageHeader } from "../page/page-header.tsx";
 import { Page } from "../page/page.tsx";
 import { SectionHeader } from "../page/section-header.tsx";
@@ -52,19 +52,9 @@ export function RecipePage({ recipeId }: { recipeId: RecipeID }) {
     await space.delete("recipes", recipeId);
   }
 
-  if (deleting || recipe.kind === "loading") return null;
-  if (recipe.kind === "error") {
-    return (
-      <RecipeReadError
-        title="Recipe"
-        leading={isDesktop ? undefined : <BackButton fallbackHref="/" />}
-      />
-    );
-  }
-  if (recipe.data === null) return <NotFound />;
-  return (
-    <RecipeView recipe={recipe.data} isDesktop={isDesktop} onDelete={() => void deleteRecipe()} />
-  );
+  if (deleting || recipe === undefined) return null;
+  if (recipe === null) return <NotFound />;
+  return <RecipeView recipe={recipe} isDesktop={isDesktop} onDelete={() => void deleteRecipe()} />;
 }
 
 type RecipeViewProps = {

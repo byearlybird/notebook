@@ -1,11 +1,37 @@
 import { StarlingProvider } from "@byearlybird/starling-react";
-import { RouterProvider } from "@tanstack/react-router";
+import { registerServiceWorker } from "@studio/app/pwa";
+import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
-import "./pwa.ts";
 import { openMeals } from "./db.ts";
-import { router } from "./router.tsx";
+import { NotFound } from "./page/not-found.tsx";
+import { BackButton, PageHeader } from "./page/page-header.tsx";
+import { Page } from "./page/page.tsx";
+import { routeTree } from "./routeTree.gen.ts";
+
+registerServiceWorker();
+
+const router = createRouter({
+  routeTree,
+  defaultNotFoundComponent: NotFound,
+  // Mostly a failed read from this device's storage, thrown by useLiveQuery. React logs
+  // every error a boundary catches, so this only shows it.
+  defaultErrorComponent: () => (
+    <Page>
+      <PageHeader title="Something went wrong" leading={<BackButton fallbackHref="/" />} />
+      <p role="alert" className="text-danger">
+        Couldn't read your recipes. Reload to try again.
+      </p>
+    </Page>
+  ),
+});
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}
 
 const element = document.getElementById("root");
 if (!element) throw new Error("Missing #root element");

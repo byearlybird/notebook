@@ -1,6 +1,6 @@
-import { useQuery } from "@byearlybird/starling-react";
+import { useLiveQuery } from "@studio/app";
 import { localDayKey } from "@studio/utils";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNotebookSpace } from "../entries/use-notebook.ts";
 import type { Habit, HabitCompletion } from "./habit-schema.ts";
 
@@ -52,17 +52,11 @@ export function habitsByDay(
 
 /** The habits not archived, oldest first. */
 export function useActiveHabits(): Habit[] {
-  const space = useNotebookSpace();
-  const query = useQuery(
-    space,
+  const habits = useLiveQuery(
+    useNotebookSpace(),
     async (tx) => (await tx.query("habits", { filter: (q) => q.eq("archived", false) })).data,
-    [space],
+    [],
   );
-  const error = query.kind === "error" ? query.error : undefined;
-  useEffect(() => {
-    if (error !== undefined) console.error("Failed to read habits", error);
-  }, [error]);
-  const habits = query.kind === "loading" ? undefined : query.data;
   return useMemo(() => habits?.toSorted(compareHabits) ?? NO_HABITS, [habits]);
 }
 
@@ -72,7 +66,7 @@ export function useDayHabits(dates: Date[]): Map<string, DayHabit[]> {
   const dayKeys = useMemo(() => dates.map(localDayKey), [dates]);
   const first = dayKeys[0] ?? "";
   const last = dayKeys.at(-1) ?? "";
-  const query = useQuery(
+  const latest = useLiveQuery(
     space,
     async (tx) => ({
       habits: (await tx.query("habits")).data,
@@ -82,17 +76,12 @@ export function useDayHabits(dates: Date[]): Map<string, DayHabit[]> {
         })
       ).data,
     }),
-    [space, first, last],
+    [first, last],
   );
   // As with entries, the last rows stay on screen while a wider window of days
   // reads, so the habits don't blink out each time more days are added.
   const [stored, setStored] = useState(NO_HABIT_ROWS);
-  const latest = query.kind === "loading" ? undefined : query.data;
   if (latest !== undefined && latest !== stored) setStored(latest);
-  const error = query.kind === "error" ? query.error : undefined;
-  useEffect(() => {
-    if (error !== undefined) console.error("Failed to read habits", error);
-  }, [error]);
 
   return useMemo(() => habitsByDay(stored, dayKeys), [stored, dayKeys]);
 }

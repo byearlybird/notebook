@@ -20,6 +20,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@nanostores/react": "^1.1.0",
     "@phosphor-icons/react": "^2.1.10",
+    "@studio/app": "workspace:*",
     "@studio/ui": "workspace:*",
     "@studio/utils": "workspace:*",
     "@tanstack/react-router": "^1.170.41",

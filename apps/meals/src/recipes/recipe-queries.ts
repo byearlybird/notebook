@@ -1,5 +1,5 @@
-import { useQuery, useStarling, type QueryState } from "@byearlybird/starling-react";
-import { useEffect } from "react";
+import { useStarling } from "@byearlybird/starling-react";
+import { useLiveQuery } from "@studio/app";
 import type { MealsSpace, MealsStarling } from "../db.ts";
 import type { Recipe, RecipeID } from "./recipe.ts";
 
@@ -8,32 +8,22 @@ export function useMealsSpace(): MealsSpace {
   return useStarling<MealsStarling>().space;
 }
 
-/** Every recipe, by title, kept current. */
-export function useRecipes(): QueryState<Recipe[]> {
-  const space = useMealsSpace();
-  const query = useQuery(
-    space,
+/** Every recipe, by title, kept current; undefined while it loads. */
+export function useRecipes(): Recipe[] | undefined {
+  return useLiveQuery(
+    useMealsSpace(),
     async (tx) => {
       const { data } = await tx.query("recipes");
       return data.sort((left, right) => left.title.localeCompare(right.title));
     },
-    [space],
+    [],
   );
-  useLoggedError(query, "Failed to read recipes");
-  return query;
 }
 
-/** One recipe, kept current; null once it is gone, such as after a delete on another device. */
-export function useRecipe(id: RecipeID): QueryState<Recipe | null> {
-  const space = useMealsSpace();
-  const query = useQuery(space, async (tx) => (await tx.get("recipes", id)) ?? null, [space, id]);
-  useLoggedError(query, "Failed to read a recipe");
-  return query;
-}
-
-function useLoggedError(query: QueryState<unknown>, message: string) {
-  const error = query.kind === "error" ? query.error : undefined;
-  useEffect(() => {
-    if (error !== undefined) console.error(message, error);
-  }, [error, message]);
+/**
+ * One recipe, kept current; undefined while it loads, and null once it is gone,
+ * such as after a delete on another device.
+ */
+export function useRecipe(id: RecipeID): Recipe | null | undefined {
+  return useLiveQuery(useMealsSpace(), async (tx) => (await tx.get("recipes", id)) ?? null, [id]);
 }
