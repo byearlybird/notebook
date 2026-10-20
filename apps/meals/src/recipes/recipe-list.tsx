@@ -1,16 +1,21 @@
-import { CookingPotIcon, GearIcon, MagnifyingGlassIcon, PlusIcon } from "@phosphor-icons/react";
+import {
+  ClipboardTextIcon,
+  CookingPotIcon,
+  GearIcon,
+  MagnifyingGlassIcon,
+  PlusIcon,
+  TagIcon,
+} from "@phosphor-icons/react";
 import {
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Drawer,
   DrawerPopup,
   DrawerTitle,
+  EmptyState,
   Input,
   InputGroup,
   InputIcon,
+  ListRow,
 } from "@studio/ui";
 import { AccountPanel } from "@studio/app";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -18,12 +23,19 @@ import { useState } from "react";
 import { MEALS_APP } from "../db.ts";
 import { PageHeader } from "../page/page-header.tsx";
 import { Page } from "../page/page.tsx";
+import { ImportRecipeDialog } from "./import-recipe-dialog.tsx";
 import { NewRecipeDialog } from "./new-recipe-dialog.tsx";
 import { RecipePhoto } from "./recipe-photo.tsx";
 import { useMealsSpace, useRecipes } from "./recipe-queries.ts";
-import { displayTitle, matchesSearch, newRecipe, type Recipe } from "./recipe.ts";
+import {
+  displayTitle,
+  matchesSearch,
+  newRecipe,
+  type Recipe,
+  type RecipeContent,
+} from "./recipe.ts";
 
-type OpenDialog = "none" | "new-recipe" | "settings";
+type OpenDialog = "none" | "new-recipe" | "import-recipe" | "settings";
 
 /**
  * Every recipe, searchable. On desktop it is the column beside the open recipe,
@@ -44,6 +56,12 @@ export function RecipeList() {
     await navigate({ to: "/recipes/$recipeId/edit", params: { recipeId: recipe.id } });
   }
 
+  async function importRecipe(content: RecipeContent) {
+    const recipe = { ...newRecipe(content.title), ...content };
+    await space.insert("recipes", recipe);
+    await navigate({ to: "/recipes/$recipeId", params: { recipeId: recipe.id } });
+  }
+
   return (
     <div className="flex h-full flex-col">
       <div className="min-h-0 flex-1">
@@ -61,6 +79,15 @@ export function RecipeList() {
                   onClick={() => setOpenDialog("settings")}
                 >
                   <GearIcon aria-hidden="true" />
+                </Button>
+                <Button
+                  intent="ghost"
+                  size="icon"
+                  aria-label="Import recipe"
+                  aria-haspopup="dialog"
+                  onClick={() => setOpenDialog("import-recipe")}
+                >
+                  <ClipboardTextIcon />
                 </Button>
                 <Button
                   intent="ghost"
@@ -87,7 +114,7 @@ export function RecipeList() {
               />
             </InputGroup>
           </PageHeader>
-          <RecipeCards recipes={recipes} search={search} />
+          <RecipeRows recipes={recipes} search={search} />
         </Page>
       </div>
 
@@ -113,46 +140,54 @@ export function RecipeList() {
         onOpenChange={(open) => setOpenDialog(open ? "new-recipe" : "none")}
         onCreate={(title) => void create(title)}
       />
+      <ImportRecipeDialog
+        open={openDialog === "import-recipe"}
+        onOpenChange={(open) => setOpenDialog(open ? "import-recipe" : "none")}
+        onImport={(content) => void importRecipe(content)}
+      />
     </div>
   );
 }
 
-function RecipeCards({ recipes, search }: { recipes: Recipe[] | undefined; search: string }) {
+function RecipeRows({ recipes, search }: { recipes: Recipe[] | undefined; search: string }) {
   if (recipes === undefined) return null;
   if (recipes.length === 0) {
-    return <Message title="No recipes yet." detail="Tap the plus button to add one." />;
+    return (
+      <EmptyState
+        icon={CookingPotIcon}
+        title="No recipes yet."
+        detail="Tap the plus button to add one."
+      />
+    );
   }
   const matches = recipes.filter((recipe) => matchesSearch(recipe, search));
   if (matches.length === 0) {
     return (
-      <Message title="No matches." detail="Search looks in titles, descriptions and ingredients." />
+      <EmptyState
+        icon={MagnifyingGlassIcon}
+        title="No matches."
+        detail="Search looks in titles, descriptions, ingredients and tags."
+      />
     );
   }
   return (
-    <ul className="flex flex-col gap-4">
+    <ul className="flex flex-col">
       {matches.map((recipe) => (
         <li key={recipe.id}>
-          <RecipeCard recipe={recipe} />
+          <RecipeRow recipe={recipe} />
         </li>
       ))}
     </ul>
   );
 }
 
-/**
- * A recipe's photo on its left, and its title over the first two lines of its
- * description. Every card is the same size whatever it holds: the height fits a
- * title line and two description lines at the touch-screen text size, the title
- * clips to one line, and a recipe without a photo gets a placeholder.
- */
-function RecipeCard({ recipe }: { recipe: Recipe }) {
+/** A recipe's photo, a rounded square, beside its title, a line of its tags and the start of its description */
+function RecipeRow({ recipe }: { recipe: Recipe }) {
   return (
-    <Card
-      interaction="pressable"
+    <ListRow
       render={<Link to="/recipes/$recipeId" params={{ recipeId: recipe.id }} />}
-    >
-      <div className="flex h-28">
-        <div className="w-28 shrink-0 bg-surface-hover">
+      leading={
+        <div className="my-3 size-24 overflow-hidden rounded-content bg-surface-hover">
           {recipe.photo ? (
             <RecipePhoto photo={recipe.photo} />
           ) : (
@@ -161,25 +196,29 @@ function RecipeCard({ recipe }: { recipe: Recipe }) {
             </div>
           )}
         </div>
-        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 px-5">
-          <CardTitle className="truncate">{displayTitle(recipe)}</CardTitle>
-          {recipe.description && (
-            // Clipped by CSS rather than cut in code, so it fills two lines at any width
-            <p className="line-clamp-2 text-text-muted">{recipe.description}</p>
-          )}
-        </div>
-      </div>
-    </Card>
+      }
+      title={displayTitle(recipe)}
+      meta={recipe.tags.length > 0 ? <RowTags tags={recipe.tags} /> : undefined}
+      detail={recipe.description || undefined}
+      detailLines={2}
+    />
   );
 }
 
-function Message({ title, detail }: { title: string; detail: string }) {
+const ROW_TAG_COUNT = 2;
+
+/**
+ * The first couple of tags and a count of the rest, on one line: long tags
+ * truncate rather than pushing the count out of sight.
+ */
+function RowTags({ tags }: { tags: readonly string[] }) {
+  const moreCount = tags.length - ROW_TAG_COUNT;
   return (
-    <Card className="text-center">
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent>{detail}</CardContent>
-    </Card>
+    <span className="flex min-w-0 items-center gap-1.5">
+      <TagIcon aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
+      <span className="sr-only">Tags:</span>
+      <span className="truncate">{tags.slice(0, ROW_TAG_COUNT).join(", ")}</span>
+      {moreCount > 0 && <span className="shrink-0 text-text-muted">+{moreCount}</span>}
+    </span>
   );
 }

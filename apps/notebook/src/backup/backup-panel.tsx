@@ -1,0 +1,131 @@
+import { DownloadSimpleIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import { Button } from "@studio/ui";
+import { describeParseError, localDayKey } from "@studio/utils";
+import { useRef, useState } from "react";
+import { useNotebookSpace } from "../entries/use-notebook.ts";
+import { exportNotebook, importNotebook, type ImportCounts } from "./backup-actions.ts";
+import { parseNotebookBackup } from "./backup-schema.ts";
+
+type BackupStatus =
+  | { readonly kind: "idle" }
+  | { readonly kind: "busy" }
+  | { readonly kind: "done"; readonly message: string }
+  | { readonly kind: "failed"; readonly message: string };
+
+/** Settings' export and import of the whole notebook as a JSON file. */
+export function BackupPanel() {
+  const space = useNotebookSpace();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [status, setStatus] = useState<BackupStatus>({ kind: "idle" });
+  const busy = status.kind === "busy";
+
+  async function exportFile() {
+    setStatus({ kind: "busy" });
+    try {
+      const backup = await exportNotebook(space);
+      download(
+        new File([JSON.stringify(backup, null, 2)], `notebook-${localDayKey(new Date())}.json`, {
+          type: "application/json",
+        }),
+      );
+      setStatus({ kind: "idle" });
+    } catch (error) {
+      console.error("Failed to export the notebook", error);
+      setStatus({ kind: "failed", message: "Couldn't export the notebook." });
+    }
+  }
+
+  async function importFile(file: File) {
+    setStatus({ kind: "busy" });
+    let json: unknown;
+    try {
+      json = JSON.parse(await file.text());
+    } catch {
+      setStatus({ kind: "failed", message: `${file.name} isn't a JSON file.` });
+      return;
+    }
+    const backup = parseNotebookBackup(json);
+    if (!backup.ok) {
+      setStatus({
+        kind: "failed",
+        message: `Couldn't import ${file.name}: ${describeParseError(backup.error)}.`,
+      });
+      return;
+    }
+    try {
+      const counts = await importNotebook(space, backup.value);
+      setStatus({ kind: "done", message: describeImport(counts) });
+    } catch (error) {
+      console.error("Failed to import the notebook", error);
+      setStatus({ kind: "failed", message: `Couldn't import ${file.name}.` });
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-caption text-text-muted">
+        Export saves every entry and habit to a JSON file. Importing one adds what this notebook
+        doesn't already have.
+      </p>
+      <div className="flex gap-2">
+        <Button intent="secondary" size="sm" disabled={busy} onClick={() => void exportFile()}>
+          <DownloadSimpleIcon aria-hidden="true" />
+          Export
+        </Button>
+        <Button
+          intent="secondary"
+          size="sm"
+          disabled={busy}
+          onClick={() => fileInput.current?.click()}
+        >
+          <UploadSimpleIcon aria-hidden="true" />
+          Import
+        </Button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            // Cleared so choosing the same file again still fires a change.
+            event.target.value = "";
+            if (file) void importFile(file);
+          }}
+        />
+      </div>
+      {status.kind === "done" && (
+        <p role="status" className="text-caption text-text-muted">
+          {status.message}
+        </p>
+      )}
+      {status.kind === "failed" && (
+        <p role="alert" className="text-caption text-danger">
+          {status.message}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function describeImport({ entries, habits, habitCompletions }: ImportCounts): string {
+  if (entries + habits + habitCompletions === 0) return "Nothing to add: it's all here already.";
+  const added: string[] = [];
+  if (entries > 0) added.push(`${entries} ${entries === 1 ? "entry" : "entries"}`);
+  if (habits > 0) added.push(`${habits} ${habits === 1 ? "habit" : "habits"}`);
+  if (habitCompletions > 0) {
+    added.push(`${habitCompletions} habit ${habitCompletions === 1 ? "check-in" : "check-ins"}`);
+  }
+  return `Added ${added.join(", ")}.`;
+}
+
+function download(file: File) {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = file.name;
+  link.click();
+  // Revoked later rather than at once, since Safari can still be reading the
+  // URL after click() returns; FileSaver.js waits the same 40 seconds.
+  setTimeout(() => URL.revokeObjectURL(url), 40_000);
+}

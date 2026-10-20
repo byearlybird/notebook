@@ -1,4 +1,3 @@
-import { EmptyMessage } from "../../../../../page/empty-message.tsx";
 import { ExerciseCatalogSheet } from "../../../../../routines/exercise-catalog-sheet.tsx";
 import { ExerciseDrawer } from "../../../../../routines/exercise-drawer.tsx";
 import { RoutineHistorySheet } from "../../../../../routines/routine-history-sheet.tsx";
@@ -16,7 +15,15 @@ import {
 } from "../../../../../routines/routine-mutations.ts";
 import type { RoutineExercise } from "../../../../../routines/routine-schema.ts";
 import { useLiveQuery } from "@studio/app";
-import { Button, Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "@studio/ui";
+import {
+  Button,
+  EmptyState,
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuSeparator,
+  MenuTrigger,
+} from "@studio/ui";
 import { confirm } from "../../../../../page/confirm.ts";
 import { useGoBack } from "../../../../../page/use-go-back.ts";
 import { useIsDesktop } from "../../../../../page/use-is-desktop.ts";
@@ -26,6 +33,7 @@ import { arraymove } from "../../../../../routines/array.ts";
 import { getDefaultWeightUnit } from "../../../../../settings/default-weight-unit.ts";
 import {
   ArrowRightIcon,
+  BarbellIcon,
   ClockCounterClockwiseIcon,
   DotsThreeVerticalIcon,
   PencilSimpleIcon,
@@ -226,7 +234,11 @@ function RoutineDetail() {
       {routineExercises && (
         <section className="flex flex-col gap-3">
           {routineExercises.length === 0 ? (
-            <EmptyMessage header="No exercises yet." message="Add some to build this routine." />
+            <EmptyState
+              icon={BarbellIcon}
+              title="No exercises yet."
+              detail="Add some to build this routine."
+            />
           ) : (
             <SortableExerciseList
               exercises={routineExercises}

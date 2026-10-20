@@ -1,6 +1,7 @@
-import { describeParseError } from "@studio/utils";
+import { describeParseError, Err, Ok, type Result } from "@studio/utils";
 import { allowedOrigin } from "./origin.ts";
 import { OUTPUT_SCHEMA, parseExtractRequest, SYSTEM_PROMPT } from "./extract.ts";
+import { jsonLdBlocks, parseImportRequest } from "./import.ts";
 
 /**
  * Supports JSON mode, which holds the reply to the output schema. Chosen over
@@ -50,24 +51,99 @@ async function extractEntries(ai: Ai, text: string): Promise<unknown> {
   return JSON.parse(content);
 }
 
+const PAGE_TIMEOUT_MS = 10_000;
+
+/** Bounds what one anonymous request can make the Worker download. */
+const MAX_PAGE_BYTES = 5_000_000;
+
+/**
+ * The JSON-LD blocks of the page at `url`, or why it couldn't be read, as a
+ * sentence for Meals to show. Only the blocks go back, never the page, so the
+ * route is no general proxy (decision 0003).
+ */
+async function fetchJsonLd(url: URL): Promise<Result<unknown[], string>> {
+  let page: Response;
+  try {
+    page = await fetch(url, {
+      headers: {
+        Accept: "text/html",
+        // Some sites refuse requests without a browser-like agent
+        "User-Agent":
+          "Mozilla/5.0 (compatible; Meals by Early Bird; +https://meals.byearlybird.com)",
+      },
+      signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+    });
+  } catch {
+    return Err("Couldn't reach that page");
+  }
+  if (!page.ok) return discard(page, `That page didn't load (${page.status})`);
+  if (!page.headers.get("Content-Type")?.includes("text/html")) {
+    return discard(page, "That link isn't a web page");
+  }
+  const html = await readCapped(page);
+  return html.ok ? Ok(jsonLdBlocks(html.value)) : html;
+}
+
+/** Closes a page's connection without reading it, with why it went unread. */
+async function discard(page: Response, error: string): Promise<Result<never, string>> {
+  await page.body?.cancel();
+  return Err(error);
+}
+
+/**
+ * A page's text, read only up to MAX_PAGE_BYTES. Counted as it streams, since
+ * a streamed page has no Content-Length to check first.
+ */
+async function readCapped(page: Response): Promise<Result<string, string>> {
+  if (page.body === null) return Ok("");
+  const reader = page.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let bytes = 0;
+  for (;;) {
+    const chunk = await reader.read();
+    if (chunk.done) return Ok(text + decoder.decode());
+    bytes += chunk.value.byteLength;
+    if (bytes > MAX_PAGE_BYTES) {
+      await reader.cancel();
+      return Err("That page is too large");
+    }
+    text += decoder.decode(chunk.value, { stream: true });
+  }
+}
+
 export default {
   async fetch(request, env) {
     const requestOrigin = request.headers.get("Origin");
     const origin = allowedOrigin(requestOrigin);
     // CORS only hides the reply: a page elsewhere can still send a simple request with no
-    // preflight. Refusing it here keeps other sites from spending the model on their visitors.
+    // preflight. Refusing it here keeps other sites from spending the Worker on their visitors.
     if (requestOrigin !== null && origin === null) {
       return Response.json({ error: "Origin not allowed" }, { status: 403 });
     }
     const headers = origin ? corsHeaders(origin) : {};
 
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
-    // One path per feature; extraction is the only one so far
-    if (request.method !== "POST" || new URL(request.url).pathname !== "/extract") {
+    if (request.method !== "POST") {
       return Response.json({ error: "Not found" }, { status: 404, headers });
     }
-
+    // One path per feature
+    const path = new URL(request.url).pathname;
     const body: unknown = await request.json().catch(() => null);
+
+    if (path === "/import") {
+      const url = parseImportRequest(body);
+      if (!url.ok) {
+        return Response.json({ error: describeParseError(url.error) }, { status: 400, headers });
+      }
+      const blocks = await fetchJsonLd(url.value);
+      if (!blocks.ok) return Response.json({ error: blocks.error }, { status: 502, headers });
+      return Response.json(blocks.value, { headers });
+    }
+
+    if (path !== "/extract") {
+      return Response.json({ error: "Not found" }, { status: 404, headers });
+    }
     const text = parseExtractRequest(body);
     if (!text.ok) {
       return Response.json({ error: describeParseError(text.error) }, { status: 400, headers });

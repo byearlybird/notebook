@@ -1,4 +1,6 @@
 import { Page } from "../../../page/page.tsx";
+import { EmptyState } from "@studio/ui";
+import { StackIcon } from "@phosphor-icons/react";
 import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_app/_routines/library")({
@@ -8,11 +10,12 @@ export const Route = createFileRoute("/_app/_routines/library")({
 /** Beside the list on desktop; phones show the list alone instead. */
 function NoRoutineOpen() {
   return (
-    <Page className="justify-center text-center">
-      <div className="flex flex-col gap-1">
-        <p className="font-display text-subhead text-text">No routine open.</p>
-        <p className="text-text-muted">Pick one from the list to edit it.</p>
-      </div>
+    <Page>
+      <EmptyState
+        icon={StackIcon}
+        title="No routine open."
+        detail="Pick one from the list to edit it."
+      />
     </Page>
   );
 }

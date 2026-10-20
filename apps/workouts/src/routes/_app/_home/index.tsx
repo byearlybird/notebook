@@ -1,4 +1,6 @@
 import { Page } from "../../../page/page.tsx";
+import { EmptyState } from "@studio/ui";
+import { BarbellIcon } from "@phosphor-icons/react";
 import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_app/_home/")({
@@ -8,11 +10,12 @@ export const Route = createFileRoute("/_app/_home/")({
 /** Beside the timeline on desktop; phones show the timeline alone instead. */
 function NoWorkoutOpen() {
   return (
-    <Page className="justify-center text-center">
-      <div className="flex flex-col gap-1">
-        <p className="font-display text-subhead text-text">No workout open.</p>
-        <p className="text-text-muted">Pick one from the timeline to log it.</p>
-      </div>
+    <Page>
+      <EmptyState
+        icon={BarbellIcon}
+        title="No workout open."
+        detail="Pick one from the timeline to log it."
+      />
     </Page>
   );
 }

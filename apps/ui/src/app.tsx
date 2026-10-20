@@ -1,5 +1,5 @@
-import { ListIcon } from "@phosphor-icons/react";
-import { Button, Drawer, DrawerPopup, DrawerTitle, DrawerTrigger } from "@studio/ui";
+import { ListIcon, SquaresFourIcon } from "@phosphor-icons/react";
+import { Button, Drawer, DrawerPopup, DrawerTitle, DrawerTrigger, EmptyState } from "@studio/ui";
 import { useState, useSyncExternalStore } from "react";
 
 import { type Preview, previews } from "./previews.ts";
@@ -97,9 +97,17 @@ export function App() {
             ))}
           </div>
         ) : (
-          <p className="text-text-muted">
-            No previews yet. Add a <code>*.preview.tsx</code> to <code>packages/ui/previews</code>.
-          </p>
+          <div className="flex min-h-full flex-col">
+            <EmptyState
+              icon={SquaresFourIcon}
+              title="No previews yet."
+              detail={
+                <>
+                  Add a <code>*.preview.tsx</code> to <code>packages/ui/previews</code>.
+                </>
+              }
+            />
+          </div>
         )}
       </main>
     </div>

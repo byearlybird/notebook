@@ -1,4 +1,4 @@
-import type { Branded } from "@studio/utils";
+import { Err, Ok, type Branded, type ParseError, type Result } from "@studio/utils";
 
 /** A habit's ID, made by the device that created the habit. */
 export type HabitID = Branded<string, "HabitID">;
@@ -67,3 +67,9 @@ export type HabitCompletion = {
 };
 
 export const newHabitID = (): HabitID => crypto.randomUUID() as HabitID;
+
+export function parseHabitID(value: unknown): Result<HabitID, ParseError> {
+  return typeof value === "string" && value.length > 0 && value.length <= 128
+    ? Ok(value as HabitID)
+    : Err({ kind: "invalid", label: "habit ID" });
+}

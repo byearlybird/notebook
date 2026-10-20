@@ -1,16 +1,19 @@
 import {
   CookingPotIcon,
   DotsThreeVerticalIcon,
+  NotepadIcon,
   PencilSimpleIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
 import {
+  Badge,
   Button,
   Dialog,
   DialogClose,
   DialogDescription,
   DialogPopup,
   DialogTitle,
+  EmptyState,
   Menu,
   MenuItem,
   MenuPopup,
@@ -125,6 +128,16 @@ function RecipeView({ recipe, isDesktop, onDelete }: RecipeViewProps) {
 
       {recipe.description && <p className="whitespace-pre-line">{recipe.description}</p>}
 
+      {recipe.tags.length > 0 && (
+        <ul aria-label="Tags" className="flex flex-wrap gap-2">
+          {recipe.tags.map((tag) => (
+            <Badge key={tag} render={<li />}>
+              {tag}
+            </Badge>
+          ))}
+        </ul>
+      )}
+
       {recipe.photo && (
         <div className="aspect-16/10 overflow-hidden rounded-content bg-surface-hover lg:aspect-5/2">
           <RecipePhoto photo={recipe.photo} />
@@ -132,7 +145,11 @@ function RecipeView({ recipe, isDesktop, onDelete }: RecipeViewProps) {
       )}
 
       {lineCount === 0 ? (
-        <p className="text-text-muted">No ingredients or steps yet. Edit the recipe to add them.</p>
+        <EmptyState
+          icon={NotepadIcon}
+          title="No ingredients or steps yet."
+          detail="Edit the recipe to add them."
+        />
       ) : (
         <div className="grid gap-7 lg:grid-cols-3 lg:gap-10">
           <section className="flex flex-col gap-2">

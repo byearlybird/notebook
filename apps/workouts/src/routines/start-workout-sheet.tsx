@@ -1,6 +1,6 @@
 import type { RoutineInfo } from "./routine-queries.ts";
-import { Button } from "@studio/ui";
-import { ArrowRightIcon } from "@phosphor-icons/react";
+import { Button, EmptyState } from "@studio/ui";
+import { ArrowRightIcon, StackIcon } from "@phosphor-icons/react";
 import { Sheet } from "../page/sheet.tsx";
 
 type Props = {
@@ -22,7 +22,7 @@ export function StartWorkoutSheet({ open, onOpenChange, routines, onStart, onOpe
       open={open}
       onOpenChange={onOpenChange}
       title="Start a workout"
-      description={isEmpty ? "Make a routine first." : "Its planned sets come along, ready to log."}
+      description={isEmpty ? undefined : "Its planned sets come along, ready to log."}
       footer={
         isEmpty && (
           <Button className="flex-1" onClick={onOpenLibrary}>
@@ -32,6 +32,13 @@ export function StartWorkoutSheet({ open, onOpenChange, routines, onStart, onOpe
         )
       }
     >
+      {isEmpty && (
+        <EmptyState
+          icon={StackIcon}
+          title="No routines yet."
+          detail="Make a routine first, then start workouts from it."
+        />
+      )}
       <ul className="divide-y divide-border">
         {routines?.map((routine) => (
           <li key={routine.id}>

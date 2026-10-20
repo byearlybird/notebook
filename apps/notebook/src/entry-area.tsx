@@ -348,7 +348,9 @@ export function EntryArea({
         editing={isEditing}
         onChangeText={actions.editText}
         onCommit={actions.commitEntry}
-        onEnter={() => actions.startDraftAfter(date, current)}
+        // The editing snapshot keeps the parent it had when editing began, and
+        // Tab or Shift+Tab since may have moved the row, so placement is the live row's.
+        onEnter={() => actions.startDraftAfter(date, { ...current, parentId: node.parentId })}
         onFocusEntry={actions.startEditById}
         onIndent={canIndent ? () => actions.indentEntry(node.id) : undefined}
         onOutdent={canOutdent ? () => actions.outdentEntry(node.id) : undefined}

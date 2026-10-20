@@ -1,4 +1,3 @@
-import { EmptyMessage } from "../../../../page/empty-message.tsx";
 import { InstructionsDrawer } from "../../../../exercises/instructions-drawer.tsx";
 import { NotFound } from "../../../../page/not-found.tsx";
 import { Page } from "../../../../page/page.tsx";
@@ -13,7 +12,7 @@ import { useWorkoutsSpace } from "../../../../db.ts";
 import type { Exercise } from "../../../../exercises/exercise-schema.ts";
 import type { WorkoutExercise, WorkoutSet } from "../../../../workouts/workout-schema.ts";
 import { useLiveQuery } from "@studio/app";
-import { Button, Input, Menu, MenuItem, MenuPopup, MenuTrigger } from "@studio/ui";
+import { Button, EmptyState, Input, Menu, MenuItem, MenuPopup, MenuTrigger } from "@studio/ui";
 import { formatFullDate } from "@studio/utils";
 import { confirm } from "../../../../page/confirm.ts";
 import { useExerciseSearch } from "../../../../exercises/use-exercise-search.ts";
@@ -24,6 +23,7 @@ import { totalTonnage } from "../../../../workouts/tonnage.ts";
 import { formatSetProgress, getCompletion } from "../../../../workouts/completion.ts";
 import { getDefaultWeightUnit } from "../../../../settings/default-weight-unit.ts";
 import {
+  BarbellIcon,
   CheckCircleIcon,
   DotsThreeVerticalIcon,
   InfoIcon,
@@ -87,22 +87,24 @@ function WorkoutDetail() {
   const exercises = stored?.exercises;
   const exerciseSets = stored?.sets;
 
-  // Grouped once, since every logged rep or weight re-renders the page
+  // Grouped once, since every logged rep or weight re-renders the page. Keyed by
+  // workout exercise, not catalog id: a routine synced from two devices can hold
+  // the same exercise twice, and each card owns only its own sets.
   const setsByExercise = useMemo(() => {
     const groups = new Map<string, WorkoutSet[]>();
     for (const set of exerciseSets ?? []) {
-      groups.set(set.exerciseId, [...(groups.get(set.exerciseId) ?? []), set]);
+      groups.set(set.workoutExerciseId, [...(groups.get(set.workoutExerciseId) ?? []), set]);
     }
     return groups;
   }, [exerciseSets]);
-  const setsOf = (exerciseId: string) => setsByExercise.get(exerciseId) ?? [];
+  const setsOf = (workoutExerciseId: string) => setsByExercise.get(workoutExerciseId) ?? [];
   const withInstructions = useMemo(
     () => new Set(allExercises.filter((e) => e.instructions.length > 0).map((e) => e.id)),
     [allExercises],
   );
   const addedIds = useMemo(() => new Set(exercises?.map((e) => e.exerciseId)), [exercises]);
-  // Both keyed by catalog id
-  const edit = useSheetSelection((id) => exercises?.find((e) => e.exerciseId === id));
+  const edit = useSheetSelection((id) => exercises?.find((e) => e.id === id));
+  // Keyed by catalog id
   const info = useSheetSelection((id) => allExercises.find((e) => e.id === id));
 
   async function confirmDelete() {
@@ -127,7 +129,7 @@ function WorkoutDetail() {
   }
 
   async function addSet(exercise: WorkoutExercise) {
-    const sets = setsOf(exercise.exerciseId);
+    const sets = setsOf(exercise.id);
     const first = sets[0];
 
     await space.insert("workoutSets", {
@@ -146,7 +148,7 @@ function WorkoutDetail() {
 
   function toggleComplete(set: WorkoutSet, isComplete: boolean) {
     // Back to folding by completion, so finishing the last set folds the exercise away
-    setToggled((current) => withoutKey(current, set.exerciseId));
+    setToggled((current) => withoutKey(current, set.workoutExerciseId));
     void space.update("workoutSets", set.id, { isComplete });
   }
 
@@ -189,11 +191,15 @@ function WorkoutDetail() {
       </PageHeader>
 
       {exercises?.length === 0 && (
-        <EmptyMessage header="No exercises yet." message="Tap the plus button to add one." />
+        <EmptyState
+          icon={BarbellIcon}
+          title="No exercises yet."
+          detail="Tap the plus button to add one."
+        />
       )}
       <section className="flex flex-col gap-4">
         {exercises?.map((exercise) => {
-          const sets = setsOf(exercise.exerciseId);
+          const sets = setsOf(exercise.id);
           const completeSets = sets.filter((s) => s.isComplete).length;
           const isComplete = getCompletion(completeSets, sets.length) === "complete";
           const hasInstructions = withInstructions.has(exercise.exerciseId);
@@ -204,9 +210,9 @@ function WorkoutDetail() {
               exerciseName={exercise.name}
               setCount={sets.length}
               completeSets={completeSets}
-              collapsed={toggled[exercise.exerciseId] ?? isComplete}
+              collapsed={toggled[exercise.id] ?? isComplete}
               onCollapsedChange={(collapsed) =>
-                setToggled((current) => ({ ...current, [exercise.exerciseId]: collapsed }))
+                setToggled((current) => ({ ...current, [exercise.id]: collapsed }))
               }
               actions={
                 <Menu>
@@ -218,7 +224,7 @@ function WorkoutDetail() {
                     <DotsThreeVerticalIcon />
                   </MenuTrigger>
                   <MenuPopup align="end">
-                    <MenuItem onClick={() => edit.select(exercise.exerciseId)}>
+                    <MenuItem onClick={() => edit.select(exercise.id)}>
                       <PencilSimpleIcon />
                       Edit sets
                     </MenuItem>
@@ -285,7 +291,7 @@ function WorkoutDetail() {
           open={edit.open}
           onOpenChange={edit.onOpenChange}
           exerciseName={edit.item.name}
-          sets={setsOf(edit.item.exerciseId)}
+          sets={setsOf(edit.item.id)}
         />
       )}
 

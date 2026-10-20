@@ -1,4 +1,4 @@
-import { Field, FieldDescription, FieldLabel, Input, Textarea } from "@studio/ui";
+import { Button, Field, FieldDescription, FieldLabel, Input, Textarea } from "@studio/ui";
 import { debounce } from "@studio/utils";
 import { useEffect, useState } from "react";
 import { NotFound } from "../page/not-found.tsx";
@@ -6,13 +6,17 @@ import { DoneButton, PageHeader } from "../page/page-header.tsx";
 import { Page } from "../page/page.tsx";
 import { useGoBack } from "../page/use-go-back.ts";
 import { PhotoField } from "./photo-field.tsx";
-import { useMealsSpace, useRecipe } from "./recipe-queries.ts";
+import { useMealsSpace, useRecipe, useRecipes } from "./recipe-queries.ts";
 import {
   changedContent,
+  completeTag,
   itemsFromText,
   type Recipe,
   type RecipeContent,
   type RecipeID,
+  tagsFromText,
+  tagsInUse,
+  tagSuggestions,
 } from "./recipe.ts";
 
 const SAVE_DELAY_MS = 400;
@@ -25,13 +29,20 @@ export function RecipeEditorPage({ recipeId }: { recipeId: RecipeID }) {
 }
 
 /** The text in each field, exactly as typed. */
-type Draft = { title: string; description: string; ingredients: string; steps: string };
+type Draft = {
+  title: string;
+  description: string;
+  ingredients: string;
+  steps: string;
+  tags: string;
+};
 
 const contentOf = (draft: Draft): RecipeContent => ({
   title: draft.title.trim(),
   description: draft.description.trim(),
   ingredients: itemsFromText(draft.ingredients),
   steps: itemsFromText(draft.steps),
+  tags: tagsFromText(draft.tags),
 });
 
 /**
@@ -49,6 +60,7 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
     description: recipe.description,
     ingredients: recipe.ingredients.join("\n"),
     steps: recipe.steps.join("\n"),
+    tags: recipe.tags.join(", "),
   }));
   const [saveFailed, setSaveFailed] = useState(false);
 
@@ -103,7 +115,6 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
       </Field>
       <Field>
         <FieldLabel>Description</FieldLabel>
-        <FieldDescription>The first two lines show on its card in the list.</FieldDescription>
         <Textarea
           rows={rowsFor(draft.description)}
           value={draft.description}
@@ -111,6 +122,7 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
         />
       </Field>
       <PhotoField recipe={recipe} />
+      <TagsField text={draft.tags} onChange={(text) => change("tags", text)} />
       <Field>
         <FieldLabel>Ingredients</FieldLabel>
         <FieldDescription>One per line, written however you like.</FieldDescription>
@@ -130,6 +142,41 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
         />
       </Field>
     </Page>
+  );
+}
+
+/**
+ * Tags typed comma-separated, with the tags other recipes use offered below as
+ * buttons: tapping one finishes the tag being typed, so spellings stay
+ * consistent without a list of tags to manage.
+ */
+function TagsField({ text, onChange }: { text: string; onChange: (text: string) => void }) {
+  const recipes = useRecipes();
+  const suggestions = tagSuggestions(tagsInUse(recipes ?? []), text);
+  return (
+    <Field>
+      <FieldLabel>Tags</FieldLabel>
+      <FieldDescription>Separated by commas, such as a cuisine, a diet or a meal.</FieldDescription>
+      <Input
+        value={text}
+        placeholder="e.g. Italian, vegetarian, dinner"
+        onChange={(event) => onChange(event.currentTarget.value)}
+      />
+      {suggestions.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {suggestions.map((tag) => (
+            <Button
+              key={tag}
+              intent="secondary"
+              size="sm"
+              onClick={() => onChange(completeTag(text, tag))}
+            >
+              {tag}
+            </Button>
+          ))}
+        </div>
+      )}
+    </Field>
   );
 }
 

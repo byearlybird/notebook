@@ -1,11 +1,11 @@
-import { EmptyMessage } from "../page/empty-message.tsx";
 import { useWorkoutsSpace } from "../db.ts";
 import { readWorkoutsInfo } from "../workouts/workout-queries.ts";
 import { useLiveQuery } from "@studio/app";
+import { EmptyState } from "@studio/ui";
 import { formatFullDate } from "@studio/utils";
-import { Link } from "@tanstack/react-router";
+import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
 import { Sheet } from "../page/sheet.tsx";
-import { WorkoutCard } from "../workouts/workout-card.tsx";
+import { WorkoutRow } from "../workouts/workout-row.tsx";
 
 type Props = {
   open: boolean;
@@ -22,23 +22,27 @@ export function RoutineHistorySheet({ open, onOpenChange, routineId }: Props) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="History">
       {workouts?.length === 0 && (
-        <EmptyMessage
-          header="No history yet."
-          message="Workouts of this routine will appear here."
+        <EmptyState
+          icon={ClockCounterClockwiseIcon}
+          title="No history yet."
+          detail="Workouts of this routine will appear here."
         />
       )}
-      <section className="flex flex-col gap-4">
+      <ul className="flex flex-col">
         {workouts?.map((workout) => (
-          <WorkoutCard
-            key={workout.id}
-            render={<Link to="/workouts/$workoutId" params={{ workoutId: workout.id }} />}
-            title={formatFullDate(new Date(workout.startTime))}
-            setCount={workout.setCount}
-            completeSets={workout.completeSets}
-            tonnage={workout.tonnage}
-          />
+          <li key={workout.id}>
+            <WorkoutRow
+              workoutId={workout.id}
+              title={formatFullDate(new Date(workout.startTime))}
+              setCount={workout.setCount}
+              completeSets={workout.completeSets}
+              tonnage={workout.tonnage}
+              exercises={workout.exercises}
+              ground="surface"
+            />
+          </li>
         ))}
-      </section>
+      </ul>
     </Sheet>
   );
 }

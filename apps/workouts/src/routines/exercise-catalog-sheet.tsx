@@ -1,9 +1,9 @@
 import type { DiscreteEquipment, DiscreteMuscle, Exercise } from "../exercises/exercise-schema.ts";
 import { useExerciseSearch } from "../exercises/use-exercise-search.ts";
 import { useSheetSelection } from "../page/use-sheet-selection.ts";
-import { Input } from "@studio/ui";
+import { EmptyState, Input } from "@studio/ui";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useMemo } from "react";
-import { EmptyMessage } from "../page/empty-message.tsx";
 import { ExerciseSelectFilters } from "../exercises/exercise-select-filters.tsx";
 import { ExerciseSelectList } from "../exercises/exercise-select-list.tsx";
 import { InstructionsDrawerSelect } from "../exercises/instructions-drawer-select.tsx";
@@ -69,7 +69,11 @@ export function ExerciseCatalogSheet({
           />
         </div>
         {options.length === 0 && (
-          <EmptyMessage header="No matches." message="Try another search or clear the filters." />
+          <EmptyState
+            icon={MagnifyingGlassIcon}
+            title="No matches."
+            detail="Try another search or clear the filters."
+          />
         )}
         <ExerciseSelectList
           options={options}

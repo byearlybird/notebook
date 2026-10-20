@@ -85,8 +85,10 @@ The rest of the set, each a flat family of parts:
 | SegmentedControl | `SegmentedControl`, `SegmentedControlItem`                                                                                                     |
 | ToggleButton     | `ToggleButton` (`intent`: neutral, primary, accent)                                                                                            |
 | ToggleGroup      | `ToggleGroup`, `ToggleGroupItem`                                                                                                               |
+| Badge            | `Badge`                                                                                                                                        |
 | Card             | `Card` (`elevation`: flat, raised; `interaction`: static, pressable), `CardImage`, `CardHeader`, `CardTitle`, `CardContent`                    |
 | TabBar           | `TabBar`, `TabBarItem` (`active`; `render` a router link)                                                                                      |
+| ListRow          | `ListRow` (`title`, `meta`, `detail`, `detailLines`, `leading`, `ground`: bg, surface; `render` a router link)                                 |
 
 Roots, triggers, and closes are Base UI's own parts, unstyled. Give a trigger a
 look by rendering a `Button` through it rather than restyling it:

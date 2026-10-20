@@ -104,8 +104,8 @@ jobs:
             # no URL until production has been deployed with it on
             url=$(jq -r 'select(.type == "preview") | .preview_urls[0] // "No URL: deploy production with preview_urls on"' "$output")
             echo "| $app | $url |" >> comment.md
-            # The notebook, built later in this loop, calls this PR's ai Preview instead of
-            # production (see apps/notebook/src/extract/extract-client.ts). APPS lists ai first.
+            # Apps built later in this loop that read VITE_AI_URL call this PR's ai Preview instead
+            # of production. APPS lists ai first.
             if [ "$app" = ai ] && [[ "$url" = https://* ]]; then
               export VITE_AI_URL="$url/"
             fi

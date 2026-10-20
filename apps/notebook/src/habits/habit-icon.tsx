@@ -33,5 +33,9 @@ const ICONS = {
 /** Filled once the habit is done, so done and not done read apart at a glance. */
 export function HabitIcon({ icon, filled = false }: { icon: HabitIconName; filled?: boolean }) {
   const Glyph = ICONS[icon];
-  return <Glyph aria-hidden="true" weight={filled ? "fill" : "regular"} />;
+  return filled ? (
+    <Glyph aria-hidden="true" weight="fill" className="text-accent" />
+  ) : (
+    <Glyph aria-hidden="true" weight="regular" />
+  );
 }

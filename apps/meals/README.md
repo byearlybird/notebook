@@ -1,7 +1,7 @@
 # meals
 
 Recipes with a checklist to cook from. A recipe is a title, a description, a
-photo if you add one, a list of ingredients and a list of steps, each written
+photo if you add one, tags, a list of ingredients and a list of steps, each written
 one per line however you like: nothing about quantities or units is parsed or
 enforced. Cooking mode shows the recipe full screen as one checklist, keeps the
 screen on where the browser allows it, and remembers what is checked until you
@@ -18,13 +18,26 @@ sorts and searches in memory. The edit screen saves as you type, debounced, and
 writes only the fields that changed (`changedContent`), so a title fixed on one
 device never overwrites steps edited on another.
 
+Tags are flat: one list of labels, typed comma-separated, with no kinds such
+as cuisine or diet attached, since the labels say what they are and only a
+grouped filter would need kinds. Search matches them. The edit screen offers
+the tags other recipes use, read from the recipes already in memory, so
+spellings stay consistent without a separate list of tags to keep.
+
 A recipe's photo is a Starling file: `photo` holds the `FileRef` that
 `space.files.put` returns, and the file uploads, encrypted, to the Worker's R2
 bucket as sync runs. `shrinkPhoto` resizes it to a JPEG at screen size before it
 is stored, since a phone photo is several megabytes and every
 device downloads it. Replacing or removing a photo needs no cleanup: Starling
-drops files that no record names. Recipes saved before descriptions or photos
-read back with an empty description and `photo: null` (`upgradeRecipe`).
+drops files that no record names. Recipes saved before descriptions, photos or tags
+read back with an empty description, `photo: null` and no tags (`upgradeRecipe`).
+
+A recipe can also be imported as a [schema.org Recipe](https://schema.org/Recipe),
+the JSON-LD recipe sites embed and Claude writes when asked: pasted, or from a
+page's link. `parseSchemaOrgRecipe` says what it keeps. A browser can't fetch
+another site's page, so a link goes through the ai Worker's `POST /import`,
+which replies with the page's JSON-LD blocks for the same parser (decision
+0003). Run `pnpm dev:ai` beside `pnpm dev:meals` to import links in development.
 
 Cooking progress (`src/cooking/cooking-progress.ts`) is per device and never
 syncs: it lives in `localStorage` as line positions, not text, so leaving

@@ -2,6 +2,7 @@ import { GearIcon } from "@phosphor-icons/react";
 import { AccountPanel } from "@studio/app";
 import { Button, Drawer, DrawerCloseButton, DrawerPopup, DrawerTitle } from "@studio/ui";
 import { useState } from "react";
+import { BackupPanel } from "./backup/backup-panel.tsx";
 import { NOTEBOOK_APP } from "./db.ts";
 import { HabitPanel } from "./habits/habit-panel.tsx";
 import { MonthCalendar } from "./month-calendar.tsx";
@@ -51,6 +52,10 @@ export function CalendarSidebar({
           <div className="flex flex-col gap-2">
             <h3 className="text-caption font-medium text-text-muted">Habits</h3>
             <HabitPanel />
+          </div>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-caption font-medium text-text-muted">Data</h3>
+            <BackupPanel />
           </div>
         </DrawerPopup>
       </Drawer>

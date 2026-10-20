@@ -16,6 +16,14 @@ passphrase: starting over deletes the synced notes. The account panel at the
 foot of the calendar sidebar, or in a sheet on a phone (from `@studio/app`),
 covers signing in, the passphrase, and signing out, which removes the notes from that device.
 
+Settings exports the whole notebook -- entries, habits and their check-ins -- as
+one JSON file, and imports one back (`src/backup/`). A file is parsed whole at
+the boundary and refused if any record is malformed. Importing only adds:
+records already here are left alone, and the rest are added under an ID derived
+from their own, since Starling never reuses a deleted ID. That makes importing
+the same file twice a no-op while still restoring entries deleted since the
+export. An import adds what it can't find in one transaction, or nothing.
+
 `src/db.ts` declares one collection, `entries`, keyed by id and indexed by
 `parentId` and by `[period, date]`. Each entry is stored whole, in the same shape
 the app uses. `src/entries/entry-schema.ts` writes the type by hand: notes and

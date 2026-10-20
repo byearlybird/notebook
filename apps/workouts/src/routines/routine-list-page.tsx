@@ -1,14 +1,13 @@
-import { EmptyMessage } from "../page/empty-message.tsx";
 import { InputDialog } from "../page/input-dialog.tsx";
 import { Page } from "../page/page.tsx";
 import { PageHeader } from "../page/page-header.tsx";
-import { RoutineCard } from "./routine-card.tsx";
+import { RoutineRow } from "./routine-row.tsx";
 import { useWorkoutsSpace } from "../db.ts";
 import { readRoutinesInfo } from "./routine-queries.ts";
 import { useLiveQuery } from "@studio/app";
-import { Button } from "@studio/ui";
-import { PlusIcon } from "@phosphor-icons/react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Button, EmptyState } from "@studio/ui";
+import { PlusIcon, StackIcon } from "@phosphor-icons/react";
+import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 /** Routines: every routine in the library. On desktop it's the list beside the open routine. */
@@ -45,20 +44,25 @@ export function RoutineListPage() {
           </Button>
         }
       />
-      <section className="flex flex-col gap-4">
-        {routines?.length === 0 ? (
-          <EmptyMessage header="No routines yet." message="Tap the plus button to add one." />
-        ) : (
-          routines?.map((routine) => (
-            <RoutineCard
-              key={routine.id}
-              render={<Link to="/routines/$routineId" params={{ routineId: routine.id }} />}
-              name={routine.name}
-              exercises={routine.exercises}
-            />
-          ))
-        )}
-      </section>
+      {routines?.length === 0 ? (
+        <EmptyState
+          icon={StackIcon}
+          title="No routines yet."
+          detail="Tap the plus button to add one."
+        />
+      ) : (
+        <ul className="flex flex-col">
+          {routines?.map((routine) => (
+            <li key={routine.id}>
+              <RoutineRow
+                routineId={routine.id}
+                name={routine.name}
+                exercises={routine.exercises}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
 
       <InputDialog
         open={showCreate}

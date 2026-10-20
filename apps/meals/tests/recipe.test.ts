@@ -2,9 +2,13 @@ import { orThrow } from "@studio/utils";
 import { expect, test } from "vite-plus/test";
 import {
   changedContent,
+  completeTag,
   itemsFromText,
   matchesSearch,
   parseRecipeID,
+  tagsFromText,
+  tagsInUse,
+  tagSuggestions,
   upgradeRecipe,
   type Recipe,
   type RecipeContent,
@@ -17,6 +21,7 @@ const pasta: Recipe = {
   description: "Pantry staples, on the table in twenty minutes.\nBetter with fresh basil.",
   ingredients: ["1 lb spaghetti", "1 can whole tomatoes", "Big handful of basil"],
   steps: ["Boil the water.", "Make the sauce."],
+  tags: ["Italian", "vegetarian"],
   photo: null,
 };
 
@@ -36,6 +41,7 @@ test("an unchanged draft saves nothing, even as new arrays", () => {
     description: pasta.description,
     ingredients: [...pasta.ingredients],
     steps: [...pasta.steps],
+    tags: [...pasta.tags],
   };
   expect(changedContent(pasta, draft)).toEqual({});
 });
@@ -45,18 +51,19 @@ test("reordering lines counts as a change", () => {
   expect(changedContent(pasta, draft)).toEqual({ ingredients: draft.ingredients });
 });
 
-test("search matches titles, descriptions and ingredients, ignoring case and surrounding space", () => {
+test("search matches titles, descriptions, ingredients and tags, ignoring case and surrounding space", () => {
   expect(matchesSearch(pasta, "  TOMATO ")).toBe(true);
   expect(matchesSearch(pasta, "twenty minutes")).toBe(true);
   expect(matchesSearch(pasta, "basil")).toBe(true);
+  expect(matchesSearch(pasta, "VEGETARIAN")).toBe(true);
   expect(matchesSearch(pasta, "sauce")).toBe(false);
   expect(matchesSearch(pasta, "")).toBe(true);
 });
 
-test("recipes saved before descriptions and photos read back without them", () => {
-  const { description, photo, ...stored } = pasta;
-  expect([description, photo]).toEqual([pasta.description, null]);
-  expect(upgradeRecipe(stored)).toEqual({ ...pasta, description: "" });
+test("recipes saved before descriptions, photos and tags read back without them", () => {
+  const { description, photo, tags, ...stored } = pasta;
+  expect([description, photo, tags]).toEqual([pasta.description, null, pasta.tags]);
+  expect(upgradeRecipe(stored)).toEqual({ ...pasta, description: "", tags: [] });
 });
 
 test("a description edit saves only the description", () => {
@@ -76,4 +83,34 @@ test("upgrading keeps a recipe's photo and changes nothing on a second pass", ()
   const upgraded = upgradeRecipe({ ...pasta, photo });
   expect(upgraded.photo).toEqual(photo);
   expect(upgradeRecipe(upgraded)).toEqual(upgraded);
+});
+
+test("tags are typed comma-separated, trimmed, without blanks or repeats that differ only in case", () => {
+  expect(tagsFromText(" Korean ,, vegan,korean, Dinner ,")).toEqual(["Korean", "vegan", "Dinner"]);
+  expect(tagsFromText("")).toEqual([]);
+});
+
+test("a tags edit saves only the tags", () => {
+  const draft: RecipeContent = { ...pasta, tags: ["Italian"] };
+  expect(changedContent(pasta, draft)).toEqual({ tags: ["Italian"] });
+});
+
+test("tags in use are listed once, in their first spelling, alphabetically", () => {
+  const soup: Recipe = { ...pasta, tags: ["Korean", "VEGETARIAN", "dinner"] };
+  expect(tagsInUse([pasta, soup])).toEqual(["dinner", "Italian", "Korean", "vegetarian"]);
+});
+
+test("suggestions match what's typed after the last comma and leave out tags already chosen", () => {
+  const inUse = ["dinner", "Italian", "Korean", "vegetarian"];
+  expect(tagSuggestions(inUse, "")).toEqual(inUse);
+  expect(tagSuggestions(inUse, "kor")).toEqual(["Korean"]);
+  expect(tagSuggestions(inUse, "korean, ")).toEqual(["dinner", "Italian", "vegetarian"]);
+  expect(tagSuggestions(inUse, "Korean, ve")).toEqual(["vegetarian"]);
+});
+
+test("completing a tag replaces what's typed after the last comma and starts the next", () => {
+  expect(completeTag("", "Korean")).toBe("Korean, ");
+  expect(completeTag("kor", "Korean")).toBe("Korean, ");
+  expect(completeTag("Korean, ve", "vegetarian")).toBe("Korean, vegetarian, ");
+  expect(tagsFromText(completeTag("Korean,", "dinner"))).toEqual(["Korean", "dinner"]);
 });

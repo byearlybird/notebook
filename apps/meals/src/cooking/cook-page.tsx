@@ -1,4 +1,4 @@
-import { SunIcon } from "@phosphor-icons/react";
+import { CheckIcon, SunIcon } from "@phosphor-icons/react";
 import { Checkbox } from "@studio/ui";
 import { cva } from "class-variance-authority";
 import { NotFound } from "../page/not-found.tsx";
@@ -115,15 +115,34 @@ type ChecklistRowProps = {
   children: string;
 };
 
+// A step's number is its checkbox: one mark on the left instead of a box and a number side by side
+const stepMark = cva(
+  "flex size-7 shrink-0 items-center justify-center rounded-full border font-display text-control tracking-tight tabular-nums transition-colors duration-150 group-has-focus-visible/row:outline-2 group-has-focus-visible/row:outline-offset-2 group-has-focus-visible/row:outline-focus-ring motion-reduce:transition-none",
+  {
+    variants: {
+      checked: {
+        true: "border-action bg-action text-on-fill",
+        false: "border-border-strong text-text-muted",
+      },
+    },
+  },
+);
+
 /** One line to check off. The whole row is the target, for a hand that's busy or messy. */
 function ChecklistRow({ checked, onCheckedChange, number, children }: ChecklistRowProps) {
   return (
-    <label className="flex cursor-pointer items-start gap-4 border-b border-border py-3.5">
-      <Checkbox className="mt-1" checked={checked} onCheckedChange={onCheckedChange} />
-      {number !== undefined && (
-        <span className="w-5 shrink-0 font-display text-heading text-text-muted tabular-nums">
-          {number}
+    <label className="group/row flex cursor-pointer items-start gap-3 border-b border-border py-3.5">
+      {number === undefined ? (
+        <span className="flex w-7 shrink-0 justify-center pt-0.75">
+          <Checkbox checked={checked} onCheckedChange={onCheckedChange} />
         </span>
+      ) : (
+        <>
+          <Checkbox className="sr-only" checked={checked} onCheckedChange={onCheckedChange} />
+          <span aria-hidden="true" className={stepMark({ checked })}>
+            {checked ? <CheckIcon weight="bold" className="size-3.5" /> : number}
+          </span>
+        </>
       )}
       <span className={lineText({ checked })}>{children}</span>
     </label>

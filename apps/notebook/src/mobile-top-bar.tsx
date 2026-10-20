@@ -3,6 +3,7 @@ import { AccountPanel } from "@studio/app";
 import { Button, Drawer, DrawerPopup, DrawerTitle } from "@studio/ui";
 import { formatMonthYear } from "@studio/utils";
 import { useState } from "react";
+import { BackupPanel } from "./backup/backup-panel.tsx";
 import { NOTEBOOK_APP } from "./db.ts";
 import type { EntryNode } from "./entries/entry-model.ts";
 import { HabitPanel } from "./habits/habit-panel.tsx";
@@ -110,6 +111,10 @@ export function MobileTopBar({
           <div className="flex flex-col gap-2">
             <h3 className="text-caption font-medium text-text-muted">Habits</h3>
             <HabitPanel />
+          </div>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-caption font-medium text-text-muted">Data</h3>
+            <BackupPanel />
           </div>
         </DrawerPopup>
       </Drawer>

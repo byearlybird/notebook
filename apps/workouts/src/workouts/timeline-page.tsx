@@ -1,18 +1,17 @@
-import { EmptyMessage } from "../page/empty-message.tsx";
 import { Page } from "../page/page.tsx";
 import { PageHeader } from "../page/page-header.tsx";
 import { StartWorkoutSheet } from "../routines/start-workout-sheet.tsx";
 import { SettingsButton } from "../settings/settings-button.tsx";
-import { WorkoutCard } from "./workout-card.tsx";
+import { WorkoutRow } from "./workout-row.tsx";
 import { useWorkoutsSpace } from "../db.ts";
 import { readRoutinesInfo } from "../routines/routine-queries.ts";
 import { readWorkoutsInfo, type WorkoutInfo } from "./workout-queries.ts";
 import { useStartWorkout } from "./use-start-workout.ts";
 import { formatDay } from "./format-day.ts";
 import { useLiveQuery } from "@studio/app";
-import { Button } from "@studio/ui";
-import { PlusIcon, SpinnerIcon } from "@phosphor-icons/react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Button, EmptyState } from "@studio/ui";
+import { BarbellIcon, PlusIcon, SpinnerIcon } from "@phosphor-icons/react";
+import { useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
 /** Runs of workouts started on the same day, newest first like the list itself */
@@ -48,26 +47,31 @@ export function TimelinePage() {
       {!workouts ? (
         <SpinnerIcon className="mx-auto mt-30 animate-spin" />
       ) : workouts.length === 0 ? (
-        <EmptyMessage
-          header="No workouts yet."
-          message="Tap the plus button to start one from your routines."
+        <EmptyState
+          icon={BarbellIcon}
+          title="No workouts yet."
+          detail="Tap the plus button to start one from your routines."
         />
       ) : (
         days.map((day) => (
-          <section key={day.key} className="flex flex-col gap-3">
+          <section key={day.key} className="flex flex-col gap-1">
             <h2 className="font-display text-label font-medium text-text-muted">
               {formatDay(day.date)}
             </h2>
-            {day.workouts.map((workout) => (
-              <WorkoutCard
-                key={workout.id}
-                render={<Link to="/workouts/$workoutId" params={{ workoutId: workout.id }} />}
-                title={workout.name}
-                setCount={workout.setCount}
-                completeSets={workout.completeSets}
-                tonnage={workout.tonnage}
-              />
-            ))}
+            <ul className="flex flex-col">
+              {day.workouts.map((workout) => (
+                <li key={workout.id}>
+                  <WorkoutRow
+                    workoutId={workout.id}
+                    title={workout.name}
+                    setCount={workout.setCount}
+                    completeSets={workout.completeSets}
+                    tonnage={workout.tonnage}
+                    exercises={workout.exercises}
+                  />
+                </li>
+              ))}
+            </ul>
           </section>
         ))
       )}
