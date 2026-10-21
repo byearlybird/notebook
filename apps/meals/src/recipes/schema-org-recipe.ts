@@ -65,15 +65,18 @@ function hasType(node: Record<string, unknown>, type: string): boolean {
   return types === type || (Array.isArray(types) && types.includes(type));
 }
 
-/** A field's values: schema.org lets most fields hold one value or a list, or be left out. */
+/**
+ * A field's values: schema.org lets most fields hold one value or a list, or be
+ * left out, which generated JSON-LD often writes as null.
+ */
 function listOf(value: unknown): unknown[] {
-  if (value === undefined) return [];
+  if (value === undefined || value === null) return [];
   if (Array.isArray(value)) return value;
   return [value];
 }
 
 function parseOptionalText(value: unknown, label: string): Result<string, ParseError> {
-  if (value === undefined) return Ok("");
+  if (value === undefined || value === null) return Ok("");
   const text = parseString(value, label);
   return text.ok ? Ok(plainText(text.value).trim()) : text;
 }

@@ -133,6 +133,21 @@ test("a recipe with only a type reads back empty", () => {
   });
 });
 
+test("a field set to null reads as left out", () => {
+  const recipe = {
+    "@type": "Recipe",
+    name: "Soup",
+    description: null,
+    recipeIngredient: ["1 onion"],
+    recipeInstructions: null,
+    recipeCategory: null,
+  };
+  expect(parseSchemaOrgRecipe(JSON.stringify(recipe))).toEqual({
+    ok: true,
+    value: { title: "Soup", description: "", ingredients: ["1 onion"], steps: [], tags: [] },
+  });
+});
+
 test("anything that isn't a schema.org recipe is refused whole", () => {
   expect(parseSchemaOrgRecipe("not json")).toEqual({
     ok: false,

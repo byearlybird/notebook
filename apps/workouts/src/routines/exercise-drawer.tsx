@@ -68,8 +68,9 @@ export function ExerciseDrawer({
             inputMode="decimal"
             defaultValue={defaultWeight}
             onChange={(event) => {
-              const weight = Number(event.currentTarget.value);
-              if (!Number.isNaN(weight)) onWeightChange(weight);
+              // A cleared or half-typed field reads "", which Number() takes as 0
+              const { value } = event.currentTarget;
+              if (value !== "" && !Number.isNaN(Number(value))) onWeightChange(Number(value));
             }}
           />
         </Field>

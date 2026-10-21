@@ -9,7 +9,7 @@ import type { EntryKind, TaskStatus } from "./entries/entry-schema.ts";
  * turning one into a task is left to the toolbar and the keyboard.
  *
  * Both buttons keep focus in the input on press, so neither commits the row
- * being edited or settles a draft. On a touch screen their hit area grows to
+ * being edited. On a touch screen their hit area grows to
  * the row's height and to the gaps either side, short of the text.
  */
 

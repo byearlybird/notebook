@@ -1,9 +1,17 @@
 import { cva } from "class-variance-authority";
-import { useEffect, useLayoutEffect, useRef } from "react";
-import type { KeyboardEvent, ReactNode } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
+import type { ReactNode } from "react";
 import { KIND_LABEL } from "./entries/entry-model.ts";
 import type { Content } from "./entries/entry-model.ts";
 import type { EntryID, EntryKind } from "./entries/entry-schema.ts";
+import {
+  caretLeftPx,
+  measureCaretLine,
+  offsetOnEdgeLine,
+  offsetUnderPoint,
+} from "./caret-geometry.ts";
+import { commandFor, keyForEdit, type EditorCommand, type KeyPress } from "./entry-keys.ts";
+import { planPaste } from "./entry-paste.ts";
 import { EntryToolbar } from "./entry-toolbar.tsx";
 import { rowEntryID } from "./row-entry-id.ts";
 
@@ -31,59 +39,100 @@ function rowsAround(row: HTMLLIElement): HTMLLIElement[] {
   return area ? [...area.querySelectorAll<HTMLLIElement>("li[data-entry-row]")] : [];
 }
 
+/**
+ * Where a caret stepping into target from the row below (step -1) or above
+ * (step 1) lands: on target's nearest line, in the column it left. Falls back
+ * to the near end of the text when that line can't be measured.
+ */
+function caretEntering(target: HTMLLIElement, step: 1 | -1, leftPx: number): number {
+  // The row's own text comes before any nested row's, so the first match is its own.
+  const text = target.querySelector<HTMLElement>("[data-entry-text]");
+  if (!text) return 0;
+  const offset = offsetOnEdgeLine(text, step === -1 ? "last" : "first", leftPx);
+  if (offset !== null) return offset;
+  return step === -1 ? (text.textContent ?? "").length : 0;
+}
+
 /** Typed at the start of a note, `[] ` or `[ ] ` turns it into a task, as in markdown. */
 const TASK_PREFIX = /^\[ ?\] /;
 
+/** Read once, as in `EntryToolbar`: a device doesn't swap its primary pointer mid-session. */
+const IS_COARSE_POINTER = window.matchMedia("(pointer: coarse)").matches;
+
 /**
- * A shortcut fires only on the bare key. Shift is the exception for Tab, where
- * it selects the opposite direction rather than disqualifying the press.
+ * An iPhone's keyboard turns Shift on by itself at the start of a row, for
+ * the capital it expects there, so its Return arrives as Shift+Return. A touch
+ * keyboard offers no way to ask for a line break, so on a touch screen Shift
+ * is dropped from Return; a keyboard attached to a tablet loses Shift+Return.
  */
-function isPlainKey(event: KeyboardEvent<HTMLTextAreaElement>, allowShift = false): boolean {
-  return (allowShift || !event.shiftKey) && !event.metaKey && !event.ctrlKey && !event.altKey;
+function asPressed(event: KeyPress): KeyPress {
+  if (!IS_COARSE_POINTER || event.key !== "Enter") return event;
+  return {
+    key: event.key,
+    shiftKey: false,
+    metaKey: event.metaKey,
+    ctrlKey: event.ctrlKey,
+    altKey: event.altKey,
+  };
 }
 
-/** ⌘⇧L, or Ctrl+Shift+L off the Mac -- the checklist shortcut from Apple Notes. */
-function isToggleKindKey(event: KeyboardEvent<HTMLTextAreaElement>): boolean {
-  return (
-    event.key.toLowerCase() === "l" &&
-    event.shiftKey &&
-    (event.metaKey || event.ctrlKey) &&
-    !event.altKey
-  );
+function runIfPresent(action: (() => void) | undefined): boolean {
+  if (!action) return false;
+  action();
+  return true;
 }
 
 export function EntryRow({
   id,
   content,
-  editing,
-  onCancel,
+  caretOffset,
   onChangeText,
   onCommit,
   onEnter,
+  onEnterAbove,
+  onSplit,
+  onMergeInto,
   onFocusEntry,
   onIndent,
   onOutdent,
+  onCaretKept,
   onSetKind,
   onStartEdit,
   glyph,
   toolbarExtra,
   children,
 }: {
-  /** Present only after the row has been filed. */
-  id?: EntryID;
+  id: EntryID;
   content: Content;
-  editing: boolean;
-  onCancel?: () => void;
+  /** Where the caret goes when the row opens for editing; null when it isn't being edited. */
+  caretOffset: number | null;
   onChangeText: (text: string) => void;
   onCommit: () => void;
   onEnter: () => void;
+  /** Enter at the start of the text: a new row opens above this one. */
+  onEnterAbove: () => void;
+  /**
+   * Enter inside the text, or a paste of several lines: this row keeps
+   * keepText and each of partTexts becomes a row of its kind below it, the
+   * last taking the caret at caretOffset.
+   */
+  onSplit: (keepText: string, partTexts: string[], caretOffset: number) => void;
+  /** Backspace at the start of the text: this row joins the end of the row above, intoId. */
+  onMergeInto?: (intoId: EntryID) => void;
   /** Hands editing to the row above or below, wherever it sits in the tree. */
-  onFocusEntry?: (id: EntryID) => void;
+  onFocusEntry: (id: EntryID, caretOffset: number) => void;
   onIndent?: () => void;
   onOutdent?: () => void;
+  /**
+   * Where the caret was when the row unmounted while still being edited, as
+   * nesting or dragging it into another list does, so the row mounted in its
+   * place picks up there.
+   */
+  onCaretKept: (caretOffset: number) => void;
   /** `text` replaces the row's text in the same edit, for a conversion typed as a prefix. */
   onSetKind: (kind: EntryKind, text?: string) => void;
-  onStartEdit?: () => void;
+  /** Opens the row with the caret at caretOffset, where it was clicked. */
+  onStartEdit: (caretOffset: number) => void;
   /** The mark that leads the row: a task's checkbox, a note's bullet, or a mood's half circle. */
   glyph: ReactNode;
   /** A tool only this row offers, added to its toolbar while it is edited. */
@@ -93,28 +142,127 @@ export function EntryRow({
 }) {
   const rowRef = useRef<HTMLLIElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  /** Where the caret belongs once a stripped task prefix re-renders the text. */
-  const caretAfterPrefixRef = useRef<number | null>(null);
+  /**
+   * The last key press left to the textarea, so the edit it makes isn't taken
+   * for a touch keyboard's: Shift+Enter is left alone to insert a line break.
+   */
+  const nativeKeyRef = useRef<string | null>(null);
+  /** Where the caret belongs once text set by the row itself, not typed, re-renders. */
+  const pendingCaretRef = useRef<number | null>(null);
+  const editing = caretOffset !== null;
   const status = content.kind === "task" ? content.status : "incomplete";
+
+  function adjacentRow(step: 1 | -1): { row: HTMLLIElement; id: EntryID } | null {
+    const row = rowRef.current;
+    if (!row) return null;
+    const rows = rowsAround(row);
+    const target = rows[rows.indexOf(row) + step];
+    const id = target ? rowEntryID(target) : null;
+    return target && id ? { row: target, id } : null;
+  }
 
   /** Reports whether the move happened, so a dead end leaves the caret alone. */
   function focusAdjacentRow(step: 1 | -1): boolean {
-    const row = rowRef.current;
-    if (!row || !onFocusEntry) return false;
-    const rows = rowsAround(row);
-    const target = rows[rows.indexOf(row) + step];
-    const targetId = target ? rowEntryID(target) : null;
-    if (!targetId) return false;
-    onFocusEntry(targetId);
+    const textarea = textareaRef.current;
+    const target = adjacentRow(step);
+    if (!textarea || !target) return false;
+    onFocusEntry(target.id, caretEntering(target.row, step, caretLeftPx(textarea)));
     return true;
   }
 
+  function mergeIntoRowAbove(): boolean {
+    const target = adjacentRow(-1);
+    if (!target || !onMergeInto) return false;
+    onMergeInto(target.id);
+    return true;
+  }
+
+  function caretIn(textarea: HTMLTextAreaElement) {
+    return {
+      text: textarea.value,
+      start: textarea.selectionStart,
+      end: textarea.selectionEnd,
+      measureLine: () => measureCaretLine(textarea),
+    };
+  }
+
+  /** Reports whether the command was carried out, so the textarea keeps any press it wasn't. */
+  function runCommand(command: EditorCommand): boolean {
+    switch (command.kind) {
+      case "native":
+        return false;
+      case "toggleKind":
+        onSetKind(content.kind === "task" ? "note" : "task");
+        return true;
+      case "clearKind":
+        onSetKind("note");
+        return true;
+      case "mergeUp":
+        return mergeIntoRowAbove();
+      case "newBelow":
+        onEnter();
+        return true;
+      case "newAbove":
+        onEnterAbove();
+        return true;
+      case "split":
+        onSplit(command.keepText, [command.splitText], 0);
+        return true;
+      case "focus":
+        return focusAdjacentRow(command.step);
+      case "indent":
+        return runIfPresent(onIndent);
+      case "outdent":
+        return runIfPresent(onOutdent);
+      case "leave":
+        // Leaving the textarea commits the row, as clicking away does.
+        textareaRef.current?.blur();
+        return true;
+      case "ignore":
+        return true;
+    }
+  }
+
+  // Typing leaves caretOffset as it was, so only opening the row, or a new
+  // placement handed to it, moves the caret here.
   useEffect(() => {
-    if (!editing) return;
     const textarea = textareaRef.current;
-    if (!textarea) return;
+    if (caretOffset === null || !textarea) return;
     textarea.focus();
-    textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+    textarea.setSelectionRange(caretOffset, caretOffset);
+  }, [caretOffset]);
+
+  // React's onBeforeInput is a different, older event without inputType, so
+  // the browser's own is listened for.
+  const runEdit = useEffectEvent((event: InputEvent) => {
+    const key = keyForEdit(event.inputType);
+    const keyPressed = nativeKeyRef.current;
+    nativeKeyRef.current = null;
+    // A key press already had its say over this edit.
+    if (!key || keyPressed === key) return;
+    const textarea = event.currentTarget;
+    if (!(textarea instanceof HTMLTextAreaElement)) return;
+    const press = { key, shiftKey: false, metaKey: false, ctrlKey: false, altKey: false };
+    if (runCommand(commandFor(press, caretIn(textarea), content.kind))) event.preventDefault();
+  });
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!editing || !textarea) return;
+    textarea.addEventListener("beforeinput", runEdit);
+    return () => textarea.removeEventListener("beforeinput", runEdit);
+  }, [editing]);
+
+  const keepCaret = useEffectEvent(onCaretKept);
+  // The move lands after the write does, by when typing may have moved the
+  // caret, so its place is read only as the row goes.
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!editing || !textarea) return;
+    return () => {
+      // React's development run of every effect twice cleans up a row that
+      // stays in place; only a row really gone hands its caret on.
+      if (!textarea.isConnected) keepCaret(textarea.selectionStart);
+    };
   }, [editing]);
 
   useLayoutEffect(() => {
@@ -128,9 +276,9 @@ export function EntryRow({
   // Runs on every render: stripping the prefix can leave the text exactly as it
   // was, so there may be no changed value to key this on.
   useLayoutEffect(() => {
-    const caret = caretAfterPrefixRef.current;
+    const caret = pendingCaretRef.current;
     if (caret === null) return;
-    caretAfterPrefixRef.current = null;
+    pendingCaretRef.current = null;
     textareaRef.current?.setSelectionRange(caret, caret);
   });
 
@@ -157,60 +305,57 @@ export function EntryRow({
                 const prefix = content.kind === "note" ? TASK_PREFIX.exec(text) : null;
                 if (prefix) {
                   const caret = event.target.selectionStart - prefix[0].length;
-                  caretAfterPrefixRef.current = Math.max(0, caret);
+                  pendingCaretRef.current = Math.max(0, caret);
                   onSetKind("task", text.slice(prefix[0].length));
                 } else {
                   onChangeText(text);
                 }
               }}
+              onPaste={(event) => {
+                const textarea = event.currentTarget;
+                const plan = planPaste(
+                  caretIn(textarea),
+                  event.clipboardData.getData("text/plain"),
+                );
+                if (plan.kind === "native") return;
+                event.preventDefault();
+                if (plan.kind === "insert") {
+                  pendingCaretRef.current = plan.caretOffset;
+                  onChangeText(plan.text);
+                } else {
+                  onSplit(plan.keepText, plan.partTexts, plan.caretOffset);
+                }
+              }}
               onBlur={onCommit}
               onKeyDown={(event) => {
-                const textarea = event.currentTarget;
-                if (isToggleKindKey(event)) {
+                const press = asPressed(event);
+                const command = commandFor(press, caretIn(event.currentTarget), content.kind);
+                if (runCommand(command)) {
                   event.preventDefault();
-                  onSetKind(content.kind === "task" ? "note" : "task");
-                } else if (
-                  event.key === "Backspace" &&
-                  isPlainKey(event) &&
-                  content.kind !== "note" &&
-                  textarea.selectionStart === 0 &&
-                  textarea.selectionEnd === 0
-                ) {
-                  // Like a list marker: backspacing into it removes the checkbox or half circle.
-                  event.preventDefault();
-                  onSetKind("note");
-                } else if (event.key === "Enter" && isPlainKey(event)) {
-                  event.preventDefault();
-                  onEnter();
-                } else if (event.key === "Escape" && onCancel) {
-                  event.preventDefault();
-                  onCancel();
-                } else if (
-                  (event.key === "ArrowUp" || event.key === "ArrowDown") &&
-                  isPlainKey(event)
-                ) {
-                  if (focusAdjacentRow(event.key === "ArrowUp" ? -1 : 1)) {
-                    event.preventDefault();
-                  }
-                } else if (event.key === "Tab" && isPlainKey(event, true)) {
-                  const nest = event.shiftKey ? onOutdent : onIndent;
-                  if (nest) {
-                    event.preventDefault();
-                    nest();
-                  }
+                  nativeKeyRef.current = null;
+                } else {
+                  nativeKeyRef.current = event.key;
                 }
               }}
             />
           ) : (
             // Mirrors the input's metrics so tapping a row does not shift its text.
             <p
+              data-entry-text
               className={entryText({
                 status,
                 // A long press lifts the row to drag, so it can't also select text or open the iOS callout.
                 className:
                   "cursor-text whitespace-pre-wrap wrap-anywhere pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]",
               })}
-              onClick={onStartEdit}
+              // The input sets the text exactly as this does, so the caret
+              // opens where the click landed; off the text, it goes to the end.
+              onClick={(event) =>
+                onStartEdit(
+                  offsetUnderPoint(event.currentTarget, event.clientX, event.clientY) ??
+                    content.text.length,
+                )
+              }
             >
               {content.text}
             </p>

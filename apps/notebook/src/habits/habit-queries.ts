@@ -38,13 +38,13 @@ export function habitsByDay(
   const byDay = new Map<string, DayHabit[]>();
   for (const dayKey of dayKeys) {
     // ISO calendar dates have the same lexical and chronological order.
-    const done = doneOn.get(dayKey);
+    const done = doneOn.get(dayKey) ?? new Set<string>();
     const shown = ordered.filter((habit) =>
-      habit.archived ? (done?.has(habit.id) ?? false) : habit.createdOn <= dayKey,
+      habit.archived ? done.has(habit.id) : habit.createdOn <= dayKey,
     );
     byDay.set(
       dayKey,
-      shown.map((habit) => ({ habit, done: done?.has(habit.id) ?? false })),
+      shown.map((habit) => ({ habit, done: done.has(habit.id) })),
     );
   }
   return byDay;

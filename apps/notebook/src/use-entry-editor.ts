@@ -2,19 +2,25 @@ import { debounce, localDayKey } from "@studio/utils";
 import { useEffect, useState } from "react";
 import type { EntryAreaActions } from "./entry-area.tsx";
 import { planDate } from "./entries/entry-actions.ts";
-import { emptyContent, toggleStatus, withContent, withKind } from "./entries/entry-model.ts";
-import type { Content, Draft, DraftPosition } from "./entries/entry-model.ts";
+import { contentOfKind, emptyContent, withKind } from "./entries/entry-model.ts";
+import type { Content, SiblingPosition } from "./entries/entry-model.ts";
 import { newEntryID } from "./entries/entry-schema.ts";
 import type { Entry, EntryID, EntryKind, EntryPeriod } from "./entries/entry-schema.ts";
-import { showUntilSaved } from "./entries/unsaved-entries.ts";
+import { discardUnsaved, showUntilSaved } from "./entries/unsaved-entries.ts";
 import { useEntryActions, useNotebookSpace } from "./entries/use-notebook.ts";
 
 const SAVE_DELAY_MS = 300;
 
+/**
+ * The entry being edited: what it says as typed, and where its caret goes when
+ * the row opens. Its placement stays with the stored row, which may still be
+ * on its way to storage.
+ */
+export type Editing = { id: EntryID; content: Content; caretOffset: number };
+
 type EntryEditor = {
   actions: EntryAreaActions;
-  draft: Draft | null;
-  editing: Entry | null;
+  editing: Editing | null;
 };
 
 /** Shared editing behavior for an entry area filed under either a day or a week. */
@@ -24,143 +30,195 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
     createEntry,
     deleteEntry,
     indentEntry,
+    mergeEntry,
     moveEntry,
     outdentEntry,
-    saveEntry,
     setCollapsed,
+    splitEntry,
     updateEntry,
   } = useEntryActions();
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [editing, setEditing] = useState<Entry | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
   const [lastKind, setLastKind] = useState<EntryKind>("note");
-  const [save] = useState(() => debounce(saveEntry, SAVE_DELAY_MS));
+  const [save] = useState(() =>
+    debounce((id: EntryID, content: Content) => updateEntry(id, () => content), SAVE_DELAY_MS),
+  );
 
-  useEffect(() => () => save.flush(), [save]);
+  // A home-screen app can be closed while hidden, so the last pause in typing can't wait.
+  useEffect(() => {
+    const flushWhenHidden = () => {
+      if (document.visibilityState === "hidden") save.flush();
+    };
+    document.addEventListener("visibilitychange", flushWhenHidden);
+    return () => {
+      document.removeEventListener("visibilitychange", flushWhenHidden);
+      save.flush();
+    };
+  }, [save]);
 
   const editText = (text: string) => {
     if (!editing) return;
-    const next = { ...editing, text };
-    setEditing(next);
-    save.call(next);
+    const content = { ...editing.content, text };
+    setEditing({ ...editing, content });
+    save.call(editing.id, content);
+  };
+
+  /** Stores the edited entry's content at once, rather than after a pause in typing. */
+  const saveEditedNow = (content: Content) => {
+    if (!editing) return;
+    save.cancel();
+    setEditing({ ...editing, content });
+    void updateEntry(editing.id, () => content);
   };
 
   const editNow = (entry: Entry, transform: (content: Content) => Content) => {
-    if (editing?.id !== entry.id) {
-      showUntilSaved({ id: entry.id, content: transform(entry) }, updateEntry(entry.id, transform));
+    if (editing?.id === entry.id) {
+      saveEditedNow(transform(editing.content));
       return;
     }
-    const next = withContent(editing, transform(editing));
-    save.cancel();
-    setEditing(next);
-    void saveEntry(next);
+    showUntilSaved({ id: entry.id, content: transform(entry) }, updateEntry(entry.id, transform));
+  };
+
+  /** A new entry opens as the kind last chosen, so a run of tasks stays tasks. */
+  const setKind = (kind: EntryKind, text?: string) => {
+    if (!editing) return;
+    setLastKind(kind);
+    const content = text === undefined ? editing.content : { ...editing.content, text };
+    saveEditedNow(withKind(content, kind));
   };
 
   const commitEntry = () => {
     if (!editing) return;
     save.cancel();
-    const text = editing.text.trim();
+    const { id, content } = editing;
+    const text = content.text.trim();
     if (text) {
-      const next = { ...editing, text };
-      showUntilSaved({ id: editing.id, content: next }, saveEntry(next));
-    } else void deleteEntry(editing.id);
+      const committed = { ...content, text };
+      showUntilSaved(
+        { id, content: committed },
+        updateEntry(id, () => committed),
+      );
+    } else {
+      // A row opened and left empty goes again, possibly before it ever reads
+      // back as stored, so the row standing in for it goes too.
+      discardUnsaved(id);
+      void deleteEntry(id);
+    }
     setEditing(null);
   };
 
-  const settleDraft = () => {
-    if (!draft) return;
-    const text = draft.content.text.trim();
-    const { id, date, parentId, position } = draft;
-    setDraft(null);
-    if (!text) return;
-    const content = { ...draft.content, text };
-    const after = position.kind === "after" ? position.entryId : undefined;
+  const startEdit = (entry: Entry, caretOffset: number) => {
+    commitEntry();
+    setEditing({ id: entry.id, content: entry, caretOffset });
+  };
+
+  /**
+   * Stores a new, empty entry at position and opens it. It is written at once,
+   * like any edit, and leaving it empty deletes it again.
+   */
+  const addEntry = (
+    date: Date,
+    parentId: EntryID | null,
+    kind: EntryKind,
+    position: SiblingPosition,
+  ) => {
+    commitEntry();
+    const id = newEntryID();
+    const content = emptyContent(kind);
     showUntilSaved(
       {
         id,
         content,
-        filing: { date: localDayKey(planDate(date, period)), period, parentId, after },
+        filing: { date: localDayKey(planDate(date, period)), period, parentId, position },
       },
-      createEntry({ date, content, parentId, after, period, id }),
+      createEntry({ date, content, parentId, position, period, id }),
     );
+    setEditing({ id, content, caretOffset: 0 });
   };
 
-  const openDraft = (
-    date: Date,
-    parentId: EntryID | null,
-    kind: EntryKind,
-    position: DraftPosition,
+  /**
+   * Cuts the edited entry: it keeps keepText, and each of partTexts becomes an
+   * entry of its kind below it, in order. The last takes over editing, its
+   * caret at caretOffset.
+   */
+  const splitEdited = (
+    entry: Entry,
+    keepText: string,
+    partTexts: string[],
+    caretOffset: number,
   ) => {
-    settleDraft();
-    commitEntry();
-    setDraft({ id: newEntryID(), date, parentId, position, content: emptyContent(kind) });
+    if (editing?.id !== entry.id) return;
+    const { kind } = editing.content;
+    const filed = partTexts.map((text) => ({
+      id: newEntryID(),
+      content: contentOfKind(kind, text),
+    }));
+    const last = filed.at(-1);
+    if (!last) return;
+    // A pending save still holds the whole text, which would undo the cut.
+    save.cancel();
+    const write = splitEntry(entry.id, keepText, filed);
+    showUntilSaved({ id: entry.id, content: { ...editing.content, text: keepText } }, write);
+    const { date, period: filedPeriod, parentId } = entry;
+    let previousId = entry.id;
+    for (const part of filed) {
+      const position = { kind: "after", entryId: previousId } as const;
+      showUntilSaved({ ...part, filing: { date, period: filedPeriod, parentId, position } }, write);
+      previousId = part.id;
+    }
+    setEditing({ ...last, caretOffset });
   };
 
-  /** Enter in a draft saves it and opens the next one below it; an empty draft just stays put. */
-  const continueDraft = () => {
-    if (!draft) return;
-    const position: DraftPosition = draft.content.text.trim()
-      ? { kind: "after", entryId: draft.id }
-      : draft.position;
-    openDraft(draft.date, draft.parentId, draft.content.kind, position);
-  };
-
-  const startEdit = (entry: Entry) => {
-    settleDraft();
-    commitEntry();
-    setEditing(entry);
-  };
-
-  /** Every draft edit is a no-op when there is no draft open, so that is enforced once here. */
-  const updateDraft = (update: (draft: Draft) => Draft) => {
-    setDraft((current) => (current ? update(current) : current));
-  };
-
-  const setDraftKind = (kind: EntryKind, text?: string) => {
-    setLastKind(kind);
-    updateDraft((current) => {
-      const content = text === undefined ? current.content : { ...current.content, text };
-      return { ...current, content: withKind(content, kind) };
-    });
+  /** Joins the edited entry onto the end of intoId, the row above it, the caret where the two meet. */
+  const mergeEdited = (intoId: EntryID) => {
+    if (!editing) return;
+    const { id, content } = editing;
+    // The merge is handed the text as typed, which a pending save would only repeat.
+    save.cancel();
+    space.get("entries", intoId).then(
+      (into) => {
+        if (!into) return;
+        const joined = { ...into, text: into.text + content.text };
+        // The merged row may not read back as stored yet, so the row standing in for it goes now.
+        discardUnsaved(id);
+        showUntilSaved({ id: into.id, content: joined }, mergeEntry(id, into.id, content.text));
+        setEditing({ id: into.id, content: joined, caretOffset: into.text.length });
+      },
+      (error: unknown) => console.error("Failed to read entry", error),
+    );
   };
 
   const actions: EntryAreaActions = {
     editText,
     editNow,
+    setKind,
     commitEntry,
     startEdit,
     // Keyboard navigation knows only the row it landed on, so the entry behind
     // that id is read back rather than threaded through the tree.
-    startEditById: (id) => {
+    startEditById: (id, caretOffset) => {
       space.get("entries", id).then(
         (entry) => {
-          if (entry) startEdit(entry);
+          if (entry) startEdit(entry, caretOffset);
         },
         (error: unknown) => console.error("Failed to read entry", error),
       );
     },
-    startDraft: (date) => openDraft(date, null, lastKind, { kind: "end" }),
-    startDraftAfter: (date, entry) =>
-      openDraft(date, entry.parentId, entry.kind, { kind: "after", entryId: entry.id }),
-    continueDraft,
-    settleDraft,
-    cancelDraft: () => setDraft(null),
-    changeDraftText: (text) => {
-      updateDraft((current) => ({ ...current, content: { ...current.content, text } }));
-    },
-    setDraftKind,
-    placeDraft: (date, parentId, position) => {
-      updateDraft((current) => ({ ...current, date, parentId, position }));
-    },
-    toggleDraftStatus: () => {
-      updateDraft((current) => ({ ...current, content: toggleStatus(current.content) }));
-    },
+    addEntryAtEnd: (date) => addEntry(date, null, lastKind, { kind: "end" }),
+    addEntry,
+    splitEdited,
+    mergeEdited,
     // Deliberately not scoped to this editor's period: the drop's target list
     // decides where the entry is filed.
     moveEntry,
     indentEntry,
     outdentEntry,
+    // Read from the latest state: the row reports this as it unmounts, from an
+    // older render, and only a row still being edited takes it.
+    keepCaret: (id, caretOffset) => {
+      setEditing((current) => (current?.id === id ? { ...current, caretOffset } : current));
+    },
     setCollapsed,
   };
 
-  return { actions, draft, editing };
+  return { actions, editing };
 }

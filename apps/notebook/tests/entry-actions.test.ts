@@ -3,6 +3,7 @@ import { memoryStorage, openSpace } from "@byearlybird/starling-client/testing";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 import { collections, wholeEntries, type NotebookSpace } from "../src/db.ts";
 import { createEntryActions, type EntryActions } from "../src/entries/entry-actions.ts";
+import { compareEntries } from "../src/entries/entry-model.ts";
 import { newEntryID, type Entry } from "../src/entries/entry-schema.ts";
 import { entryID } from "./test-utils.ts";
 
@@ -29,6 +30,11 @@ async function insertAll(entries: Entry[]): Promise<void> {
   await space.transaction(async (tx) => {
     for (const row of entries) await tx.insert("entries", row);
   });
+}
+
+/** Every entry's text, in sibling order; for tests whose entries share one list. */
+async function textsInOrder(): Promise<string[]> {
+  return (await allEntries()).toSorted(compareEntries).map((row) => row.text);
 }
 
 let nextId = 0;
@@ -99,11 +105,83 @@ test("createEntry places an entry right after a chosen sibling", async () => {
     date: day,
     content: { kind: "note", text: "after one", status: null },
     parentId: null,
-    after: one.id,
+    position: { kind: "after", entryId: one.id },
   });
 
   const created = (await allEntries()).find((row) => row.text === "after one");
   expect(created && created.sortKey > one.sortKey && created.sortKey < two.sortKey).toBe(true);
+});
+
+test("createEntry places an entry before all its siblings", async () => {
+  await insertAll([entry({ text: "one", sortKey: "a0" }), entry({ text: "two", sortKey: "a1" })]);
+
+  await entryActions.createEntry({
+    date: day,
+    content: { kind: "note", text: "first", status: null },
+    parentId: null,
+    position: { kind: "start" },
+  });
+
+  expect(await textsInOrder()).toEqual(["first", "one", "two"]);
+});
+
+test("splitEntry keeps the head of the text and files the parts right after it, in order", async () => {
+  const task = entry({ kind: "task", status: "complete", text: "call mom and dad", sortKey: "a0" });
+  await insertAll([task, entry({ text: "next", sortKey: "a1" })]);
+
+  await entryActions.splitEntry(task.id, "call mom", [
+    { id: newEntryID(), content: { kind: "task", text: "and dad", status: "incomplete" } },
+    { id: newEntryID(), content: { kind: "note", text: "pasted", status: null } },
+  ]);
+
+  expect(await textsInOrder()).toEqual(["call mom", "and dad", "pasted", "next"]);
+  // The cut keeps the entry's own status; only its text changes.
+  expect(await space.get("entries", task.id)).toMatchObject({ status: "complete" });
+});
+
+test("splitEntry files the parts beside a child, under the same parent", async () => {
+  const parent = entry({ text: "parent", sortKey: "a0" });
+  const child = entry({ text: "left right", sortKey: "a0", parentId: parent.id });
+  await insertAll([parent, child]);
+  const partId = newEntryID();
+
+  await entryActions.splitEntry(child.id, "left", [
+    { id: partId, content: { kind: "note", text: "right", status: null } },
+  ]);
+
+  expect(await space.get("entries", partId)).toMatchObject({
+    parentId: parent.id,
+    date: child.date,
+    period: child.period,
+  });
+});
+
+test("splitEntry does nothing when the entry is gone", async () => {
+  await entryActions.splitEntry(newEntryID(), "kept", [
+    { id: newEntryID(), content: { kind: "note", text: "part", status: null } },
+  ]);
+
+  expect(await allEntries()).toEqual([]);
+});
+
+test("mergeEntry appends the text as last typed to another entry and removes it", async () => {
+  const into = entry({ kind: "task", status: "incomplete", text: "buy milk", sortKey: "a0" });
+  // The stored text lags what was typed, which a pending save had yet to write.
+  const merged = entry({ text: " and", sortKey: "a1" });
+  await insertAll([into, merged]);
+
+  await entryActions.mergeEntry(merged.id, into.id, " and eggs");
+
+  expect(await allEntries()).toEqual([{ ...into, text: "buy milk and eggs" }]);
+});
+
+test("mergeEntry leaves the entry alone when the one it would join is gone", async () => {
+  const kept = entry({ text: "kept" });
+  await space.insert("entries", kept);
+
+  await entryActions.mergeEntry(kept.id, newEntryID(), kept.text);
+
+  expect(await allEntries()).toEqual([kept]);
 });
 
 test("createEntry stores the entry under a caller-chosen id", async () => {
@@ -304,7 +382,7 @@ test("updateEntry writes only content, leaving placement changed elsewhere intac
 
   // Another device moves the row while this one still holds the old copy.
   await space.update("entries", row.id, { sortKey: "b0" });
-  await entryActions.saveEntry({ ...row, text: "buy oat milk" });
+  await entryActions.updateEntry(row.id, (content) => ({ ...content, text: "buy oat milk" }));
 
   expect(await space.get("entries", row.id)).toMatchObject({ text: "buy oat milk", sortKey: "b0" });
 });

@@ -1,7 +1,7 @@
-import { orThrow } from "@studio/utils";
+import { orThrow, type ParseError, type Result } from "@studio/utils";
 import { wholeEntries, type NotebookSpace } from "../db.ts";
-import { parseEntryID, type EntryID } from "../entries/entry-schema.ts";
-import { parseHabitID, type HabitID } from "../habits/habit-schema.ts";
+import { parseEntryID } from "../entries/entry-schema.ts";
+import { parseHabitID } from "../habits/habit-schema.ts";
 import type { NotebookBackup } from "./backup-schema.ts";
 
 /** How many records an import added; records already in the notebook aren't counted. */
@@ -33,6 +33,31 @@ export function exportNotebook(space: NotebookSpace): Promise<NotebookBackup> {
 const importID = (id: string): string => `${id}~imported`;
 
 /**
+ * Where each record lands: under its own ID when that is already here, else
+ * under its import ID, and listed as added unless an earlier import of the
+ * same file already added it.
+ */
+async function placeImported<ID extends string, R extends { readonly id: ID }>(
+  records: readonly R[],
+  parseID: (value: unknown) => Result<ID, ParseError>,
+  isStored: (id: ID) => Promise<boolean>,
+  what: string,
+): Promise<{ ids: Map<ID, ID>; added: R[] }> {
+  const ids = new Map<ID, ID>();
+  const added: R[] = [];
+  for (const record of records) {
+    if (await isStored(record.id)) {
+      ids.set(record.id, record.id);
+      continue;
+    }
+    const id = orThrow(parseID(importID(record.id)), what);
+    ids.set(record.id, id);
+    if (!(await isStored(id))) added.push({ ...record, id });
+  }
+  return { ids, added };
+}
+
+/**
  * Adds a backup's records to the notebook, all in one transaction. A record
  * already here, under its own ID or the one an import gives it, is left as it
  * is, since this device's copy may hold newer edits: importing a file twice, or
@@ -45,45 +70,35 @@ export function importNotebook(
   return space.transaction(async (tx) => {
     // Where each of the file's entries and habits is here, so the ones added
     // point at their parents and habits wherever those are.
-    const entryIDs = new Map<EntryID, EntryID>();
-    const addedEntries = [];
-    for (const entry of backup.entries) {
-      if (await tx.get("entries", entry.id)) {
-        entryIDs.set(entry.id, entry.id);
-        continue;
-      }
-      const id = orThrow(parseEntryID(importID(entry.id)), "Imported entry ID");
-      entryIDs.set(entry.id, id);
-      if (!(await tx.get("entries", id))) addedEntries.push({ ...entry, id });
-    }
-    const habitIDs = new Map<HabitID, HabitID>();
-    const addedHabits = [];
-    for (const habit of backup.habits) {
-      if (await tx.get("habits", habit.id)) {
-        habitIDs.set(habit.id, habit.id);
-        continue;
-      }
-      const id = orThrow(parseHabitID(importID(habit.id)), "Imported habit ID");
-      habitIDs.set(habit.id, id);
-      if (!(await tx.get("habits", id))) addedHabits.push({ ...habit, id });
-    }
+    const entries = await placeImported(
+      backup.entries,
+      parseEntryID,
+      async (id) => !!(await tx.get("entries", id)),
+      "Imported entry ID",
+    );
+    const habits = await placeImported(
+      backup.habits,
+      parseHabitID,
+      async (id) => !!(await tx.get("habits", id)),
+      "Imported habit ID",
+    );
 
-    for (const entry of addedEntries) {
+    for (const entry of entries.added) {
       const parentId =
-        entry.parentId === null ? null : (entryIDs.get(entry.parentId) ?? entry.parentId);
+        entry.parentId === null ? null : (entries.ids.get(entry.parentId) ?? entry.parentId);
       await tx.insert("entries", { ...entry, parentId });
     }
-    for (const habit of addedHabits) await tx.insert("habits", habit);
+    for (const habit of habits.added) await tx.insert("habits", habit);
     let habitCompletions = 0;
     for (const completion of backup.habitCompletions) {
       const id = importID(completion.id);
       if (await tx.get("habitCompletions", completion.id)) continue;
       if (await tx.get("habitCompletions", id)) continue;
-      const habitId = habitIDs.get(completion.habitId) ?? completion.habitId;
+      const habitId = habits.ids.get(completion.habitId) ?? completion.habitId;
       await tx.insert("habitCompletions", { id, habitId, date: completion.date });
       habitCompletions += 1;
     }
 
-    return { entries: addedEntries.length, habits: addedHabits.length, habitCompletions };
+    return { entries: entries.added.length, habits: habits.added.length, habitCompletions };
   });
 }

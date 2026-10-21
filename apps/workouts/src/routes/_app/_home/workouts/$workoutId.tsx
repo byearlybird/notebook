@@ -130,17 +130,23 @@ function WorkoutDetail() {
 
   async function addSet(exercise: WorkoutExercise) {
     const sets = setsOf(exercise.id);
-    const first = sets[0];
+    // A new set copies the exercise's first set, so a lifter only adjusts what changed
+    const template: Pick<WorkoutSet, "count" | "weight" | "weightUnit" | "countUnit"> = sets[0] ?? {
+      count: 10,
+      weight: 40,
+      weightUnit: getDefaultWeightUnit(),
+      countUnit: "reps",
+    };
 
     await space.insert("workoutSets", {
       id: crypto.randomUUID(),
       workoutId,
       workoutExerciseId: exercise.id,
       exerciseId: exercise.exerciseId,
-      count: first?.count ?? 10,
-      weight: first?.weight ?? 40,
-      weightUnit: first?.weightUnit ?? getDefaultWeightUnit(),
-      countUnit: first?.countUnit ?? "reps",
+      count: template.count,
+      weight: template.weight,
+      weightUnit: template.weightUnit,
+      countUnit: template.countUnit,
       isComplete: false,
       order: (sets.at(-1)?.order ?? -1) + 1,
     });

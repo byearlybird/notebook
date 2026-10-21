@@ -1,5 +1,4 @@
 import { expect, test } from "vite-plus/test";
-import { compareEntries } from "../src/entries/entry-model.ts";
 import type { Entry } from "../src/entries/entry-schema.ts";
 import { withUnsaved } from "../src/entries/unsaved-entries.ts";
 import { entryID } from "./test-utils.ts";
@@ -20,9 +19,10 @@ function stored(id: string, sortKey: string): Entry {
 }
 
 const filing = { date: "2026-09-01", period: "day", parentId: null } as const;
+const atEnd = { ...filing, position: { kind: "end" } } as const;
 const note = (text: string) => ({ kind: "note", text, status: null }) as const;
 
-test("unsaved rows placed after a sibling show right behind it, in the order written", () => {
+test("unsaved rows placed after a sibling come right behind it, in the order written", () => {
   // "a0V" shares a0's prefix, the case where a naive suffix would sort past it.
   const rows = withUnsaved(
     [stored("one", "a0"), stored("two", "a0V"), stored("three", "a1")],
@@ -30,23 +30,31 @@ test("unsaved rows placed after a sibling show right behind it, in the order wri
       {
         id: entryID("new-1"),
         content: note("new-1"),
-        filing: { ...filing, after: entryID("one") },
+        filing: { ...filing, position: { kind: "after", entryId: entryID("one") } },
       },
       {
         id: entryID("new-2"),
         content: note("new-2"),
-        filing: { ...filing, after: entryID("new-1") },
+        filing: { ...filing, position: { kind: "after", entryId: entryID("new-1") } },
       },
-      { id: entryID("added"), content: note("added"), filing },
+      { id: entryID("added"), content: note("added"), filing: atEnd },
     ],
   );
 
-  expect(rows.toSorted(compareEntries).map((row) => row.text)).toEqual([
-    "one",
-    "new-1",
-    "new-2",
-    "two",
-    "three",
-    "added",
-  ]);
+  expect(rows.map((row) => row.text)).toEqual(["one", "new-1", "new-2", "two", "three", "added"]);
+});
+
+test("an unsaved row placed first comes before every stored sibling", () => {
+  const rows = withUnsaved(
+    [stored("one", "a0"), stored("two", "a1")],
+    [
+      {
+        id: entryID("first"),
+        content: note("first"),
+        filing: { ...filing, position: { kind: "start" } },
+      },
+    ],
+  );
+
+  expect(rows.map((row) => row.text)).toEqual(["first", "one", "two"]);
 });

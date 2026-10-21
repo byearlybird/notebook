@@ -3,14 +3,15 @@ import { useEffect, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import Sortable from "sortablejs";
 import type { EntryActions, MoveTarget } from "./entries/entry-actions.ts";
-import { toggleStatus, withKind } from "./entries/entry-model.ts";
-import type { Content, Draft, DraftPosition, EntryNode } from "./entries/entry-model.ts";
+import { toggleStatus } from "./entries/entry-model.ts";
+import type { Content, EntryNode, SiblingPosition } from "./entries/entry-model.ts";
 import { parseEntryID } from "./entries/entry-schema.ts";
 import type { Entry, EntryID, EntryKind, EntryPeriod } from "./entries/entry-schema.ts";
 import { FoldBullet, MoodMark, NoteBullet, TaskCheckbox } from "./entry-glyph.tsx";
 import { EntryRow } from "./entry-row.tsx";
 import { ExtractButton } from "./extract/extract-button.tsx";
 import { rowEntryID } from "./row-entry-id.ts";
+import type { Editing } from "./use-entry-editor.ts";
 
 /** Root, child, grandchild -- Tab stops indenting past this many levels. */
 const MAX_NESTING_DEPTH = 3;
@@ -25,7 +26,7 @@ const HOLD_SLOP_PX = 4;
 const DRAG_GROUP = "entries";
 
 /**
- * The editor-owned draft and focus behavior, plus the placement actions this
+ * The editor-owned editing and focus behavior, plus the placement actions this
  * area passes straight through -- taken from `EntryActions` rather than
  * restated, so a change to one of those signatures reaches both.
  */
@@ -33,22 +34,25 @@ export type EntryAreaActions = Pick<
   EntryActions,
   "moveEntry" | "indentEntry" | "outdentEntry" | "setCollapsed"
 > & {
+  /** Where the edited entry's caret was when its row unmounted, for the row that replaces it. */
+  keepCaret: (id: EntryID, caretOffset: number) => void;
   editText: (text: string) => void;
   editNow: (entry: Entry, transform: (content: Content) => Content) => void;
+  /** Converts the edited entry; `text` replaces its text in the same edit, for a conversion typed as a prefix. */
+  setKind: (kind: EntryKind, text?: string) => void;
   commitEntry: () => void;
-  startEdit: (entry: Entry) => void;
-  startEditById: (id: EntryID) => void;
-  /** Opens a draft at the end of a day's or week's top level. */
-  startDraft: (date: Date) => void;
-  /** Opens a draft right below entry, as its sibling and of its kind. */
-  startDraftAfter: (date: Date, entry: Entry) => void;
-  continueDraft: () => void;
-  settleDraft: () => void;
-  cancelDraft: () => void;
-  changeDraftText: (text: string) => void;
-  setDraftKind: (kind: EntryKind, text?: string) => void;
-  placeDraft: (date: Date, parentId: EntryID | null, position: DraftPosition) => void;
-  toggleDraftStatus: () => void;
+  startEdit: (entry: Entry, caretOffset: number) => void;
+  startEditById: (id: EntryID, caretOffset: number) => void;
+  /** Opens a new entry at the end of a day's or week's top level, of the kind last chosen. */
+  addEntryAtEnd: (date: Date) => void;
+  addEntry: (
+    date: Date,
+    parentId: EntryID | null,
+    kind: EntryKind,
+    position: SiblingPosition,
+  ) => void;
+  splitEdited: (entry: Entry, keepText: string, partTexts: string[], caretOffset: number) => void;
+  mergeEdited: (intoId: EntryID) => void;
 };
 
 type DragPreview = {
@@ -163,8 +167,8 @@ function useSortableList(
       // A nested list's ghost would otherwise be appended inside the row it is dragged out of.
       fallbackOnBody: true,
       group: DRAG_GROUP,
-      // The draft row, and the text and toolbar of the entry being edited, keep their own presses.
-      filter: "li:not([data-id]), textarea, [role=toolbar]",
+      // The text and toolbar of the entry being edited keep their own presses.
+      filter: "textarea, [role=toolbar]",
       preventOnFilter: false,
       onChoose: () => {
         heldPress = true;
@@ -262,19 +266,80 @@ function entryIds(list: HTMLElement): EntryID[] {
   });
 }
 
+type RowState = {
+  /** What the row shows: the edit in progress if it is the one being edited, else what is stored. */
+  content: Content;
+  caretOffset: number | null;
+  collapsed: boolean;
+  showChildren: boolean;
+  canIndent: boolean;
+  canOutdent: boolean;
+  canMerge: boolean;
+  canExtract: boolean;
+};
+
+function rowState(
+  node: EntryNode,
+  editing: Editing | null,
+  previousSibling: EntryNode | undefined,
+  depth: number,
+): RowState {
+  const edit = editing?.id === node.id ? editing : null;
+  const content = edit ? edit.content : node;
+  const hasChildren = node.children.length > 0;
+  // A task always shows its children, so converting a folded note or mood to
+  // a task unfolds it without touching what is stored.
+  const collapsed = content.kind !== "task" && hasChildren && node.collapsed;
+  return {
+    content,
+    caretOffset: edit ? edit.caretOffset : null,
+    collapsed,
+    showChildren: hasChildren && !collapsed,
+    canIndent: depth < MAX_NESTING_DEPTH - 1 && previousSibling !== undefined,
+    canOutdent: node.parentId !== null,
+    // Joining a row to the one above would strand its children, so a parent can't.
+    canMerge: !hasChildren,
+    // Top-level notes only, so what's pulled out always has a level to nest in.
+    canExtract: depth === 0 && content.kind === "note",
+  };
+}
+
+/** The mark a row leads with; any row with children but a task's is a fold toggle. */
+function glyphFor(
+  node: EntryNode,
+  content: Content,
+  collapsed: boolean,
+  actions: EntryAreaActions,
+): ReactNode {
+  if (content.kind === "task") {
+    return (
+      <TaskCheckbox status={content.status} onToggle={() => actions.editNow(node, toggleStatus)} />
+    );
+  }
+  if (node.children.length > 0) {
+    return (
+      <FoldBullet
+        kind={content.kind}
+        collapsed={collapsed}
+        onToggle={() => void actions.setCollapsed(node.id, !collapsed)}
+      />
+    );
+  }
+  if (content.kind === "mood") return <MoodMark />;
+  return <NoteBullet />;
+}
+
 /**
- * Owns a complete interactive entry tree: saved rows, the draft's position
- * within that tree, keyboard nesting, and every sortable list.
+ * Owns a complete interactive entry tree: its rows, keyboard nesting, and
+ * every sortable list.
  */
 export function EntryArea({
   date,
   dayKey,
   nodes,
   parentId = null,
-  outdentParentId = null,
   depth = 0,
   editing,
-  draft,
   actions,
   period,
 }: {
@@ -283,10 +348,8 @@ export function EntryArea({
   nodes: EntryNode[];
   /** The nesting props default to the root level; only the recursive call sets them. */
   parentId?: EntryID | null;
-  outdentParentId?: EntryID | null;
   depth?: number;
-  editing: Entry | null;
-  draft: Draft | null;
+  editing: Editing | null;
   actions: EntryAreaActions;
   period: EntryPeriod;
 }) {
@@ -298,85 +361,52 @@ export function EntryArea({
     if (target) void actions.moveEntry(entryId, target, orderedIds);
   });
 
-  const draftHere = draft?.parentId === parentId ? draft : null;
-  const draftPosition = draftHere?.position;
-  // A draft placed after a row this list no longer shows falls back to the end.
-  const draftAfterId =
-    draftPosition?.kind === "after" && nodes.some((node) => node.id === draftPosition.entryId)
-      ? draftPosition.entryId
-      : null;
-
   function renderNode(node: EntryNode, index: number): ReactNode {
-    const isEditing = editing?.id === node.id;
-    const current = isEditing ? editing : node;
-    const hasDraftChild = draft?.parentId === node.id;
     const previousSibling = nodes[index - 1];
-    const canIndent = depth < MAX_NESTING_DEPTH - 1 && previousSibling !== undefined;
-    const canOutdent = parentId !== null;
-    // A task always shows its children, so converting a folded note or mood to
-    // a task unfolds it without touching what is stored.
-    const foldable = current.kind !== "task" && node.children.length > 0;
-    const collapsed = foldable && node.collapsed && !hasDraftChild;
-
-    let glyph: ReactNode;
-    if (current.kind === "task") {
-      glyph = (
-        <TaskCheckbox
-          status={current.status}
-          onToggle={() => actions.editNow(node, toggleStatus)}
-        />
-      );
-    } else if (foldable) {
-      glyph = (
-        <FoldBullet
-          kind={current.kind}
-          collapsed={collapsed}
-          onToggle={() => void actions.setCollapsed(node.id, !collapsed)}
-        />
-      );
-    } else if (current.kind === "mood") {
-      glyph = <MoodMark />;
-    } else {
-      glyph = <NoteBullet />;
-    }
+    const row = rowState(node, editing, previousSibling, depth);
+    const current = row.content;
 
     return (
       <EntryRow
         key={node.id}
         id={node.id}
         content={current}
-        editing={isEditing}
+        caretOffset={row.caretOffset}
         onChangeText={actions.editText}
         onCommit={actions.commitEntry}
-        // The editing snapshot keeps the parent it had when editing began, and
-        // Tab or Shift+Tab since may have moved the row, so placement is the live row's.
-        onEnter={() => actions.startDraftAfter(date, { ...current, parentId: node.parentId })}
-        onFocusEntry={actions.startEditById}
-        onIndent={canIndent ? () => actions.indentEntry(node.id) : undefined}
-        onOutdent={canOutdent ? () => actions.outdentEntry(node.id) : undefined}
-        onSetKind={(kind, text) =>
-          actions.editNow(node, (content) =>
-            withKind(text === undefined ? content : { ...content, text }, kind),
+        onEnter={() =>
+          actions.addEntry(date, node.parentId, current.kind, { kind: "after", entryId: node.id })
+        }
+        onEnterAbove={() =>
+          actions.addEntry(
+            date,
+            node.parentId,
+            current.kind,
+            previousSibling ? { kind: "after", entryId: previousSibling.id } : { kind: "start" },
           )
         }
-        onStartEdit={() => actions.startEdit(node)}
-        glyph={glyph}
+        onSplit={(keepText, partTexts, caretOffset) =>
+          actions.splitEdited(node, keepText, partTexts, caretOffset)
+        }
+        onMergeInto={row.canMerge ? actions.mergeEdited : undefined}
+        onFocusEntry={actions.startEditById}
+        onIndent={row.canIndent ? () => actions.indentEntry(node.id) : undefined}
+        onOutdent={row.canOutdent ? () => actions.outdentEntry(node.id) : undefined}
+        onCaretKept={(caretOffset) => actions.keepCaret(node.id, caretOffset)}
+        onSetKind={actions.setKind}
+        onStartEdit={(caretOffset) => actions.startEdit(node, caretOffset)}
+        glyph={glyphFor(node, current, row.collapsed, actions)}
         toolbarExtra={
-          // Top-level notes only, so what's pulled out always has a level to nest in
-          depth === 0 && current.kind === "note" ? (
-            <ExtractButton entryId={node.id} text={current.text} />
-          ) : undefined
+          row.canExtract ? <ExtractButton entryId={node.id} text={current.text} /> : undefined
         }
       >
-        {(node.children.length > 0 && !collapsed) || hasDraftChild ? (
+        {row.showChildren ? (
           <EntryArea
             date={date}
             nodes={node.children}
             parentId={node.id}
-            outdentParentId={node.parentId}
             depth={depth + 1}
             editing={editing}
-            draft={draft}
             actions={actions}
             period={period}
           />
@@ -384,55 +414,6 @@ export function EntryArea({
       </EntryRow>
     );
   }
-
-  function renderDraft(current: Draft): ReactNode {
-    // Tab nests under the row the draft follows, as it would for a saved row there.
-    const previousId = draftAfterId ?? nodes.at(-1)?.id ?? null;
-    let glyph: ReactNode;
-    if (current.content.kind === "task") {
-      glyph = <TaskCheckbox status={current.content.status} onToggle={actions.toggleDraftStatus} />;
-    } else if (current.content.kind === "mood") {
-      glyph = <MoodMark />;
-    } else {
-      glyph = <NoteBullet />;
-    }
-    return (
-      <EntryRow
-        key="draft"
-        editing
-        content={current.content}
-        onCancel={actions.cancelDraft}
-        onChangeText={actions.changeDraftText}
-        onCommit={actions.settleDraft}
-        onEnter={actions.continueDraft}
-        onFocusEntry={actions.startEditById}
-        onIndent={
-          previousId !== null && depth < MAX_NESTING_DEPTH - 1
-            ? () => {
-                // Unfolded now rather than when the draft settles, so the row never blinks out.
-                void actions.setCollapsed(previousId, false);
-                actions.placeDraft(date, previousId, { kind: "end" });
-              }
-            : undefined
-        }
-        onOutdent={
-          parentId !== null
-            ? () => actions.placeDraft(date, outdentParentId, { kind: "after", entryId: parentId })
-            : undefined
-        }
-        onSetKind={actions.setDraftKind}
-        glyph={glyph}
-      />
-    );
-  }
-
-  // One array, so the draft row keeps its identity, and its focus, wherever it sits.
-  const rows = nodes.flatMap((node, index) =>
-    draftHere && node.id === draftAfterId
-      ? [renderNode(node, index), renderDraft(draftHere)]
-      : [renderNode(node, index)],
-  );
-  if (draftHere && draftAfterId === null) rows.push(renderDraft(draftHere));
 
   return (
     <ul
@@ -444,7 +425,7 @@ export function EntryArea({
       data-entry-root={isRoot ? "" : undefined}
       className={isRoot ? "min-h-8" : undefined}
     >
-      {rows}
+      {nodes.map(renderNode)}
     </ul>
   );
 }

@@ -27,7 +27,7 @@ function windowAround(date: Date): DateWindow {
 }
 
 export function DailyNotesView() {
-  const { actions, draft, editing } = useEntryEditor("day");
+  const { actions, editing } = useEntryEditor("day");
   const [today, setToday] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(today);
   const [scrollTargetDate, setScrollTargetDate] = useState(today);
@@ -62,7 +62,6 @@ export function DailyNotesView() {
   const weekNodes = useWeeklyEntryNodes(weekKey, weekKey === localDayKey(startOfWeek(today)));
 
   const selectDate = (date: Date) => {
-    actions.settleDraft();
     actions.commitEntry();
     setSelectedDate(date);
     setScrollTargetDate(date);
@@ -90,7 +89,6 @@ export function DailyNotesView() {
         days={days}
         habitsByDay={habitsByDay}
         editing={editing}
-        draft={draft}
         actions={actions}
         onToggleHabit={(id, dayKey) => {
           habitActions.toggleHabit(id, dayKey).catch((error: unknown) => {

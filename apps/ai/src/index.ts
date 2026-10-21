@@ -101,7 +101,13 @@ async function readCapped(page: Response): Promise<Result<string, string>> {
   let text = "";
   let bytes = 0;
   for (;;) {
-    const chunk = await reader.read();
+    let chunk: ReadableStreamReadResult<Uint8Array>;
+    try {
+      chunk = await reader.read();
+    } catch {
+      // The fetch's timeout also aborts the body, and a connection can drop mid-page
+      return Err("That page didn't finish loading");
+    }
     if (chunk.done) return Ok(text + decoder.decode());
     bytes += chunk.value.byteLength;
     if (bytes > MAX_PAGE_BYTES) {
@@ -110,6 +116,39 @@ async function readCapped(page: Response): Promise<Result<string, string>> {
     }
     text += decoder.decode(chunk.value, { stream: true });
   }
+}
+
+/** Reads the JSON-LD off the page the body names. */
+async function handleImport(body: unknown, headers: HeadersInit): Promise<Response> {
+  const url = parseImportRequest(body);
+  if (!url.ok) {
+    return Response.json({ error: describeParseError(url.error) }, { status: 400, headers });
+  }
+  const blocks = await fetchJsonLd(url.value);
+  if (!blocks.ok) return Response.json({ error: blocks.error }, { status: 502, headers });
+  return Response.json(blocks.value, { headers });
+}
+
+/** Sorts the body's text into tasks and moods. */
+async function handleExtract(ai: Ai, body: unknown, headers: HeadersInit): Promise<Response> {
+  const text = parseExtractRequest(body);
+  if (!text.ok) {
+    return Response.json({ error: describeParseError(text.error) }, { status: 400, headers });
+  }
+
+  // The text is never logged: a model failure goes back to the sender, and nowhere else.
+  // Workers AI rejects a reply it can't fit to the schema with an error, which lands here too.
+  let entries: unknown;
+  try {
+    entries = await extractEntries(ai, text.value);
+  } catch (failure) {
+    const detail = failure instanceof Error ? failure.message : String(failure);
+    return Response.json(
+      { error: "Couldn't pull anything out of the text", detail: detail.slice(0, 500) },
+      { status: 502, headers },
+    );
+  }
+  return Response.json(entries, { headers });
 }
 
 export default {
@@ -130,37 +169,8 @@ export default {
     // One path per feature
     const path = new URL(request.url).pathname;
     const body: unknown = await request.json().catch(() => null);
-
-    if (path === "/import") {
-      const url = parseImportRequest(body);
-      if (!url.ok) {
-        return Response.json({ error: describeParseError(url.error) }, { status: 400, headers });
-      }
-      const blocks = await fetchJsonLd(url.value);
-      if (!blocks.ok) return Response.json({ error: blocks.error }, { status: 502, headers });
-      return Response.json(blocks.value, { headers });
-    }
-
-    if (path !== "/extract") {
-      return Response.json({ error: "Not found" }, { status: 404, headers });
-    }
-    const text = parseExtractRequest(body);
-    if (!text.ok) {
-      return Response.json({ error: describeParseError(text.error) }, { status: 400, headers });
-    }
-
-    // The text is never logged: a model failure goes back to the sender, and nowhere else.
-    // Workers AI rejects a reply it can't fit to the schema with an error, which lands here too.
-    let entries: unknown;
-    try {
-      entries = await extractEntries(env.AI, text.value);
-    } catch (failure) {
-      const detail = failure instanceof Error ? failure.message : String(failure);
-      return Response.json(
-        { error: "Couldn't pull anything out of the text", detail: detail.slice(0, 500) },
-        { status: 502, headers },
-      );
-    }
-    return Response.json(entries, { headers });
+    if (path === "/import") return handleImport(body, headers);
+    if (path === "/extract") return handleExtract(env.AI, body, headers);
+    return Response.json({ error: "Not found" }, { status: 404, headers });
   },
 } satisfies ExportedHandler<Env>;

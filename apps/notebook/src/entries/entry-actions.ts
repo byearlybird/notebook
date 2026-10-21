@@ -1,10 +1,10 @@
 import type { Transaction } from "@byearlybird/starling-client";
 import { localDayKey, startOfWeek } from "@studio/utils";
-import { generateKeyBetween } from "jittered-fractional-indexing";
+import { generateKeyBetween, generateNKeysBetween } from "jittered-fractional-indexing";
 import { wholeEntries, type collections, type NotebookSpace } from "../db.ts";
 import { compareEntries, withContent } from "./entry-model.ts";
 import { newEntryID } from "./entry-schema.ts";
-import type { Content } from "./entry-model.ts";
+import type { Content, SiblingPosition } from "./entry-model.ts";
 import type { Entry, EntryID, EntryPeriod } from "./entry-schema.ts";
 
 type Tx = Transaction<typeof collections>;
@@ -87,12 +87,24 @@ function appendSortKey(entries: Entry[]): string {
   return generateKeyBetween(last?.sortKey, null);
 }
 
-/** A rank right after `after` and before the sibling that follows it; null when `after` isn't among siblings. */
-function sortKeyAfter(siblings: Entry[], after: EntryID | undefined): string | null {
+/** count ranks, in order, right after `after` and before the sibling that follows it; null when `after` isn't among siblings. */
+function sortKeysAfter(siblings: Entry[], after: EntryID, count: number): string[] | null {
   const ordered = siblings.toSorted(compareEntries);
   const index = ordered.findIndex((entry) => entry.id === after);
   if (index === -1) return null;
-  return generateKeyBetween(ordered[index].sortKey, ordered[index + 1]?.sortKey);
+  return generateNKeysBetween(ordered[index].sortKey, ordered[index + 1]?.sortKey, count);
+}
+
+/** A rank for a new sibling at position; one placed after an entry that is no longer a sibling goes last. */
+function sortKeyFor(siblings: Entry[], position: SiblingPosition): string {
+  switch (position.kind) {
+    case "start":
+      return generateKeyBetween(null, siblings.toSorted(compareEntries)[0]?.sortKey);
+    case "after":
+      return sortKeysAfter(siblings, position.entryId, 1)?.[0] ?? appendSortKey(siblings);
+    case "end":
+      return appendSortKey(siblings);
+  }
 }
 
 function sortKeyAt(ordered: Entry[], entryId: EntryID): string | null {
@@ -125,12 +137,15 @@ export type NewEntry = {
   date: Date;
   content: Content;
   parentId: EntryID | null;
-  /** The sibling the entry goes right after; it goes after them all when absent or no longer a sibling. */
-  after?: EntryID;
+  /** Where among its siblings the entry goes; after them all when absent. */
+  position?: SiblingPosition;
   period?: EntryPeriod;
   /** Lets the editor show the entry under its final id before it is stored. */
   id?: EntryID;
 };
+
+/** An entry split off another, under an id the editor chose so it can show the row before it is stored. */
+export type SplitPart = { id: EntryID; content: Content };
 
 /** The list a dragged entry lands in: the top level of a day or week, or under another entry. */
 export type MoveTarget =
@@ -144,7 +159,19 @@ export type EntryActions = {
    * failure leaves none of them behind. Does nothing if the parent is gone.
    */
   appendChildren: (parentId: EntryID, contents: Content[]) => Promise<void>;
-  saveEntry: (entry: Entry) => Promise<void>;
+  /**
+   * Cuts an entry's text to keepText and files parts right after it, in
+   * order, as its siblings, in one transaction, so the text it gave up is never
+   * lost between two writes. Does nothing if the entry is gone.
+   */
+  splitEntry: (id: EntryID, keepText: string, parts: SplitPart[]) => Promise<void>;
+  /**
+   * Appends text, the entry's own as last typed, to intoId's and deletes the
+   * entry, in one transaction. Does nothing if intoId is gone. Children the
+   * entry gained from another device meanwhile are left to show at the top
+   * level; the editor never merges an entry that has any.
+   */
+  mergeEntry: (id: EntryID, intoId: EntryID, text: string) => Promise<void>;
   updateEntry: (id: EntryID, transform: (content: Content) => Content) => Promise<void>;
   deleteEntry: (id: EntryID) => Promise<void>;
   setCollapsed: (id: EntryID, collapsed: boolean) => Promise<void>;
@@ -162,7 +189,14 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
   const mutate = (operation: (tx: Tx) => Promise<void>) => space.transaction(operation);
 
   return {
-    createEntry: ({ date, content, parentId, after, period = "day", id = newEntryID() }) =>
+    createEntry: ({
+      date,
+      content,
+      parentId,
+      position = { kind: "end" },
+      period = "day",
+      id = newEntryID(),
+    }) =>
       mutate(async (tx) => {
         // A child is filed with its parent, so a view's filings hold whole trees.
         const parent = parentId === null ? undefined : await tx.get("entries", parentId);
@@ -173,7 +207,7 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
           content,
           dateKey,
           filedPeriod,
-          sortKeyAfter(siblings, after) ?? appendSortKey(siblings),
+          sortKeyFor(siblings, position),
           parentId,
           id,
         );
@@ -195,10 +229,29 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         }
       }),
 
-    saveEntry: (entry) =>
+    splitEntry: (id, keepText, parts) =>
       mutate(async (tx) => {
-        const current = await tx.get("entries", entry.id);
-        if (current) await writeContent(tx, current, entry);
+        const entry = await tx.get("entries", id);
+        if (!entry) return;
+        const siblings = await entriesInScope(tx, entry.parentId, entry.date, entry.period);
+        const sortKeys = sortKeysAfter(siblings, id, parts.length);
+        if (!sortKeys) return;
+        await writeContent(tx, entry, { ...entry, text: keepText });
+        for (const [index, part] of parts.entries()) {
+          const sortKey = sortKeys[index];
+          await tx.insert(
+            "entries",
+            makeEntry(part.content, entry.date, entry.period, sortKey, entry.parentId, part.id),
+          );
+        }
+      }),
+
+    mergeEntry: (id, intoId, text) =>
+      mutate(async (tx) => {
+        const into = await tx.get("entries", intoId);
+        if (!into) return;
+        await writeContent(tx, into, { ...into, text: into.text + text });
+        await tx.delete("entries", id);
       }),
 
     updateEntry: (id, transform) =>

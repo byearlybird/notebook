@@ -6,26 +6,11 @@ import type { Ref } from "react";
 import { DayHeader } from "./day-header.tsx";
 import { EntryArea } from "./entry-area.tsx";
 import type { EntryAreaActions } from "./entry-area.tsx";
-import type { Draft, EntryDay } from "./entries/entry-model.ts";
-import type { Entry } from "./entries/entry-schema.ts";
+import type { EntryDay } from "./entries/entry-model.ts";
+import type { Editing } from "./use-entry-editor.ts";
 import { HabitIcon } from "./habits/habit-icon.tsx";
 import type { DayHabit } from "./habits/habit-queries.ts";
 import type { HabitID } from "./habits/habit-schema.ts";
-
-/** A child draft is displayed wherever its current parent is displayed. */
-function dayKeyForDraft(days: EntryDay[], draft: Draft | null): string | null {
-  if (!draft) return null;
-  if (draft.parentId) {
-    for (const day of days) {
-      const pending = [...day.entries];
-      for (let node = pending.pop(); node; node = pending.pop()) {
-        if (node.id === draft.parentId) return day.key;
-        pending.push(...node.children);
-      }
-    }
-  }
-  return localDayKey(draft.date);
-}
 
 /** How close to an edge the reader gets before the next weeks are added. */
 const EXTEND_THRESHOLD_PX = 600;
@@ -34,7 +19,6 @@ export function WeekView({
   days,
   habitsByDay,
   editing,
-  draft,
   actions,
   onToggleHabit,
   scrollRequest,
@@ -45,8 +29,7 @@ export function WeekView({
 }: {
   days: EntryDay[];
   habitsByDay: Map<string, DayHabit[]>;
-  editing: Entry | null;
-  draft: Draft | null;
+  editing: Editing | null;
   actions: EntryAreaActions;
   onToggleHabit: (id: HabitID, dayKey: string) => void;
   scrollRequest: number;
@@ -66,10 +49,6 @@ export function WeekView({
   const firstKey = days.at(0)?.key;
   const lastKey = days.at(-1)?.key;
   const dayByKey = new Map(days.map((day) => [day.key, day.date]));
-  // A child draft follows its parent even if that root is dragged to another
-  // day while the draft is open. Its own date remains the fallback for a root
-  // draft or an orphan whose parent disappeared.
-  const draftDayKey = dayKeyForDraft(days, draft);
 
   // Position a calendar target before paint so navigation never flashes the
   // start of its three-week window first.
@@ -167,7 +146,6 @@ export function WeekView({
               day={day}
               habits={habitsByDay.get(day.key) ?? []}
               editing={editing}
-              draft={day.key === draftDayKey ? draft : null}
               actions={actions}
               onToggleHabit={onToggleHabit}
             />
@@ -183,15 +161,13 @@ function DayPane({
   day,
   habits,
   editing,
-  draft,
   actions,
   onToggleHabit,
 }: {
   sectionRef?: Ref<HTMLElement>;
   day: EntryDay;
   habits: DayHabit[];
-  editing: Entry | null;
-  draft: Draft | null;
+  editing: Editing | null;
   actions: EntryAreaActions;
   onToggleHabit: (id: HabitID, dayKey: string) => void;
 }) {
@@ -225,7 +201,7 @@ function DayPane({
               intent="ghost"
               size="icon-sm"
               aria-label={`Add entry on ${formatCalendarDate(day.date, { month: "long" })}`}
-              onClick={() => actions.startDraft(day.date)}
+              onClick={() => actions.addEntryAtEnd(day.date)}
             >
               <PlusIcon />
             </Button>
@@ -237,7 +213,6 @@ function DayPane({
         dayKey={day.key}
         nodes={day.entries}
         editing={editing}
-        draft={draft}
         actions={actions}
         period="day"
       />

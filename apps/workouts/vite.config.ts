@@ -6,7 +6,7 @@ import { defineConfig, lazyPlugins } from "vite-plus";
 import { VitePWA } from "vite-plugin-pwa";
 
 // The Worker (worker/index.ts) runs in workerd beside the client in dev and preview, with its
-// Durable Objects and D1.
+// Durable Objects and D1. Tests use vitest.config.ts, which leaves the Cloudflare plugin out.
 export default defineConfig({
   plugins: lazyPlugins(() => [
     tanstackRouter({ target: "react", autoCodeSplitting: true }),

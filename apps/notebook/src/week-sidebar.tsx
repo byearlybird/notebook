@@ -1,6 +1,6 @@
 import { PlusIcon } from "@phosphor-icons/react";
 import { Button } from "@studio/ui";
-import { addDays, formatDateRange, localDayKey, startOfWeek } from "@studio/utils";
+import { addDays, formatDateRange, localDayKey } from "@studio/utils";
 import { useEffect, useEffectEvent, useId, useRef } from "react";
 import { EntryArea } from "./entry-area.tsx";
 import type { EntryNode } from "./entries/entry-model.ts";
@@ -21,25 +21,21 @@ export function WeekSidebar(props: WeekEntriesProps) {
 
 /** The week's own entries, shown in the sidebar on a wide screen and in a sheet on a narrow one. */
 export function WeekEntries({ weekStart, nodes, today }: WeekEntriesProps) {
-  const { actions, draft, editing } = useEntryEditor("week");
+  const { actions, editing } = useEntryEditor("week");
   // Both the sidebar and the phone sheet can be mounted at once.
   const headingId = useId();
   const weekKey = localDayKey(weekStart);
   const previousWeekKeyRef = useRef(weekKey);
-  const draftWeekKey = draft ? localDayKey(startOfWeek(draft.date)) : null;
-  const settleOpenEntry = useEffectEvent(() => {
-    actions.settleDraft();
-    actions.commitEntry();
-  });
+  const commitOpenEntry = useEffectEvent(actions.commitEntry);
 
   useEffect(() => {
     if (previousWeekKeyRef.current === weekKey) return;
-    settleOpenEntry();
+    commitOpenEntry();
     previousWeekKeyRef.current = weekKey;
   }, [weekKey]);
 
   // The phone sheet unmounts this when swiped away; what was typed is kept.
-  useEffect(() => () => settleOpenEntry(), []);
+  useEffect(() => () => commitOpenEntry(), []);
 
   return (
     <section aria-labelledby={headingId}>
@@ -58,7 +54,7 @@ export function WeekEntries({ weekStart, nodes, today }: WeekEntriesProps) {
           intent="ghost"
           size="icon-sm"
           aria-label="Add entry this week"
-          onClick={() => actions.startDraft(weekStart)}
+          onClick={() => actions.addEntryAtEnd(weekStart)}
         >
           <PlusIcon />
         </Button>
@@ -68,7 +64,6 @@ export function WeekEntries({ weekStart, nodes, today }: WeekEntriesProps) {
         dayKey={weekKey}
         nodes={nodes}
         editing={editing}
-        draft={draftWeekKey === weekKey ? draft : null}
         actions={actions}
         period="week"
       />

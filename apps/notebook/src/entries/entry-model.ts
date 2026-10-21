@@ -9,21 +9,10 @@ export type Content =
 /** An entry together with its nested children, with ordering already applied. */
 export type EntryNode = Entry & { children: EntryNode[] };
 
-/** Where a draft sits among its siblings: right after one of them, or after them all. */
-export type DraftPosition = { kind: "end" } | { kind: "after"; entryId: EntryID };
-
-/**
- * A row being composed at a particular day and nesting level, not yet an Entry.
- * It holds the id it will be stored under, so a draft can be placed after one
- * that is still saving.
- */
-export type Draft = {
-  id: EntryID;
-  date: Date;
-  parentId: EntryID | null;
-  position: DraftPosition;
-  content: Content;
-};
+export type SiblingPosition =
+  | { kind: "start" }
+  | { kind: "after"; entryId: EntryID }
+  | { kind: "end" };
 
 export type EntryDay = {
   key: string;

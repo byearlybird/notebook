@@ -3,8 +3,14 @@
 A minimal notebook app built with React + Vite, synced with Starling. Entries are a
 ruled list you edit in place, grouped under the day they are filed under: `+`
 opens a row, Enter commits it and opens the next, Shift+Enter inserts a line
-break, Escape discards a draft, and clearing a row's text deletes it. Long text
-wraps in both the editor and the settled row.
+break, Escape stops editing, and a row left empty is deleted. Long text
+wraps in both the editor and the settled row. Rows otherwise behave like lines
+in a text editor: Enter at the start of a row opens one above and in the middle
+splits it, Backspace at the start joins it to the row above, the arrow keys move
+line by line and step to the next row from its first or last line, and pasting
+several lines makes a row of each. The keys are decided in `src/entry-keys.ts`
+and pastes in `src/entry-paste.ts`; decision 0004 says why rows are records
+rather than one document.
 
 Entries are stored on the device and sync, end-to-end encrypted, through
 [Starling](https://github.com/nickrmurphy/starling): `@byearlybird/starling-client`
@@ -71,7 +77,7 @@ rules are stated once. The daily-notes view includes every date from last week,
 this week, and next week, opening at today and advancing at local midnight.
 
 Below Tailwind's `lg` breakpoint the three columns stack into one, still a
-single component tree so a draft survives a rotation: `MobileTopBar` stands in
+single component tree so the row being edited survives a rotation: `MobileTopBar` stands in
 for the calendar sidebar, opening the month calendar and the account panel as
 bottom sheets, and "This week" becomes a tray above the days that collapses.
 Clicking the bullet of a note with nested entries folds them away, and the
@@ -85,7 +91,7 @@ note/task as buttons for Tab, Shift+Tab and ⌘⇧L. With a mouse it floats just
 under the row; where the primary pointer is coarse it spans the screen, held
 above the keyboard by `useKeyboardInsetPx`, and glyphs get larger hit areas.
 Shift+Enter line breaks and Escape have no touch equivalent; tapping away
-settles a draft.
+stops editing.
 
 Styling comes from `@studio/ui` -- read that package's README before adding
 any, since the color palette is deliberately closed.
