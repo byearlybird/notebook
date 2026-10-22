@@ -28,9 +28,9 @@ export function SettingsButton() {
 }
 
 /**
- * The foot of the desktop sidebar, as the notebook lays it out: the account
- * stays in view rather than in settings, since what it asks for, such as
- * unlocking sync, shouldn't wait for settings to open.
+ * The foot of the desktop sidebar: the account stays in view rather than in
+ * settings, since what it asks for, such as unlocking sync, shouldn't wait for
+ * settings to open.
  */
 export function SidebarSettings() {
   const [open, setOpen] = useState(false);

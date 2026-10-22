@@ -8,18 +8,7 @@ import { useEntryEditor } from "./use-entry-editor.ts";
 
 type WeekEntriesProps = { weekStart: Date; nodes: EntryNode[]; today: Date };
 
-export function WeekSidebar(props: WeekEntriesProps) {
-  return (
-    <aside
-      aria-label="Week entries"
-      className="h-full w-72 shrink-0 overflow-y-auto border-l border-border bg-surface px-4 pt-4 pb-6 pointer-coarse:px-5 max-lg:hidden"
-    >
-      <WeekEntries {...props} />
-    </aside>
-  );
-}
-
-/** The week's own entries, shown in the sidebar on a wide screen and in a sheet on a narrow one. */
+/** The week's own entries, shown in Home's sidebar on a wide screen and in a sheet on a narrow one. */
 export function WeekEntries({ weekStart, nodes, today }: WeekEntriesProps) {
   const { actions, editing } = useEntryEditor("week");
   // Both the sidebar and the phone sheet can be mounted at once.

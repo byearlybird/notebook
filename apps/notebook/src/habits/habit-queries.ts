@@ -1,6 +1,6 @@
-import { useLiveQuery } from "@studio/app";
+import { useLastRead, useLiveQuery } from "@studio/app";
 import { localDayKey } from "@studio/utils";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useNotebookSpace } from "../entries/use-notebook.ts";
 import type { Habit, HabitCompletion } from "./habit-schema.ts";
 
@@ -9,12 +9,11 @@ export type DayHabit = { habit: Habit; done: boolean };
 
 type HabitRows = { habits: Habit[]; completions: HabitCompletion[] };
 
-// Stable results while a query first loads, so memoized readers don't rerun.
+// A stable result while the query first loads, so memoized readers don't rerun.
 const NO_HABITS: Habit[] = [];
-const NO_HABIT_ROWS: HabitRows = { habits: NO_HABITS, completions: [] };
 
 /** Oldest first, so a new habit joins the end of the row. */
-function compareHabits(left: Habit, right: Habit): number {
+export function compareHabits(left: Habit, right: Habit): number {
   if (left.createdAt !== right.createdAt) return left.createdAt < right.createdAt ? -1 : 1;
   return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
 }
@@ -60,8 +59,8 @@ export function useActiveHabits(): Habit[] {
   return useMemo(() => habits?.toSorted(compareHabits) ?? NO_HABITS, [habits]);
 }
 
-/** The habits each of dates shows, keyed by `localDayKey`. */
-export function useDayHabits(dates: Date[]): Map<string, DayHabit[]> {
+/** The habits each of dates shows, keyed by `localDayKey`; undefined until the first read. */
+export function useDayHabits(dates: Date[]): Map<string, DayHabit[]> | undefined {
   const space = useNotebookSpace();
   const dayKeys = useMemo(() => dates.map(localDayKey), [dates]);
   const first = dayKeys[0] ?? "";
@@ -80,8 +79,7 @@ export function useDayHabits(dates: Date[]): Map<string, DayHabit[]> {
   );
   // As with entries, the last rows stay on screen while a wider window of days
   // reads, so the habits don't blink out each time more days are added.
-  const [stored, setStored] = useState(NO_HABIT_ROWS);
-  if (latest !== undefined && latest !== stored) setStored(latest);
+  const stored = useLastRead(latest);
 
-  return useMemo(() => habitsByDay(stored, dayKeys), [stored, dayKeys]);
+  return useMemo(() => stored && habitsByDay(stored, dayKeys), [stored, dayKeys]);
 }

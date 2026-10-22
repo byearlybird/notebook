@@ -1,3 +1,4 @@
+import { DotsSixVerticalIcon } from "@phosphor-icons/react";
 import { cva } from "class-variance-authority";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
@@ -284,7 +285,15 @@ export function EntryRow({
 
   return (
     <li ref={rowRef} data-id={id} data-entry-row className="mt-1 -mx-2 first:mt-0">
-      <div className="group relative flex items-start gap-2 rounded-content pl-4 transition-colors motion-reduce:transition-none [.drag-chosen>&]:bg-surface-hover">
+      <div className="group relative flex items-start gap-2 rounded-content pl-2 transition-colors motion-reduce:transition-none [.drag-chosen>&]:bg-surface-hover">
+        {/* A mouse's shortcut past the hold to drag, sitting in the gutter so the glyph lines up with the day's heading; touch has no hover to reveal it. */}
+        <span
+          aria-hidden
+          data-drag-handle
+          className="absolute top-2 -left-2 hidden cursor-grab text-text-muted opacity-0 transition-opacity group-hover:opacity-100 motion-reduce:transition-none pointer-fine:flex"
+        >
+          <DotsSixVerticalIcon className="size-4" />
+        </span>
         {glyph}
 
         <div className="flex min-w-0 flex-1 px-1">

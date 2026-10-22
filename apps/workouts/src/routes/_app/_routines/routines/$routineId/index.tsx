@@ -23,10 +23,10 @@ import {
   MenuPopup,
   MenuSeparator,
   MenuTrigger,
+  useIsDesktop,
 } from "@studio/ui";
 import { confirm } from "../../../../../page/confirm.ts";
 import { useGoBack } from "../../../../../page/use-go-back.ts";
-import { useIsDesktop } from "../../../../../page/use-is-desktop.ts";
 import { useSheetSelection } from "../../../../../page/use-sheet-selection.ts";
 import { useStartWorkout } from "../../../../../workouts/use-start-workout.ts";
 import { arraymove } from "../../../../../routines/array.ts";

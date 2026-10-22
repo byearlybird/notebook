@@ -12,12 +12,20 @@ import { useWorkoutsSpace } from "../../../../db.ts";
 import type { Exercise } from "../../../../exercises/exercise-schema.ts";
 import type { WorkoutExercise, WorkoutSet } from "../../../../workouts/workout-schema.ts";
 import { useLiveQuery } from "@studio/app";
-import { Button, EmptyState, Input, Menu, MenuItem, MenuPopup, MenuTrigger } from "@studio/ui";
+import {
+  Button,
+  EmptyState,
+  Input,
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuTrigger,
+  useIsDesktop,
+} from "@studio/ui";
 import { formatFullDate } from "@studio/utils";
 import { confirm } from "../../../../page/confirm.ts";
 import { useExerciseSearch } from "../../../../exercises/use-exercise-search.ts";
 import { useGoBack } from "../../../../page/use-go-back.ts";
-import { useIsDesktop } from "../../../../page/use-is-desktop.ts";
 import { useSheetSelection } from "../../../../page/use-sheet-selection.ts";
 import { totalTonnage } from "../../../../workouts/tonnage.ts";
 import { formatSetProgress, getCompletion } from "../../../../workouts/completion.ts";

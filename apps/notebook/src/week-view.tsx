@@ -136,7 +136,7 @@ export function WeekView({
       <ScrollArea className="flex-1">
         <ScrollAreaViewport
           ref={scrollerRef}
-          className="snap-y snap-proximity overscroll-contain [overflow-anchor:none]"
+          className="snap-y snap-proximity overscroll-contain [overflow-anchor:none] max-lg:pb-(--tab-bar-clearance)"
           onScroll={followScroll}
         >
           {days.map((day) => (

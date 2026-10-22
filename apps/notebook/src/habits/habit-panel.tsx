@@ -12,8 +12,8 @@ import {
 } from "./habit-schema.ts";
 
 /**
- * The active habits, in settings: a list to archive them from and, while there
- * is room for another, a form to add one.
+ * The active habits, in the Habits tab's drawer: a list to archive them from
+ * and, while there is room for another, a form to add one.
  */
 export function HabitPanel() {
   const habits = useActiveHabits();
@@ -47,6 +47,11 @@ export function HabitPanel() {
             </li>
           ))}
         </ul>
+      )}
+      {habits.length > 0 && (
+        <p className="text-caption text-text-muted">
+          Archiving keeps the days a habit was done. A habit never done is deleted.
+        </p>
       )}
       {habits.length >= MAX_ACTIVE_HABITS ? (
         <p className="text-caption text-text-muted">

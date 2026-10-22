@@ -18,6 +18,7 @@ import {
   MenuItem,
   MenuPopup,
   MenuTrigger,
+  useIsDesktop,
 } from "@studio/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -31,7 +32,6 @@ import { BackButton, PageHeader } from "../page/page-header.tsx";
 import { Page } from "../page/page.tsx";
 import { SectionHeader } from "../page/section-header.tsx";
 import { useGoBack } from "../page/use-go-back.ts";
-import { useIsDesktop } from "../page/use-is-desktop.ts";
 import { RecipePhoto } from "./recipe-photo.tsx";
 import { useMealsSpace, useRecipe } from "./recipe-queries.ts";
 import { displayTitle, type Recipe, type RecipeID } from "./recipe.ts";

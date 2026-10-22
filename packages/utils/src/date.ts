@@ -17,6 +17,14 @@ export function isSameDay(a: Date, b: Date): boolean {
   return localDayKey(a) === localDayKey(b);
 }
 
+/** "Today", "Yesterday" or "Tomorrow" for a date within a day of `now`, else null. */
+export function formatRelativeDay(date: Date, now: Date = new Date()): string | null {
+  if (isSameDay(date, now)) return "Today";
+  if (isSameDay(date, addDays(now, -1))) return "Yesterday";
+  if (isSameDay(date, addDays(now, 1))) return "Tomorrow";
+  return null;
+}
+
 /** The Sunday that begins `date`'s local-calendar week. */
 export function startOfWeek(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() - date.getDay());

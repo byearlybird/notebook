@@ -3,6 +3,7 @@ import { memoryStorage, openSpace } from "@byearlybird/starling-client/testing";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 import { collections, type NotebookSpace } from "../src/db.ts";
 import { createHabitActions, type HabitActions } from "../src/habits/habit-actions.ts";
+import { habitWeeks } from "../src/habits/habit-lanes.ts";
 import { habitsByDay } from "../src/habits/habit-queries.ts";
 import { newHabitID, type Habit, type HabitCompletion } from "../src/habits/habit-schema.ts";
 
@@ -151,4 +152,67 @@ test("a fourth active habit is refused, and archiving one makes room", async () 
   await habitActions.archiveHabit(first.id);
   await habitActions.addHabit({ name: "Write", icon: "write" });
   expect((await space.query("habits")).data).toHaveLength(4);
+});
+
+// Thursday; its week runs from Sunday the 18th to Saturday the 24th.
+const thursday = new Date(2026, 9, 22);
+const sunday = new Date(2026, 9, 18);
+const weekDays = [
+  "2026-10-18",
+  "2026-10-19",
+  "2026-10-20",
+  "2026-10-21",
+  "2026-10-22",
+  "2026-10-23",
+  "2026-10-24",
+];
+
+test("a lane marks each day done or missed from the day its habit began until today", () => {
+  const reading = habit("read", "2026-10-19");
+  const byDay = habitsByDay(
+    {
+      habits: [reading],
+      completions: [
+        { id: "a", habitId: reading.id, date: "2026-10-20" },
+        { id: "b", habitId: reading.id, date: "2026-10-22" },
+      ],
+    },
+    weekDays,
+  );
+
+  const [lane] = habitWeeks(byDay, [sunday], thursday)[0]?.lanes ?? [];
+  expect(lane?.days.map((day) => day.state)).toEqual([
+    "none",
+    "missed",
+    "done",
+    "missed",
+    "done",
+    "none",
+    "none",
+  ]);
+  expect(lane).toMatchObject({ doneCount: 2, dueCount: 4 });
+});
+
+test("a day marked ahead of time still shows its stamp", () => {
+  const reading = habit("read", "2026-10-01");
+  const byDay = habitsByDay(
+    { habits: [reading], completions: [{ id: "a", habitId: reading.id, date: "2026-10-24" }] },
+    weekDays,
+  );
+
+  const [lane] = habitWeeks(byDay, [sunday], thursday)[0]?.lanes ?? [];
+  expect(lane?.days.at(-1)?.state).toBe("done");
+});
+
+test("an archived habit has a lane only in weeks it was done", () => {
+  const old = habit("old", "2026-09-01", true);
+  const lastWeek = new Date(2026, 9, 11);
+  const byDay = habitsByDay(
+    { habits: [old], completions: [{ id: "a", habitId: old.id, date: "2026-10-12" }] },
+    ["2026-10-11", "2026-10-12", "2026-10-13", ...weekDays],
+  );
+
+  const [current, previous] = habitWeeks(byDay, [sunday, lastWeek], thursday);
+  expect(current?.lanes).toEqual([]);
+  expect(previous?.lanes.map((lane) => lane.habit.name)).toEqual(["old"]);
 });

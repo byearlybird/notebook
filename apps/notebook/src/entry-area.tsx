@@ -139,17 +139,12 @@ function useSortableList(
     // A press held until its row lifts ends in a click on that row, which
     // would otherwise open the entry for editing.
     let heldPress = false;
-    function notePress() {
-      heldPress = false;
-    }
     function swallowHeldClick(event: MouseEvent) {
       if (!heldPress) return;
       heldPress = false;
       event.preventDefault();
       event.stopPropagation();
     }
-    list.addEventListener("pointerdown", notePress, true);
-    list.addEventListener("click", swallowHeldClick, true);
 
     function removeIndicator() {
       preview?.indicator.remove();
@@ -158,7 +153,8 @@ function useSortableList(
     const sortable = Sortable.create(list, {
       draggable: "li[data-id]",
       // The whole row drags once held, so a click or tap still edits, a swipe
-      // still scrolls, and a mouse moving off early still selects text.
+      // still scrolls, and a mouse moving off early still selects text. A
+      // press on the row's grip drags at once; see `notePress`.
       delay: HOLD_TO_DRAG_MS,
       touchStartThreshold: HOLD_SLOP_PX,
       // Styles the row the moment it lifts, before it has moved.
@@ -234,6 +230,20 @@ function useSortableList(
         latestRef.current.onDrop(completed.entryId, completed.targetList, completed.targetIds);
       },
     });
+
+    // Captured, so it runs before Sortable's own pointerdown on the list reads the delay.
+    // An outer list also sees a press on a nested row's grip, but Sortable
+    // only lifts its own list's direct children, so that list ignores it.
+    function notePress(event: PointerEvent) {
+      heldPress = false;
+      // The grip is a deliberate grab, so it lifts at once; anywhere else must be held.
+      const onHandle =
+        event.target instanceof Element && event.target.closest("[data-drag-handle]") !== null;
+      sortable.option("delay", onHandle ? 0 : HOLD_TO_DRAG_MS);
+    }
+    list.addEventListener("pointerdown", notePress, true);
+    list.addEventListener("click", swallowHeldClick, true);
+
     return () => {
       removeIndicator();
       list.removeEventListener("pointerdown", notePress, true);

@@ -7,6 +7,7 @@ export {
   formatDateRange,
   formatFullDate,
   formatMonthYear,
+  formatRelativeDay,
   formatWeekday,
   isSameDay,
   localDayFromKey,

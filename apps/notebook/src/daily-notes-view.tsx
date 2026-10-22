@@ -6,17 +6,19 @@ import {
   localDayKey,
   startOfWeek,
 } from "@studio/utils";
-import { useEffect, useMemo, useState } from "react";
-import { CalendarSidebar } from "./calendar-sidebar.tsx";
+import { useMemo, useState } from "react";
 import { useDailyEntryDays, useWeeklyEntryNodes } from "./entries/entry-queries.ts";
 import { useHabitActions } from "./entries/use-notebook.ts";
-import { useDayHabits } from "./habits/habit-queries.ts";
+import { useDayHabits, type DayHabit } from "./habits/habit-queries.ts";
+import { HomeSidebar } from "./home-sidebar.tsx";
 import { MobileTopBar } from "./mobile-top-bar.tsx";
 import { useEntryEditor } from "./use-entry-editor.ts";
-import { WeekSidebar } from "./week-sidebar.tsx";
+import { useToday } from "./use-today.ts";
 import { WeekView } from "./week-view.tsx";
 
 const DAYS_PER_PAGE = 7 * 3;
+
+const NO_DAY_HABITS = new Map<string, DayHabit[]>();
 
 /** The rendered span of days: a start date plus however many days follow it. */
 type DateWindow = { start: Date; days: number };
@@ -26,36 +28,21 @@ function windowAround(date: Date): DateWindow {
   return { start: addDays(startOfWeek(date), -7), days: DAYS_PER_PAGE };
 }
 
-export function DailyNotesView() {
+/** The days, scrolled to initialDate when the view opens. */
+export function DailyNotesView({ initialDate }: { initialDate: Date }) {
   const { actions, editing } = useEntryEditor("day");
-  const [today, setToday] = useState(() => new Date());
-  const [selectedDate, setSelectedDate] = useState(today);
-  const [scrollTargetDate, setScrollTargetDate] = useState(today);
-  const [dateWindow, setDateWindow] = useState(() => windowAround(today));
+  const today = useToday();
+  const [selectedDate, setSelectedDate] = useState(initialDate);
+  const [scrollTargetDate, setScrollTargetDate] = useState(initialDate);
+  const [dateWindow, setDateWindow] = useState(() => windowAround(initialDate));
   const [scrollRequest, setScrollRequest] = useState(0);
-  // Refresh the visible date window at local midnight when the app stays open.
-  useEffect(() => {
-    const tomorrow = addDays(today, 1);
-    const timeout = window.setTimeout(() => setToday(new Date()), tomorrow.getTime() - Date.now());
-    return () => window.clearTimeout(timeout);
-  }, [today]);
-  // Timers don't fire while the machine sleeps, so catch up when the window
-  // regains focus. Keep the same Date on the same day to avoid re-rendering.
-  useEffect(() => {
-    const refreshToday = () => {
-      const now = new Date();
-      setToday((current) => (isSameDay(current, now) ? current : now));
-    };
-    window.addEventListener("focus", refreshToday);
-    return () => window.removeEventListener("focus", refreshToday);
-  }, []);
 
   const dates = useMemo(
     () => dateRange(dateWindow.start, dateWindow.days),
     [dateWindow.days, dateWindow.start],
   );
   const days = useDailyEntryDays(dates);
-  const habitsByDay = useDayHabits(dates);
+  const habitsByDay = useDayHabits(dates) ?? NO_DAY_HABITS;
   const habitActions = useHabitActions();
   const weekKey = localDayKey(startOfWeek(selectedDate));
   const weekStart = useMemo(() => localDayFromKey(weekKey), [weekKey]);
@@ -77,7 +64,6 @@ export function DailyNotesView() {
 
   return (
     <>
-      <CalendarSidebar selectedDate={selectedDate} today={today} onSelectDate={selectDate} />
       <MobileTopBar
         selectedDate={selectedDate}
         today={today}
@@ -108,7 +94,13 @@ export function DailyNotesView() {
           setDateWindow((current) => ({ ...current, days: current.days + DAYS_PER_PAGE }))
         }
       />
-      <WeekSidebar weekStart={weekStart} nodes={weekNodes} today={today} />
+      <HomeSidebar
+        selectedDate={selectedDate}
+        today={today}
+        onSelectDate={selectDate}
+        weekStart={weekStart}
+        weekNodes={weekNodes}
+      />
     </>
   );
 }

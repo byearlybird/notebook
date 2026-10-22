@@ -78,6 +78,25 @@
 
   --radius-content: 2px;
   --radius-control: 999px;
+
+  /* `Thinking` and `Working`: lay the line down, rest a beat, then lift it from
+     the tail in the same direction so the eye keeps moving forward. The coil is
+     longer and more deliberate than the scribble, so it runs slower. */
+  --animate-thinking: draw-lift 2.8s cubic-bezier(0.45, 0.05, 0.35, 1) infinite;
+  --animate-working: draw-lift 1.9s cubic-bezier(0.3, 0.1, 0.5, 1) infinite;
+
+  @keyframes draw-lift {
+    0% {
+      stroke-dashoffset: 100;
+    }
+    55%,
+    62% {
+      stroke-dashoffset: 0;
+    }
+    100% {
+      stroke-dashoffset: -100;
+    }
+  }
 }
 
 @layer base {

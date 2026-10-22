@@ -1,5 +1,4 @@
-import { useIsDesktop } from "./use-is-desktop.ts";
-import { Drawer, DrawerDescription, DrawerPopup, DrawerTitle } from "@studio/ui";
+import { Drawer, DrawerDescription, DrawerPopup, DrawerTitle, useIsDesktop } from "@studio/ui";
 import { cx } from "class-variance-authority";
 import type { ReactNode } from "react";
 

@@ -1,6 +1,6 @@
-import { useLiveQuery } from "@studio/app";
+import { useLastRead, useLiveQuery } from "@studio/app";
 import { localDayKey } from "@studio/utils";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { wholeEntries } from "../db.ts";
 import { compareEntries, nestEntries, topLevelEntries } from "./entry-model.ts";
 import type { EntryDay, EntryNode } from "./entry-model.ts";
@@ -12,7 +12,7 @@ import { useNotebookSpace } from "./use-notebook.ts";
 const NO_ENTRIES: Entry[] = [];
 
 /** Roots in calendar order, then sibling order within a date. */
-function compareRoots(left: Entry, right: Entry): number {
+export function compareRoots(left: Entry, right: Entry): number {
   // ISO calendar dates have the same lexical and chronological order.
   if (left.date !== right.date) return left.date < right.date ? -1 : 1;
   return compareEntries(left, right);
@@ -51,8 +51,7 @@ function useEntryTree({ period, first, last, carryIncompleteTasks }: Filing): En
   );
   // A new filing starts from a loading state; the last rows stay on screen until
   // it reads, and the roots below are picked by filing, so none show out of place.
-  const [stored, setStored] = useState(NO_ENTRIES);
-  if (latest !== undefined && latest !== stored) setStored(latest);
+  const stored = useLastRead(latest) ?? NO_ENTRIES;
   const unsaved = useUnsavedEntries();
 
   // Once the stored rows are on screen, the unsaved rows standing in for them go.

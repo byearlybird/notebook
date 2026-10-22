@@ -1,14 +1,7 @@
-import { addDays, formatCalendarDate, formatWeekday, isSameDay } from "@studio/utils";
+import { formatCalendarDate, formatRelativeDay, formatWeekday } from "@studio/utils";
 import type { ReactNode } from "react";
 
 type DayLabel = { primary: string; secondary: string | null };
-
-function formatRelativeDay(date: Date, now: Date): string | null {
-  if (isSameDay(date, now)) return "Today";
-  if (isSameDay(date, addDays(now, -1))) return "Yesterday";
-  if (isSameDay(date, addDays(now, 1))) return "Tomorrow";
-  return null;
-}
 
 /**
  * Today, yesterday, and tomorrow get human labels; other days lead with the

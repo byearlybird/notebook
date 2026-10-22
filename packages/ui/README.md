@@ -89,6 +89,7 @@ The rest of the set, each a flat family of parts:
 | Card             | `Card` (`elevation`: flat, raised; `interaction`: static, pressable), `CardImage`, `CardHeader`, `CardTitle`, `CardContent`                    |
 | TabBar           | `TabBar`, `TabBarItem` (`active`; `render` a router link)                                                                                      |
 | ListRow          | `ListRow` (`title`, `meta`, `detail`, `detailLines`, `leading`, `ground`: bg, surface; `render` a router link)                                 |
+| Activity         | `Thinking`, `Working`                                                                                                                          |
 
 Roots, triggers, and closes are Base UI's own parts, unstyled. Give a trigger a
 look by rendering a `Button` through it rather than restyling it:
@@ -108,6 +109,15 @@ look by rendering a `Button` through it rather than restyling it:
 Each `*Popup` bundles the portal, backdrop or positioner, and panel, since those
 always travel together. `Checkbox`, `Radio`, and `Switch` are the control alone:
 label one by wrapping it in a `<label>` or placing it in a `Field`.
+
+`Thinking` and `Working` are the in-progress states, each a hand-drawn pen mark
+in `accent` that draws, rests, and lifts, one line of text tall. `Thinking`, a
+coil bent into a ring, is for working out an answer; `Working`, a scribble, is
+for doing something -- searching, reading, writing. Give either the words for
+what is happening -- `<Working>Reading your notes</Working>` -- and it is
+announced as a status; on its own it reads as its name. Size one by setting the
+text size on it, not the mark. With reduced motion the mark stays drawn and
+pulses.
 
 Two rules keep them composable, carried over from the design they came from:
 

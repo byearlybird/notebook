@@ -18,9 +18,11 @@ in the browser, `@byearlybird/starling-react` for hooks, and
 `@byearlybird/starling-server` in the Worker. The app works the same signed out;
 signing in with an emailed code and choosing a passphrase starts sync, and notes
 written before sign-in join the account. Nobody can recover a forgotten
-passphrase: starting over deletes the synced notes. The account panel at the
-foot of the calendar sidebar, or in a sheet on a phone (from `@studio/app`),
-covers signing in, the passphrase, and signing out, which removes the notes from that device.
+passphrase: starting over deletes the synced notes. The account panel on the
+Settings tab (from `@studio/app`),
+covers signing in, the passphrase, and signing out, which removes the notes from that device. While the account waits on you -- a passphrase to choose or
+enter, or a session that ended before everything synced -- the Settings tab
+wears a dot, so it's seen from the other tabs.
 
 Settings exports the whole notebook -- entries, habits and their check-ins -- as
 one JSON file, and imports one back (`src/backup/`). A file is parsed whole at
@@ -76,9 +78,26 @@ Date labels come from `@studio/utils` (`formatCalendarDate`), so the formatting
 rules are stated once. The daily-notes view includes every date from last week,
 this week, and next week, opening at today and advancing at local midnight.
 
-Below Tailwind's `lg` breakpoint the three columns stack into one, still a
+The app has tabs: Home, the days and weeks above, Tasks, Habits and Settings. A
+wide screen switches between them from the nav sidebar on the left, with
+Settings pinned to its foot; a phone, from a tab bar
+along the bottom that steps aside while the keyboard is up. Tasks lists every
+incomplete task in the notebook under Today (today's and this week's), Past
+and Upcoming, in the order its day or week shows it (`src/tasks/`). A task
+ticked off there stays, checked, until you leave the tab, and its date opens
+that day in Home, where it is edited.
+
+Habits shows a row of lanes per week, newest first: each habit's days stamped
+with its icon where it was done and dotted where it was missed, from the day it
+began until today (`src/habits/habit-lanes.ts`). Tapping a day marks it or
+undoes it, as the habit buttons in Home's day headers do. Up to three habits
+are active at once; they are added and archived from a drawer on the tab, and
+an archived habit keeps a lane only in weeks it was done.
+
+On a wide screen Home's right sidebar holds the month calendar over "This
+week". Below Tailwind's `lg` breakpoint the columns stack into one, still a
 single component tree so the row being edited survives a rotation: `MobileTopBar` stands in
-for the calendar sidebar, opening the month calendar and the account panel as
+for the sidebars, opening the month calendar and the account panel as
 bottom sheets, and "This week" becomes a tray above the days that collapses.
 Clicking the bullet of a note with nested entries folds them away, and the
 bullet wears a ring while folded. The fold is stored on the entry's
@@ -86,7 +105,8 @@ bullet wears a ring while folded. The fold is stored on the entry's
 into a folded note unfolds it.
 
 Pressing and holding any saved row for 300ms lifts it to drag, with a mouse or
-a finger. The row being edited carries `EntryToolbar` -- indent, outdent and
+a finger. With a mouse, hovering a row also shows a grip in its left gutter
+that drags it without the hold. The row being edited carries `EntryToolbar` -- indent, outdent and
 note/task as buttons for Tab, Shift+Tab and ⌘⇧L. With a mouse it floats just
 under the row; where the primary pointer is coarse it spans the screen, held
 above the keyboard by `useKeyboardInsetPx`, and glyphs get larger hit areas.
