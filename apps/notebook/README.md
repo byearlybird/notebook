@@ -3,7 +3,7 @@
 A minimal notebook app built with React + Vite, synced with Starling. Entries are a
 ruled list you edit in place, grouped under the day they are filed under: `+`
 opens a row, Enter commits it and opens the next, Shift+Enter inserts a line
-break, Escape stops editing, and a row left empty is deleted. Long text
+break, Escape stops editing, and a row left empty is deleted (one with rows nested under it stays, empty). Long text
 wraps in both the editor and the settled row. Rows otherwise behave like lines
 in a text editor: Enter at the start of a row opens one above and in the middle
 splits it, Backspace at the start joins it to the row above, the arrow keys move
@@ -107,7 +107,8 @@ into a folded note unfolds it.
 Pressing and holding any saved row for 300ms lifts it to drag, with a mouse or
 a finger. With a mouse, hovering a row also shows a grip in its left gutter
 that drags it without the hold. The row being edited carries `EntryToolbar` -- indent, outdent and
-note/task as buttons for Tab, Shift+Tab and ⌘⇧L. With a mouse it floats just
+note/task as buttons for Tab, Shift+Tab and ⌘⇧L, and a delete button, disabled
+on a row with children since there is no undo. With a mouse it floats just
 under the row; where the primary pointer is coarse it spans the screen, held
 above the keyboard by `useKeyboardInsetPx`, and glyphs get larger hit areas.
 Shift+Enter line breaks and Escape have no touch equivalent; tapping away

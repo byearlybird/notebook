@@ -105,11 +105,15 @@ const INVALID_INSTRUCTIONS: ParseError = { kind: "invalid", label: "recipe instr
 /**
  * schema.org text is plain, but WordPress recipe plugins and others publish it
  * HTML-encoded ("&frac12; cup", "Mom&#039;s") and sometimes with tags left in.
- * Tags go first, a line break becoming a new line, so that an encoded "&lt;"
- * decodes to text rather than being taken for a tag.
+ * Tags go first, a line break or the end of a paragraph or list item becoming a
+ * new line, so steps published as one "<ol><li>…</li></ol>" stay separate
+ * steps, and so that an encoded "&lt;" decodes to text rather than being taken
+ * for a tag.
  */
 function plainText(text: string): string {
-  return decodeHTML(text.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, ""));
+  return decodeHTML(
+    text.replace(/<br\s*\/?>|<\/(?:p|li|div|h[1-6])\s*>/gi, "\n").replace(/<[^>]*>/g, ""),
+  );
 }
 
 /**

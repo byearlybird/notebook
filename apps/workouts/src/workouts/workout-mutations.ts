@@ -86,6 +86,17 @@ function addWorkoutExercise(
   });
 }
 
+/** Removes an exercise from a workout, with its sets */
+function removeWorkoutExercise(space: WorkoutsSpace, workoutExerciseId: string) {
+  return space.transaction(async (tx) => {
+    const sets = await tx.query("workoutSets", {
+      filter: (q) => q.eq("workoutExerciseId", workoutExerciseId),
+    });
+    for (const set of sets.data) await tx.delete("workoutSets", set.id);
+    await tx.delete("workoutExercises", workoutExerciseId);
+  });
+}
+
 function deleteWorkout(space: WorkoutsSpace, workoutId: string) {
   return space.transaction(async (tx) => {
     const sets = await tx.query("workoutSets", { filter: (q) => q.eq("workoutId", workoutId) });
@@ -98,4 +109,4 @@ function deleteWorkout(space: WorkoutsSpace, workoutId: string) {
   });
 }
 
-export { addWorkoutExercise, deleteWorkout, startWorkout };
+export { addWorkoutExercise, deleteWorkout, removeWorkoutExercise, startWorkout };

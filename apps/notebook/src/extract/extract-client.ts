@@ -19,7 +19,7 @@ export class ExtractRequestError extends Error {
 }
 
 /**
- * Sends the text for its tasks and moods to be pulled out.
+ * Sends the text for its key points, tasks and moods to be pulled out.
  *
  * The request is deliberately bare: no credentials, so the browser attaches
  * neither cookies nor auth, and no header beyond the content type. A reply

@@ -210,16 +210,46 @@ test("createEntry files a week entry under the day the week starts", async () =>
   expect(created?.date).not.toBe("2026-09-03");
 });
 
-test("deleteEntry removes every descendant", async () => {
-  const parent = entry();
-  const child = entry({ parentId: parent.id });
-  const grandchild = entry({ parentId: child.id });
+test("deleteEmptyEntry deletes an entry without children", async () => {
+  const cleared = entry({ text: "" });
   const other = entry({ sortKey: "a1" });
-  await insertAll([parent, child, grandchild, other]);
+  await insertAll([cleared, other]);
+
+  await entryActions.deleteEmptyEntry(cleared.id);
+
+  expect((await allEntries()).map((row) => row.id)).toEqual([other.id]);
+});
+
+test("deleteEmptyEntry keeps an entry with children, emptied", async () => {
+  const parent = entry({ text: "Project" });
+  const child = entry({ parentId: parent.id });
+  await insertAll([parent, child]);
+
+  await entryActions.deleteEmptyEntry(parent.id);
+
+  expect(await space.get("entries", parent.id)).toMatchObject({ text: "" });
+  expect(await space.get("entries", child.id)).toMatchObject({ parentId: parent.id });
+});
+
+test("deleteEntry deletes an entry without children, text and all", async () => {
+  const doomed = entry({ text: "Typo" });
+  const other = entry({ sortKey: "a1" });
+  await insertAll([doomed, other]);
+
+  await entryActions.deleteEntry(doomed.id);
+
+  expect((await allEntries()).map((row) => row.id)).toEqual([other.id]);
+});
+
+test("deleteEntry leaves an entry with children untouched", async () => {
+  const parent = entry({ text: "Project" });
+  const child = entry({ parentId: parent.id });
+  await insertAll([parent, child]);
 
   await entryActions.deleteEntry(parent.id);
 
-  expect((await allEntries()).map((row) => row.id)).toEqual([other.id]);
+  expect(await space.get("entries", parent.id)).toMatchObject({ text: "Project" });
+  expect(await space.get("entries", child.id)).toMatchObject({ parentId: parent.id });
 });
 
 test("indentEntry nests under the previous sibling and outdentEntry restores filing", async () => {

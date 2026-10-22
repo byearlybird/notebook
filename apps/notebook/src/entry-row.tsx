@@ -96,6 +96,7 @@ export function EntryRow({
   onFocusEntry,
   onIndent,
   onOutdent,
+  onDelete,
   onCaretKept,
   onSetKind,
   onStartEdit,
@@ -124,6 +125,7 @@ export function EntryRow({
   onFocusEntry: (id: EntryID, caretOffset: number) => void;
   onIndent?: () => void;
   onOutdent?: () => void;
+  onDelete?: () => void;
   /**
    * Where the caret was when the row unmounted while still being edited, as
    * nesting or dragging it into another list does, so the row mounted in its
@@ -376,6 +378,7 @@ export function EntryRow({
             kind={content.kind}
             onIndent={onIndent}
             onOutdent={onOutdent}
+            onDelete={onDelete}
             onSetKind={onSetKind}
             extra={toolbarExtra}
           />

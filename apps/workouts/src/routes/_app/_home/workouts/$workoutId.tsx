@@ -7,7 +7,11 @@ import { Sheet } from "../../../../page/sheet.tsx";
 import { Toolbar } from "../../../../page/toolbar.tsx";
 import { WeightUnitSelect } from "../../../../settings/weight-unit-select.tsx";
 import { WorkoutExerciseCard } from "../../../../workouts/workout-exercise-card.tsx";
-import { addWorkoutExercise, deleteWorkout } from "../../../../workouts/workout-mutations.ts";
+import {
+  addWorkoutExercise,
+  deleteWorkout,
+  removeWorkoutExercise,
+} from "../../../../workouts/workout-mutations.ts";
 import { useWorkoutsSpace } from "../../../../db.ts";
 import type { Exercise } from "../../../../exercises/exercise-schema.ts";
 import type { WorkoutExercise, WorkoutSet } from "../../../../workouts/workout-schema.ts";
@@ -136,6 +140,15 @@ function WorkoutDetail() {
     await addWorkoutExercise(space, workoutId, exercise, getDefaultWeightUnit());
   }
 
+  async function confirmRemove(exercise: WorkoutExercise) {
+    const confirmed = await confirm(`Remove ${exercise.name} and its sets from this workout?`, {
+      title: "Remove exercise",
+      okLabel: "Remove",
+    });
+
+    if (confirmed) await removeWorkoutExercise(space, exercise.id);
+  }
+
   async function addSet(exercise: WorkoutExercise) {
     const sets = setsOf(exercise.id);
     // A new set copies the exercise's first set, so a lifter only adjusts what changed
@@ -248,6 +261,10 @@ function WorkoutDetail() {
                         Instructions
                       </MenuItem>
                     )}
+                    <MenuItem intent="danger" onClick={() => void confirmRemove(exercise)}>
+                      <TrashIcon />
+                      Remove
+                    </MenuItem>
                   </MenuPopup>
                 </Menu>
               }

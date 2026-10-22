@@ -1,6 +1,6 @@
 import { describeParseError, Err, Ok, type Result } from "@studio/utils";
 import { allowedOrigin } from "./origin.ts";
-import { OUTPUT_SCHEMA, parseExtractRequest, SYSTEM_PROMPT } from "./extract.ts";
+import { kindsFor, outputSchema, parseExtractRequest, systemPrompt } from "./extract.ts";
 import { jsonLdBlocks, parseImportRequest } from "./import.ts";
 
 /**
@@ -22,27 +22,30 @@ function corsHeaders(origin: string): HeadersInit {
 }
 
 /**
- * Asks the model for the text's tasks and moods. The reply comes back in the OpenAI
+ * Asks the model for the text's tasks and moods, and its key points when it's
+ * long. The reply comes back in the OpenAI
  * chat format, with the JSON as a string in the first choice's message. The
  * client parses its shape, so this only unwraps it.
  */
 async function extractEntries(ai: Ai, text: string): Promise<unknown> {
+  const kinds = kindsFor(text);
   const result = await ai.run(MODEL, {
     messages: [
-      { role: "system", content: SYSTEM_PROMPT },
+      { role: "system", content: systemPrompt(kinds) },
       { role: "user", content: text },
     ],
     response_format: {
       type: "json_schema",
-      json_schema: { name: "extract", schema: OUTPUT_SCHEMA },
+      json_schema: { name: "extract", schema: outputSchema(kinds) },
     },
     // Thinking is on by default and bills its tokens as output; sorting doesn't need it
     chat_template_kwargs: { enable_thinking: false },
     // At the default temperature the same note came back whole, cut short, with a topic
     // repeated, or looping until max_tokens. Sorting wants the likeliest reading, not variety.
     temperature: 0.2,
-    // A long note's reply runs to well over a thousand tokens, and a cut-off reply is useless
-    max_tokens: 2048,
+    // A long note's reply, key points included, runs to well over a thousand tokens, and a
+    // cut-off reply is useless. Only the tokens used are billed.
+    max_tokens: 3072,
   });
   const choice = result.choices[0];
   if (choice?.finish_reason === "length") throw new Error("The reply ran past max_tokens");
@@ -129,7 +132,7 @@ async function handleImport(body: unknown, headers: HeadersInit): Promise<Respon
   return Response.json(blocks.value, { headers });
 }
 
-/** Sorts the body's text into tasks and moods. */
+/** Sorts the body's text into tasks and moods, and key points when it's long. */
 async function handleExtract(ai: Ai, body: unknown, headers: HeadersInit): Promise<Response> {
   const text = parseExtractRequest(body);
   if (!text.ok) {

@@ -173,6 +173,15 @@ export type EntryActions = {
    */
   mergeEntry: (id: EntryID, intoId: EntryID, text: string) => Promise<void>;
   updateEntry: (id: EntryID, transform: (content: Content) => Content) => Promise<void>;
+  /**
+   * Deletes an entry its text was cleared from. One with children is kept,
+   * empty, instead: clearing a row is too easy a slip to take its children with it.
+   */
+  deleteEmptyEntry: (id: EntryID) => Promise<void>;
+  /**
+   * Deletes an entry with no children. One that has gained children, perhaps
+   * from another device, is left alone: there's no undo to bring them back.
+   */
   deleteEntry: (id: EntryID) => Promise<void>;
   setCollapsed: (id: EntryID, collapsed: boolean) => Promise<void>;
   /** orderedIds is the target list as it reads after the drop, including the moving entry. */
@@ -269,11 +278,21 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         }
       }),
 
+    deleteEmptyEntry: (id) =>
+      mutate(async (tx) => {
+        const current = await tx.get("entries", id);
+        if (!current) return;
+        if ((await childrenOf(tx, [id])).length === 0) {
+          await tx.delete("entries", id);
+          return;
+        }
+        await writeContent(tx, current, { ...current, text: "" });
+      }),
+
     deleteEntry: (id) =>
       mutate(async (tx) => {
-        for (const entryId of [id, ...(await descendantIds(tx, id))]) {
-          await tx.delete("entries", entryId);
-        }
+        if ((await childrenOf(tx, [id])).length > 0) return;
+        await tx.delete("entries", id);
       }),
 
     moveEntry: (entryId, target, orderedIds) =>

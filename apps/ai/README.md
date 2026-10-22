@@ -6,7 +6,8 @@ nothing and know nothing about who asked.
 
 - `POST /extract`, behind the sparkle in the notebook's note toolbar. It takes a
   note's unstructured text and returns the tasks and moods in it, each written
-  short, using Workers AI (Gemma 4 26B).
+  short, using Workers AI (Gemma 4 26B). A note over 600 characters also
+  gets its key points, as notes.
 - `POST /import`, behind Meals' Import from a link. It takes `{ url }`, fetches
   that page, and returns only the page's JSON-LD blocks, which Meals searches
   for a schema.org Recipe. A browser can't fetch another site's page itself.
@@ -51,7 +52,7 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
   it can't serve as a general proxy, and the recipe site sees a request from
   Cloudflare, not the person's address or browser.
 - **The entries are saved by the notebook.** The reply goes back to the
-  browser, which files the tasks and moods as children of the note they came
+  browser, which files the key points, tasks and moods as children of the note they came
   from, written through the notebook's normal path, encrypted and synced like
   typed ones. The note itself is never changed.
 
@@ -67,7 +68,7 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
   Anything that isn't a browser can leave out the Origin and send what it likes. Rate limiting that doesn't identify users is a follow-up.
 - The recipe site sees which page was asked for, from Cloudflare's address,
   and keeps whatever its own logs keep.
-- The model is the judge of what counts as a task or a mood, and it will
+- The model is the judge of what counts as a key point, a task or a mood, and it will
   sometimes be wrong. Nothing is reviewed before saving; the entries are
   edited or deleted like any others.
 
@@ -75,8 +76,8 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
 
 - `src/index.ts`: the handler. Routing, CORS, the request's parse, the model call or page fetch, the reply.
 - `src/origin.ts`: the CORS origin allowlist, shared by every feature.
-- `src/extract.ts`: extraction's pure parts: the request parser, the prompt, and the
-  reply's JSON Schema.
+- `src/extract.ts`: extraction's pure parts: the request parser, which kinds a
+  text gets, the prompt, and the reply's JSON Schema.
 - `src/import.ts`: page import's pure parts: the request parser and the JSON-LD
   collector.
 - `tests/`: the pure parts, through their exports.

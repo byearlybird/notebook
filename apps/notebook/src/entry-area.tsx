@@ -41,6 +41,7 @@ export type EntryAreaActions = Pick<
   /** Converts the edited entry; `text` replaces its text in the same edit, for a conversion typed as a prefix. */
   setKind: (kind: EntryKind, text?: string) => void;
   commitEntry: () => void;
+  deleteEdited: () => void;
   startEdit: (entry: Entry, caretOffset: number) => void;
   startEditById: (id: EntryID, caretOffset: number) => void;
   /** Opens a new entry at the end of a day's or week's top level, of the kind last chosen. */
@@ -286,6 +287,7 @@ type RowState = {
   canOutdent: boolean;
   canMerge: boolean;
   canExtract: boolean;
+  canDelete: boolean;
 };
 
 function rowState(
@@ -309,8 +311,10 @@ function rowState(
     canOutdent: node.parentId !== null,
     // Joining a row to the one above would strand its children, so a parent can't.
     canMerge: !hasChildren,
-    // Top-level notes only, so what's pulled out always has a level to nest in.
-    canExtract: depth === 0 && content.kind === "note",
+    // Any note with a level below it, so what's pulled out always has room to nest.
+    canExtract: depth < MAX_NESTING_DEPTH - 1 && content.kind === "note",
+    // There's no undo, so a row can't be deleted with its children in one tap.
+    canDelete: !hasChildren,
   };
 }
 
@@ -402,6 +406,7 @@ export function EntryArea({
         onFocusEntry={actions.startEditById}
         onIndent={row.canIndent ? () => actions.indentEntry(node.id) : undefined}
         onOutdent={row.canOutdent ? () => actions.outdentEntry(node.id) : undefined}
+        onDelete={row.canDelete ? actions.deleteEdited : undefined}
         onCaretKept={(caretOffset) => actions.keepCaret(node.id, caretOffset)}
         onSetKind={actions.setKind}
         onStartEdit={(caretOffset) => actions.startEdit(node, caretOffset)}

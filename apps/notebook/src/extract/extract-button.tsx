@@ -11,7 +11,8 @@ function keepFocus(event: MouseEvent) {
 }
 
 /**
- * Pulls the tasks and moods out of a note's text and files them beneath it.
+ * Pulls the tasks and moods out of a note's text, and its key points when
+ * it's long, and files them beneath it.
  * It spins while the ai service works and turns into a warning, whose label
  * says what went wrong, when that fails; pressing it again retries.
  */
@@ -20,10 +21,10 @@ export function ExtractButton({ entryId, text }: { entryId: EntryID; text: strin
   const extraction = useExtraction(entryId);
   const working = extraction?.kind === "working";
 
-  let label = "Pull out tasks and moods";
+  let label = "Pull out key points, tasks and moods";
   let icon = <SparkleIcon />;
   if (extraction?.kind === "working") {
-    label = "Pulling out tasks and moods…";
+    label = "Pulling out key points, tasks and moods…";
     icon = <CircleNotchIcon className="animate-spin motion-reduce:animate-none" />;
   } else if (extraction?.kind === "failed") {
     label = extraction.message;

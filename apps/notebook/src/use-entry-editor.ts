@@ -28,6 +28,7 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
   const space = useNotebookSpace();
   const {
     createEntry,
+    deleteEmptyEntry,
     deleteEntry,
     indentEntry,
     mergeEntry,
@@ -101,8 +102,17 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
       // A row opened and left empty goes again, possibly before it ever reads
       // back as stored, so the row standing in for it goes too.
       discardUnsaved(id);
-      void deleteEntry(id);
+      void deleteEmptyEntry(id);
     }
+    setEditing(null);
+  };
+
+  const deleteEdited = () => {
+    if (!editing) return;
+    // Flushed rather than cancelled: if the delete is refused, the text as typed stays.
+    save.flush();
+    discardUnsaved(editing.id);
+    void deleteEntry(editing.id);
     setEditing(null);
   };
 
@@ -192,6 +202,7 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
     editNow,
     setKind,
     commitEntry,
+    deleteEdited,
     startEdit,
     // Keyboard navigation knows only the row it landed on, so the entry behind
     // that id is read back rather than threaded through the tree.

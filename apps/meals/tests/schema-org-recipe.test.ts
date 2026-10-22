@@ -96,6 +96,18 @@ test("text a site published HTML-encoded, tags and all, reads as plain text", ()
   });
 });
 
+test("steps published as one HTML list or run of paragraphs stay separate steps", () => {
+  for (const html of [
+    "<ol><li>Chop the onions.</li><li>Fry them.</li></ol>",
+    "<p>Chop the onions.</p><p>Fry them.</p>",
+  ]) {
+    const parsed = parseSchemaOrgRecipe(
+      JSON.stringify({ "@type": "Recipe", recipeInstructions: html }),
+    );
+    expect(parsed.ok && parsed.value.steps).toEqual(["Chop the onions.", "Fry them."]);
+  }
+});
+
 test("tags come from categories, cuisines and diets, in any of the shapes sites use", () => {
   const recipe = {
     "@type": "Recipe",

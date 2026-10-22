@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { MAX_TEXT_CHARS, parseExtractRequest } from "../src/extract.ts";
+import { kindsFor, LONG_TEXT_CHARS, MAX_TEXT_CHARS, parseExtractRequest } from "../src/extract.ts";
 
 test("parseExtractRequest trims the text", () => {
   expect(parseExtractRequest({ text: "  call the dentist \n" })).toEqual({
@@ -15,4 +15,9 @@ test("parseExtractRequest refuses a body without text, blank text, and text over
   expect(parseExtractRequest({ text: "   " }).ok).toBe(false);
   expect(parseExtractRequest({ text: "x".repeat(MAX_TEXT_CHARS) }).ok).toBe(true);
   expect(parseExtractRequest({ text: "x".repeat(MAX_TEXT_CHARS + 1) }).ok).toBe(false);
+});
+
+test("kindsFor asks for key points only once a text is long", () => {
+  expect(kindsFor("x".repeat(LONG_TEXT_CHARS))).toEqual(["task", "mood"]);
+  expect(kindsFor("x".repeat(LONG_TEXT_CHARS + 1))).toEqual(["note", "task", "mood"]);
 });

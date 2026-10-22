@@ -1,8 +1,9 @@
 import { expect, test } from "vite-plus/test";
 import { parseExtractResponse } from "../src/extract/extract-schema.ts";
 
-test("parseExtractResponse reads the tasks and moods", () => {
+test("parseExtractResponse reads the key points, tasks and moods", () => {
   const entries = [
+    { kind: "note", text: "Moving to the new office in spring" },
     { kind: "task", text: "Walk the dog" },
     { kind: "mood", text: "Frustrated" },
   ];
@@ -18,7 +19,7 @@ test("parseExtractResponse refuses a reply the model strayed from, whole", () =>
     {
       entries: [
         { kind: "task", text: "Buy milk" },
-        { kind: "note", text: "Nice day" },
+        { kind: "idea", text: "Nice day" },
       ],
     },
     { entries: [{ kind: "task" }] },

@@ -4,6 +4,7 @@ import {
   NoteIcon,
   TextIndentIcon,
   TextOutdentIcon,
+  TrashIcon,
 } from "@phosphor-icons/react";
 import { Button, ToggleGroup, ToggleGroupItem } from "@studio/ui";
 import { cva } from "class-variance-authority";
@@ -39,19 +40,21 @@ function keepFocus(event: MouseEvent) {
   event.preventDefault();
 }
 
-/** The row's keyboard shortcuts -- Tab, Shift+Tab, ⌘⇧L -- as buttons. */
+/** The row's keyboard shortcuts -- Tab, Shift+Tab, ⌘⇧L -- as buttons, plus delete. */
 export function EntryToolbar({
   kind,
   onIndent,
   onOutdent,
+  onDelete,
   onSetKind,
   extra,
 }: {
   kind: EntryKind;
   onIndent?: () => void;
   onOutdent?: () => void;
+  onDelete?: () => void;
   onSetKind: (kind: EntryKind) => void;
-  /** A tool only some rows offer, shown after the kinds. */
+  /** A tool only some rows offer, shown at the end. */
   extra?: ReactNode;
 }) {
   const keyboardInsetPx = useKeyboardInsetPx();
@@ -81,8 +84,7 @@ export function EntryToolbar({
           <CircleHalfIcon className="rotate-90" />
         </ToggleGroupItem>
       </ToggleGroup>
-      {extra}
-      <span className="flex-1" />
+      <div role="separator" aria-orientation="vertical" className="mx-1 h-5 w-px bg-border" />
       <Button
         intent="ghost"
         size="icon"
@@ -103,6 +105,18 @@ export function EntryToolbar({
       >
         <TextIndentIcon />
       </Button>
+      <Button
+        intent="ghost"
+        size="icon"
+        aria-label="Delete"
+        disabled={!onDelete}
+        onMouseDown={keepFocus}
+        onClick={onDelete}
+      >
+        <TrashIcon />
+      </Button>
+      <span className="flex-1" />
+      {extra}
     </div>
   );
 }
