@@ -1,13 +1,13 @@
 import { UpdatePrompt, WelcomeDialog } from "@studio/app";
 import { absurd } from "@studio/utils";
 import { Component, useState, type ReactNode } from "react";
-import { DailyNotesView } from "./daily-notes-view.tsx";
+import { DailyNotesView } from "./home/daily-notes-view.tsx";
 import { NOTEBOOK_APP } from "./db.ts";
 import { HabitsView } from "./habits/habits-view.tsx";
-import { NavSidebar } from "./nav-sidebar.tsx";
-import { SettingsView } from "./settings-view.tsx";
-import { TabNav } from "./tab-nav.tsx";
-import type { Tab } from "./tabs.tsx";
+import { NavSidebar } from "./layout/nav-sidebar.tsx";
+import { SettingsView } from "./settings/settings-view.tsx";
+import { TabNav } from "./layout/tab-nav.tsx";
+import type { Tab } from "./layout/tabs.tsx";
 import { TasksView } from "./tasks/tasks-view.tsx";
 
 /** The tab on screen; Home opens on a date, today unless another tab sent it elsewhere. */

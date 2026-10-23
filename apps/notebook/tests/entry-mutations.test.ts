@@ -1,5 +1,11 @@
 import { expect, test } from "vite-plus/test";
-import { toggleStatus, withContent, withKind } from "../src/entries/entry-model.ts";
+import {
+  toggleStatus,
+  toggleTaskStatus,
+  withContent,
+  withKind,
+  type Content,
+} from "../src/entries/entry-model.ts";
 import type { Entry } from "../src/entries/entry-schema.ts";
 import { entryID } from "./test-utils.ts";
 
@@ -8,9 +14,9 @@ const task: Entry = {
   text: "buy milk",
   createdAt: "2026-09-01T10:00:00.000Z",
   date: "2026-09-01",
-  period: "day",
   sortKey: "a0",
   parentId: null,
+  pinned: false,
   collapsed: false,
   kind: "task",
   status: "incomplete",
@@ -26,7 +32,7 @@ test("withContent drops keys that are not part of an entry", () => {
     "id",
     "kind",
     "parentId",
-    "period",
+    "pinned",
     "sortKey",
     "status",
     "text",
@@ -45,4 +51,20 @@ test("switching a task to a mood keeps it a mood with no status", () => {
 
   expect(mood.kind).toBe("mood");
   expect(mood.status).toBe(null);
+});
+
+const cancel = (content: Content) => toggleTaskStatus(content, "cancelled");
+const complete = (content: Content) => toggleTaskStatus(content, "complete");
+
+test("the checkbox completes an open task and reopens a completed or cancelled one", () => {
+  expect(toggleStatus(task).status).toBe("complete");
+  expect(toggleStatus(complete(task)).status).toBe("incomplete");
+  expect(toggleStatus(cancel(task)).status).toBe("incomplete");
+});
+
+test("complete and cancel each set their status from any other, and reopen from their own", () => {
+  expect(cancel(complete(task)).status).toBe("cancelled");
+  expect(complete(cancel(task)).status).toBe("complete");
+  expect(cancel(cancel(task)).status).toBe("incomplete");
+  expect(complete(complete(task)).status).toBe("incomplete");
 });

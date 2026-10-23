@@ -8,8 +8,8 @@ wraps in both the editor and the settled row. Rows otherwise behave like lines
 in a text editor: Enter at the start of a row opens one above and in the middle
 splits it, Backspace at the start joins it to the row above, the arrow keys move
 line by line and step to the next row from its first or last line, and pasting
-several lines makes a row of each. The keys are decided in `src/entry-keys.ts`
-and pastes in `src/entry-paste.ts`; decision 0004 says why rows are records
+several lines makes a row of each. The keys are decided in `src/editor/entry-keys.ts`
+and pastes in `src/editor/entry-paste.ts`; decision 0004 says why rows are records
 rather than one document.
 
 Entries are stored on the device and sync, end-to-end encrypted, through
@@ -33,7 +33,8 @@ the same file twice a no-op while still restoring entries deleted since the
 export. An import adds what it can't find in one transaction, or nothing.
 
 `src/db.ts` declares one collection, `entries`, keyed by id and indexed by
-`parentId` and by `[period, date]`. Each entry is stored whole, in the same shape
+`parentId`, `date`, `[date, parentId]`, `pinned`, and the `period` left on
+entries from before pins. Each entry is stored whole, in the same shape
 the app uses. `src/entries/entry-schema.ts` writes the type by hand: notes and
 tasks are a union on `kind`, which keeps `kind` and `status` a valid pair, and
 entry IDs are a branded `EntryID`, made only by `newEntryID` and `parseEntryID`
@@ -47,8 +48,8 @@ from rows the first is changing, and updates write only the fields that change,
 so a content edit never overwrites a move made on another device. Conflicting
 edits to the same field resolve by the server's order: the later one wins.
 `useQuery` re-reads a view's filing after every commit, from this tab, another
-tab, or sync, and owns root filtering and ordering for the daily and weekly
-views. A small tree materializer assembles the flat parent relation into an
+tab, or sync, and owns root filtering and ordering for the days and for
+Pinned. A small tree materializer assembles the flat parent relation into an
 arbitrary-depth tree. Edits on two devices can leave an entry whose parents
 never reach a root -- its parent deleted elsewhere, two entries indented under
 each other, or a child left on its root's old date -- so those show at the top
@@ -78,12 +79,12 @@ Date labels come from `@studio/utils` (`formatCalendarDate`), so the formatting
 rules are stated once. The daily-notes view includes every date from last week,
 this week, and next week, opening at today and advancing at local midnight.
 
-The app has tabs: Home, the days and weeks above, Tasks, Habits and Settings. A
+The app has tabs: Home, the days and Pinned above, Tasks, Habits and Settings. A
 wide screen switches between them from the nav sidebar on the left, with
 Settings pinned to its foot; a phone, from a tab bar
 along the bottom that steps aside while the keyboard is up. Tasks lists every
-incomplete task in the notebook under Today (today's and this week's), Past
-and Upcoming, in the order its day or week shows it (`src/tasks/`). A task
+incomplete task in the notebook under Today, Past and Upcoming, in the order
+its day shows it (`src/tasks/`). A task
 ticked off there stays, checked, until you leave the tab, and its date opens
 that day in Home, where it is edited.
 
@@ -94,23 +95,44 @@ undoes it, as the habit buttons in Home's day headers do. Up to three habits
 are active at once; they are added and archived from a drawer on the tab, and
 an archived habit keeps a lane only in weeks it was done.
 
-On a wide screen Home's right sidebar holds the month calendar over "This
-week". Below Tailwind's `lg` breakpoint the columns stack into one, still a
+On a wide screen Home's right sidebar holds the month calendar over Pinned:
+every pinned entry in the notebook, oldest day first, whichever day is on
+screen. A pinned entry stays on its own day too; it's one record shown in both
+places. Only a top-level entry is pinned, and its nested entries come with it.
+Pin or unpin from the toolbar, or drag an entry into Pinned; `+` there adds a
+pinned entry to today, and a row added in Pinned is pinned. Nesting an entry
+unpins it. Pins replaced entries filed under a week; on opening, the app pins
+any left from before, on the day each was created (`src/entries/pin-week-entries.ts`,
+decision 0005). Below Tailwind's `lg` breakpoint the columns stack into one, still a
 single component tree so the row being edited survives a rotation: `MobileTopBar` stands in
-for the sidebars, opening the month calendar and the account panel as
-bottom sheets, and "This week" becomes a tray above the days that collapses.
+for the sidebars, opening the month calendar and Pinned as bottom sheets.
 Clicking the bullet of a note with nested entries folds them away, and the
 bullet wears a ring while folded. The fold is stored on the entry's
-`collapsed` field and syncs like any other edit; a task never folds, and Tab
-into a folded note unfolds it.
+`collapsed` field and syncs like any other edit. A task's checkbox is taken,
+so a task folds from the toolbar, and its checkbox wears the ring. Tab into a
+folded entry unfolds it.
 
 Pressing and holding any saved row for 300ms lifts it to drag, with a mouse or
 a finger. With a mouse, hovering a row also shows a grip in its left gutter
-that drags it without the hold. The row being edited carries `EntryToolbar` -- indent, outdent and
-note/task as buttons for Tab, Shift+Tab and ⌘⇧L, and a delete button, disabled
-on a row with children since there is no undo. With a mouse it floats just
-under the row; where the primary pointer is coarse it spans the screen, held
-above the keyboard by `useKeyboardInsetPx`, and glyphs get larger hit areas.
+that drags it without the hold. The row being edited carries `EntryToolbar`.
+The kinds lead it and the kind's own tools end it: a
+task's complete and cancel, a top-level note's extract. Neither end moves; the
+actions between them scroll sideways when they don't fit. Those are outdent,
+indent, fold, pin (top-level rows only), move to date, copy, which copies the entry's text, or with children the whole tree as a
+Markdown list (`src/editor/entry-copy.ts`),
+and last delete (disabled on a row with children, since there is no undo). Move
+to date opens the month calendar, in a dialog or, on a narrow screen, a bottom
+sheet; the day picked takes the entry and everything nested under it, last
+among its entries, while the view stays where it was. Only a top-level entry
+moves this way, since a nested one is filed with its root; a pinned entry
+stays pinned. A cancelled task keeps its place with an X for a
+check, struck through; like a completed one it leaves the Tasks tab and isn't
+carried forward, and tapping its checkbox reopens it. Every toolbar action has a
+shortcut while the row is edited (`SHORTCUTS` in `src/editor/entry-keys.ts`), and with a
+mouse each button's tooltip shows it. With a mouse the toolbar floats at the
+bottom of the window, centred under the days; where the primary pointer is
+coarse it spans the screen, held above the keyboard by `useKeyboardInsetPx`,
+and glyphs get larger hit areas.
 Shift+Enter line breaks and Escape have no touch equivalent; tapping away
 stops editing.
 

@@ -33,9 +33,9 @@ function filed(text: string) {
     text,
     createdAt: "2026-10-01T10:00:00.000Z",
     date: "2026-10-22",
-    period: "day" as const,
     sortKey: "a0",
     parentId: null,
+    pinned: false,
     collapsed: false,
   };
 }
@@ -48,8 +48,8 @@ function note(text: string, overrides: Partial<Extract<Entry, { kind: "note" }>>
   return { ...filed(text), kind: "note", status: null, ...overrides };
 }
 
-function listed(text: string, date: string, period: Entry["period"] = "day"): ListedTask {
-  return { task: task(text, { date, period }), parentText: null };
+function listed(text: string, date: string): ListedTask {
+  return { task: task(text, { date }), parentText: null, hasChildren: false };
 }
 
 async function insertAll(entries: Entry[]): Promise<void> {
@@ -64,29 +64,25 @@ async function listedTexts(keptIds: EntryID[] = []): Promise<string[]> {
   );
 }
 
-// Thursday; its week starts Sunday the 18th.
 const today = new Date(2026, 9, 22);
 
-test("tasks split into today, past and upcoming by their day, or by their week", () => {
+test("tasks split into today, past and upcoming by their day", () => {
   const sections = taskSections(
     [
-      listed("this week", "2026-10-18", "week"),
       listed("today", "2026-10-22"),
       listed("yesterday", "2026-10-21"),
-      listed("last week", "2026-10-11", "week"),
+      listed("last week", "2026-10-11"),
       listed("earlier this week", "2026-10-19"),
       listed("tomorrow", "2026-10-23"),
-      listed("next week", "2026-10-25", "week"),
       listed("next month", "2026-11-02"),
     ],
     today,
   );
 
   const texts = (tasks: ListedTask[]) => tasks.map(({ task }) => task.text);
-  // A day's tasks come before the week's, though the week's came first.
-  expect(texts(sections.today)).toEqual(["today", "this week"]);
+  expect(texts(sections.today)).toEqual(["today"]);
   expect(texts(sections.past)).toEqual(["yesterday", "earlier this week", "last week"]);
-  expect(texts(sections.upcoming)).toEqual(["tomorrow", "next week", "next month"]);
+  expect(texts(sections.upcoming)).toEqual(["tomorrow", "next month"]);
 });
 
 test("tasks filed on the same day keep their order within a section", () => {
@@ -115,6 +111,18 @@ test("a nested task is listed under the text of the entry it sits in", async () 
   await insertAll([trip, flights]);
 
   expect(await listedTexts()).toEqual(["Plan trip > Book flights"]);
+});
+
+test("a task with entries under it says so, since those keep it from being deleted", async () => {
+  const flights = task("Book flights");
+  const seat = note("Window seat", { parentId: flights.id });
+  await insertAll([flights, seat, task("Pack", { sortKey: "a1" })]);
+
+  const tasks = await readListedTasks(space, []);
+  expect(tasks.map(({ task, hasChildren }) => [task.text, hasChildren])).toEqual([
+    ["Book flights", true],
+    ["Pack", false],
+  ]);
 });
 
 test("a task completed on screen stays listed while it's kept", async () => {

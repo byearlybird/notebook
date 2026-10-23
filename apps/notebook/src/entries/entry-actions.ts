@@ -1,11 +1,11 @@
 import type { Transaction } from "@byearlybird/starling-client";
-import { localDayKey, startOfWeek } from "@studio/utils";
+import { localDayKey } from "@studio/utils";
 import { generateKeyBetween, generateNKeysBetween } from "jittered-fractional-indexing";
 import { wholeEntries, type collections, type NotebookSpace } from "../db.ts";
-import { compareEntries, withContent } from "./entry-model.ts";
+import { compareEntries, pinnedAt, withContent } from "./entry-model.ts";
 import { newEntryID } from "./entry-schema.ts";
 import type { Content, SiblingPosition } from "./entry-model.ts";
-import type { Entry, EntryID, EntryPeriod } from "./entry-schema.ts";
+import type { Entry, EntryID } from "./entry-schema.ts";
 
 type Tx = Transaction<typeof collections>;
 
@@ -38,6 +38,13 @@ async function descendantIds(tx: Tx, id: EntryID): Promise<EntryID[]> {
   return ids;
 }
 
+/** Nested entries are filed with their root, so the whole tree moves together. */
+async function refileDescendants(tx: Tx, id: EntryID, date: string): Promise<void> {
+  for (const descendantId of await descendantIds(tx, id)) {
+    await tx.update("entries", descendantId, { date });
+  }
+}
+
 /** The stored entries behind ids, in order, skipping any that no longer exist. */
 async function storedEntries(tx: Tx, ids: EntryID[]): Promise<Entry[]> {
   const rows: Entry[] = [];
@@ -48,36 +55,34 @@ async function storedEntries(tx: Tx, ids: EntryID[]): Promise<Entry[]> {
   return rows;
 }
 
-/** A week's entries are all filed under the day that week starts on. */
-export function planDate(date: Date, period: EntryPeriod): Date {
-  return period === "week" ? startOfWeek(date) : date;
-}
-
 function makeEntry(
   content: Content,
   date: string,
-  period: EntryPeriod,
   sortKey: string,
   parentId: EntryID | null,
+  pinned: boolean,
   id: EntryID,
 ): Entry {
   return withContent(
-    { id, createdAt: new Date().toISOString(), date, period, sortKey, parentId, collapsed: false },
+    {
+      id,
+      createdAt: new Date().toISOString(),
+      date,
+      sortKey,
+      parentId,
+      pinned: pinnedAt(parentId, pinned),
+      collapsed: false,
+    },
     content,
   );
 }
 
 /** The entries whose fractional ranks can be compared directly. */
-async function entriesInScope(
-  tx: Tx,
-  parentId: EntryID | null,
-  date: string,
-  period: EntryPeriod,
-): Promise<Entry[]> {
+async function entriesInScope(tx: Tx, parentId: EntryID | null, date: string): Promise<Entry[]> {
   if (parentId !== null) return childrenOf(tx, [parentId]);
   return wholeEntries(
     await tx.query("entries", {
-      filter: (q) => q.and(q.eq("period", period), q.eq("date", date), q.eq("parentId", null)),
+      filter: (q) => q.and(q.eq("date", date), q.eq("parentId", null)),
     }),
   );
 }
@@ -121,16 +126,31 @@ function sortKeyAt(ordered: Entry[], entryId: EntryID): string | null {
 async function movePlacement(
   tx: Tx,
   entryId: EntryID,
-  target: MoveTarget,
-): Promise<{ parentId: EntryID | null; date: string; period: EntryPeriod } | null> {
-  if (target.kind === "root") {
-    return { parentId: null, date: localDayKey(target.date), period: target.period };
-  }
+  target: Exclude<MoveTarget, { kind: "pinned" }>,
+): Promise<{ parentId: EntryID | null; date: string } | null> {
+  if (target.kind === "day") return { parentId: null, date: localDayKey(target.date) };
   if (target.parentId === entryId) return null;
   if ((await descendantIds(tx, entryId)).includes(target.parentId)) return null;
   const parent = await tx.get("entries", target.parentId);
   if (!parent) return null;
-  return { parentId: parent.id, date: parent.date, period: parent.period };
+  return { parentId: parent.id, date: parent.date };
+}
+
+/**
+ * Pins an entry dropped on Pinned. One already at the top level keeps its
+ * rank; a child is lifted to the end of its day's top level.
+ */
+async function pinAtTopLevel(tx: Tx, entry: Entry): Promise<void> {
+  if (entry.parentId === null) {
+    if (!entry.pinned) await tx.update("entries", entry.id, { pinned: true });
+    return;
+  }
+  const roots = await entriesInScope(tx, null, entry.date);
+  await tx.update("entries", entry.id, {
+    parentId: null,
+    sortKey: appendSortKey(roots),
+    pinned: true,
+  });
 }
 
 export type NewEntry = {
@@ -139,7 +159,8 @@ export type NewEntry = {
   parentId: EntryID | null;
   /** Where among its siblings the entry goes; after them all when absent. */
   position?: SiblingPosition;
-  period?: EntryPeriod;
+  /** Whether a new root is pinned; a child never is. */
+  pinned?: boolean;
   /** Lets the editor show the entry under its final id before it is stored. */
   id?: EntryID;
 };
@@ -147,9 +168,14 @@ export type NewEntry = {
 /** An entry split off another, under an id the editor chose so it can show the row before it is stored. */
 export type SplitPart = { id: EntryID; content: Content };
 
-/** The list a dragged entry lands in: the top level of a day or week, or under another entry. */
+/**
+ * The list a dragged entry lands in: the top level of a day, Pinned, or under
+ * another entry. Pinned isn't ordered by rank, so a drop there only pins the
+ * entry, at the top level of its own day.
+ */
 export type MoveTarget =
-  | { kind: "root"; date: Date; period: EntryPeriod }
+  | { kind: "day"; date: Date }
+  | { kind: "pinned" }
   | { kind: "child"; parentId: EntryID };
 
 export type EntryActions = {
@@ -162,9 +188,10 @@ export type EntryActions = {
   /**
    * Cuts an entry's text to keepText and files parts right after it, in
    * order, as its siblings, in one transaction, so the text it gave up is never
-   * lost between two writes. Does nothing if the entry is gone.
+   * lost between two writes. Parts at the top level are pinned when pinned is.
+   * Does nothing if the entry is gone.
    */
-  splitEntry: (id: EntryID, keepText: string, parts: SplitPart[]) => Promise<void>;
+  splitEntry: (id: EntryID, keepText: string, parts: SplitPart[], pinned: boolean) => Promise<void>;
   /**
    * Appends text, the entry's own as last typed, to intoId's and deletes the
    * entry, in one transaction. Does nothing if intoId is gone. Children the
@@ -184,8 +211,16 @@ export type EntryActions = {
    */
   deleteEntry: (id: EntryID) => Promise<void>;
   setCollapsed: (id: EntryID, collapsed: boolean) => Promise<void>;
+  /** Pins or unpins a root; a child is left alone, since only a root is pinned. */
+  setPinned: (id: EntryID, pinned: boolean) => Promise<void>;
   /** orderedIds is the target list as it reads after the drop, including the moving entry. */
   moveEntry: (entryId: EntryID, target: MoveTarget, orderedIds: EntryID[]) => Promise<void>;
+  /**
+   * Files a top-level entry, and its tree, last among the top-level entries of
+   * date's day, which may not be on screen. Does nothing to a child, which is
+   * filed with its root, or to an entry that is gone.
+   */
+  moveEntryToDay: (id: EntryID, date: Date) => Promise<void>;
   indentEntry: (id: EntryID) => Promise<void>;
   outdentEntry: (id: EntryID) => Promise<void>;
 };
@@ -203,21 +238,20 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
       content,
       parentId,
       position = { kind: "end" },
-      period = "day",
+      pinned = false,
       id = newEntryID(),
     }) =>
       mutate(async (tx) => {
         // A child is filed with its parent, so a view's filings hold whole trees.
         const parent = parentId === null ? undefined : await tx.get("entries", parentId);
-        const dateKey = parent?.date ?? localDayKey(planDate(date, period));
-        const filedPeriod = parent?.period ?? period;
-        const siblings = await entriesInScope(tx, parentId, dateKey, filedPeriod);
+        const dateKey = parent?.date ?? localDayKey(date);
+        const siblings = await entriesInScope(tx, parentId, dateKey);
         const entry = makeEntry(
           content,
           dateKey,
-          filedPeriod,
           sortKeyFor(siblings, position),
           parentId,
+          pinned,
           id,
         );
         await tx.insert("entries", entry);
@@ -232,17 +266,17 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         for (const content of contents) {
           await tx.insert(
             "entries",
-            makeEntry(content, parent.date, parent.period, sortKey, parentId, newEntryID()),
+            makeEntry(content, parent.date, sortKey, parentId, false, newEntryID()),
           );
           sortKey = generateKeyBetween(sortKey, null);
         }
       }),
 
-    splitEntry: (id, keepText, parts) =>
+    splitEntry: (id, keepText, parts, pinned) =>
       mutate(async (tx) => {
         const entry = await tx.get("entries", id);
         if (!entry) return;
-        const siblings = await entriesInScope(tx, entry.parentId, entry.date, entry.period);
+        const siblings = await entriesInScope(tx, entry.parentId, entry.date);
         const sortKeys = sortKeysAfter(siblings, id, parts.length);
         if (!sortKeys) return;
         await writeContent(tx, entry, { ...entry, text: keepText });
@@ -250,7 +284,7 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
           const sortKey = sortKeys[index];
           await tx.insert(
             "entries",
-            makeEntry(part.content, entry.date, entry.period, sortKey, entry.parentId, part.id),
+            makeEntry(part.content, entry.date, sortKey, entry.parentId, pinned, part.id),
           );
         }
       }),
@@ -278,6 +312,15 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         }
       }),
 
+    // Written alone, like folding, so pinning never overwrites an edit made elsewhere.
+    setPinned: (id, pinned) =>
+      mutate(async (tx) => {
+        const current = await tx.get("entries", id);
+        if (current && current.parentId === null && current.pinned !== pinned) {
+          await tx.update("entries", id, { pinned });
+        }
+      }),
+
     deleteEmptyEntry: (id) =>
       mutate(async (tx) => {
         const current = await tx.get("entries", id);
@@ -301,40 +344,54 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         const stored = await storedEntries(tx, orderedIds);
         const moving = stored.find((entry) => entry.id === entryId);
         if (!moving) return;
+        if (target.kind === "pinned") {
+          await pinAtTopLevel(tx, moving);
+          return;
+        }
         const placement = await movePlacement(tx, entryId, target);
         if (!placement) return;
-        const { parentId, date, period } = placement;
+        const { parentId, date } = placement;
+        const pinned = pinnedAt(parentId, moving.pinned);
         const ordered = stored.filter(
           (entry) =>
             entry.id === entryId ||
-            (entry.parentId === parentId &&
-              (parentId !== null || (entry.date === date && entry.period === period))),
+            (entry.parentId === parentId && (parentId !== null || entry.date === date)),
         );
         const sortKey = sortKeyAt(ordered, entryId);
         if (!sortKey) return;
-        const refiled = date !== moving.date || period !== moving.period;
+        const refiled = date !== moving.date;
         if (sortKey === moving.sortKey && parentId === moving.parentId && !refiled) return;
-        await tx.update("entries", entryId, { parentId, sortKey, date, period });
-        // Nested entries are filed with their root, so the whole tree moves together.
-        if (refiled) {
-          for (const id of await descendantIds(tx, entryId)) {
-            await tx.update("entries", id, { date, period });
-          }
-        }
+        await tx.update("entries", entryId, { parentId, sortKey, date, pinned });
+        if (refiled) await refileDescendants(tx, entryId, date);
+      }),
+
+    moveEntryToDay: (id, date) =>
+      mutate(async (tx) => {
+        const entry = await tx.get("entries", id);
+        if (!entry || entry.parentId !== null) return;
+        const dayKey = localDayKey(date);
+        if (entry.date === dayKey) return;
+        const siblings = await entriesInScope(tx, null, dayKey);
+        await tx.update("entries", id, { date: dayKey, sortKey: appendSortKey(siblings) });
+        await refileDescendants(tx, id, dayKey);
       }),
 
     indentEntry: (id) =>
       mutate(async (tx) => {
         const entry = await tx.get("entries", id);
         if (!entry) return;
-        const siblings = (await entriesInScope(tx, entry.parentId, entry.date, entry.period)).sort(
+        const siblings = (await entriesInScope(tx, entry.parentId, entry.date)).sort(
           compareEntries,
         );
         const index = siblings.findIndex((candidate) => candidate.id === id);
         const target = index > 0 ? siblings[index - 1] : undefined;
         if (!target) return;
-        const children = await entriesInScope(tx, target.id, entry.date, entry.period);
-        await tx.update("entries", id, { parentId: target.id, sortKey: appendSortKey(children) });
+        const children = await entriesInScope(tx, target.id, entry.date);
+        await tx.update("entries", id, {
+          parentId: target.id,
+          sortKey: appendSortKey(children),
+          pinned: pinnedAt(target.id, entry.pinned),
+        });
         // The entry joins the end of its new parent's children, which must be on screen.
         if (target.collapsed) await tx.update("entries", target.id, { collapsed: false });
       }),
@@ -346,7 +403,7 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         if (!entry || !parent) return;
 
         const newParentId = parent.parentId;
-        const siblings = (await entriesInScope(tx, newParentId, entry.date, entry.period))
+        const siblings = (await entriesInScope(tx, newParentId, entry.date))
           .filter((candidate) => candidate.id !== id)
           .sort(compareEntries);
         const parentIndex = siblings.findIndex((candidate) => candidate.id === parent.id);
@@ -358,7 +415,9 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         ];
         const sortKey = sortKeyAt(ordered, id);
         if (!sortKey) return;
-        await tx.update("entries", id, { parentId: newParentId, sortKey });
+        // A nested entry is never pinned, even one pinned on another device
+        // while it was nested, so it comes out unpinned.
+        await tx.update("entries", id, { parentId: newParentId, sortKey, pinned: false });
       }),
   };
 }

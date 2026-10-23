@@ -4,25 +4,22 @@ import { Err, Ok, type Branded, type ParseError, type Result } from "@studio/uti
 export type EntryID = Branded<string, "EntryID">;
 
 export type EntryKind = "note" | "task" | "mood";
-export type EntryPeriod = "day" | "week";
-export type TaskStatus = "incomplete" | "complete";
+/** A cancelled task stays where it was filed, like a completed one, but marked as not to be done. */
+export type TaskStatus = "incomplete" | "complete" | "cancelled";
 
 /** Where an entry sits: its identity, filing and rank, apart from what it says. */
 export type Placement = {
   readonly id: EntryID;
   readonly createdAt: string;
-  /** The local day the entry is filed under, as a `localDayKey`; a week's entries use its first day. */
+  /** The local day the entry is filed under, as a `localDayKey`. */
   readonly date: string;
-  readonly period: EntryPeriod;
   readonly sortKey: string;
   readonly parentId: EntryID | null;
+  /** Also listed under Pinned, whatever its day; only a root is pinned. */
+  readonly pinned: boolean;
 };
 
-/**
- * How an entry is shown, kept on the entry so it syncs. Only a note or mood with
- * children folds, but a task keeps the flag, so converting it back folds it
- * again.
- */
+/** How an entry is shown, kept on the entry so it syncs. Only an entry with children folds. */
 export type Display = {
   readonly collapsed: boolean;
 };

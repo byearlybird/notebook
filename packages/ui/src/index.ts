@@ -114,6 +114,8 @@ export { ToggleButton } from "./toggle-button.tsx";
 export type { ToggleButtonProps } from "./toggle-button.tsx";
 export { ToggleGroup, ToggleGroupItem } from "./toggle-group.tsx";
 export type { ToggleGroupItemProps, ToggleGroupProps } from "./toggle-group.tsx";
+export { Tooltip, TooltipProvider } from "./tooltip.tsx";
+export type { TooltipProps } from "./tooltip.tsx";
 export { useIsDesktop } from "./use-is-desktop.ts";
 export { Working } from "./working.tsx";
 export type { WorkingProps } from "./working.tsx";

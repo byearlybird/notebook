@@ -9,16 +9,16 @@ function stored(id: string, sortKey: string): Entry {
     text: id,
     createdAt: "2026-09-01T10:00:00.000Z",
     date: "2026-09-01",
-    period: "day",
     sortKey,
     parentId: null,
+    pinned: false,
     collapsed: false,
     kind: "note",
     status: null,
   };
 }
 
-const filing = { date: "2026-09-01", period: "day", parentId: null } as const;
+const filing = { date: "2026-09-01", parentId: null, pinned: false } as const;
 const atEnd = { ...filing, position: { kind: "end" } } as const;
 const note = (text: string) => ({ kind: "note", text, status: null }) as const;
 
@@ -57,4 +57,19 @@ test("an unsaved row placed first comes before every stored sibling", () => {
   );
 
   expect(rows.map((row) => row.text)).toEqual(["first", "one", "two"]);
+});
+
+test("an unsaved row filed under a parent isn't pinned, though the list it was added in pins", () => {
+  const [, child] = withUnsaved(
+    [stored("parent", "a0")],
+    [
+      {
+        id: entryID("child"),
+        content: note("child"),
+        filing: { ...atEnd, parentId: entryID("parent"), pinned: true },
+      },
+    ],
+  );
+
+  expect(child).toMatchObject({ parentId: "parent", pinned: false });
 });

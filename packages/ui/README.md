@@ -90,6 +90,7 @@ The rest of the set, each a flat family of parts:
 | TabBar           | `TabBar`, `TabBarItem` (`active`; `render` a router link)                                                                                      |
 | ListRow          | `ListRow` (`title`, `meta`, `detail`, `detailLines`, `leading`, `ground`: bg, surface; `render` a router link)                                 |
 | Activity         | `Thinking`, `Working`                                                                                                                          |
+| Tooltip          | `Tooltip` (`label`, `shortcut`; wraps its trigger), `TooltipProvider`                                                                          |
 
 Roots, triggers, and closes are Base UI's own parts, unstyled. Give a trigger a
 look by rendering a `Button` through it rather than restyling it:

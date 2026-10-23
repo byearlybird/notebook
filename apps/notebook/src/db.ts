@@ -11,21 +11,33 @@ import type { Entry } from "./entries/entry-schema.ts";
 import type { Habit, HabitCompletion } from "./habits/habit-schema.ts";
 
 /**
+ * An entry as stored. Versions before pinning filed entries under a day or a
+ * week in `period`; only `pinWeekEntries` reads it, to turn week entries into
+ * pinned ones, and newer rows don't have it.
+ */
+export type StoredEntry = Entry & { readonly period?: "day" | "week" };
+
+/**
  * The notebook's collections. Entries are stored whole, keyed by their
  * client-generated id. The indexes let a view or an edit read only the rows it
- * shows or places among: a node's children by parentId, and a filing's rows by
- * period and date. Habit completions are read by the days on screen, and by
- * habit when one is removed.
+ * shows or places among: a node's children by parentId, a day's rows by date,
+ * a day's top level by both, and the pinned rows. Starling uses an index only
+ * when the filter fixes every one of its fields, and the one with the most
+ * fields wins, so a day's top level needs its own. `period` is indexed so the
+ * check for week entries left from before pinning reads nothing once they're
+ * gone. Habit completions are read by the days on screen, and by habit when
+ * one is removed.
  */
 export const collections = {
   entries: collection({
-    schema: type<Entry>(),
+    schema: type<StoredEntry>(),
     key: "id",
-    indexes: ["parentId", ["period", "date"]],
+    indexes: ["parentId", "date", ["date", "parentId"], "pinned", "period"],
     // Starling applies this to every read, never to writes or sync, so old
     // records are read in today's shape without being rewritten. Entries stored
-    // before folding existed have no flag; they read as unfolded.
-    upgrade: (stored) => ({ collapsed: false, ...stored }) as Entry,
+    // before folding or pinning existed have no flag; they read as unfolded and
+    // unpinned.
+    upgrade: (stored) => ({ collapsed: false, pinned: false, ...stored }) as StoredEntry,
   }),
   habits: collection({ schema: type<Habit>(), key: "id" }),
   habitCompletions: collection({
@@ -40,7 +52,7 @@ export const collections = {
  * record type, which merges Entry's note and task variants; a query without
  * `fields` returns whole records, so the variants still hold.
  */
-export function wholeEntries({ data }: QueryResult<Pick<Entry, keyof Entry>>): Entry[] {
+export function wholeEntries({ data }: QueryResult<Pick<StoredEntry, keyof StoredEntry>>): Entry[] {
   return data as Entry[];
 }
 

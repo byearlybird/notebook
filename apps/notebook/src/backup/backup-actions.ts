@@ -1,5 +1,6 @@
 import { orThrow, type ParseError, type Result } from "@studio/utils";
 import { wholeEntries, type NotebookSpace } from "../db.ts";
+import { withContent } from "../entries/entry-model.ts";
 import { parseEntryID } from "../entries/entry-schema.ts";
 import { parseHabitID } from "../habits/habit-schema.ts";
 import type { NotebookBackup } from "./backup-schema.ts";
@@ -15,8 +16,9 @@ export type ImportCounts = {
 export function exportNotebook(space: NotebookSpace): Promise<NotebookBackup> {
   return space.read(async (tx) => ({
     format: "notebook",
-    version: 1,
-    entries: wholeEntries(await tx.query("entries")),
+    version: 2,
+    // Copied field by field, so a converted week entry's leftover `period` stays behind.
+    entries: wholeEntries(await tx.query("entries")).map((entry) => withContent(entry, entry)),
     habits: (await tx.query("habits")).data,
     habitCompletions: (await tx.query("habitCompletions")).data,
   }));

@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { planPaste } from "../src/entry-paste.ts";
+import { planPaste } from "../src/editor/entry-paste.ts";
 
 /** A row's text with its caret written in as `|`. */
 function row(marked: string) {

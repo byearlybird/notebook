@@ -1,13 +1,12 @@
 import { debounce, localDayKey } from "@studio/utils";
 import { useEffect, useState } from "react";
 import type { EntryAreaActions } from "./entry-area.tsx";
-import { planDate } from "./entries/entry-actions.ts";
-import { contentOfKind, emptyContent, withKind } from "./entries/entry-model.ts";
-import type { Content, SiblingPosition } from "./entries/entry-model.ts";
-import { newEntryID } from "./entries/entry-schema.ts";
-import type { Entry, EntryID, EntryKind, EntryPeriod } from "./entries/entry-schema.ts";
-import { discardUnsaved, showUntilSaved } from "./entries/unsaved-entries.ts";
-import { useEntryActions, useNotebookSpace } from "./entries/use-notebook.ts";
+import { contentOfKind, emptyContent, withKind } from "../entries/entry-model.ts";
+import type { Content, SiblingPosition } from "../entries/entry-model.ts";
+import { newEntryID } from "../entries/entry-schema.ts";
+import type { Entry, EntryID, EntryKind } from "../entries/entry-schema.ts";
+import { discardUnsaved, showUntilSaved } from "../entries/unsaved-entries.ts";
+import { useEntryActions, useNotebookSpace } from "../entries/use-notebook.ts";
 
 const SAVE_DELAY_MS = 300;
 
@@ -18,28 +17,48 @@ const SAVE_DELAY_MS = 300;
  */
 export type Editing = { id: EntryID; content: Content; caretOffset: number };
 
+/** An entry waiting on the date picker. */
+export type DatePick = {
+  /** The `localDayKey` the entry is filed under. */
+  dayKey: string;
+  moveTo: (date: Date) => void;
+  cancel: () => void;
+};
+
 type EntryEditor = {
   actions: EntryAreaActions;
   editing: Editing | null;
+  datePick: DatePick | null;
 };
 
-/** Shared editing behavior for an entry area filed under either a day or a week. */
-export function useEntryEditor(period: EntryPeriod): EntryEditor {
+/** The entry lists an editor can own: the days, or Pinned. */
+export type EntryList = "day" | "pinned";
+
+/**
+ * Shared editing behavior for the days or for Pinned. A row added at the top
+ * level of Pinned is pinned, so what's typed there stays there.
+ */
+export function useEntryEditor(list: EntryList): EntryEditor {
   const space = useNotebookSpace();
   const {
+    appendChildren,
     createEntry,
     deleteEmptyEntry,
     deleteEntry,
     indentEntry,
     mergeEntry,
     moveEntry,
+    moveEntryToDay,
     outdentEntry,
     setCollapsed,
+    setPinned,
     splitEntry,
     updateEntry,
   } = useEntryActions();
+  const pinsNewRoots = list === "pinned";
   const [editing, setEditing] = useState<Editing | null>(null);
   const [lastKind, setLastKind] = useState<EntryKind>("note");
+  const [pickingDateFor, setPickingDateFor] = useState<Entry | null>(null);
   const [save] = useState(() =>
     debounce((id: EntryID, content: Content) => updateEntry(id, () => content), SAVE_DELAY_MS),
   );
@@ -138,9 +157,14 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
       {
         id,
         content,
-        filing: { date: localDayKey(planDate(date, period)), period, parentId, position },
+        filing: {
+          date: localDayKey(date),
+          parentId,
+          pinned: pinsNewRoots,
+          position,
+        },
       },
-      createEntry({ date, content, parentId, position, period, id }),
+      createEntry({ date, content, parentId, position, pinned: pinsNewRoots, id }),
     );
     setEditing({ id, content, caretOffset: 0 });
   };
@@ -166,13 +190,16 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
     if (!last) return;
     // A pending save still holds the whole text, which would undo the cut.
     save.cancel();
-    const write = splitEntry(entry.id, keepText, filed);
+    const write = splitEntry(entry.id, keepText, filed, pinsNewRoots);
     showUntilSaved({ id: entry.id, content: { ...editing.content, text: keepText } }, write);
-    const { date, period: filedPeriod, parentId } = entry;
+    const { date, parentId } = entry;
     let previousId = entry.id;
     for (const part of filed) {
       const position = { kind: "after", entryId: previousId } as const;
-      showUntilSaved({ ...part, filing: { date, period: filedPeriod, parentId, position } }, write);
+      showUntilSaved(
+        { ...part, filing: { date, parentId, pinned: pinsNewRoots, position } },
+        write,
+      );
       previousId = part.id;
     }
     setEditing({ ...last, caretOffset });
@@ -197,6 +224,25 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
     );
   };
 
+  /**
+   * Opening the picker takes focus from the row, which commits it and closes
+   * the toolbar, so the row is committed here first and the picker is held by
+   * the editor rather than the toolbar.
+   */
+  const pickDateFor = (entry: Entry) => {
+    commitEntry();
+    setPickingDateFor(entry);
+  };
+
+  const datePick: DatePick | null = pickingDateFor && {
+    dayKey: pickingDateFor.date,
+    moveTo: (date) => {
+      setPickingDateFor(null);
+      void moveEntryToDay(pickingDateFor.id, date);
+    },
+    cancel: () => setPickingDateFor(null),
+  };
+
   const actions: EntryAreaActions = {
     editText,
     editNow,
@@ -214,11 +260,12 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
         (error: unknown) => console.error("Failed to read entry", error),
       );
     },
+    pickDateFor,
     addEntryAtEnd: (date) => addEntry(date, null, lastKind, { kind: "end" }),
     addEntry,
     splitEdited,
     mergeEdited,
-    // Deliberately not scoped to this editor's period: the drop's target list
+    // Deliberately not scoped to this editor's list: the drop's target list
     // decides where the entry is filed.
     moveEntry,
     indentEntry,
@@ -229,7 +276,9 @@ export function useEntryEditor(period: EntryPeriod): EntryEditor {
       setEditing((current) => (current?.id === id ? { ...current, caretOffset } : current));
     },
     setCollapsed,
+    setPinned,
+    appendChildren,
   };
 
-  return { actions, editing };
+  return { actions, editing, datePick };
 }

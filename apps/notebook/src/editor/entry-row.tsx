@@ -2,18 +2,23 @@ import { DotsSixVerticalIcon } from "@phosphor-icons/react";
 import { cva } from "class-variance-authority";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
-import { KIND_LABEL } from "./entries/entry-model.ts";
-import type { Content } from "./entries/entry-model.ts";
-import type { EntryID, EntryKind } from "./entries/entry-schema.ts";
+import { KIND_LABEL } from "../entries/entry-model.ts";
+import type { Content } from "../entries/entry-model.ts";
+import type { EntryID, EntryKind } from "../entries/entry-schema.ts";
 import {
   caretLeftPx,
   measureCaretLine,
   offsetOnEdgeLine,
   offsetUnderPoint,
 } from "./caret-geometry.ts";
-import { commandFor, keyForEdit, type EditorCommand, type KeyPress } from "./entry-keys.ts";
+import {
+  commandFor,
+  keyForEdit,
+  type EditorCommand,
+  type EntryTools,
+  type KeyPress,
+} from "./entry-keys.ts";
 import { planPaste } from "./entry-paste.ts";
-import { EntryToolbar } from "./entry-toolbar.tsx";
 import { rowEntryID } from "./row-entry-id.ts";
 
 /**
@@ -24,6 +29,7 @@ const entryText = cva("min-w-0 flex-1 py-1 text-body", {
   variants: {
     status: {
       complete: "text-text-muted",
+      cancelled: "text-text-muted line-through",
       incomplete: "",
     },
   },
@@ -70,6 +76,7 @@ function asPressed(event: KeyPress): KeyPress {
   if (!IS_COARSE_POINTER || event.key !== "Enter") return event;
   return {
     key: event.key,
+    code: event.code,
     shiftKey: false,
     metaKey: event.metaKey,
     ctrlKey: event.ctrlKey,
@@ -94,14 +101,12 @@ export function EntryRow({
   onSplit,
   onMergeInto,
   onFocusEntry,
-  onIndent,
-  onOutdent,
-  onDelete,
   onCaretKept,
   onSetKind,
   onStartEdit,
   glyph,
-  toolbarExtra,
+  tools,
+  toolbar,
   children,
 }: {
   id: EntryID;
@@ -123,9 +128,6 @@ export function EntryRow({
   onMergeInto?: (intoId: EntryID) => void;
   /** Hands editing to the row above or below, wherever it sits in the tree. */
   onFocusEntry: (id: EntryID, caretOffset: number) => void;
-  onIndent?: () => void;
-  onOutdent?: () => void;
-  onDelete?: () => void;
   /**
    * Where the caret was when the row unmounted while still being edited, as
    * nesting or dragging it into another list does, so the row mounted in its
@@ -138,8 +140,10 @@ export function EntryRow({
   onStartEdit: (caretOffset: number) => void;
   /** The mark that leads the row: a task's checkbox, a note's bullet, or a mood's half circle. */
   glyph: ReactNode;
-  /** A tool only this row offers, added to its toolbar while it is edited. */
-  toolbarExtra?: ReactNode;
+  /** What the toolbar's buttons do, and so the row's shortcuts for them. */
+  tools: EntryTools;
+  /** The row's `EntryToolbar`, built by the area while the row is edited. */
+  toolbar?: ReactNode;
   /** This entry's own nested list, if it has children. */
   children?: ReactNode;
 }) {
@@ -194,8 +198,8 @@ export function EntryRow({
     switch (command.kind) {
       case "native":
         return false;
-      case "toggleKind":
-        onSetKind(content.kind === "task" ? "note" : "task");
+      case "setKind":
+        onSetKind(command.entryKind);
         return true;
       case "clearKind":
         onSetKind("note");
@@ -214,9 +218,29 @@ export function EntryRow({
       case "focus":
         return focusAdjacentRow(command.step);
       case "indent":
-        return runIfPresent(onIndent);
+        return runIfPresent(tools.onIndent);
       case "outdent":
-        return runIfPresent(onOutdent);
+        return runIfPresent(tools.onOutdent);
+      case "setCollapsed":
+        if (!tools.onSetCollapsed) return false;
+        tools.onSetCollapsed(command.collapsed);
+        return true;
+      case "togglePinned":
+        return runIfPresent(tools.onTogglePinned);
+      case "moveToDate":
+        return runIfPresent(tools.onMoveToDate);
+      case "copy":
+        // Unlike the button, no check confirms it: the paste does.
+        if (!tools.onCopy) return false;
+        void tools.onCopy();
+        return true;
+      case "delete":
+        return runIfPresent(tools.onDelete);
+      case "toggleStatus":
+        tools.onToggleStatus(command.status);
+        return true;
+      case "extract":
+        return runIfPresent(tools.onExtract);
       case "leave":
         // Leaving the textarea commits the row, as clicking away does.
         textareaRef.current?.blur();
@@ -245,7 +269,7 @@ export function EntryRow({
     if (!key || keyPressed === key) return;
     const textarea = event.currentTarget;
     if (!(textarea instanceof HTMLTextAreaElement)) return;
-    const press = { key, shiftKey: false, metaKey: false, ctrlKey: false, altKey: false };
+    const press = { key, code: "", shiftKey: false, metaKey: false, ctrlKey: false, altKey: false };
     if (runCommand(commandFor(press, caretIn(textarea), content.kind))) event.preventDefault();
   });
   useEffect(() => {
@@ -373,16 +397,7 @@ export function EntryRow({
           )}
         </div>
 
-        {editing ? (
-          <EntryToolbar
-            kind={content.kind}
-            onIndent={onIndent}
-            onOutdent={onOutdent}
-            onDelete={onDelete}
-            onSetKind={onSetKind}
-            extra={toolbarExtra}
-          />
-        ) : null}
+        {toolbar}
       </div>
 
       {/* pr-2 takes back the -mx-2 each nested row bleeds out by, so deeper rows don't push past the right edge. */}

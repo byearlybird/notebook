@@ -1,6 +1,6 @@
 import type { ReadTransaction } from "@byearlybird/starling-client";
 import { useLastRead, useLiveQuery } from "@studio/app";
-import { localDayKey, startOfWeek } from "@studio/utils";
+import { localDayKey } from "@studio/utils";
 import { wholeEntries, type collections } from "../db.ts";
 import { compareEntries, nestEntries, topLevelEntries } from "../entries/entry-model.ts";
 import type { EntryNode } from "../entries/entry-model.ts";
@@ -10,8 +10,11 @@ import { useNotebookSpace } from "../entries/use-notebook.ts";
 
 export type TaskEntry = Extract<Entry, { kind: "task" }>;
 
-/** A task, with the text of the entry it sits under, if any, to say what it belongs to. */
-export type ListedTask = { task: TaskEntry; parentText: string | null };
+/**
+ * A task, with the text of the entry it sits under, if any, to say what it
+ * belongs to, and whether any entries sit under it.
+ */
+export type ListedTask = { task: TaskEntry; parentText: string | null; hasChildren: boolean };
 
 export type TaskSections = { today: ListedTask[]; past: ListedTask[]; upcoming: ListedTask[] };
 
@@ -19,7 +22,9 @@ export type TaskSections = { today: ListedTask[]; past: ListedTask[]; upcoming: 
 export function collectTasks(nodes: EntryNode[], listedIds: ReadonlySet<EntryID>): ListedTask[] {
   const tasks: ListedTask[] = [];
   const visit = (node: EntryNode, parentText: string | null) => {
-    if (node.kind === "task" && listedIds.has(node.id)) tasks.push({ task: node, parentText });
+    if (node.kind === "task" && listedIds.has(node.id)) {
+      tasks.push({ task: node, parentText, hasChildren: node.children.length > 0 });
+    }
     for (const child of node.children) visit(child, node.text || null);
   };
   for (const node of nodes) visit(node, null);
@@ -27,40 +32,35 @@ export function collectTasks(nodes: EntryNode[], listedIds: ReadonlySet<EntryID>
 }
 
 /**
- * Splits tasks by when they're filed relative to today: a day's tasks by their
- * day, a week's by their week. Today holds today's tasks, then this week's.
- * Past runs newest first, so the most recent slips are on top; upcoming runs
- * soonest first. Tasks filed together keep the order they came in.
+ * Splits tasks by their day relative to today. Past runs newest first, so the
+ * most recent slips are on top; upcoming runs soonest first. Tasks filed on
+ * the same day keep the order they came in.
  */
 export function taskSections(tasks: ListedTask[], today: Date): TaskSections {
   const todayKey = localDayKey(today);
-  const weekKey = localDayKey(startOfWeek(today));
   const todays: ListedTask[] = [];
-  const thisWeeks: ListedTask[] = [];
   const past: ListedTask[] = [];
   const upcoming: ListedTask[] = [];
   for (const listed of tasks) {
-    const { period, date } = listed.task;
-    const currentKey = period === "week" ? weekKey : todayKey;
+    const { date } = listed.task;
     // ISO calendar dates have the same lexical and chronological order.
-    if (date < currentKey) past.push(listed);
-    else if (date > currentKey) upcoming.push(listed);
-    else if (period === "week") thisWeeks.push(listed);
+    if (date < todayKey) past.push(listed);
+    else if (date > todayKey) upcoming.push(listed);
     else todays.push(listed);
   }
   // toSorted is stable, so ties keep their incoming order.
   const byDate = (left: ListedTask, right: ListedTask) =>
     left.task.date < right.task.date ? -1 : left.task.date > right.task.date ? 1 : 0;
   return {
-    today: [...todays, ...thisWeeks],
+    today: todays,
     past: past.toSorted((left, right) => byDate(right, left)),
     upcoming: upcoming.toSorted(byDate),
   };
 }
 
 /**
- * Every incomplete task in the notebook, in the order its day or week shows
- * it. Tasks in keptIds are listed even once complete.
+ * Every incomplete task in the notebook, in the order its day shows it. Tasks
+ * in keptIds are listed even once complete.
  */
 export async function readListedTasks(
   tx: ReadTransaction<typeof collections>,
@@ -76,13 +76,11 @@ export async function readListedTasks(
     if (entry.status === "incomplete" || kept.has(entry.id)) tasks.push(entry);
   }
   if (tasks.length === 0) return [];
-  // A child is filed with its root, so keeping each filing that holds a task
+  // A child is filed with its root, so keeping each day that holds a task
   // keeps whole trees: the task's place among its siblings, and the entry it
   // sits under.
-  const filings = new Set(tasks.map((task) => `${task.period}/${task.date}`));
-  const rows = entries
-    .filter((entry) => filings.has(`${entry.period}/${entry.date}`))
-    .sort(compareEntries);
+  const dates = new Set(tasks.map((task) => task.date));
+  const rows = entries.filter((entry) => dates.has(entry.date)).sort(compareEntries);
   return collectTasks(
     nestEntries(rows, topLevelEntries(rows).toSorted(compareRoots)),
     new Set(tasks.map((task) => task.id)),

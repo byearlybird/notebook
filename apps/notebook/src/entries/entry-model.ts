@@ -30,6 +30,14 @@ function compareStrings(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
+/**
+ * Whether an entry filed under parentId is pinned. Only a root is pinned; every
+ * write that files an entry goes through this, so nesting one drops its pin.
+ */
+export function pinnedAt(parentId: EntryID | null, pinned: boolean): boolean {
+  return parentId === null && pinned;
+}
+
 export function compareEntries(left: Entry, right: Entry): number {
   return compareStrings(left.sortKey, right.sortKey) || compareStrings(left.id, right.id);
 }
@@ -118,8 +126,8 @@ export function withKind(content: Content, kind: EntryKind): Content {
  * entry.
  */
 export function withContent(placement: Placement & Display, content: Content): Entry {
-  const { id, createdAt, date, period, sortKey, parentId, collapsed } = placement;
-  const base = { id, createdAt, date, period, sortKey, parentId, collapsed };
+  const { id, createdAt, date, sortKey, parentId, pinned, collapsed } = placement;
+  const base = { id, createdAt, date, sortKey, parentId, pinned, collapsed };
   switch (content.kind) {
     case "task":
       return { ...base, kind: "task", text: content.text, status: content.status };
@@ -129,10 +137,17 @@ export function withContent(placement: Placement & Display, content: Content): E
   }
 }
 
+/** The task's checkbox: it completes an open task, and reopens a completed or cancelled one. */
 export function toggleStatus(content: Content): Content {
   if (content.kind !== "task") return content;
   return {
     ...content,
-    status: content.status === "complete" ? "incomplete" : "complete",
+    status: content.status === "incomplete" ? "complete" : "incomplete",
   };
+}
+
+/** Gives a task status, or reopens it if it already has that status. */
+export function toggleTaskStatus(content: Content, status: TaskStatus): Content {
+  if (content.kind !== "task") return content;
+  return { ...content, status: content.status === status ? "incomplete" : status };
 }

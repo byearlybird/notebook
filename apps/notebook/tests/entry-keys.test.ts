@@ -1,8 +1,23 @@
 import { expect, test } from "vite-plus/test";
-import { commandFor, type Caret, type CaretLine, type KeyPress } from "../src/entry-keys.ts";
+import {
+  commandFor,
+  SHORTCUTS,
+  shortcutLabel,
+  type Caret,
+  type CaretLine,
+  type KeyPress,
+} from "../src/editor/entry-keys.ts";
 
 function press(key: string, modifiers: Partial<KeyPress> = {}): KeyPress {
-  return { key, shiftKey: false, metaKey: false, ctrlKey: false, altKey: false, ...modifiers };
+  return {
+    key,
+    code: "",
+    shiftKey: false,
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    ...modifiers,
+  };
 }
 
 const SINGLE_LINE: CaretLine = { first: true, last: true };
@@ -14,13 +29,66 @@ function caret(marked: string, line = SINGLE_LINE): Caret {
   return { text, start: at, end: at, measureLine: () => line };
 }
 
-test("⌘⇧L and Ctrl+Shift+L toggle the kind, whatever the caret", () => {
-  expect(commandFor(press("L", { metaKey: true, shiftKey: true }), caret("ab|c"), "note")).toEqual({
-    kind: "toggleKind",
+test("⌥⌘ and a number sets the kind, read from the digit key since ⌥ changes what it types", () => {
+  const macTask = press("™", { code: "Digit2", metaKey: true, altKey: true });
+  expect(commandFor(macTask, caret("ab|c"), "note")).toEqual({
+    kind: "setKind",
+    entryKind: "task",
   });
-  expect(commandFor(press("l", { ctrlKey: true, shiftKey: true }), caret("ab|c"), "task")).toEqual({
-    kind: "toggleKind",
+  const windowsMood = press("3", { code: "Digit3", ctrlKey: true, altKey: true });
+  expect(commandFor(windowsMood, caret("ab|c"), "task")).toEqual({
+    kind: "setKind",
+    entryKind: "mood",
   });
+});
+
+test("⌘C with nothing selected copies the entry; over a selection it copies as usual", () => {
+  const copy = press("c", { code: "KeyC", metaKey: true });
+  expect(commandFor(copy, caret("ab|c"), "note")).toEqual({ kind: "copy" });
+  expect(commandFor(copy, { ...caret("|abc"), end: 2 }, "note")).toEqual({ kind: "native" });
+});
+
+test("⌘↵ and ⇧⌘↵ complete and cancel a task, and do nothing to another kind", () => {
+  const complete = press("Enter", { metaKey: true });
+  const cancel = press("Enter", { ctrlKey: true, shiftKey: true });
+  expect(commandFor(complete, caret("call|"), "task")).toEqual({
+    kind: "toggleStatus",
+    status: "complete",
+  });
+  expect(commandFor(cancel, caret("call|"), "task")).toEqual({
+    kind: "toggleStatus",
+    status: "cancelled",
+  });
+  expect(commandFor(complete, caret("ca|ll"), "note")).toEqual({ kind: "ignore" });
+});
+
+test("⌘↑ folds and ⌘↓ unfolds, wherever the caret is", () => {
+  const middle = caret("ab|c", { first: false, last: false });
+  expect(commandFor(press("ArrowUp", { metaKey: true }), middle, "note")).toEqual({
+    kind: "setCollapsed",
+    collapsed: true,
+  });
+  expect(commandFor(press("ArrowDown", { metaKey: true }), middle, "note")).toEqual({
+    kind: "setCollapsed",
+    collapsed: false,
+  });
+});
+
+test("⇧⌘⌫ deletes and ⌘J extracts; ⌘⌫ is left to the textarea", () => {
+  const anywhere = caret("ab|c");
+  const deletePress = press("Backspace", { metaKey: true, shiftKey: true });
+  expect(commandFor(deletePress, anywhere, "note")).toEqual({ kind: "delete" });
+  const extract = press("j", { code: "KeyJ", ctrlKey: true });
+  expect(commandFor(extract, anywhere, "note")).toEqual({ kind: "extract" });
+  const deleteToStart = press("Backspace", { metaKey: true });
+  expect(commandFor(deleteToStart, anywhere, "note")).toEqual({ kind: "native" });
+});
+
+test("a shortcut's hint is written as each platform's menus write it", () => {
+  expect(shortcutLabel(SHORTCUTS.cancel, true)).toBe("⇧⌘↩");
+  expect(shortcutLabel(SHORTCUTS.cancel, false)).toBe("Ctrl+Shift+Enter");
+  expect(shortcutLabel(SHORTCUTS.note, true)).toBe("⌥⌘1");
+  expect(shortcutLabel(SHORTCUTS.note, false)).toBe("Ctrl+Alt+1");
 });
 
 test("Backspace at the very start of a task or mood clears its kind", () => {

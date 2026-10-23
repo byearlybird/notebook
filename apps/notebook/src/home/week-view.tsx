@@ -1,22 +1,24 @@
 import { PlusIcon } from "@phosphor-icons/react";
 import { Button, ScrollArea, ScrollAreaViewport } from "@studio/ui";
 import { formatCalendarDate, localDayKey } from "@studio/utils";
+import { cx } from "class-variance-authority";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { Ref } from "react";
 import { DayHeader } from "./day-header.tsx";
-import { EntryArea } from "./entry-area.tsx";
-import type { EntryAreaActions } from "./entry-area.tsx";
-import type { EntryDay } from "./entries/entry-model.ts";
-import type { Editing } from "./use-entry-editor.ts";
-import { HabitIcon } from "./habits/habit-icon.tsx";
-import type { DayHabit } from "./habits/habit-queries.ts";
-import type { HabitID } from "./habits/habit-schema.ts";
+import { EntryArea } from "../editor/entry-area.tsx";
+import type { EntryAreaActions } from "../editor/entry-area.tsx";
+import type { EntryDay } from "../entries/entry-model.ts";
+import type { Editing } from "../editor/use-entry-editor.ts";
+import { HabitIcon } from "../habits/habit-icon.tsx";
+import type { DayHabit } from "../habits/habit-queries.ts";
+import type { HabitID } from "../habits/habit-schema.ts";
 
 /** How close to an edge the reader gets before the next weeks are added. */
 const EXTEND_THRESHOLD_PX = 600;
 
 export function WeekView({
   days,
+  today,
   habitsByDay,
   editing,
   actions,
@@ -28,6 +30,7 @@ export function WeekView({
   onExtendFuture,
 }: {
   days: EntryDay[];
+  today: Date;
   habitsByDay: Map<string, DayHabit[]>;
   editing: Editing | null;
   actions: EntryAreaActions;
@@ -46,6 +49,7 @@ export function WeekView({
   const heightBeforePrependRef = useRef<number | null>(null);
   const appendRequestedRef = useRef(false);
   const targetKey = localDayKey(scrollTarget);
+  const todayKey = localDayKey(today);
   const firstKey = days.at(0)?.key;
   const lastKey = days.at(-1)?.key;
   const dayByKey = new Map(days.map((day) => [day.key, day.date]));
@@ -126,8 +130,8 @@ export function WeekView({
   };
 
   return (
-    // On a narrow screen the week tray sits above the days, though it follows them in the DOM.
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg max-lg:order-last lg:h-full">
+    // The edited row's toolbar centres under this column (`EntryToolbar`).
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg [anchor-name:--notes-column] max-lg:order-last lg:h-full">
       {/* The scroller starts below this band rather than at the window top, so
           a stuck day header lands on the same line as the sidebar headings.
           Padding on the scroller could not do it: padding-top is inside the
@@ -144,6 +148,9 @@ export function WeekView({
               key={day.key}
               sectionRef={day.key === targetKey ? targetRef : undefined}
               day={day}
+              // Snapping to every day left too little room between snap points
+              // for a scroll to come to rest anywhere else.
+              snaps={day.date.getDay() === 0 || day.key === todayKey}
               habits={habitsByDay.get(day.key) ?? []}
               editing={editing}
               actions={actions}
@@ -159,6 +166,7 @@ export function WeekView({
 function DayPane({
   sectionRef,
   day,
+  snaps,
   habits,
   editing,
   actions,
@@ -166,6 +174,7 @@ function DayPane({
 }: {
   sectionRef?: Ref<HTMLElement>;
   day: EntryDay;
+  snaps: boolean;
   habits: DayHabit[];
   editing: Editing | null;
   actions: EntryAreaActions;
@@ -179,7 +188,10 @@ function DayPane({
       // Spacing sits below the entries, never above the header: a pane snaps to
       // its top edge, so anything above the header pushes it off the line the
       // header is stuck on.
-      className="mx-auto min-h-64 w-full max-w-3xl snap-start px-3 pb-10 last:min-h-full max-sm:pointer-coarse:px-5 sm:px-6"
+      className={cx(
+        "mx-auto min-h-64 w-full max-w-3xl px-3 pb-10 last:min-h-full max-sm:pointer-coarse:px-5 sm:px-6",
+        snaps && "snap-start",
+      )}
     >
       <DayHeader
         date={day.date}
@@ -209,12 +221,11 @@ function DayPane({
         }
       />
       <EntryArea
-        date={day.date}
         dayKey={day.key}
         nodes={day.entries}
         editing={editing}
         actions={actions}
-        period="day"
+        list="day"
       />
     </section>
   );

@@ -2,16 +2,20 @@ import { localDayFromKey } from "@studio/utils";
 import { useEffect, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import Sortable from "sortablejs";
-import type { EntryActions, MoveTarget } from "./entries/entry-actions.ts";
-import { toggleStatus } from "./entries/entry-model.ts";
-import type { Content, EntryNode, SiblingPosition } from "./entries/entry-model.ts";
-import { parseEntryID } from "./entries/entry-schema.ts";
-import type { Entry, EntryID, EntryKind, EntryPeriod } from "./entries/entry-schema.ts";
+import type { EntryActions, MoveTarget } from "../entries/entry-actions.ts";
+import { toggleStatus, toggleTaskStatus } from "../entries/entry-model.ts";
+import type { Content, EntryNode, SiblingPosition } from "../entries/entry-model.ts";
+import { parseEntryID } from "../entries/entry-schema.ts";
+import type { Entry, EntryID, EntryKind } from "../entries/entry-schema.ts";
 import { FoldBullet, MoodMark, NoteBullet, TaskCheckbox } from "./entry-glyph.tsx";
+import { copyEntry } from "./entry-copy.ts";
 import { EntryRow } from "./entry-row.tsx";
-import { ExtractButton } from "./extract/extract-button.tsx";
+import type { EntryTools } from "./entry-keys.ts";
+import { EntryToolbar } from "./entry-toolbar.tsx";
+import { ExtractButton } from "../extract/extract-button.tsx";
+import { extractInto } from "../extract/extraction.ts";
 import { rowEntryID } from "./row-entry-id.ts";
-import type { Editing } from "./use-entry-editor.ts";
+import type { Editing, EntryList } from "./use-entry-editor.ts";
 
 /** Root, child, grandchild -- Tab stops indenting past this many levels. */
 const MAX_NESTING_DEPTH = 3;
@@ -22,7 +26,7 @@ const HOLD_TO_DRAG_MS = 300;
 /** How far a press may travel during the hold and still lift the row, rather than scroll or select. */
 const HOLD_SLOP_PX = 4;
 
-/** Every list, at every level of every day and the week, shares one group, so entries drag between any of them. */
+/** Every list, at every level of every day and of Pinned, shares one group, so entries drag between any of them. */
 const DRAG_GROUP = "entries";
 
 /**
@@ -32,7 +36,7 @@ const DRAG_GROUP = "entries";
  */
 export type EntryAreaActions = Pick<
   EntryActions,
-  "moveEntry" | "indentEntry" | "outdentEntry" | "setCollapsed"
+  "moveEntry" | "indentEntry" | "outdentEntry" | "setCollapsed" | "setPinned" | "appendChildren"
 > & {
   /** Where the edited entry's caret was when its row unmounted, for the row that replaces it. */
   keepCaret: (id: EntryID, caretOffset: number) => void;
@@ -44,7 +48,9 @@ export type EntryAreaActions = Pick<
   deleteEdited: () => void;
   startEdit: (entry: Entry, caretOffset: number) => void;
   startEditById: (id: EntryID, caretOffset: number) => void;
-  /** Opens a new entry at the end of a day's or week's top level, of the kind last chosen. */
+  /** Commits the edited entry and opens the date picker for it. */
+  pickDateFor: (entry: Entry) => void;
+  /** Opens a new entry at the end of a day's top level, of the kind last chosen. */
   addEntryAtEnd: (date: Date) => void;
   addEntry: (
     date: Date,
@@ -69,7 +75,7 @@ type DragPreview = {
   offered: Sortable.MoveEvent[];
 };
 
-/** How deep a list sits: 0 for a day's or week's top level. */
+/** How deep a list sits: 0 for a day's or Pinned's top level. */
 function listDepth(list: HTMLElement): number {
   return Number(list.dataset.depth ?? 0);
 }
@@ -92,6 +98,14 @@ function aimAt(preview: DragPreview, event: Sortable.MoveEvent) {
   ) {
     preview.targetIds = preview.originalIds;
     preview.targetList = preview.sourceList;
+    preview.indicator.hidden = true;
+    return;
+  }
+  // Pinned's top level is in date order, not by rank, so a drop anywhere in it
+  // only pins the entry, and no line marks a place.
+  if (dropTarget(event.to)?.kind === "pinned") {
+    preview.targetIds = [preview.entryId];
+    preview.targetList = event.to;
     preview.indicator.hidden = true;
     return;
   }
@@ -259,13 +273,14 @@ function useSortableList(
  * drop can land in one a different entry area owns.
  */
 function dropTarget(list: HTMLElement): MoveTarget | null {
-  const { parentId, dayKey, period } = list.dataset;
+  const { parentId, dayKey } = list.dataset;
   if (parentId !== undefined) {
     const id = parseEntryID(parentId);
     return id.ok ? { kind: "child", parentId: id.value } : null;
   }
-  if (!dayKey || (period !== "day" && period !== "week")) return null;
-  return { kind: "root", date: localDayFromKey(dayKey), period };
+  if (list.dataset.list === "pinned") return { kind: "pinned" };
+  if (!dayKey) return null;
+  return { kind: "day", date: localDayFromKey(dayKey) };
 }
 
 /** Only direct children are siblings; descendants belong to their own lists. */
@@ -288,6 +303,9 @@ type RowState = {
   canMerge: boolean;
   canExtract: boolean;
   canDelete: boolean;
+  canCopy: boolean;
+  canMoveToDate: boolean;
+  canPin: boolean;
 };
 
 function rowState(
@@ -299,9 +317,7 @@ function rowState(
   const edit = editing?.id === node.id ? editing : null;
   const content = edit ? edit.content : node;
   const hasChildren = node.children.length > 0;
-  // A task always shows its children, so converting a folded note or mood to
-  // a task unfolds it without touching what is stored.
-  const collapsed = content.kind !== "task" && hasChildren && node.collapsed;
+  const collapsed = hasChildren && node.collapsed;
   return {
     content,
     caretOffset: edit ? edit.caretOffset : null,
@@ -315,10 +331,18 @@ function rowState(
     canExtract: depth < MAX_NESTING_DEPTH - 1 && content.kind === "note",
     // There's no undo, so a row can't be deleted with its children in one tap.
     canDelete: !hasChildren,
+    canCopy: content.text !== "" || hasChildren,
+    // A child is filed with its root. An empty row is deleted when the picker
+    // commits it, unless it has children to keep it.
+    canMoveToDate: node.parentId === null && (content.text.trim() !== "" || hasChildren),
+    canPin: node.parentId === null,
   };
 }
 
-/** The mark a row leads with; any row with children but a task's is a fold toggle. */
+/**
+ * The mark a row leads with. A task's is its checkbox, which wears a ring while
+ * folded; any other row with children is a fold toggle.
+ */
 function glyphFor(
   node: EntryNode,
   content: Content,
@@ -327,7 +351,11 @@ function glyphFor(
 ): ReactNode {
   if (content.kind === "task") {
     return (
-      <TaskCheckbox status={content.status} onToggle={() => actions.editNow(node, toggleStatus)} />
+      <TaskCheckbox
+        status={content.status}
+        collapsed={collapsed}
+        onToggle={() => actions.editNow(node, toggleStatus)}
+      />
     );
   }
   if (node.children.length > 0) {
@@ -348,16 +376,15 @@ function glyphFor(
  * every sortable list.
  */
 export function EntryArea({
-  date,
   dayKey,
   nodes,
   parentId = null,
   depth = 0,
   editing,
   actions,
-  period,
+  list,
 }: {
-  date: Date;
+  /** The day a day's top level files what's dropped in it under. */
   dayKey?: string;
   nodes: EntryNode[];
   /** The nesting props default to the root level; only the recursive call sets them. */
@@ -365,7 +392,7 @@ export function EntryArea({
   depth?: number;
   editing: Editing | null;
   actions: EntryAreaActions;
-  period: EntryPeriod;
+  list: EntryList;
 }) {
   const listRef = useRef<HTMLUListElement>(null);
   const isRoot = parentId === null;
@@ -379,6 +406,30 @@ export function EntryArea({
     const previousSibling = nodes[index - 1];
     const row = rowState(node, editing, previousSibling, depth);
     const current = row.content;
+    const tools: EntryTools = {
+      onSetKind: actions.setKind,
+      onIndent: row.canIndent ? () => actions.indentEntry(node.id) : undefined,
+      onOutdent: row.canOutdent ? () => actions.outdentEntry(node.id) : undefined,
+      onSetCollapsed:
+        node.children.length > 0
+          ? (collapsed) => {
+              if (collapsed !== row.collapsed) void actions.setCollapsed(node.id, collapsed);
+            }
+          : undefined,
+      onMoveToDate: row.canMoveToDate ? () => actions.pickDateFor(node) : undefined,
+      onCopy: row.canCopy ? () => copyEntry(current.text, node.children) : undefined,
+      onTogglePinned: row.canPin ? () => void actions.setPinned(node.id, !node.pinned) : undefined,
+      onDelete: row.canDelete ? actions.deleteEdited : undefined,
+      onToggleStatus: (status) =>
+        actions.editNow(node, (content) => toggleTaskStatus(content, status)),
+      onExtract:
+        row.canExtract && current.text.trim() !== ""
+          ? () => void extractInto(node.id, current.text, actions.appendChildren)
+          : undefined,
+    };
+
+    // Pinned mixes days, so a new sibling is filed on the day of the row it is added beside.
+    const date = localDayFromKey(node.date);
 
     return (
       <EntryRow
@@ -404,26 +455,35 @@ export function EntryArea({
         }
         onMergeInto={row.canMerge ? actions.mergeEdited : undefined}
         onFocusEntry={actions.startEditById}
-        onIndent={row.canIndent ? () => actions.indentEntry(node.id) : undefined}
-        onOutdent={row.canOutdent ? () => actions.outdentEntry(node.id) : undefined}
-        onDelete={row.canDelete ? actions.deleteEdited : undefined}
         onCaretKept={(caretOffset) => actions.keepCaret(node.id, caretOffset)}
         onSetKind={actions.setKind}
         onStartEdit={(caretOffset) => actions.startEdit(node, caretOffset)}
         glyph={glyphFor(node, current, row.collapsed, actions)}
-        toolbarExtra={
-          row.canExtract ? <ExtractButton entryId={node.id} text={current.text} /> : undefined
+        tools={tools}
+        toolbar={
+          row.caretOffset === null ? undefined : (
+            <EntryToolbar
+              content={current}
+              collapsed={row.collapsed}
+              pinned={node.pinned}
+              tools={tools}
+              extra={
+                row.canExtract ? (
+                  <ExtractButton entryId={node.id} onExtract={tools.onExtract} />
+                ) : undefined
+              }
+            />
+          )
         }
       >
         {row.showChildren ? (
           <EntryArea
-            date={date}
             nodes={node.children}
             parentId={node.id}
             depth={depth + 1}
             editing={editing}
             actions={actions}
-            period={period}
+            list={list}
           />
         ) : null}
       </EntryRow>
@@ -434,7 +494,7 @@ export function EntryArea({
     <ul
       ref={listRef}
       data-day-key={dayKey}
-      data-period={isRoot ? period : undefined}
+      data-list={isRoot ? list : undefined}
       data-parent-id={parentId ?? undefined}
       data-depth={depth}
       data-entry-root={isRoot ? "" : undefined}

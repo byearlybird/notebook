@@ -21,7 +21,7 @@ import {
 import { cva } from "class-variance-authority";
 import { useMemo, useState } from "react";
 import { useHabitActions } from "../entries/use-notebook.ts";
-import { TabPage } from "../tab-page.tsx";
+import { TabPage } from "../layout/tab-page.tsx";
 import { useToday } from "../use-today.ts";
 import { HabitIcon } from "./habit-icon.tsx";
 import { habitWeeks, type HabitLane, type HabitWeek } from "./habit-lanes.ts";

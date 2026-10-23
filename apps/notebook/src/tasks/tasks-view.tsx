@@ -1,42 +1,45 @@
-import { ListChecksIcon } from "@phosphor-icons/react";
-import { EmptyState } from "@studio/ui";
 import {
-  formatCalendarDate,
-  formatRelativeDay,
-  isSameDay,
-  localDayFromKey,
-  startOfWeek,
-} from "@studio/utils";
+  CalendarBlankIcon,
+  CheckCircleIcon,
+  ListChecksIcon,
+  TrashIcon,
+  XCircleIcon,
+} from "@phosphor-icons/react";
+import { EmptyState, Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "@studio/ui";
+import { formatCalendarDate, formatRelativeDay, isSameDay, localDayFromKey } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useState } from "react";
-import { toggleStatus } from "../entries/entry-model.ts";
-import type { EntryID } from "../entries/entry-schema.ts";
+import { toggleStatus, toggleTaskStatus, type Content } from "../entries/entry-model.ts";
+import type { EntryID, TaskStatus } from "../entries/entry-schema.ts";
 import { useEntryActions } from "../entries/use-notebook.ts";
-import { TaskCheckbox } from "../entry-glyph.tsx";
-import { TabPage } from "../tab-page.tsx";
+import { TaskCheckbox } from "../editor/entry-glyph.tsx";
+import { MoveToDatePicker } from "../editor/move-to-date-picker.tsx";
+import type { DatePick } from "../editor/use-entry-editor.ts";
+import { TabPage } from "../layout/tab-page.tsx";
 import { useToday } from "../use-today.ts";
 import { taskSections, useListedTasks } from "./task-queries.ts";
 import type { ListedTask, TaskEntry } from "./task-queries.ts";
 
-const taskText = cva("min-w-0 flex-1 px-1 py-1 text-body", {
-  variants: {
-    status: {
-      complete: "text-text-muted",
-      incomplete: "",
+/** The task's text is the button that opens its actions, and stays lit while they're open. */
+const taskText = cva(
+  "min-w-0 flex-1 rounded-content px-1 py-1 text-start text-body transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-popup-open:bg-surface-hover motion-reduce:transition-none",
+  {
+    variants: {
+      status: {
+        complete: "text-text-muted",
+        cancelled: "text-text-muted line-through",
+        incomplete: "",
+      },
     },
   },
-});
+);
 
 /**
- * When a task is filed, said relative to today; nothing for a task filed today,
- * which its section already says.
+ * When a task is filed, said relative to today, to head its filing's tasks;
+ * nothing for a task filed today, which its section already says.
  */
 function filedLabel(task: TaskEntry, today: Date): string | null {
   const date = localDayFromKey(task.date);
-  if (task.period === "week") {
-    if (isSameDay(date, startOfWeek(today))) return "This week";
-    return `Week of ${formatCalendarDate(date, { now: today })}`;
-  }
   if (isSameDay(date, today)) return null;
   const relative = formatRelativeDay(date, today);
   if (relative) return relative;
@@ -47,19 +50,35 @@ function filedLabel(task: TaskEntry, today: Date): string | null {
 /**
  * Every open task in one list: today's, then those left behind, then those
  * ahead. Ticking one off here keeps it in place, checked, until the view
- * closes. A task's date opens that day in Home, where it can be edited.
+ * closes. Tapping a task opens its actions; its text is edited in Home, which
+ * a task's date opens at that day.
  */
 export function TasksView({ onOpenDate }: { onOpenDate: (date: Date) => void }) {
   const today = useToday();
-  const { updateEntry } = useEntryActions();
+  const { deleteEntry, moveEntryToDay, updateEntry } = useEntryActions();
   const [keptIds, setKeptIds] = useState<readonly EntryID[]>([]);
+  const [movingTask, setMovingTask] = useState<TaskEntry | null>(null);
   const tasks = useListedTasks(keptIds);
 
-  const toggle = (task: TaskEntry) => {
-    if (!keptIds.includes(task.id)) setKeptIds([...keptIds, task.id]);
-    updateEntry(task.id, toggleStatus).catch((error: unknown) => {
+  /** The live query shows a write once it lands; one that fails leaves the list as it was. */
+  const save = (write: Promise<void>) => {
+    write.catch((error: unknown) => {
       console.error("Failed to save task", error);
     });
+  };
+
+  const toggle = (task: TaskEntry, transform: (content: Content) => Content) => {
+    if (!keptIds.includes(task.id)) setKeptIds([...keptIds, task.id]);
+    save(updateEntry(task.id, transform));
+  };
+
+  const datePick: DatePick | null = movingTask && {
+    dayKey: movingTask.date,
+    moveTo: (date) => {
+      setMovingTask(null);
+      save(moveEntryToDay(movingTask.id, date));
+    },
+    cancel: () => setMovingTask(null),
   };
 
   if (!tasks) return <TabPage title="Tasks" />;
@@ -82,7 +101,7 @@ export function TasksView({ onOpenDate }: { onOpenDate: (date: Date) => void }) 
         <EmptyState
           icon={ListChecksIcon}
           title="No open tasks"
-          detail="Tasks you add to a day or a week show up here until they're done."
+          detail="Tasks you add to a day show up here until they're done."
         />
       ) : null}
       {shown.map((section) => (
@@ -91,24 +110,54 @@ export function TasksView({ onOpenDate }: { onOpenDate: (date: Date) => void }) 
           section={section}
           today={today}
           onToggle={toggle}
+          onMoveToDate={setMovingTask}
+          onDelete={(task) => save(deleteEntry(task.id))}
           onOpenDate={onOpenDate}
         />
       ))}
+      <MoveToDatePicker datePick={datePick} today={today} />
     </TabPage>
   );
 }
 
+/** Tasks filed on the same day, named by the first of them. */
+type Filing = { filed: TaskEntry; tasks: ListedTask[] };
+
+/**
+ * Runs of tasks filed on the same day. Sections arrive sorted by day, so each
+ * run is a whole day and gets one date heading.
+ */
+function groupByFiling(tasks: ListedTask[]): Filing[] {
+  const filings: Filing[] = [];
+  for (const listed of tasks) {
+    const current = filings.at(-1);
+    if (current && current.filed.date === listed.task.date) {
+      current.tasks.push(listed);
+    } else {
+      filings.push({ filed: listed.task, tasks: [listed] });
+    }
+  }
+  return filings;
+}
+
 type Section = { title: string; detail: string | null; tasks: ListedTask[] };
+
+type TaskActions = {
+  onToggle: (task: TaskEntry, transform: (content: Content) => Content) => void;
+  onMoveToDate: (task: TaskEntry) => void;
+  onDelete: (task: TaskEntry) => void;
+};
 
 function TaskSection({
   section: { title, detail, tasks },
   today,
-  onToggle,
   onOpenDate,
-}: {
+  onToggle,
+  onMoveToDate,
+  onDelete,
+}: TaskActions & {
   section: Section;
   today: Date;
-  onToggle: (task: TaskEntry) => void;
   onOpenDate: (date: Date) => void;
 }) {
   return (
@@ -118,30 +167,84 @@ function TaskSection({
         {detail ? <p className="text-caption font-medium text-text-muted">{detail}</p> : null}
         <span className="h-px flex-1 self-center bg-border" aria-hidden="true" />
       </header>
-      <ul className="flex flex-col gap-1">
-        {tasks.map(({ task, parentText }) => {
-          const label = filedLabel(task, today);
+      <div className="flex flex-col gap-4">
+        {groupByFiling(tasks).map(({ filed, tasks: filedTasks }) => {
+          const label = filedLabel(filed, today);
           return (
-            <li key={task.id} className="flex items-start gap-2">
-              <TaskCheckbox status={task.status} onToggle={() => onToggle(task)} />
-              <p className={taskText({ status: task.status })}>
-                {parentText ? <span className="text-text-muted">{parentText} › </span> : null}
-                {task.text}
-              </p>
+            <div key={filed.date}>
               {label ? (
-                <button
-                  type="button"
-                  className="mt-1.5 shrink-0 rounded-content text-caption font-medium text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none"
-                  aria-label={`${label}: open in Home`}
-                  onClick={() => onOpenDate(localDayFromKey(task.date))}
-                >
-                  {label}
-                </button>
+                <h3 className="mb-1">
+                  <button
+                    type="button"
+                    className="rounded-content text-caption font-medium text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none"
+                    aria-label={`${label}: open in Home`}
+                    onClick={() => onOpenDate(localDayFromKey(filed.date))}
+                  >
+                    {label}
+                  </button>
+                </h3>
               ) : null}
-            </li>
+              <ul className="flex flex-col gap-1">
+                {filedTasks.map((listed) => (
+                  <TaskRow
+                    key={listed.task.id}
+                    listed={listed}
+                    onToggle={onToggle}
+                    onMoveToDate={onMoveToDate}
+                    onDelete={onDelete}
+                  />
+                ))}
+              </ul>
+            </div>
           );
         })}
-      </ul>
+      </div>
     </section>
+  );
+}
+
+/**
+ * A task's checkbox, for the quick tick, and its text, which opens the rest of
+ * its actions. Moving a nested task is left to its root, which it's filed
+ * with, and deleting one with entries under it is refused, as in Home.
+ */
+function TaskRow({
+  listed: { task, parentText, hasChildren },
+  onToggle,
+  onMoveToDate,
+  onDelete,
+}: TaskActions & { listed: ListedTask }) {
+  const setStatus = (status: TaskStatus) =>
+    onToggle(task, (content) => toggleTaskStatus(content, status));
+
+  return (
+    <li className="flex items-start gap-2">
+      <TaskCheckbox status={task.status} onToggle={() => onToggle(task, toggleStatus)} />
+      <Menu>
+        <MenuTrigger className={taskText({ status: task.status })}>
+          {parentText ? <span className="text-text-muted">{parentText} › </span> : null}
+          {task.text}
+        </MenuTrigger>
+        <MenuPopup>
+          <MenuItem onClick={() => setStatus("complete")}>
+            <CheckCircleIcon />
+            {task.status === "complete" ? "Reopen task" : "Complete task"}
+          </MenuItem>
+          <MenuItem onClick={() => setStatus("cancelled")}>
+            <XCircleIcon />
+            {task.status === "cancelled" ? "Reopen task" : "Cancel task"}
+          </MenuItem>
+          <MenuItem disabled={task.parentId !== null} onClick={() => onMoveToDate(task)}>
+            <CalendarBlankIcon />
+            Move to date…
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem intent="danger" disabled={hasChildren} onClick={() => onDelete(task)}>
+            <TrashIcon />
+            Delete
+          </MenuItem>
+        </MenuPopup>
+      </Menu>
+    </li>
   );
 }

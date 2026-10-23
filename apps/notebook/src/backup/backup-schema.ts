@@ -14,9 +14,11 @@ import {
   parseEntryID,
   type Entry,
   type EntryKind,
-  type EntryPeriod,
   type TaskStatus,
 } from "../entries/entry-schema.ts";
+import type { StoredEntry } from "../db.ts";
+import { withContent } from "../entries/entry-model.ts";
+import { pinnedWeekPlacements } from "../entries/pin-week-entries.ts";
 import {
   HABIT_ICONS,
   parseHabitID,
@@ -27,19 +29,25 @@ import {
 /**
  * Everything in a notebook, as the JSON file settings exports and imports.
  * Records keep their stored shape, so a file reads back exactly as it was
- * written. Raise `version` for any change an older app couldn't read.
+ * written. Raise `version` for any change an older app couldn't read: 2 added
+ * pins and dropped week entries, which a version 1 file's are read as.
  */
 export type NotebookBackup = {
   readonly format: "notebook";
-  readonly version: 1;
+  readonly version: 2;
   readonly entries: readonly Entry[];
   readonly habits: readonly Habit[];
   readonly habitCompletions: readonly HabitCompletion[];
 };
 
 const ENTRY_KINDS = ["note", "task", "mood"] as const satisfies readonly EntryKind[];
-const ENTRY_PERIODS = ["day", "week"] as const satisfies readonly EntryPeriod[];
-const TASK_STATUSES = ["incomplete", "complete"] as const satisfies readonly TaskStatus[];
+/** Where a version 1 file filed an entry, before pins replaced weeks. */
+const ENTRY_PERIODS = ["day", "week"] as const;
+const TASK_STATUSES = [
+  "incomplete",
+  "complete",
+  "cancelled",
+] as const satisfies readonly TaskStatus[];
 
 function parseBoolean(value: unknown, label: string): Result<boolean, ParseError> {
   return typeof value === "boolean" ? Ok(value) : Err({ kind: "invalid", label });
@@ -52,7 +60,8 @@ function parseDayKey(value: unknown, label: string): Result<string, ParseError> 
     : Err({ kind: "invalid", label });
 }
 
-function parseEntry(value: unknown): Result<Entry, ParseError> {
+/** An entry from a file, in its stored shape: a version 1 file's keeps its `period`. */
+function parseEntry(value: unknown, version: 1 | 2): Result<StoredEntry, ParseError> {
   if (!isRecord(value)) return Err({ kind: "invalid", label: "entry" });
   const id = parseEntryID(value.id);
   if (!id.ok) return id;
@@ -60,14 +69,14 @@ function parseEntry(value: unknown): Result<Entry, ParseError> {
   if (!createdAt.ok) return createdAt;
   const date = parseDayKey(value.date, "entry date");
   if (!date.ok) return date;
-  const period = parseOneOf(ENTRY_PERIODS, value.period, "entry period");
-  if (!period.ok) return period;
   const sortKey = parseString(value.sortKey, "entry sort key");
   if (!sortKey.ok) return sortKey;
   const parentId = parseNullable(value.parentId, parseEntryID);
   if (!parentId.ok) return parentId;
   const collapsed = parseBoolean(value.collapsed, "entry fold");
   if (!collapsed.ok) return collapsed;
+  const filing = parseFiling(value, version);
+  if (!filing.ok) return filing;
   const text = parseString(value.text, "entry text");
   if (!text.ok) return text;
   const kind = parseOneOf(ENTRY_KINDS, value.kind, "entry kind");
@@ -77,9 +86,9 @@ function parseEntry(value: unknown): Result<Entry, ParseError> {
     id: id.value,
     createdAt: createdAt.value,
     date: date.value,
-    period: period.value,
     sortKey: sortKey.value,
     parentId: parentId.value,
+    ...filing.value,
     collapsed: collapsed.value,
     text: text.value,
   };
@@ -96,6 +105,28 @@ function parseEntry(value: unknown): Result<Entry, ParseError> {
     default:
       return absurd(kind.value);
   }
+}
+
+/** A version 2 entry's pin, or a version 1 entry's period, from before pins. */
+function parseFiling(
+  value: Record<string, unknown>,
+  version: 1 | 2,
+): Result<Pick<StoredEntry, "pinned" | "period">, ParseError> {
+  if (version === 2) {
+    const pinned = parseBoolean(value.pinned, "entry pin");
+    return pinned.ok ? Ok({ pinned: pinned.value }) : pinned;
+  }
+  const period = parseOneOf(ENTRY_PERIODS, value.period, "entry period");
+  return period.ok ? Ok({ pinned: false, period: period.value }) : period;
+}
+
+/**
+ * A file's entries as they're kept now: week entries pinned, as `pinWeekEntries`
+ * turns stored ones, and each copied field by field, which leaves `period` behind.
+ */
+function withWeekEntriesPinned(rows: StoredEntry[]): Entry[] {
+  const placements = pinnedWeekPlacements(rows.filter((row) => row.period === "week"));
+  return rows.map((row) => withContent({ ...row, ...placements.get(row.id) }, row));
 }
 
 function parseHabit(value: unknown): Result<Habit, ParseError> {
@@ -138,8 +169,11 @@ export function parseNotebookBackup(value: unknown): Result<NotebookBackup, Pars
   if (!isRecord(value) || value.format !== "notebook") {
     return Err({ kind: "invalid", label: "notebook export" });
   }
-  if (value.version !== 1) return Err({ kind: "invalid", label: "notebook export version" });
-  const entries = parseArray(value.entries, parseEntry, "entries");
+  const version = value.version;
+  if (version !== 1 && version !== 2) {
+    return Err({ kind: "invalid", label: "notebook export version" });
+  }
+  const entries = parseArray(value.entries, (entry) => parseEntry(entry, version), "entries");
   if (!entries.ok) return entries;
   const habits = parseArray(value.habits, parseHabit, "habits");
   if (!habits.ok) return habits;
@@ -151,8 +185,8 @@ export function parseNotebookBackup(value: unknown): Result<NotebookBackup, Pars
   if (!habitCompletions.ok) return habitCompletions;
   return Ok({
     format: "notebook",
-    version: 1,
-    entries: entries.value,
+    version: 2,
+    entries: withWeekEntriesPinned(entries.value),
     habits: habits.value,
     habitCompletions: habitCompletions.value,
   });

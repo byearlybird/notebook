@@ -121,7 +121,7 @@ export function MonthCalendar({
           {grid.map((week, weekIndex) => (
             <tr key={weekIndex}>
               {week.map((date) => (
-                <td key={localDayKey(date)}>
+                <td className="text-center" key={localDayKey(date)}>
                   <DayCell
                     date={date}
                     outsideMonth={date.getMonth() !== visibleMonth.getMonth()}
