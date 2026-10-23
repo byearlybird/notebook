@@ -1,10 +1,8 @@
-import { httpRelay } from "@byearlybird/starling-client";
-import { memoryStorage, openSpace } from "@byearlybird/starling-client/testing";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import { collections, wholeEntries, type NotebookSpace } from "../src/db.ts";
+import { wholeEntries, type NotebookSpace } from "../src/db.ts";
 import type { Entry } from "../src/entries/entry-schema.ts";
 import { pinnedWeekPlacements, pinWeekEntries } from "../src/entries/pin-week-entries.ts";
-import { entryID } from "./test-utils.ts";
+import { entryID, openTestNotebook } from "./test-utils.ts";
 
 /** A note filed under the week starting Sunday 2026-08-30, created at 9am local on day. */
 function weekEntry(id: string, parentId: string | null, day: number): Entry {
@@ -64,11 +62,7 @@ test("a week entry whose creation time doesn't parse keeps its day", () => {
 let space: NotebookSpace;
 
 beforeEach(async () => {
-  space = await openSpace({
-    storage: memoryStorage(),
-    relay: httpRelay({ url: "http://localhost/relay/" }),
-    collections,
-  });
+  space = await openTestNotebook();
 });
 
 afterEach(() => space.close());

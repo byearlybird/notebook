@@ -1,15 +1,6 @@
 import { orThrow } from "@studio/utils";
+import { AI_URL } from "../ai-service.ts";
 import { parseExtractResponse, type ExtractedItem } from "./extract-schema.ts";
-
-/**
- * The ai Worker (apps/ai), on its own origin: it has no account database and
- * keeps no logs, so a request to it can't be tied to anyone. `pnpm dev:ai`
- * serves it on 8787. The preview workflow sets VITE_AI_URL so a PR's notebook
- * Preview calls the ai Preview from the same PR rather than production.
- */
-const AI_URL =
-  import.meta.env.VITE_AI_URL ??
-  (import.meta.env.DEV ? "http://localhost:8787/" : "https://ai.byearlybird.com/");
 
 const EXTRACT_URL = new URL("extract", AI_URL);
 

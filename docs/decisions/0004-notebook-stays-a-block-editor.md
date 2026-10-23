@@ -14,7 +14,7 @@ Each notebook entry is its own record: an id, a filing (day or week), a parent, 
 
 ## How the editor works
 
-Key presses are decided by a pure function, `commandFor` in `apps/notebook/src/entry-keys.ts`, and pastes by `planPaste` in `entry-paste.ts`; both are unit tested. The DOM measuring they depend on (which visual line the caret is on, which column to land in) is in `caret-geometry.ts` and is checked by hand in a browser. Splits and merges are each one transaction (`splitEntry`, `mergeEntry`), so neither half of a cut is lost if the app closes between writes. A new row is stored the moment it opens and deleted if it is left empty, so every editing action works on a stored entry rather than having an unsaved twin; the cost is one more write per new row, and an empty row another device may see for a moment.
+Key presses are decided by a pure function, `commandFor` in `apps/notebook/src/editor/entry-keys.ts`, and pastes by `planPaste` in `entry-paste.ts`; both are unit tested. The DOM measuring they depend on (which visual line the caret is on, which column to land in) is in `caret-geometry.ts` and is checked by hand in a browser. Splits and merges are each one transaction (`splitEntry`, `mergeEntry`), so neither half of a cut is lost if the app closes between writes. A new row is stored the moment it opens and deleted if it is left empty, so every editing action works on a stored entry rather than having an unsaved twin; the cost is one more write per new row, and an empty row another device may see for a moment.
 
 ## When to reconsider
 

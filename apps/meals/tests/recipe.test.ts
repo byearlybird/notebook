@@ -30,25 +30,28 @@ test("text becomes one item per line, trimmed, without blank lines", () => {
   expect(itemsFromText("")).toEqual([]);
 });
 
-test("a draft saves only the fields it changed", () => {
-  const draft: RecipeContent = { ...pasta, steps: ["Boil the water.", "Make the sauce.", "Eat."] };
-  expect(changedContent(pasta, draft)).toEqual({ steps: draft.steps });
-});
-
-test("an unchanged draft saves nothing, even as new arrays", () => {
-  const draft: RecipeContent = {
+test("a draft saves only the fields it changed, comparing lists by their lines in order", () => {
+  const unchanged: RecipeContent = {
     title: pasta.title,
     description: pasta.description,
     ingredients: [...pasta.ingredients],
     steps: [...pasta.steps],
     tags: [...pasta.tags],
   };
-  expect(changedContent(pasta, draft)).toEqual({});
-});
+  expect(changedContent(pasta, unchanged)).toEqual({});
 
-test("reordering lines counts as a change", () => {
-  const draft: RecipeContent = { ...pasta, ingredients: pasta.ingredients.toReversed() };
-  expect(changedContent(pasta, draft)).toEqual({ ingredients: draft.ingredients });
+  const reordered = pasta.ingredients.toReversed();
+  const draft: RecipeContent = {
+    ...pasta,
+    description: "Quick and cheap.",
+    ingredients: reordered,
+    tags: ["Italian"],
+  };
+  expect(changedContent(pasta, draft)).toEqual({
+    description: "Quick and cheap.",
+    ingredients: reordered,
+    tags: ["Italian"],
+  });
 });
 
 test("search matches titles, descriptions, ingredients and tags, ignoring case and surrounding space", () => {
@@ -60,18 +63,10 @@ test("search matches titles, descriptions, ingredients and tags, ignoring case a
   expect(matchesSearch(pasta, "")).toBe(true);
 });
 
-test("recipes saved before descriptions, photos and tags read back without them", () => {
-  const { description, photo, tags, ...stored } = pasta;
-  expect([description, photo, tags]).toEqual([pasta.description, null, pasta.tags]);
+test("recipes saved before descriptions, photos and tags read back without them; later ones unchanged", () => {
+  const { description: _d, photo: _p, tags: _t, ...stored } = pasta;
   expect(upgradeRecipe(stored)).toEqual({ ...pasta, description: "", tags: [] });
-});
 
-test("a description edit saves only the description", () => {
-  const draft: RecipeContent = { ...pasta, description: "Quick and cheap." };
-  expect(changedContent(pasta, draft)).toEqual({ description: "Quick and cheap." });
-});
-
-test("upgrading keeps a recipe's photo and changes nothing on a second pass", () => {
   const photo = {
     "~file": 1,
     blobID: "AAAAAAAAAAAAAAAAAAAAAA",
@@ -88,11 +83,6 @@ test("upgrading keeps a recipe's photo and changes nothing on a second pass", ()
 test("tags are typed comma-separated, trimmed, without blanks or repeats that differ only in case", () => {
   expect(tagsFromText(" Korean ,, vegan,korean, Dinner ,")).toEqual(["Korean", "vegan", "Dinner"]);
   expect(tagsFromText("")).toEqual([]);
-});
-
-test("a tags edit saves only the tags", () => {
-  const draft: RecipeContent = { ...pasta, tags: ["Italian"] };
-  expect(changedContent(pasta, draft)).toEqual({ tags: ["Italian"] });
 });
 
 test("tags in use are listed once, in their first spelling, alphabetically", () => {

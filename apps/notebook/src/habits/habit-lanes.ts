@@ -12,7 +12,7 @@ export type LaneDay = { date: Date; dayKey: string; state: "done" | "missed" | "
 /** One habit across one week, with how many of its days so far were done. */
 export type HabitLane = { habit: Habit; days: LaneDay[]; doneCount: number; dueCount: number };
 
-/** A week from its Sunday, with a lane for each habit any of its days shows. */
+/** A week from its Monday, with a lane for each habit any of its days shows. */
 export type HabitWeek = { start: Date; lanes: HabitLane[] };
 
 type WeekDay = { date: Date; dayKey: string };

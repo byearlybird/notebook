@@ -1,27 +1,33 @@
 import { orThrow, type ParseError, type Result } from "@studio/utils";
-import { wholeEntries, type NotebookSpace } from "../db.ts";
-import { withContent } from "../entries/entry-model.ts";
+import type { NotebookSpace } from "../db.ts";
 import { parseEntryID } from "../entries/entry-schema.ts";
 import { parseHabitID } from "../habits/habit-schema.ts";
-import type { NotebookBackup } from "./backup-schema.ts";
+import { parseRecapID } from "../recaps/recap-schema.ts";
+import { backupFromStored, type NotebookBackup, type SkippedRecord } from "./backup-schema.ts";
 
 /** How many records an import added; records already in the notebook aren't counted. */
 export type ImportCounts = {
   readonly entries: number;
   readonly habits: number;
   readonly habitCompletions: number;
+  readonly recaps: number;
 };
 
-/** Every entry, habit and completion, read from one consistent snapshot. */
-export function exportNotebook(space: NotebookSpace): Promise<NotebookBackup> {
-  return space.read(async (tx) => ({
-    format: "notebook",
-    version: 2,
-    // Copied field by field, so a converted week entry's leftover `period` stays behind.
-    entries: wholeEntries(await tx.query("entries")).map((entry) => withContent(entry, entry)),
-    habits: (await tx.query("habits")).data,
-    habitCompletions: (await tx.query("habitCompletions")).data,
-  }));
+/**
+ * Every entry, habit, completion and recap, read from one consistent snapshot, and
+ * any stored record left out because a file couldn't hold it.
+ */
+export function exportNotebook(
+  space: NotebookSpace,
+): Promise<{ backup: NotebookBackup; skipped: SkippedRecord[] }> {
+  return space.read(async (tx) =>
+    backupFromStored({
+      entries: (await tx.query("entries")).data,
+      habits: (await tx.query("habits")).data,
+      habitCompletions: (await tx.query("habitCompletions")).data,
+      recaps: (await tx.query("recaps")).data,
+    }),
+  );
 }
 
 /**
@@ -101,6 +107,20 @@ export function importNotebook(
       habitCompletions += 1;
     }
 
-    return { entries: entries.added.length, habits: habits.added.length, habitCompletions };
+    // A week recapped both here and in the file keeps both, and the newer shows.
+    const recaps = await placeImported(
+      backup.recaps,
+      parseRecapID,
+      async (id) => !!(await tx.get("recaps", id)),
+      "Imported recap ID",
+    );
+    for (const recap of recaps.added) await tx.insert("recaps", recap);
+
+    return {
+      entries: entries.added.length,
+      habits: habits.added.length,
+      habitCompletions,
+      recaps: recaps.added.length,
+    };
   });
 }

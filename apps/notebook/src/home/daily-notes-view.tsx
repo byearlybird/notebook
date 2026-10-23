@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useHomeEntries } from "../entries/entry-queries.ts";
 import { useHabitActions } from "../entries/use-notebook.ts";
 import { useDayHabits, type DayHabit } from "../habits/habit-queries.ts";
+import { useWeekRecaps } from "../recaps/recap-queries.ts";
 import { HomeSidebar } from "./home-sidebar.tsx";
 import { MobileTopBar } from "./mobile-top-bar.tsx";
 import { MoveToDatePicker } from "../editor/move-to-date-picker.tsx";
@@ -17,7 +18,7 @@ const NO_DAY_HABITS = new Map<string, DayHabit[]>();
 /** The rendered span of days: a start date plus however many days follow it. */
 type DateWindow = { start: Date; days: number };
 
-/** The previous, current, and following weeks around `date`, Sunday first. */
+/** The previous, current, and following weeks around `date`, Monday first. */
 function windowAround(date: Date): DateWindow {
   return { start: addDays(startOfWeek(date), -7), days: DAYS_PER_PAGE };
 }
@@ -38,6 +39,7 @@ export function DailyNotesView({ initialDate }: { initialDate: Date }) {
   const { days, pinned: pinnedNodes } = useHomeEntries(dates);
   const habitsByDay = useDayHabits(dates) ?? NO_DAY_HABITS;
   const habitActions = useHabitActions();
+  const recapsByWeek = useWeekRecaps(dates);
 
   const selectDate = (date: Date) => {
     actions.commitEntry();
@@ -65,6 +67,7 @@ export function DailyNotesView({ initialDate }: { initialDate: Date }) {
         days={days}
         today={today}
         habitsByDay={habitsByDay}
+        recapsByWeek={recapsByWeek}
         editing={editing}
         actions={actions}
         onToggleHabit={(id, dayKey) => {

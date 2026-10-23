@@ -25,19 +25,22 @@ import {
   type Habit,
   type HabitCompletion,
 } from "../habits/habit-schema.ts";
+import { parseRecapID, type Recap } from "../recaps/recap-schema.ts";
 
 /**
  * Everything in a notebook, as the JSON file settings exports and imports.
  * Records keep their stored shape, so a file reads back exactly as it was
  * written. Raise `version` for any change an older app couldn't read: 2 added
- * pins and dropped week entries, which a version 1 file's are read as.
+ * pins and dropped week entries, which a version 1 file's are read as; 3 added
+ * recaps, which an older file has none of.
  */
 export type NotebookBackup = {
   readonly format: "notebook";
-  readonly version: 2;
+  readonly version: 3;
   readonly entries: readonly Entry[];
   readonly habits: readonly Habit[];
   readonly habitCompletions: readonly HabitCompletion[];
+  readonly recaps: readonly Recap[];
 };
 
 const ENTRY_KINDS = ["note", "task", "mood"] as const satisfies readonly EntryKind[];
@@ -61,7 +64,7 @@ function parseDayKey(value: unknown, label: string): Result<string, ParseError> 
 }
 
 /** An entry from a file, in its stored shape: a version 1 file's keeps its `period`. */
-function parseEntry(value: unknown, version: 1 | 2): Result<StoredEntry, ParseError> {
+function parseEntry(value: unknown, version: 1 | 2 | 3): Result<StoredEntry, ParseError> {
   if (!isRecord(value)) return Err({ kind: "invalid", label: "entry" });
   const id = parseEntryID(value.id);
   if (!id.ok) return id;
@@ -107,12 +110,12 @@ function parseEntry(value: unknown, version: 1 | 2): Result<StoredEntry, ParseEr
   }
 }
 
-/** A version 2 entry's pin, or a version 1 entry's period, from before pins. */
+/** An entry's pin, or a version 1 entry's period, from before pins. */
 function parseFiling(
   value: Record<string, unknown>,
-  version: 1 | 2,
+  version: 1 | 2 | 3,
 ): Result<Pick<StoredEntry, "pinned" | "period">, ParseError> {
-  if (version === 2) {
+  if (version !== 1) {
     const pinned = parseBoolean(value.pinned, "entry pin");
     return pinned.ok ? Ok({ pinned: pinned.value }) : pinned;
   }
@@ -164,13 +167,97 @@ function parseHabitCompletion(value: unknown): Result<HabitCompletion, ParseErro
   return Ok({ id: id.value, habitId: habitId.value, date: date.value });
 }
 
+/** A stored record an export left out, and why it didn't parse. */
+export type SkippedRecord = {
+  readonly collection: "entries" | "habits" | "habitCompletions" | "recaps";
+  readonly id: unknown;
+  readonly error: ParseError;
+};
+
+/** The rows that parse, and a note of each that doesn't. */
+function keepParsed<T>(
+  rows: readonly unknown[],
+  parse: (value: unknown) => Result<T, ParseError>,
+  collection: SkippedRecord["collection"],
+): { kept: T[]; skipped: SkippedRecord[] } {
+  const kept: T[] = [];
+  const skipped: SkippedRecord[] = [];
+  for (const row of rows) {
+    const parsed = parse(row);
+    if (parsed.ok) kept.push(parsed.value);
+    else skipped.push({ collection, id: isRecord(row) ? row.id : undefined, error: parsed.error });
+  }
+  return { kept, skipped };
+}
+
+/**
+ * A backup of the stored rows, each parsed as an import will read it, so an
+ * export never writes a file its own import refuses. A row that doesn't parse,
+ * such as an entry stored without a valid kind, is left out and listed rather
+ * than failing the whole export: one bad record shouldn't stop the rest being
+ * saved. Parsing also copies each record field by field, so a converted week
+ * entry's leftover `period` stays behind.
+ */
+export function backupFromStored(rows: {
+  entries: readonly unknown[];
+  habits: readonly unknown[];
+  habitCompletions: readonly unknown[];
+  recaps: readonly unknown[];
+}): { backup: NotebookBackup; skipped: SkippedRecord[] } {
+  const entries = keepParsed(rows.entries, (row) => parseEntry(row, 3), "entries");
+  const habits = keepParsed(rows.habits, parseHabit, "habits");
+  const habitCompletions = keepParsed(
+    rows.habitCompletions,
+    parseHabitCompletion,
+    "habitCompletions",
+  );
+  const recaps = keepParsed(rows.recaps, parseRecap, "recaps");
+  return {
+    backup: {
+      format: "notebook",
+      version: 3,
+      entries: entries.kept,
+      habits: habits.kept,
+      habitCompletions: habitCompletions.kept,
+      recaps: recaps.kept,
+    },
+    skipped: [
+      ...entries.skipped,
+      ...habits.skipped,
+      ...habitCompletions.skipped,
+      ...recaps.skipped,
+    ],
+  };
+}
+
+function parseRecap(value: unknown): Result<Recap, ParseError> {
+  if (!isRecord(value)) return Err({ kind: "invalid", label: "recap" });
+  const id = parseRecapID(value.id);
+  if (!id.ok) return id;
+  const weekStart = parseDayKey(value.weekStart, "recap week");
+  if (!weekStart.ok) return weekStart;
+  const summary = parseString(value.summary, "recap summary");
+  if (!summary.ok) return summary;
+  const generatedAt = parseString(value.generatedAt, "recap generation time");
+  if (!generatedAt.ok) return generatedAt;
+  const collapsed = parseBoolean(value.collapsed, "recap fold");
+  if (!collapsed.ok) return collapsed;
+  return Ok({
+    id: id.value,
+    weekStart: weekStart.value,
+    summary: summary.value,
+    generatedAt: generatedAt.value,
+    collapsed: collapsed.value,
+  });
+}
+
 /** A file's parsed JSON as a backup. A file with any malformed record is refused whole. */
 export function parseNotebookBackup(value: unknown): Result<NotebookBackup, ParseError> {
   if (!isRecord(value) || value.format !== "notebook") {
     return Err({ kind: "invalid", label: "notebook export" });
   }
   const version = value.version;
-  if (version !== 1 && version !== 2) {
+  if (version !== 1 && version !== 2 && version !== 3) {
     return Err({ kind: "invalid", label: "notebook export version" });
   }
   const entries = parseArray(value.entries, (entry) => parseEntry(entry, version), "entries");
@@ -183,11 +270,14 @@ export function parseNotebookBackup(value: unknown): Result<NotebookBackup, Pars
     "habit completions",
   );
   if (!habitCompletions.ok) return habitCompletions;
+  const recaps = version === 3 ? parseArray(value.recaps, parseRecap, "recaps") : Ok([]);
+  if (!recaps.ok) return recaps;
   return Ok({
     format: "notebook",
-    version: 2,
+    version: 3,
     entries: withWeekEntriesPinned(entries.value),
     habits: habits.value,
     habitCompletions: habitCompletions.value,
+    recaps: recaps.value,
   });
 }

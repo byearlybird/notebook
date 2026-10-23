@@ -1,7 +1,5 @@
-import { httpRelay } from "@byearlybird/starling-client";
-import { memoryStorage, openSpace } from "@byearlybird/starling-client/testing";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import { collections, type NotebookSpace } from "../src/db.ts";
+import type { NotebookSpace } from "../src/db.ts";
 import type { Entry, EntryID } from "../src/entries/entry-schema.ts";
 import {
   readListedTasks,
@@ -9,17 +7,12 @@ import {
   type ListedTask,
   type TaskEntry,
 } from "../src/tasks/task-queries.ts";
-import { entryID } from "./test-utils.ts";
+import { entryID, openTestNotebook } from "./test-utils.ts";
 
 let space: NotebookSpace;
 
-// Each test gets fresh in-memory data that never syncs.
 beforeEach(async () => {
-  space = await openSpace({
-    storage: memoryStorage(),
-    relay: httpRelay({ url: "http://localhost/relay/" }),
-    collections,
-  });
+  space = await openTestNotebook();
 });
 
 afterEach(() => space.close());

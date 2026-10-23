@@ -51,23 +51,13 @@ test("a recipe keeps its name, description, ingredients, steps and tags, section
   });
 });
 
-test("the recipe is found among a site's other nodes in an @graph", () => {
-  const page = { "@context": "https://schema.org", "@graph": [{ "@type": "WebPage" }, hash] };
-  const parsed = parseSchemaOrgRecipe(JSON.stringify(page));
-  expect(parsed.ok && parsed.value.title).toBe(hash.name);
-});
-
-test("the recipe is found among a page's several blocks, one an @graph", () => {
+test("the recipe is found among a page's several blocks and a site's other @graph nodes", () => {
   const blocks = [
     { "@type": "Organization", name: "Some Blog" },
     { "@context": "https://schema.org", "@graph": [{ "@type": "WebPage" }, hash] },
   ];
   const parsed = parseSchemaOrgRecipe(JSON.stringify(blocks));
   expect(parsed.ok && parsed.value.title).toBe(hash.name);
-});
-
-test("no blocks, no recipe", () => {
-  expect(parseSchemaOrgRecipe("[]").ok).toBe(false);
 });
 
 test("instructions may be one text, a step per line, or a list of texts", () => {
@@ -165,10 +155,12 @@ test("anything that isn't a schema.org recipe is refused whole", () => {
     ok: false,
     error: { kind: "invalid", label: "JSON" },
   });
-  expect(parseSchemaOrgRecipe('{"@type": "Article"}')).toEqual({
-    ok: false,
-    error: { kind: "invalid", label: "schema.org recipe" },
-  });
+  for (const notARecipe of ["[]", '{"@type": "Article"}']) {
+    expect(parseSchemaOrgRecipe(notARecipe)).toEqual({
+      ok: false,
+      error: { kind: "invalid", label: "schema.org recipe" },
+    });
+  }
   const oddStep = {
     ...hash,
     recipeInstructions: [{ "@type": "HowToTip", text: "Use a cast-iron pan." }],

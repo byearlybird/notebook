@@ -9,6 +9,7 @@ import {
 import type { AppIdentity } from "@studio/app";
 import type { Entry } from "./entries/entry-schema.ts";
 import type { Habit, HabitCompletion } from "./habits/habit-schema.ts";
+import type { Recap } from "./recaps/recap-schema.ts";
 
 /**
  * An entry as stored. Versions before pinning filed entries under a day or a
@@ -26,7 +27,8 @@ export type StoredEntry = Entry & { readonly period?: "day" | "week" };
  * fields wins, so a day's top level needs its own. `period` is indexed so the
  * check for week entries left from before pinning reads nothing once they're
  * gone. Habit completions are read by the days on screen, and by habit when
- * one is removed.
+ * one is removed. Recaps are read by the weeks on screen, and by week when one
+ * is written or deleted.
  */
 export const collections = {
   entries: collection({
@@ -44,6 +46,11 @@ export const collections = {
     schema: type<HabitCompletion>(),
     key: "id",
     indexes: ["date", "habitId"],
+  }),
+  recaps: collection({
+    schema: type<Recap>(),
+    key: "id",
+    indexes: ["weekStart"],
   }),
 };
 

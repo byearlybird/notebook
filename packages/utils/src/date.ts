@@ -25,9 +25,14 @@ export function formatRelativeDay(date: Date, now: Date = new Date()): string | 
   return null;
 }
 
-/** The Sunday that begins `date`'s local-calendar week. */
+/** The Monday that begins `date`'s local-calendar week. */
 export function startOfWeek(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() - date.getDay());
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() - daysSinceMonday(date));
+}
+
+/** 0 for Monday through 6 for Sunday; `getDay` counts from Sunday. */
+function daysSinceMonday(date: Date): number {
+  return (date.getDay() + 6) % 7;
 }
 
 /** The first local-calendar day of the month containing `date`. */
@@ -40,11 +45,11 @@ export function addMonths(date: Date, amount: number): Date {
   return new Date(date.getFullYear(), date.getMonth() + amount, 1);
 }
 
-/** A Sunday-first month grid, including adjacent-month dates in its boundary weeks. */
+/** A Monday-first month grid, including adjacent-month dates in its boundary weeks. */
 export function monthGrid(date: Date): Date[][] {
   const month = startOfMonth(date);
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const leadingDays = month.getDay();
+  const leadingDays = daysSinceMonday(month);
   const cells = Array.from(
     { length: leadingDays },
     (_, index) => new Date(month.getFullYear(), month.getMonth(), index - leadingDays + 1),

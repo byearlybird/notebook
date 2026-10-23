@@ -1,38 +1,33 @@
-import { httpRelay } from "@byearlybird/starling-client";
-import { memoryStorage, openSpace } from "@byearlybird/starling-client/testing";
 import { orThrow } from "@studio/utils";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 import { exportNotebook, importNotebook } from "../src/backup/backup-actions.ts";
 import { parseNotebookBackup, type NotebookBackup } from "../src/backup/backup-schema.ts";
-import { collections, wholeEntries, type NotebookSpace } from "../src/db.ts";
+import { wholeEntries, type NotebookSpace } from "../src/db.ts";
 import { createEntryActions } from "../src/entries/entry-actions.ts";
 import { toggleTaskStatus } from "../src/entries/entry-model.ts";
 import { createHabitActions } from "../src/habits/habit-actions.ts";
+import { createRecapActions } from "../src/recaps/recap-actions.ts";
+import { openTestNotebook } from "./test-utils.ts";
 
 let space: NotebookSpace;
 
-// Fresh in-memory data that never syncs.
-function openNotebook(): Promise<NotebookSpace> {
-  return openSpace({
-    storage: memoryStorage(),
-    relay: httpRelay({ url: "http://localhost/relay/" }),
-    collections,
-  });
-}
-
 beforeEach(async () => {
-  space = await openNotebook();
+  space = await openTestNotebook();
 });
 
 afterEach(() => space.close());
 
 /** A notebook's export as a file would carry it: written as JSON, read back and parsed. */
 async function exportThroughFile(from: NotebookSpace): Promise<NotebookBackup> {
-  const json: unknown = JSON.parse(JSON.stringify(await exportNotebook(from)));
+  const { backup } = await exportNotebook(from);
+  const json: unknown = JSON.parse(JSON.stringify(backup));
   return orThrow(parseNotebookBackup(json), "Exported notebook");
 }
 
-/** A pinned groceries note with a milk task under it, and a reading habit done on 2026-09-01. */
+/**
+ * A pinned groceries note with a milk task under it, a reading habit done on
+ * 2026-09-01, and a recap of that week.
+ */
 async function writeSample(): Promise<void> {
   const entries = createEntryActions(space);
   await entries.createEntry({
@@ -48,6 +43,8 @@ async function writeSample(): Promise<void> {
   await habits.addHabit({ name: "read", icon: "book" });
   const [habit] = (await space.query("habits")).data;
   await habits.toggleHabit(habit.id, "2026-09-01");
+
+  await createRecapActions(space).saveRecap("2026-08-31", "You shopped.", new Date(2026, 8, 6));
 }
 
 /** What a notebook says, without the IDs an import replaces. */
@@ -55,6 +52,7 @@ async function contents(of: NotebookSpace) {
   const entries = wholeEntries(await of.query("entries"));
   const habits = (await of.query("habits")).data;
   const completions = (await of.query("habitCompletions")).data;
+  const recaps = (await of.query("recaps")).data;
   return {
     entries: entries
       .map((entry) => ({
@@ -70,18 +68,23 @@ async function contents(of: NotebookSpace) {
       name: habit.name,
       doneOn: completions.filter((c) => c.habitId === habit.id).map((c) => c.date),
     })),
+    recaps: recaps.map(({ weekStart, summary, generatedAt }) => ({
+      weekStart,
+      summary,
+      generatedAt,
+    })),
   };
 }
 
-test("an export imported into another notebook brings over its entries, nesting and habits", async () => {
+test("an export imported into another notebook brings over its entries, nesting, habits and recaps", async () => {
   await writeSample();
   const backup = await exportThroughFile(space);
 
-  const other = await openNotebook();
+  const other = await openTestNotebook();
   try {
     const counts = await importNotebook(other, backup);
 
-    expect(counts).toEqual({ entries: 2, habits: 1, habitCompletions: 1 });
+    expect(counts).toEqual({ entries: 2, habits: 1, habitCompletions: 1, recaps: 1 });
     expect(await contents(other)).toEqual(await contents(space));
     expect((await contents(other)).entries).toContainEqual(
       expect.objectContaining({ text: "milk", parent: "groceries" }),
@@ -91,26 +94,21 @@ test("an export imported into another notebook brings over its entries, nesting 
   }
 });
 
-test("importing a notebook's own export adds nothing", async () => {
-  await writeSample();
-  const before = await contents(space);
-
-  const counts = await importNotebook(space, await exportThroughFile(space));
-
-  expect(counts).toEqual({ entries: 0, habits: 0, habitCompletions: 0 });
-  expect(await contents(space)).toEqual(before);
-});
-
-test("importing the same file into another notebook twice adds it once", async () => {
+test("importing a file again, or a notebook's own export, adds nothing", async () => {
   await writeSample();
   const backup = await exportThroughFile(space);
+  const before = await contents(space);
+  const nothing = { entries: 0, habits: 0, habitCompletions: 0, recaps: 0 };
 
-  const other = await openNotebook();
+  // Records found under their own IDs.
+  expect(await importNotebook(space, backup)).toEqual(nothing);
+  expect(await contents(space)).toEqual(before);
+
+  // Records found under the IDs an earlier import gave them.
+  const other = await openTestNotebook();
   try {
     await importNotebook(other, backup);
-    const counts = await importNotebook(other, backup);
-
-    expect(counts).toEqual({ entries: 0, habits: 0, habitCompletions: 0 });
+    expect(await importNotebook(other, backup)).toEqual(nothing);
     expect(await contents(other)).toEqual(await contents(space));
   } finally {
     await other.close();
@@ -148,11 +146,11 @@ test("a cancelled task survives export and import", async () => {
 
 test("a file that isn't a notebook export, or has a malformed record, is refused", async () => {
   await writeSample();
-  const backup = await exportNotebook(space);
+  const { backup } = await exportNotebook(space);
   const [first, ...rest] = backup.entries;
 
   expect(parseNotebookBackup({ entries: [] }).ok).toBe(false);
-  expect(parseNotebookBackup({ ...backup, version: 3 }).ok).toBe(false);
+  expect(parseNotebookBackup({ ...backup, version: 4 }).ok).toBe(false);
   expect(
     parseNotebookBackup({
       ...backup,
@@ -162,6 +160,21 @@ test("a file that isn't a notebook export, or has a malformed record, is refused
   expect(
     parseNotebookBackup({ ...backup, entries: [{ ...first, date: "Sep 1" }, ...rest] }),
   ).toEqual({ ok: false, error: { kind: "invalid", label: "entry date" } });
+  expect(
+    parseNotebookBackup({ ...backup, recaps: [{ ...backup.recaps[0], weekStart: null }] }),
+  ).toEqual({ ok: false, error: { kind: "invalid", label: "recap week" } });
+});
+
+test("a version 2 file, from before recaps, imports with none", async () => {
+  await writeSample();
+  const {
+    backup: { recaps: _, ...exported },
+  } = await exportNotebook(space);
+
+  const backup = orThrow(parseNotebookBackup({ ...exported, version: 2 }), "Version 2 file");
+
+  expect(backup.recaps).toEqual([]);
+  expect(backup.entries).toHaveLength(2);
 });
 
 test("an export doesn't carry the period a week entry was converted from", async () => {
@@ -170,9 +183,25 @@ test("an export doesn't carry the period a week entry was converted from", async
   // As `pinWeekEntries` leaves a converted week entry.
   await space.update("entries", groceries.id, { period: "day" });
 
-  const backup = await exportNotebook(space);
+  const { backup } = await exportNotebook(space);
 
   expect(backup.entries.every((entry) => !("period" in entry))).toBe(true);
+});
+
+test("an entry stored without a valid kind is left out of the export, which still imports", async () => {
+  await writeSample();
+  const [groceries] = wholeEntries(await space.query("entries"));
+  // Storage doesn't check records, so this writes what a damaged row looks like.
+  await space.update("entries", groceries.id, { kind: "idea" } as unknown as { kind: "note" });
+
+  const { backup, skipped } = await exportNotebook(space);
+  const json: unknown = JSON.parse(JSON.stringify(backup));
+
+  expect(skipped).toEqual([
+    { collection: "entries", id: groceries.id, error: { kind: "invalid", label: "entry kind" } },
+  ]);
+  expect(backup.entries.map((entry) => entry.text)).toEqual(["milk"]);
+  expect(parseNotebookBackup(json).ok).toBe(true);
 });
 
 test("a version 1 file's week entries import pinned, on the day they were created", async () => {
@@ -206,7 +235,7 @@ test("a version 1 file's week entries import pinned, on the day they were create
 
   const backup = orThrow(parseNotebookBackup(file), "Version 1 file");
 
-  expect(backup.version).toBe(2);
+  expect(backup.version).toBe(3);
   expect(backup.entries.map(({ text, date, pinned }) => ({ text, date, pinned }))).toEqual([
     { text: "plan", date: "2026-09-02", pinned: true },
     { text: "step", date: "2026-09-02", pinned: false },

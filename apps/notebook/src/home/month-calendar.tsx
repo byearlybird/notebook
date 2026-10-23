@@ -12,7 +12,7 @@ import {
 import { cva } from "class-variance-authority";
 import { useMemo, useState } from "react";
 
-const weekdayInitials = ["S", "M", "T", "W", "T", "F", "S"] as const;
+const weekdayInitials = ["M", "T", "W", "T", "F", "S", "S"] as const;
 
 const dayCellVariants = cva(
   "relative size-8 rounded-content max-lg:pointer-coarse:size-11 text-caption transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",

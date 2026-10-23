@@ -1,4 +1,5 @@
-import { CircleNotchIcon, SparkleIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { SparkleIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { Working } from "@studio/ui";
 import type { EntryID } from "../entries/entry-schema.ts";
 import { ToolButton } from "../editor/tool-button.tsx";
 import { useExtraction } from "./extraction.ts";
@@ -6,8 +7,9 @@ import { useExtraction } from "./extraction.ts";
 /**
  * Pulls the tasks and moods out of a note's text, and its key points when
  * it's long, and files them beneath it.
- * It spins while the ai service works and turns into a warning, whose label
- * says what went wrong, when that fails; pressing it again retries.
+ * It shows the working scribble while the ai service works and turns into a
+ * warning, whose label says what went wrong, when that fails; pressing it
+ * again retries.
  * `onExtract` is the toolbar's, shared with the row's shortcut for it.
  */
 export function ExtractButton({
@@ -24,7 +26,10 @@ export function ExtractButton({
   let icon = <SparkleIcon />;
   if (extraction?.kind === "working") {
     label = "Pulling out key points, tasks and moods…";
-    icon = <CircleNotchIcon className="animate-spin motion-reduce:animate-none" />;
+    // The button's label already says what's happening, so the scribble stays
+    // out of the accessibility tree rather than announcing "Working" as well.
+    // It's a line tall by default; size it like the toolbar's other icons.
+    icon = <Working aria-hidden className="[&>svg]:size-4" />;
   } else if (extraction?.kind === "failed") {
     label = extraction.message;
     icon = <WarningCircleIcon className="text-danger" />;

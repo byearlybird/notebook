@@ -2,6 +2,7 @@ import { describeParseError, Err, Ok, type Result } from "@studio/utils";
 import { allowedOrigin } from "./origin.ts";
 import { kindsFor, outputSchema, parseExtractRequest, systemPrompt } from "./extract.ts";
 import { jsonLdBlocks, parseImportRequest } from "./import.ts";
+import { parseRecapRequest, RECAP_PROMPT, RECAP_SCHEMA } from "./recap.ts";
 
 /**
  * Supports JSON mode, which holds the reply to the output schema. Chosen over
@@ -46,6 +47,29 @@ async function extractEntries(ai: Ai, text: string): Promise<unknown> {
     // A long note's reply, key points included, runs to well over a thousand tokens, and a
     // cut-off reply is useless. Only the tokens used are billed.
     max_tokens: 3072,
+  });
+  const choice = result.choices[0];
+  if (choice?.finish_reason === "length") throw new Error("The reply ran past max_tokens");
+  const content = choice?.message.content;
+  if (typeof content !== "string") throw new Error("The reply had no content");
+  return JSON.parse(content);
+}
+
+async function recapWeek(ai: Ai, text: string): Promise<unknown> {
+  const result = await ai.run(MODEL, {
+    messages: [
+      { role: "system", content: RECAP_PROMPT },
+      { role: "user", content: text },
+    ],
+    response_format: {
+      type: "json_schema",
+      json_schema: { name: "recap", schema: RECAP_SCHEMA },
+    },
+    chat_template_kwargs: { enable_thinking: false },
+    // Low for the same reason as extraction: a recap should say what the week held, not riff on it.
+    temperature: 0.3,
+    // A 70-word paragraph is about a hundred tokens; this leaves room without letting a loop run long.
+    max_tokens: 512,
   });
   const choice = result.choices[0];
   if (choice?.finish_reason === "length") throw new Error("The reply ran past max_tokens");
@@ -154,6 +178,27 @@ async function handleExtract(ai: Ai, body: unknown, headers: HeadersInit): Promi
   return Response.json(entries, { headers });
 }
 
+/** Writes a recap of the week the body's outline holds. */
+async function handleRecap(ai: Ai, body: unknown, headers: HeadersInit): Promise<Response> {
+  const text = parseRecapRequest(body);
+  if (!text.ok) {
+    return Response.json({ error: describeParseError(text.error) }, { status: 400, headers });
+  }
+
+  // As with extraction, the text is never logged.
+  let recap: unknown;
+  try {
+    recap = await recapWeek(ai, text.value);
+  } catch (failure) {
+    const detail = failure instanceof Error ? failure.message : String(failure);
+    return Response.json(
+      { error: "Couldn't write a recap of that week", detail: detail.slice(0, 500) },
+      { status: 502, headers },
+    );
+  }
+  return Response.json(recap, { headers });
+}
+
 export default {
   async fetch(request, env) {
     const requestOrigin = request.headers.get("Origin");
@@ -174,6 +219,7 @@ export default {
     const body: unknown = await request.json().catch(() => null);
     if (path === "/import") return handleImport(body, headers);
     if (path === "/extract") return handleExtract(env.AI, body, headers);
+    if (path === "/recap") return handleRecap(env.AI, body, headers);
     return Response.json({ error: "Not found" }, { status: 404, headers });
   },
 } satisfies ExportedHandler<Env>;

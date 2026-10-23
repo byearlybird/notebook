@@ -11,27 +11,27 @@ import {
   startOfWeek,
 } from "../src/date.ts";
 
-test("monthGrid starts on Sunday and fills boundary weeks with adjacent-month dates", () => {
+test("monthGrid starts on Monday and fills boundary weeks with adjacent-month dates", () => {
   const grid = monthGrid(new Date(2026, 7, 15));
 
   expect(grid.length).toBe(6);
   expect(grid[0]?.map(localDayKey)).toEqual([
-    "2026-07-26",
     "2026-07-27",
     "2026-07-28",
     "2026-07-29",
     "2026-07-30",
     "2026-07-31",
     "2026-08-01",
+    "2026-08-02",
   ]);
   expect(grid.at(-1)?.map(localDayKey)).toEqual([
-    "2026-08-30",
     "2026-08-31",
     "2026-09-01",
     "2026-09-02",
     "2026-09-03",
     "2026-09-04",
     "2026-09-05",
+    "2026-09-06",
   ]);
 });
 
@@ -40,10 +40,10 @@ test("addMonths crosses year boundaries and normalizes to the first", () => {
   expect(localDayKey(addMonths(new Date(2026, 0, 31), -1))).toBe("2025-12-01");
 });
 
-test("startOfWeek uses a Sunday-to-Saturday local week", () => {
-  expect(localDayKey(startOfWeek(new Date(2026, 7, 30)))).toBe("2026-08-30");
-  expect(localDayKey(startOfWeek(new Date(2026, 7, 31)))).toBe("2026-08-30");
-  expect(localDayKey(startOfWeek(new Date(2026, 8, 5)))).toBe("2026-08-30");
+test("startOfWeek uses a Monday-to-Sunday local week", () => {
+  expect(localDayKey(startOfWeek(new Date(2026, 7, 30)))).toBe("2026-08-24");
+  expect(localDayKey(startOfWeek(new Date(2026, 7, 31)))).toBe("2026-08-31");
+  expect(localDayKey(startOfWeek(new Date(2026, 8, 6)))).toBe("2026-08-31");
 });
 
 test("local day keys round trip without a timezone shift", () => {

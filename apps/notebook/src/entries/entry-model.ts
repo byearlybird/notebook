@@ -1,3 +1,4 @@
+import { absurd } from "@studio/utils";
 import type { Display, Entry, EntryID, EntryKind, Placement, TaskStatus } from "./entry-schema.ts";
 
 /** What a row says, independent of its identity, filing and placement. */
@@ -134,6 +135,10 @@ export function withContent(placement: Placement & Display, content: Content): E
     case "note":
     case "mood":
       return { ...base, kind: content.kind, text: content.text, status: null };
+    default:
+      // A row read from storage isn't checked, and one with no valid kind
+      // would otherwise come back as undefined and slip through as a missing entry.
+      return absurd(content);
   }
 }
 

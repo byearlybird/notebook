@@ -22,13 +22,18 @@ export function BackupPanel() {
   async function exportFile() {
     setStatus({ kind: "busy" });
     try {
-      const backup = await exportNotebook(space);
+      const { backup, skipped } = await exportNotebook(space);
       download(
         new File([JSON.stringify(backup, null, 2)], `notebook-${localDayKey(new Date())}.json`, {
           type: "application/json",
         }),
       );
-      setStatus({ kind: "idle" });
+      if (skipped.length === 0) {
+        setStatus({ kind: "idle" });
+        return;
+      }
+      console.error("Left records out of the export", skipped);
+      setStatus({ kind: "done", message: describeSkipped(skipped.length) });
     } catch (error) {
       console.error("Failed to export the notebook", error);
       setStatus({ kind: "failed", message: "Couldn't export the notebook." });
@@ -64,8 +69,8 @@ export function BackupPanel() {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-caption text-text-muted">
-        Export saves every entry and habit to a JSON file. Importing one adds what this notebook
-        doesn't already have.
+        Export saves every entry, habit and recap to a JSON file. Importing one adds what this
+        notebook doesn't already have.
       </p>
       <div className="flex gap-2">
         <Button intent="secondary" size="sm" disabled={busy} onClick={() => void exportFile()}>
@@ -108,14 +113,23 @@ export function BackupPanel() {
   );
 }
 
-function describeImport({ entries, habits, habitCompletions }: ImportCounts): string {
-  if (entries + habits + habitCompletions === 0) return "Nothing to add: it's all here already.";
+function describeSkipped(count: number): string {
+  return count === 1
+    ? "Exported, but 1 record was damaged and left out."
+    : `Exported, but ${count} records were damaged and left out.`;
+}
+
+function describeImport({ entries, habits, habitCompletions, recaps }: ImportCounts): string {
+  if (entries + habits + habitCompletions + recaps === 0) {
+    return "Nothing to add: it's all here already.";
+  }
   const added: string[] = [];
   if (entries > 0) added.push(`${entries} ${entries === 1 ? "entry" : "entries"}`);
   if (habits > 0) added.push(`${habits} ${habits === 1 ? "habit" : "habits"}`);
   if (habitCompletions > 0) {
     added.push(`${habitCompletions} habit ${habitCompletions === 1 ? "check-in" : "check-ins"}`);
   }
+  if (recaps > 0) added.push(`${recaps} ${recaps === 1 ? "recap" : "recaps"}`);
   return `Added ${added.join(", ")}.`;
 }
 

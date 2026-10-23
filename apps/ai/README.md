@@ -8,6 +8,9 @@ nothing and know nothing about who asked.
   note's unstructured text and returns the tasks and moods in it, each written
   short, using Workers AI (Gemma 4 26B). A note over 600 characters also
   gets its key points, as notes.
+- `POST /recap`, behind the recap slot between weeks in the notebook. It takes
+  a week of notes as an outline and returns `{ summary }`: a short paragraph,
+  under 70 words, on what the week held, written by the same model.
 - `POST /import`, behind Meals' Import from a link. It takes `{ url }`, fetches
   that page, and returns only the page's JSON-LD blocks, which Meals searches
   for a schema.org Recipe. A browser can't fetch another site's page itself.
@@ -54,14 +57,15 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
 - **The entries are saved by the notebook.** The reply goes back to the
   browser, which files the key points, tasks and moods as children of the note they came
   from, written through the notebook's normal path, encrypted and synced like
-  typed ones. The note itself is never changed.
+  typed ones. The note itself is never changed. A recap is saved the same
+  way, as the week's recap record.
 
 ## What it doesn't
 
 - Cloudflare's edge sees the client's IP address on every request, as it does
   for the notebook itself. Hiding that would need an oblivious relay.
 - Nothing meters an anonymous caller. Caps bound what one request can cost (8,000
-  characters of text; a 2,048-character link, a 5 MB page and 10 seconds), and
+  characters of text to extract from, 24,000 to recap; a 2,048-character link, a 5 MB page and 10 seconds), and
   the origin allowlist (byearlybird.com and its subdomains, the notebook's and
   Meals' per-PR Previews on workers.dev, and their dev servers on localhost)
   refuses other sites' pages with a 403, since CORS alone only hides the reply.
@@ -78,6 +82,8 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
 - `src/origin.ts`: the CORS origin allowlist, shared by every feature.
 - `src/extract.ts`: extraction's pure parts: the request parser, which kinds a
   text gets, the prompt, and the reply's JSON Schema.
+- `src/recap.ts`: recap's pure parts: the request parser, the prompt, and the
+  reply's JSON Schema.
 - `src/import.ts`: page import's pure parts: the request parser and the JSON-LD
   collector.
 - `tests/`: the pure parts, through their exports.

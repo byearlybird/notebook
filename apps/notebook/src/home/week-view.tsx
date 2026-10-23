@@ -2,7 +2,7 @@ import { PlusIcon } from "@phosphor-icons/react";
 import { Button, ScrollArea, ScrollAreaViewport } from "@studio/ui";
 import { formatCalendarDate, localDayKey } from "@studio/utils";
 import { cx } from "class-variance-authority";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
 import type { Ref } from "react";
 import { DayHeader } from "./day-header.tsx";
 import { EntryArea } from "../editor/entry-area.tsx";
@@ -12,6 +12,9 @@ import type { Editing } from "../editor/use-entry-editor.ts";
 import { HabitIcon } from "../habits/habit-icon.tsx";
 import type { DayHabit } from "../habits/habit-queries.ts";
 import type { HabitID } from "../habits/habit-schema.ts";
+import { RecapSlot } from "../recaps/recap-slot.tsx";
+import type { Recap } from "../recaps/recap-schema.ts";
+import { canRecap } from "../recaps/recap-week.ts";
 
 /** How close to an edge the reader gets before the next weeks are added. */
 const EXTEND_THRESHOLD_PX = 600;
@@ -20,6 +23,7 @@ export function WeekView({
   days,
   today,
   habitsByDay,
+  recapsByWeek,
   editing,
   actions,
   onToggleHabit,
@@ -32,6 +36,8 @@ export function WeekView({
   days: EntryDay[];
   today: Date;
   habitsByDay: Map<string, DayHabit[]>;
+  /** Each week's recap, keyed by the `localDayKey` of its Monday. */
+  recapsByWeek: Map<string, Recap>;
   editing: Editing | null;
   actions: EntryAreaActions;
   onToggleHabit: (id: HabitID, dayKey: string) => void;
@@ -143,22 +149,54 @@ export function WeekView({
           className="snap-y snap-proximity overscroll-contain [overflow-anchor:none] max-lg:pb-(--tab-bar-clearance)"
           onScroll={followScroll}
         >
-          {days.map((day) => (
-            <DayPane
-              key={day.key}
-              sectionRef={day.key === targetKey ? targetRef : undefined}
-              day={day}
-              // Snapping to every day left too little room between snap points
-              // for a scroll to come to rest anywhere else.
-              snaps={day.date.getDay() === 0 || day.key === todayKey}
-              habits={habitsByDay.get(day.key) ?? []}
-              editing={editing}
-              actions={actions}
-              onToggleHabit={onToggleHabit}
-            />
+          {days.map((day, index) => (
+            <Fragment key={day.key}>
+              <DayPane
+                sectionRef={day.key === targetKey ? targetRef : undefined}
+                day={day}
+                // Snapping to every day left too little room between snap points
+                // for a scroll to come to rest anywhere else.
+                snaps={day.date.getDay() === 1 || day.key === todayKey}
+                habits={habitsByDay.get(day.key) ?? []}
+                editing={editing}
+                actions={actions}
+                onToggleHabit={onToggleHabit}
+              />
+              {day.date.getDay() === 0 ? (
+                <WeekRecap
+                  // The window holds whole weeks from a Monday, so a Sunday ends seven days.
+                  days={days.slice(Math.max(0, index - 6), index + 1)}
+                  recapsByWeek={recapsByWeek}
+                  today={today}
+                />
+              ) : null}
+            </Fragment>
           ))}
         </ScrollAreaViewport>
       </ScrollArea>
+    </div>
+  );
+}
+
+/** The recap slot after a week's Sunday, while the week has or can have a recap. */
+function WeekRecap({
+  days,
+  recapsByWeek,
+  today,
+}: {
+  days: EntryDay[];
+  recapsByWeek: Map<string, Recap>;
+  today: Date;
+}) {
+  const weekStart = days[0]?.date;
+  if (!weekStart) return null;
+  const recap = recapsByWeek.get(localDayKey(weekStart));
+  if (!recap && !canRecap(weekStart, today, days)) return null;
+  // Last in the scroller after the final Sunday, it takes over the room that
+  // lets the last day scroll to the top.
+  return (
+    <div className="mx-auto w-full max-w-3xl px-3 pb-10 last:min-h-full max-sm:pointer-coarse:px-5 sm:px-6">
+      <RecapSlot weekStart={weekStart} days={days} recap={recap} today={today} />
     </div>
   );
 }
