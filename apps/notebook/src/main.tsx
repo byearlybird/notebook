@@ -1,4 +1,4 @@
-import { StarlingProvider } from "@byearlybird/starling-react";
+import { ClientProvider } from "@byearlybird/starling-react";
 import { registerServiceWorker } from "@studio/app/pwa";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -15,17 +15,17 @@ const root = createRoot(element);
 
 // The notebook stays open for the page's life; its session decides when it syncs.
 openNotebook().then(
-  async (starling) => {
+  async (client) => {
     // Before the first render, so no view shows a week entry on its week's
     // Sunday. If it fails they show there unpinned, and the next open retries.
-    await pinWeekEntries(starling.space).catch((error: unknown) => {
+    await pinWeekEntries(client.space).catch((error: unknown) => {
       console.error("Could not pin the notebook's week entries", error);
     });
     root.render(
       <StrictMode>
-        <StarlingProvider starling={starling}>
+        <ClientProvider client={client}>
           <App />
-        </StarlingProvider>
+        </ClientProvider>
       </StrictMode>,
     );
   },

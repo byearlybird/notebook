@@ -1,0 +1,19 @@
+// A Worker that serves `createServer`, for this package's tests. Apps serve it from their own Worker.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "starling-server",
+  "main": "src/test-worker.ts",
+  "compatibility_date": "2026-10-01",
+  "durable_objects": {
+    "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpaceObject"] }],
+  "d1_databases": [
+    {
+      "binding": "ACCOUNTS",
+      "database_name": "starling-server-test",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "starling-server-files" }],
+}

@@ -1,12 +1,12 @@
 import {
   collection,
-  openStarling,
+  openClient,
   type,
   type ReadTransaction,
   type Space,
-  type Starling,
+  type Client,
 } from "@byearlybird/starling-client";
-import { useStarling } from "@byearlybird/starling-react";
+import { useClient } from "@byearlybird/starling-react";
 import type { AppIdentity } from "@studio/app";
 import type { Routine, RoutineExercise } from "./routines/routine-schema.ts";
 import type { Workout, WorkoutExercise, WorkoutSet } from "./workouts/workout-schema.ts";
@@ -32,20 +32,20 @@ const collections = {
 };
 
 type WorkoutsSpace = Space<typeof collections>;
-type WorkoutsStarling = Starling<typeof collections>;
+type WorkoutsClient = Client<typeof collections>;
 type ReadTx = ReadTransaction<typeof collections>;
 
 const WORKOUTS_APP: AppIdentity = { name: "Workouts", data: "routines and workouts" };
 
 /** Opens the data on this device; it syncs once the user signs in and unlocks it in Settings. */
-function openWorkouts(): Promise<WorkoutsStarling> {
-  return openStarling({ name: "workouts", collections });
+function openWorkouts(): Promise<WorkoutsClient> {
+  return openClient({ name: "workouts", collections });
 }
 
 /** The data opened in main.tsx */
 function useWorkoutsSpace(): WorkoutsSpace {
-  return useStarling<WorkoutsStarling>().space;
+  return useClient<WorkoutsClient>().space;
 }
 
 export { openWorkouts, useWorkoutsSpace, WORKOUTS_APP };
-export type { ReadTx, WorkoutsSpace, WorkoutsStarling };
+export type { ReadTx, WorkoutsSpace, WorkoutsClient };

@@ -190,7 +190,10 @@ test("an export doesn't carry the period a week entry was converted from", async
 
 test("an entry stored without a valid kind is left out of the export, which still imports", async () => {
   await writeSample();
-  const [groceries] = wholeEntries(await space.query("entries"));
+  // The top-level entry, since IDs are random and an unfiltered query could return "milk" first.
+  const [groceries] = wholeEntries(
+    await space.query("entries", { filter: (q) => q.eq("parentId", null) }),
+  );
   // Storage doesn't check records, so this writes what a damaged row looks like.
   await space.update("entries", groceries.id, { kind: "idea" } as unknown as { kind: "note" });
 

@@ -1,0 +1,33 @@
+{
+  "name": "@byearlybird/starling-client",
+  "version": "0.4.0",
+  "private": true,
+  "description": "The browser side of a Starling app: a local-first, end-to-end encrypted database that syncs once the user signs in with an emailed code",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts",
+    "./test-utils": "./src/test-utils.ts"
+  },
+  "scripts": {
+    "bench": "node bench/bench.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "idb": "^8.0.3"
+  },
+  "devDependencies": {
+    "@byearlybird/starling-server": "workspace:*",
+    "@starling/protocol": "workspace:*",
+    "dexie": "4.4.6",
+    "dexie-cloud-addon": "4.4.15",
+    "fake-indexeddb": "^6.2.5",
+    "happy-dom": "^20.14.5",
+    "playwright-core": "1.56.1",
+    "typescript": "~6.0.2",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

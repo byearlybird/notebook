@@ -86,7 +86,7 @@ const MAX_PAGE_BYTES = 5_000_000;
 /**
  * The JSON-LD blocks of the page at `url`, or why it couldn't be read, as a
  * sentence for Meals to show. Only the blocks go back, never the page, so the
- * route is no general proxy (decision 0003).
+ * route is no general proxy (docs/decisions/ai-worker.md).
  */
 async function fetchJsonLd(url: URL): Promise<Result<unknown[], string>> {
   let page: Response;

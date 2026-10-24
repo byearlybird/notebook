@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["src", "bench", "vite.config.ts"],
+  "exclude": ["bench/.baselines"]
+}

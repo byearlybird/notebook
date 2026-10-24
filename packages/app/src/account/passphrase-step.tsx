@@ -1,4 +1,4 @@
-import type { Session, StarlingActions } from "@byearlybird/starling-client";
+import type { AccountActions, AccountSession } from "./use-account.ts";
 import { absurd } from "@studio/utils";
 import { Button, DialogClose, DialogDescription, DialogPopup, DialogTitle } from "@studio/ui";
 import type { AppIdentity } from "../app-identity.ts";
@@ -7,8 +7,8 @@ import { NEW_PASSPHRASE_FIELDS, noRecovery, passphraseProblem } from "./passphra
 
 type PassphraseStepProps = {
   app: AppIdentity;
-  session: Session;
-  actions: StarlingActions;
+  session: AccountSession;
+  actions: AccountActions;
   onForgotPassphrase: () => void;
   onDone: () => void;
 };

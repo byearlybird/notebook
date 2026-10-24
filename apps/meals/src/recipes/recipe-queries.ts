@@ -1,11 +1,11 @@
-import { useStarling } from "@byearlybird/starling-react";
+import { useClient } from "@byearlybird/starling-react";
 import { useLiveQuery } from "@studio/app";
-import type { MealsSpace, MealsStarling } from "../db.ts";
+import type { MealsSpace, MealsClient } from "../db.ts";
 import type { Recipe, RecipeID } from "./recipe.ts";
 
-/** The app's data, from the StarlingProvider that main.tsx opens. */
+/** The app's data, from the ClientProvider that main.tsx opens. */
 export function useMealsSpace(): MealsSpace {
-  return useStarling<MealsStarling>().space;
+  return useClient<MealsClient>().space;
 }
 
 /** Every recipe, by title, kept current; undefined while it loads. */

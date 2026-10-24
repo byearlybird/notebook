@@ -2,7 +2,7 @@ import { Err, isRecord, type Result } from "@studio/utils";
 import type { RecipeContent } from "./recipe.ts";
 import { parseSchemaOrgRecipe } from "./schema-org-recipe.ts";
 
-// The ai Worker, as the notebook's extract-client.ts finds it (decision 0003)
+// The ai Worker, as the notebook's extract-client.ts finds it (docs/decisions/ai-worker.md)
 const AI_URL =
   import.meta.env.VITE_AI_URL ??
   (import.meta.env.DEV ? "http://localhost:8787/" : "https://ai.byearlybird.com/");

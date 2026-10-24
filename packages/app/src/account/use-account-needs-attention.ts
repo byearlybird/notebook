@@ -1,5 +1,5 @@
-import { useStarling } from "@byearlybird/starling-react";
 import { absurd } from "@studio/utils";
+import { useAccount } from "./use-account.ts";
 
 /**
  * Whether the account is waiting on the user: a passphrase to choose or to
@@ -7,7 +7,7 @@ import { absurd } from "@studio/utils";
  * it keeps the account panel with this while the panel is out of sight.
  */
 export function useAccountNeedsAttention(): boolean {
-  const { session } = useStarling();
+  const { session } = useAccount();
   switch (session.kind) {
     case "ended":
     case "needs-passphrase":

@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - packages/starling/packages/*
 
 # Dependencies allowed to run install scripts
 allowBuilds:
@@ -8,6 +9,7 @@ allowBuilds:
   workerd: true
 catalog:
   vite: npm:@voidzero-dev/vite-plus-core@1.2.0
+  vitest: 5.0.4
   vite-plus: 1.2.0
 # Vite+ releases are newer than pnpm's minimumReleaseAge
 minimumReleaseAgeExclude:
@@ -21,13 +23,13 @@ minimumReleaseAgeExclude:
   - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.2.0"
   - "@voidzero-dev/vite-plus-win32-x64-msvc@1.2.0"
   - vite-plus@1.2.0
-  - "@byearlybird/starling-client@0.2.0"
-  - "@byearlybird/starling-react@0.2.0"
-  - "@byearlybird/starling-server@0.2.0"
 overrides:
   vite@*: "catalog:"
+  vitest@*: "catalog:"
 peerDependencyRules:
   allowAny:
     - vite
+    - vitest
   allowedVersions:
     vite: "*"
+    vitest: "*"

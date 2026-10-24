@@ -2,12 +2,16 @@
 
 A minimal notebook: a ruled list of entries you edit in place, grouped under
 the day each is filed under, synced end-to-end encrypted through Starling.
-Decision 0004 says why rows are records rather than one document.
+`docs/decisions/notebook-records.md` says why rows are records rather than one
+document.
 
 ## Editing
 
-Rows behave like lines in a text editor. The keys are decided in
-`src/editor/entry-keys.ts`, pastes in `src/editor/entry-paste.ts`.
+Rows behave like lines in a text editor. The keys are decided by a pure
+function, `commandFor` in `src/editor/entry-keys.ts`, and pastes by `planPaste`
+in `src/editor/entry-paste.ts`; both are unit tested. The DOM measuring they
+depend on (which visual line the caret is on, which column to land in) is in
+`caret-geometry.ts` and is checked by hand in a browser.
 
 - `+` opens a row; Enter commits it and opens the next; Escape stops editing.
 - Enter at the start of a row opens one above; in the middle, splits it.
@@ -23,7 +27,12 @@ Rows behave like lines in a text editor. The keys are decided in
 
 Edits save as you type, debounced, and flush on blur. The row you are in
 renders from a local buffer rather than the cache, so the caret never waits on
-a write.
+a write. Splits and merges are each one transaction (`splitEntry`,
+`mergeEntry`), so neither half of a cut is lost if the app closes between
+writes. A new row is stored the moment it opens and deleted if it is left
+empty, so every editing action works on a stored entry rather than an unsaved
+twin; the cost is one more write per new row, and an empty row another device
+may see for a moment.
 
 ## Rows
 
@@ -93,19 +102,19 @@ nesting an entry unpins it. Pin or unpin from the toolbar, or drag an entry
 into Pinned; `+` there adds a pinned entry to today.
 
 Pins replaced entries filed under a week. On opening, the app pins any left
-from before on the day each was created (`src/entries/pin-week-entries.ts`,
-decision 0005).
+from before on the day each was created (`src/entries/pin-week-entries.ts`;
+why in `docs/decisions/notebook-records.md`).
 
 ### Weekly recaps
 
 Between each Sunday and the Monday after it sits the week's recap slot
-(`src/recaps/`, decision 0006). Once a week's Sunday has come, and if
-anything was written that week, the slot offers "Recap Oct 12 - 18": the
-week's days, as Home shows them, go to the ai service as an outline, and the
-summary that comes back is saved as the week's recap, shown as a card in the
-slot. Its menu regenerates, copies or deletes it. Recaps are their own records,
-not entries, so they never show in Tasks or Pinned and never go into a later
-recap of the same week.
+(`src/recaps/`; why in `docs/decisions/notebook-records.md`). Once a week's
+Sunday has come, and if anything was written that week, the slot offers
+"Recap Oct 12 - 18": the week's days, as Home shows them, go to the ai service
+as an outline, and the summary that comes back is saved as the week's recap,
+shown as a card in the slot. Its menu regenerates, copies or deletes it. Recaps
+are their own records, not entries, so they never show in Tasks or Pinned and
+never go into a later recap of the same week.
 
 ### Tasks
 
@@ -158,9 +167,9 @@ forgotten passphrase: starting over deletes the synced notes.
 - **Schema** (`src/entries/entry-schema.ts`): written by hand. Notes, tasks
   and moods are a union on `kind`, which keeps `kind` and `status` a valid
   pair; entry IDs are a branded `EntryID`, made only by `newEntryID` and
-  `parseEntryID` (decision 0001). Starling doesn't validate records, so new
-  entries are built field by field and view-only keys such as a tree node's
-  `children` never reach storage. Dates stay ISO strings, so what is stored is
+  `parseEntryID` (`docs/decisions/code-conventions.md`). Starling doesn't
+  validate records, so new entries are built field by field and view-only keys
+  such as a tree node's `children` never reach storage. Dates stay ISO strings, so what is stored is
   exactly what is in memory.
 - **Writes** (`src/entries/entry-actions.ts`): `createEntryActions` runs each
   edit as one transaction, so a second keystroke never computes its placement

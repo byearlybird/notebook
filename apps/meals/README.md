@@ -31,9 +31,9 @@ A recipe can be imported as a [schema.org Recipe](https://schema.org/Recipe),
 the JSON-LD recipe sites embed and Claude writes when asked: pasted, or from a
 page's link. `parseSchemaOrgRecipe` says what it keeps. A browser can't fetch
 another site's page, so a link goes through the ai Worker's `POST /import`,
-which replies with the page's JSON-LD blocks for the same parser (decision
-0003). Run `pnpm dev:ai` beside `pnpm dev:meals` to import links in
-development.
+which replies with the page's JSON-LD blocks for the same parser
+(`docs/decisions/ai-worker.md`). Run `pnpm dev:ai` beside `pnpm dev:meals` to
+import links in development.
 
 ## Cooking
 
@@ -51,7 +51,7 @@ Recipes are stored on the device and sync through
 it up: the same Worker, sign-in with an emailed code, and a passphrase. The
 account panel, update prompt and PWA registration come from `@studio/app`.
 `src/db.ts` declares one collection, `recipes`, stored whole and keyed by a
-branded `RecipeID` (decision 0001).
+branded `RecipeID` (`docs/decisions/code-conventions.md`).
 
 ## Screens
 

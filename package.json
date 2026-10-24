@@ -15,7 +15,10 @@
     "prepare": "vp config --no-agent",
     "check": "vp check",
     "lint": "vp lint",
-    "fmt": "vp fmt"
+    "fmt": "vp fmt",
+    "typecheck": "vp run -r typecheck",
+    "types": "vp run -r types",
+    "bench": "vp run --filter @byearlybird/starling-client bench"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.2",

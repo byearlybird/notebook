@@ -1,7 +1,7 @@
 import {
   cloudflareEmail,
   consoleEmail,
-  createStarling,
+  createServer,
   unconfiguredEmail,
   type EmailSender,
 } from "@byearlybird/starling-server";
@@ -18,7 +18,7 @@ function signInEmail(env: Env): EmailSender {
 }
 
 // Sign-in, key bundles and sync, all under /relay/ on the app's own origin
-const starling = createStarling<Env>({
+const server = createServer<Env>({
   spaces: (env) => env.SPACES,
   accounts: (env) => env.ACCOUNTS,
   email: signInEmail,
@@ -41,7 +41,7 @@ export default {
   async fetch(request, env) {
     await forgetCodeRequests(request, env);
     return (
-      (await starling.serve(request, env)) ?? Response.json({ error: "Not found" }, { status: 404 })
+      (await server.serve(request, env)) ?? Response.json({ error: "Not found" }, { status: 404 })
     );
   },
 } satisfies ExportedHandler<Env>;

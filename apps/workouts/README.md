@@ -84,7 +84,7 @@ test offline behaviour with `build` and `preview`.
   UUIDs, so dates are ISO strings and order is stored explicitly: routines by
   `createdAt`, workouts by `startTime`, exercises and sets by `order`.
   Each feature's `*-schema.ts` defines its types, and the exercise catalog's
-  parsers return a `Result` (see `docs/decisions/0001`); writes that span
+  parsers return a `Result` (see `docs/decisions/code-conventions.md`); writes that span
   records (starting a workout, deleting, reordering) go through its
   `*-mutations.ts` as one transaction, and list screens read through its
   `*-queries.ts`. What a set is measured in, shared by routines and workouts,

@@ -1,6 +1,5 @@
-import type { Session, StarlingActions } from "@byearlybird/starling-client";
 import { absurd } from "@studio/utils";
-import { useStarling, useSyncStatus } from "@byearlybird/starling-react";
+import { useSyncStatus } from "@byearlybird/starling-react";
 import { CaretUpDownIcon } from "@phosphor-icons/react";
 import {
   Button,
@@ -26,6 +25,7 @@ import {
 } from "./passphrase.ts";
 import { PassphraseStep } from "./passphrase-step.tsx";
 import { SignInForm } from "./sign-in-form.tsx";
+import { useAccount, type AccountActions, type AccountSession } from "./use-account.ts";
 
 /** The dialog the account panel has open. */
 type AccountDialog =
@@ -49,7 +49,7 @@ const WELCOMED_KEY = "welcomed";
  * keeps it from showing again.
  */
 export function WelcomeDialog({ app }: { app: AppIdentity }) {
-  const { session, actions } = useStarling();
+  const { session, actions } = useAccount();
   const [dialog, setDialog] = useAccountDialog(session, () =>
     localStorage.getItem(WELCOMED_KEY) === "true" ? CLOSED : { kind: "welcome" },
   );
@@ -72,10 +72,10 @@ export function WelcomeDialog({ app }: { app: AppIdentity }) {
 /**
  * Who the app syncs as: a way to sign in, the passphrase sync needs on this
  * device, and sign-out. The app's data works the same whether or not anyone is
- * signed in. It reads no collections, so it takes no app's Starling type.
+ * signed in. It reads no collections, so it takes no app's client type.
  */
 export function AccountPanel({ app }: { app: AppIdentity }) {
-  const { space, session, actions } = useStarling();
+  const { space, session, actions } = useAccount();
   const status = useSyncStatus(space);
   const [dialog, setDialog] = useAccountDialog(session, CLOSED);
 
@@ -122,7 +122,7 @@ export function AccountPanel({ app }: { app: AppIdentity }) {
 }
 
 /** The open account dialog, which closes the passphrase step once the session needs none. */
-function useAccountDialog(session: Session, initial: AccountDialog | (() => AccountDialog)) {
+function useAccountDialog(session: AccountSession, initial: AccountDialog | (() => AccountDialog)) {
   const [dialog, setDialog] = useState(initial);
 
   // A session can need no passphrase step after all, such as when this device
@@ -138,8 +138,8 @@ function useAccountDialog(session: Session, initial: AccountDialog | (() => Acco
 type AccountDialogsProps = {
   app: AppIdentity;
   dialog: AccountDialog;
-  session: Session;
-  actions: StarlingActions;
+  session: AccountSession;
+  actions: AccountActions;
   onOpen: (dialog: AccountDialog) => void;
 };
 
@@ -166,8 +166,8 @@ function AccountDialogs({ app, dialog, session, actions, onOpen }: AccountDialog
 
 type AccountStatusProps = {
   app: AppIdentity;
-  session: Session;
-  actions: StarlingActions;
+  session: AccountSession;
+  actions: AccountActions;
   onOpen: (dialog: AccountDialog) => void;
   onSignOut: () => void;
 };
@@ -281,8 +281,8 @@ function PanelMessage({ text, actions }: { text: string; actions?: ReactNode }) 
 type AccountDialogBodyProps = {
   app: AppIdentity;
   dialog: AccountDialog;
-  session: Session;
-  actions: StarlingActions;
+  session: AccountSession;
+  actions: AccountActions;
   onOpen: (dialog: AccountDialog) => void;
   onDone: () => void;
 };

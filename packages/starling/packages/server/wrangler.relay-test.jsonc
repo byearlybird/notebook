@@ -1,0 +1,14 @@
+// A Worker that only hosts the relay, with every request signed in, for Node tests
+// elsewhere that import `@byearlybird/starling-server/test-utils`. Apps deploy the relay through `createServer`.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "relay",
+  "main": "src/relay/test-worker.ts",
+  "compatibility_date": "2026-10-01",
+  "durable_objects": {
+    "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpaceObject"] }],
+  // Encrypted files' blobs; local tests keep them in workerd's simulated R2.
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "relay-files" }],
+}

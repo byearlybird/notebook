@@ -1,0 +1,25 @@
+{
+  "name": "@byearlybird/starling-server",
+  "version": "0.4.0",
+  "private": true,
+  "description": "The Worker side of a Starling app: email sign-in, key bundles, and the sync relay on Durable Objects, D1 and R2",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/relay/test-utils.ts"
+  },
+  "scripts": {
+    "types": "wrangler types",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "test": "vp test run"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.4.0",
+    "@starling/protocol": "workspace:*",
+    "typescript": "~6.0.2",
+    "vite-plus": "catalog:",
+    "vitest": "catalog:",
+    "wrangler": "^4.149.0"
+  }
+}

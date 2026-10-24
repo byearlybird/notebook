@@ -1,0 +1,23 @@
+{
+  "name": "@starling/protocol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./result": "./src/result.ts",
+    "./ids": "./src/ids.ts",
+    "./sync": "./src/sync.ts",
+    "./account": "./src/account.ts",
+    "./files": "./src/files.ts",
+    "./is-record": "./src/is-record.ts",
+    "./routes": "./src/routes.ts",
+    "./test-utils": "./src/test-utils.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vp test run"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.2"
+  }
+}

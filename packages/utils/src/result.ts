@@ -1,4 +1,4 @@
-// Failures on bad input, and exhaustive handling of unions (docs/decisions/0001).
+// Failures on bad input, and exhaustive handling of unions (docs/decisions/code-conventions.md).
 
 /** The value of an operation that can fail on bad input, or why it failed. */
 export type Result<T, E> =

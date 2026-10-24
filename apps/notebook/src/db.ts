@@ -1,10 +1,10 @@
 import {
   collection,
-  openStarling,
+  openClient,
   type,
   type QueryResult,
   type Space,
-  type Starling,
+  type Client,
 } from "@byearlybird/starling-client";
 import type { AppIdentity } from "@studio/app";
 import type { Entry } from "./entries/entry-schema.ts";
@@ -64,11 +64,11 @@ export function wholeEntries({ data }: QueryResult<Pick<StoredEntry, keyof Store
 }
 
 export type NotebookSpace = Space<typeof collections>;
-export type NotebookStarling = Starling<typeof collections>;
+export type NotebookClient = Client<typeof collections>;
 
 export const NOTEBOOK_APP: AppIdentity = { name: "Notebook", data: "notes" };
 
 /** Opens the notebook's local data, which syncs once the user signs in and unlocks it. */
-export function openNotebook(): Promise<NotebookStarling> {
-  return openStarling({ name: "notebook", collections });
+export function openNotebook(): Promise<NotebookClient> {
+  return openClient({ name: "notebook", collections });
 }

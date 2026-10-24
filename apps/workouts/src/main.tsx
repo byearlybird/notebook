@@ -4,7 +4,7 @@ import { openWorkouts } from "./db.ts";
 import { NotFound } from "./page/not-found.tsx";
 import { Page } from "./page/page.tsx";
 import { BackButton, PageHeader } from "./page/page-header.tsx";
-import { StarlingProvider } from "@byearlybird/starling-react";
+import { ClientProvider } from "@byearlybird/starling-react";
 import { registerServiceWorker } from "@studio/app/pwa";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
@@ -38,12 +38,12 @@ const root = createRoot(document.getElementById("root")!);
 
 // The data stays open for the page's life
 openWorkouts().then(
-  (starling) => {
+  (client) => {
     root.render(
       <StrictMode>
-        <StarlingProvider starling={starling}>
+        <ClientProvider client={client}>
           <RouterProvider router={router} />
-        </StarlingProvider>
+        </ClientProvider>
       </StrictMode>,
     );
   },

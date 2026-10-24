@@ -1,0 +1,28 @@
+{
+  "name": "@byearlybird/starling-react",
+  "version": "0.4.0",
+  "private": true,
+  "description": "React bindings for Starling: a provider for the session, and hooks for live queries, sync status and files",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vp test run"
+  },
+  "devDependencies": {
+    "@byearlybird/starling-client": "workspace:*",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "happy-dom": "^20.14.5",
+    "react": "^19",
+    "react-dom": "^19",
+    "typescript": "~6.0.2"
+  },
+  "peerDependencies": {
+    "@byearlybird/starling-client": "workspace:^",
+    "react": "^19"
+  }
+}

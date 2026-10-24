@@ -1,4 +1,4 @@
-import type { StarlingActions } from "@byearlybird/starling-client";
+import type { ClientActions } from "@byearlybird/starling-client";
 import { Button } from "@studio/ui";
 import { useState, type ReactNode } from "react";
 import type { AppIdentity } from "../app-identity.ts";
@@ -6,7 +6,7 @@ import { DialogForm } from "./dialog-form.tsx";
 
 type SignInFormProps = {
   app: AppIdentity;
-  actions: StarlingActions;
+  actions: ClientActions;
   onSignedIn: () => void;
   cancel: ReactNode;
 };

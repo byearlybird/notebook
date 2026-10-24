@@ -12,9 +12,9 @@
     "types": "wrangler types"
   },
   "dependencies": {
-    "@byearlybird/starling-client": "^0.2.0",
-    "@byearlybird/starling-react": "^0.2.0",
-    "@byearlybird/starling-server": "^0.2.0",
+    "@byearlybird/starling-client": "workspace:*",
+    "@byearlybird/starling-react": "workspace:*",
+    "@byearlybird/starling-server": "workspace:*",
     "@nanostores/react": "^1.1.0",
     "@phosphor-icons/react": "^2.1.10",
     "@studio/app": "workspace:*",

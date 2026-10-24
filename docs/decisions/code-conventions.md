@@ -2,7 +2,7 @@
 
 2026-10-14
 
-Studio follows the conventions Starling settled on in its decision 0010: a `Result` for failures on bad input, a `kind` field on every union, exhaustive `switch`es, and branded types for validated values that share a primitive type with values they must never be swapped for. There are no helper libraries, constructors or `match`. The helpers live in `@studio/utils`.
+All code in the repo, Starling and the apps alike, follows four small conventions: a `Result` for failures on bad input, a `kind` field on every union, exhaustive `switch`es, and branded types for validated values that share a primitive type with values they must never be swapped for. There are no helper libraries, constructors or `match`. Starling's helpers live in `@starling/protocol` (`/result` and `/ids`, re-exported by `@byearlybird/starling-client`); the apps' live in `@studio/utils`.
 
 ## Result
 
@@ -19,12 +19,12 @@ export const Ok = <T>(value: T): Result<T, never> => ({ ok: true, value });
 export const Err = <E>(error: E): Result<never, E> => ({ ok: false, error });
 ```
 
-- **Use it for** parsing, decoding and validation: anything where the input, not the code, is wrong. Parse errors are one union, `ParseError`, and `describeParseError` turns one into a sentence.
-- **Parse by hand** with the helpers in `@studio/utils` (`isRecord`, `parseString`, `parseCount`, `parseOneOf`, `parseArray`, `parseNullable`): a string union is an `as const` array, and its type is `(typeof VALUES)[number]`.
+- **Use it for** parsing, decoding and validation: anything where the input, not the code, is wrong. Parse errors are one union, `ParseError`, and `describeParseError` turns one into a sentence, such as the one a 400 carries.
+- **Parse by hand** with the parse helpers (`isRecord`, `parseString`, `parseOneOf`, …): a string union is an `as const` array, and its type is `(typeof VALUES)[number]`.
 - **Chain steps with early returns:** `if (!x.ok) return x;`.
 - **Declare return types,** so `Ok(otherResult)` nesting one result in another is a compile error.
-- **Keep throwing for bugs,** for misuse of an API by its caller, and for failures no caller can handle. `orThrow(result, what)` unwraps a `Result` where an `Err` is one of those, such as a malformed response from a server.
-- **Boundaries turn an `Err` into a response or status:** a route handler refuses invalid input itself, so anything it throws is a 500.
+- **Keep throwing for bugs,** for misuse of an API by its caller (an invalid collection definition or query), and for failures no caller can handle. `orThrow(result, what)` unwraps a `Result` where an `Err` is one of those, such as a malformed response from a server.
+- **Boundaries turn an `Err` into a response or status.** A route handler refuses invalid input itself, so anything it throws is a 500; the sync loop reports a response that fails to parse as a failed attempt.
 
 ## Unions
 
@@ -57,7 +57,7 @@ switch (error.kind) {
 
 ## Branded types
 
-IDs and other validated strings and numbers that are easy to mix up carry a type-only brand, so a swap fails the build instead of corrupting data silently.
+IDs, log positions and other validated values that are easy to mix up carry a type-only brand, so a swap fails the build instead of corrupting data, or sync, silently.
 
 ```ts
 export type EntryID = Branded<string, "EntryID">;
@@ -65,9 +65,9 @@ export type EntryID = Branded<string, "EntryID">;
 export function parseEntryID(value: unknown): Result<EntryID, ParseError> { … }
 ```
 
-- **Each brand is cast in one place,** the module that defines it, by its parsers and the functions that make new values. Anywhere else, a cast to a brand is a review flag.
-- **Brands cost nothing at runtime.** Values stay plain strings and numbers in storage, JSON and RPC.
-- **Tests never cast:** they get branded values from the parsers, unwrapped with `orThrow`.
+- **Each brand is cast in one place:** the module that defines it, in its parsers and the functions that make new values. Starling keeps every brand in `@starling/protocol/ids`. Anywhere else, a cast to a brand is a review flag.
+- **Brands cost nothing at runtime.** Values stay plain strings and numbers in storage, JSON and RPC. Rows read back from SQL or IndexedDB carry the brands of what was written, by their types, without a cast.
+- **Tests never cast.** They get branded values from the parsers, unwrapped with `orThrow`, or from `@starling/protocol/test-utils`, whose `spaceID("space-1")` and the like parse their input.
 
 ## Not adopted
 

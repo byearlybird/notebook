@@ -53,7 +53,7 @@ Docs that drift from the code are worse than none. Code explains what and how; c
 - No commented-out code, authorship notes, or change history; that's what version control is for.
 - TODOs must be actionable and tied to a ticket or a clear condition, or not written.
 - Keep READMEs lean: what it is, how to run it, how to test it, where things live.
-- Record significant architectural decisions as short, dated decision records.
+- Record significant architectural decisions as short, dated decision records in `docs/decisions/`, one per topic, rewritten in place when the decision changes.
 - If an API needs extensive docs to use correctly, simplify the API.
 - When editing code, update or delete any comments the change makes inaccurate.
 
