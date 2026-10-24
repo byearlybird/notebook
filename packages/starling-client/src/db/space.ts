@@ -2,7 +2,8 @@ import { createDB } from "./database";
 import type { DB, DBOptions, Definitions } from "./database";
 import type { Relay } from "./relay-http";
 import type { BlobID, SpaceID } from "@byearlybird/starling-protocol/ids";
-import type { JsonValue, Key, StorageAdapter, StorageDescriptor } from "./storage";
+import type { JsonValue, StorageAdapter, StorageDescriptor } from "./storage";
+import { scanAll } from "./state";
 import { createSyncClient } from "./sync-client";
 import type { SyncClient, SyncStatus } from "./sync-client";
 import { isFileRef } from "./encryption";
@@ -107,21 +108,22 @@ export async function openSpace<const S extends Definitions>({
   return spaceOf(db, relay, files);
 }
 
-/** Every blob that a visible record names, found by its `FileRef` anywhere in the record. */
-async function referencedBlobs(adapter: StorageAdapter): Promise<Set<BlobID>> {
+/**
+ * Every blob that a visible record names, found by its `FileRef` anywhere in
+ * the record. Read in one transaction, so a commit moving a reference between
+ * records can't land between pages and hide it.
+ */
+export async function referencedBlobs(adapter: StorageAdapter): Promise<Set<BlobID>> {
   const found = new Set<BlobID>();
   const visit = (value: JsonValue) => {
     if (Array.isArray(value)) value.forEach(visit);
     else if (isFileRef(value)) found.add(value.blobID);
     else if (value !== null && typeof value === "object") Object.values(value).forEach(visit);
   };
-  let after: Key | undefined;
-  for (;;) {
-    const page = await adapter.read((tx) => tx.scan({ prefix: ["live"] }, { limit: 500, after }));
-    for (const { value } of page.items) visit(value);
-    if (!page.hasMore) return found;
-    after = page.items.at(-1)!.key;
-  }
+  await adapter.read(async (tx) => {
+    for await (const { value } of scanAll(tx, ["live"])) visit(value);
+  });
+  return found;
 }
 
 type Running = { sync: SyncClient; stop: () => void; unsubscribe: () => void };

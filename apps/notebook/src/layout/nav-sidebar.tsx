@@ -1,6 +1,7 @@
+import { Link, useMatchRoute } from "@tanstack/react-router";
 import { cva } from "class-variance-authority";
 import { SETTINGS_TAB, VIEW_TABS } from "./tabs";
-import type { Tab, TabItem } from "./tabs";
+import type { TabItem } from "./tabs";
 
 const navItem = cva(
   "flex h-10 w-full items-center gap-2.5 rounded-control px-3 font-display text-control outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring [&>svg]:size-5",
@@ -15,19 +16,24 @@ const navItem = cva(
 );
 
 /** Wide-screen navigation between the tabs, in place of the phone's tab bar, with Settings at its foot. */
-export function NavSidebar({ tab, onSelectTab }: { tab: Tab; onSelectTab: (tab: Tab) => void }) {
-  const item = ({ tab: target, label, icon }: TabItem) => (
-    <button
-      key={target}
-      type="button"
-      aria-current={target === tab ? "page" : undefined}
-      className={navItem({ active: target === tab })}
-      onClick={() => onSelectTab(target)}
-    >
-      {icon}
-      {label}
-    </button>
-  );
+export function NavSidebar() {
+  const matchRoute = useMatchRoute();
+
+  const item = ({ to, label, icon }: TabItem) => {
+    const active = matchRoute({ to }) !== false;
+    return (
+      <Link
+        key={to}
+        to={to}
+        replace
+        aria-current={active ? "page" : undefined}
+        className={navItem({ active })}
+      >
+        {icon}
+        {label}
+      </Link>
+    );
+  };
 
   return (
     <nav

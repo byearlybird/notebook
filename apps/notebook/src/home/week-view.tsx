@@ -155,8 +155,9 @@ export function WeekView({
                 sectionRef={day.key === targetKey ? targetRef : undefined}
                 day={day}
                 // Snapping to every day left too little room between snap points
-                // for a scroll to come to rest anywhere else.
-                snaps={day.date.getDay() === 1 || day.key === todayKey}
+                // for a scroll to come to rest anywhere else. The jump target snaps
+                // too, or a jump to a day just after a Monday snaps back to it.
+                snaps={day.date.getDay() === 1 || day.key === todayKey || day.key === targetKey}
                 habits={habitsByDay.get(day.key) ?? []}
                 editing={editing}
                 actions={actions}

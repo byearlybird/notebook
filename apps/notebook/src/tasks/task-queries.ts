@@ -20,7 +20,7 @@ export type ListedTask = { task: TaskEntry; parentText: string | null; hasChildr
 export type TaskSections = { today: ListedTask[]; past: ListedTask[]; upcoming: ListedTask[] };
 
 /** The tasks in the trees with one of listedIds, depth first, so they read in the notebook's order. */
-export function collectTasks(nodes: EntryNode[], listedIds: ReadonlySet<EntryID>): ListedTask[] {
+function collectTasks(nodes: EntryNode[], listedIds: ReadonlySet<EntryID>): ListedTask[] {
   const tasks: ListedTask[] = [];
   const visit = (node: EntryNode, parentText: string | null) => {
     if (node.kind === "task" && listedIds.has(node.id)) {

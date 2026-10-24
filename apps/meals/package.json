@@ -15,7 +15,6 @@
     "@byearlybird/starling-client": "workspace:*",
     "@byearlybird/starling-react": "workspace:*",
     "@byearlybird/starling-server": "workspace:*",
-    "@nanostores/react": "^1.1.0",
     "@phosphor-icons/react": "^2.1.10",
     "@studio/app": "workspace:*",
     "@studio/ui": "workspace:*",
@@ -23,7 +22,6 @@
     "@tanstack/react-router": "^1.170.41",
     "class-variance-authority": "^0.7.1",
     "entities": "^8.1.0",
-    "nanostores": "^1.5.2",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },

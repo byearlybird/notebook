@@ -9,6 +9,7 @@ export default defineConfig({
       ".agents/**",
       "apps/meals/src/routeTree.gen.ts",
       "apps/meals/worker-configuration.d.ts",
+      "apps/notebook/src/routeTree.gen.ts",
       "apps/notebook/worker-configuration.d.ts",
       "apps/ai/worker-configuration.d.ts",
       "apps/workouts/src/routeTree.gen.ts",
@@ -48,7 +49,11 @@ export default defineConfig({
     overrides: [
       {
         // Route files hold route definitions beside the components they mount
-        files: ["apps/meals/src/routes/**", "apps/workouts/src/routes/**"],
+        files: [
+          "apps/meals/src/routes/**",
+          "apps/notebook/src/routes/**",
+          "apps/workouts/src/routes/**",
+        ],
         rules: {
           "react/only-export-components": "off",
         },

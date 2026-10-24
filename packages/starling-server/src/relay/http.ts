@@ -102,7 +102,7 @@ export async function syncQuery(context: RelayContext): Promise<
 const jobGone = () => failure(409, "This compaction job is no longer current");
 
 /** Sync with the account's personal space, below `relay/sync/`. */
-export const syncRoutes: Record<string, Route<RelayContext>> = {
+const syncRoutes: Record<string, Route<RelayContext>> = {
   "sync/push": {
     async POST(context) {
       const request = await syncBody(context);

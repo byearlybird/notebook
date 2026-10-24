@@ -231,7 +231,7 @@ const stop = space.files.watch(note.file, (status) => render(status.kind));
 - **Uploads** wait in the blob store and start once sync runs; the record that names a file syncs at once without waiting. The leading tab uploads each file in one request, or in 8 MiB parts it resumes after a failure. A file the relay refuses, for its own size or the space's quota, waits until sync restarts, with a `FileRefusedError` as its status error. The uploader reads a `FileTransport`'s outcomes by `kind` — `complete`, `reserved`, `multipart` or `refused`, `uploaded` or `gone` — so nothing in it depends on HTTP; `httpRelay` maps the relay's statuses to them. A queued file that no record names 10 minutes after it was put, such as one replaced before it uploaded, is dropped unsent. Adding files needs `blobs`: an upload kept only in memory would be lost with the page while its record had already synced. Until a file reaches the relay, `hasPendingChanges()` is true, even once every record has synced, so apps that delete local data on signing out keep it.
 - **Status:** `files.status` and `files.watch` report a `FileStatus` whose `kind` is `uploading` (with bytes uploaded, and the last error in the uploading tab), `ready` (here and on the relay), `remote` (on the relay; `get` downloads it), `pending` (on neither yet, such as while another device uploads it) or `offline` (the relay cannot be asked). `get` rejects with `FileNotAvailableError`, whose `kind` is one of the last two.
 - **Cache:** downloaded files stay in the blob store until they total `fileCacheBytes` (256 MiB), least recently used going first. `get` holds a whole file in memory; use `stream` for large ones.
-- **Deletion:** only clients can read which files records name, so the leading tab collects, at most hourly once caught up: it removes copies on the device that no visible record names, deletes blobs at the relay that no record names once the relay's clock says they are a week old, so a device that uploaded one but has not yet synced its record can, and uploads again a named file the relay lacks.
+- **Deletion:** only clients can read which files records name, so the leading tab collects, at most hourly once caught up: it reads which files visible records name in one transaction, so a reference moving between records can't hide between pages, then removes copies on the device that none names, deletes blobs at the relay that no record names once the relay's clock says they are a week old, so a device that uploaded one but has not yet synced its record can, and uploads again a named file the relay lacks.
 
 ## The relay
 
@@ -532,6 +532,7 @@ await storage.close();
 - Downloaded files stay on the device up to a size limit; files waiting to upload always stay
 - A queued file no record names a while after it was put is dropped without uploading
 - Files that no record names are deleted, on the device at once and at the relay once old enough by the relay's clock that no device can still be about to name them; a named file the relay lacks uploads again
+- Which files records name is read from one snapshot, so a change moving a file from one record to another never makes it look unnamed
 - Adding files needs storage the app chose for them, so an upload is never lost with the page
 
 ### Watch (`watch.ts`)

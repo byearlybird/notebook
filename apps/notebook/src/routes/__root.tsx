@@ -1,0 +1,21 @@
+import { UpdatePrompt, WelcomeDialog } from "@studio/app";
+import { createRootRoute, Outlet } from "@tanstack/react-router";
+import { NOTEBOOK_APP } from "../db";
+import { NavSidebar } from "../layout/nav-sidebar";
+import { TabNav } from "../layout/tab-nav";
+
+export const Route = createRootRoute({
+  component: RootLayout,
+});
+
+function RootLayout() {
+  return (
+    <div className="flex h-full flex-col overflow-hidden lg:flex-row">
+      <NavSidebar />
+      <Outlet />
+      <TabNav />
+      <WelcomeDialog app={NOTEBOOK_APP} />
+      <UpdatePrompt appName={NOTEBOOK_APP.name} />
+    </div>
+  );
+}

@@ -2,6 +2,7 @@ import { orThrow } from "@studio/utils";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 import { exportNotebook, importNotebook } from "../src/backup/backup-actions";
 import { parseNotebookBackup } from "../src/backup/backup-schema";
+import { parseEntryID } from "../src/entries/entry-schema";
 import type { NotebookBackup } from "../src/backup/backup-schema";
 import { wholeEntries } from "../src/db";
 import type { NotebookSpace } from "../src/db";
@@ -131,6 +132,32 @@ test("an entry deleted since the export comes back, under its parent", async () 
   expect(await contents(space)).toEqual(before);
 });
 
+test("importing a file again leaves what was deleted since the last import deleted", async () => {
+  await writeSample();
+  const backup = await exportThroughFile(space);
+
+  const other = await openTestNotebook();
+  try {
+    await importNotebook(other, backup);
+    const milk = wholeEntries(await other.query("entries")).find((entry) => entry.text === "milk");
+    if (!milk) throw new Error("Import has no milk task");
+    await other.delete("entries", milk.id);
+    const [habit] = (await other.query("habits")).data;
+    await createHabitActions(other).toggleHabit(habit!.id, "2026-09-01");
+    const after = await contents(other);
+
+    expect(await importNotebook(other, backup)).toEqual({
+      entries: 0,
+      habits: 0,
+      habitCompletions: 0,
+      recaps: 0,
+    });
+    expect(await contents(other)).toEqual(after);
+  } finally {
+    await other.close();
+  }
+});
+
 test("a cancelled task survives export and import", async () => {
   await writeSample();
   const milk = wholeEntries(await space.query("entries")).find((entry) => entry.text === "milk");
@@ -246,4 +273,27 @@ test("a version 1 file's week entries import pinned, on the day they were create
     { text: "step", date: "2026-09-02", pinned: false },
     { text: "today", date: "2026-09-03", pinned: false },
   ]);
+});
+
+test("a file too large for one transaction imports whole", async () => {
+  await writeSample();
+  const backup = await exportThroughFile(space);
+  const [note] = backup.entries.filter((entry) => entry.parentId === null);
+  if (!note) throw new Error("Sample has no root entry");
+  // About 2 MB of entries, more than twice what one Starling transaction can sync.
+  const entries = Array.from({ length: 3000 }, (_, i) => ({
+    ...note,
+    id: orThrow(parseEntryID(`bulk-${i}`), "Bulk entry ID"),
+    text: `note ${i} `.padEnd(400, "."),
+  }));
+
+  const other = await openTestNotebook();
+  try {
+    const counts = await importNotebook(other, { ...backup, entries });
+
+    expect(counts.entries).toBe(3000);
+    expect((await other.query("entries")).data).toHaveLength(3000);
+  } finally {
+    await other.close();
+  }
 });

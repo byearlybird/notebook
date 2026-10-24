@@ -42,7 +42,7 @@ export function receive(db: SyncPort, ...mutations: (Mutation | undefined)[]): P
   return receiveTransactions(db, ...mutations.map((mutation) => mutation && [mutation]));
 }
 /** Applies transactions as the next entries of the server log; undefined stands for an invalid one. */
-export async function receiveTransactions(
+async function receiveTransactions(
   db: SyncPort,
   ...transactions: (Mutation[] | undefined)[]
 ): Promise<boolean> {

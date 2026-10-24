@@ -1,4 +1,5 @@
 import type { FileRef } from "@byearlybird/starling-client";
+import { useFileStatus } from "@byearlybird/starling-react";
 import { useEffect, useState } from "react";
 import { useMealsSpace } from "./recipe-queries";
 
@@ -17,38 +18,33 @@ function PhotoImage({ photo }: { photo: FileRef }) {
   // Records are read anew after every change, so their FileRefs are new objects
   // each time; this keeps the one this mount loads.
   const [file] = useState(photo);
+  // Keyed on the kind alone, so upload progress doesn't restart a load
+  const statusKind = useFileStatus(space, file)?.kind;
   const [url, setURL] = useState<string | null>(null);
 
   useEffect(() => {
-    let requested = false;
-    let objectURL: string | null = null;
-    let unmounted = false;
-
-    const stopWatching = space.files.watch(file, (status) => {
-      if (requested || status.kind === "pending" || status.kind === "offline") return;
-      requested = true;
-      space.files.get(file).then(
-        (blob) => {
-          // Loaded: later statuses change nothing on screen
-          stopWatching();
-          if (unmounted) return;
-          objectURL = URL.createObjectURL(blob);
-          setURL(objectURL);
-        },
-        (error: unknown) => {
-          // Watching goes on, so a later status (such as the upload finishing elsewhere) tries again
-          requested = false;
-          console.error("Could not load a recipe photo", error);
-        },
-      );
-    });
-
+    // Loaded: later statuses change nothing on screen
+    if (url !== null) return;
+    if (statusKind === undefined || statusKind === "pending" || statusKind === "offline") return;
+    let cancelled = false;
+    space.files.get(file).then(
+      (blob) => {
+        if (!cancelled) setURL(URL.createObjectURL(blob));
+      },
+      (error: unknown) => {
+        // A later status (such as the upload finishing elsewhere) tries again
+        console.error("Could not load a recipe photo", error);
+      },
+    );
     return () => {
-      unmounted = true;
-      stopWatching();
-      if (objectURL) URL.revokeObjectURL(objectURL);
+      cancelled = true;
     };
-  }, [space, file]);
+  }, [space, file, statusKind, url]);
+
+  useEffect(() => {
+    if (url === null) return;
+    return () => URL.revokeObjectURL(url);
+  }, [url]);
 
   if (url === null) return null;
   return <img src={url} alt="" className="block size-full object-cover" />;

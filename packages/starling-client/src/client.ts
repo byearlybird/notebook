@@ -392,6 +392,17 @@ export async function openClient<
     }
   }
 
+  /**
+   * Signs in as `user`, unless the device last worked as another account,
+   * whose data then goes first, as on signing out. That data may be bound to
+   * no space and the device may hold no key, so nothing else would tell it
+   * is another account's.
+   */
+  async function signInAs(user: User, last: User | null) {
+    if (last && last.userID !== user.userID) return device.resetLocalData();
+    signedIn(user);
+  }
+
   function signedIn(signedInAccount: User) {
     // Saved before anything syncs with the account, so a saved session marks every device that may hold its data.
     sessionCache.write({ account: signedInAccount });
@@ -402,7 +413,8 @@ export async function openClient<
   const actions: ClientActions = {
     requestCode: (email) => accounts.requestCode(email),
     async verifyCode(email, code) {
-      signedIn(await accounts.verifyCode(email, code));
+      const user = await accounts.verifyCode(email, code);
+      await signInAs(user, accountOf(account));
     },
     hasUnsyncedChanges: () => space.hasPendingChanges(),
     async signOut() {
@@ -421,9 +433,12 @@ export async function openClient<
         confirming = { kind: "idle" };
         // Signing in meanwhile already settled the account.
         if (closed || account.kind !== "unconfirmed") return;
-        const next = answeredAccount(current, sessionCache.read());
+        const saved = sessionCache.read();
+        const next = answeredAccount(current, saved);
         if (next.kind === "signed-in") {
-          signedIn(next.account);
+          signInAs(next.account, saved?.account ?? null).catch((error: unknown) =>
+            console.error("Could not remove another account's data", error),
+          );
           return;
         }
         account = next;

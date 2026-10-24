@@ -370,6 +370,48 @@ test("data bound to another space leaves before anything syncs, even when this d
   }
 });
 
+test("data that never synced leaves when another account signs in after the session ended, though the device holds no key", async () => {
+  const storage = reopenableStorage();
+  await storeNote(storage);
+  const { relay, state } = fakeRelay();
+  const { client, device } = await openTestClient({
+    accounts: fakeAccounts(null, grace),
+    relay,
+    storage,
+    session: memorySessionCache({ account: ada }),
+    deviceKeys: memoryDeviceKeys(),
+  });
+  try {
+    await waitForSession(client, "ended");
+    await client.actions.verifyCode("grace@example.com", "123456");
+    expect(device.resetLocalData).toHaveBeenCalledTimes(1);
+    expect(client.session.kind).toBe("ended");
+    expect(state.pushed.size).toBe(0);
+  } finally {
+    await client.close();
+  }
+});
+
+test("data that never synced leaves when the server confirms another account than the saved session's", async () => {
+  const storage = reopenableStorage();
+  await storeNote(storage);
+  const { relay, state } = fakeRelay();
+  const { client, device, session } = await openTestClient({
+    accounts: fakeAccounts(grace),
+    relay,
+    storage,
+    session: memorySessionCache({ account: ada }),
+    deviceKeys: memoryDeviceKeys(),
+  });
+  try {
+    await waitFor(() => device.resetLocalData.mock.calls.length === 1);
+    expect(session.read()).toEqual({ account: ada });
+    expect(state.pushed.size).toBe(0);
+  } finally {
+    await client.close();
+  }
+});
+
 test("data bound to another account stays while the server cannot confirm who is signed in", async () => {
   const storage = reopenableStorage();
   await storeNote(storage, ada);

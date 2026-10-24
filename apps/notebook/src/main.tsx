@@ -1,13 +1,32 @@
 import { ClientProvider } from "@byearlybird/starling-react";
 import { registerServiceWorker } from "@studio/app/pwa";
+import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
-import { App } from "./app";
 import { openNotebook } from "./db";
 import { pinWeekEntries } from "./entries/pin-week-entries";
+import { routeTree } from "./routeTree.gen";
 
 registerServiceWorker();
+
+const router = createRouter({
+  routeTree,
+  defaultNotFoundComponent: () => <p className="p-6 text-sm">This page doesn't exist.</p>,
+  // Shown in place of the tab, with the navigation still there to leave it. Mostly a read
+  // that useLiveQuery throws; React logs every error a boundary catches, so this only shows it.
+  defaultErrorComponent: () => (
+    <p role="alert" className="p-6 text-sm">
+      Couldn't read your notebook. Reload to try again.
+    </p>
+  ),
+});
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}
 
 const element = document.getElementById("root");
 if (!element) throw new Error("Missing #root element");
@@ -24,7 +43,7 @@ openNotebook().then(
     root.render(
       <StrictMode>
         <ClientProvider client={client}>
-          <App />
+          <RouterProvider router={router} />
         </ClientProvider>
       </StrictMode>,
     );

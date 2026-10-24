@@ -30,7 +30,7 @@ export type AccountSession =
 /** The session's actions and the passphrase's together, which the account views offer side by side. */
 export type AccountActions = ClientActions & PassphraseActions;
 
-export function accountSession(session: Session<PassphraseState>): AccountSession {
+function accountSession(session: Session<PassphraseState>): AccountSession {
   if (session.kind !== "signed-in") return session;
   const { account, confirmed, encryption } = session;
   switch (encryption.kind) {

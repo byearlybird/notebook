@@ -80,6 +80,13 @@ Home, Tasks, Habits and Settings. A wide screen switches between them from the
 nav sidebar on the left, Settings pinned to its foot; a phone, from a tab bar
 along the bottom that steps aside while the keyboard is up.
 
+Each tab is a route, as in Meals and Workouts: TanStack Router's file-based
+routes in `src/routes/` (`/`, `/tasks`, `/habits`, `/settings`), generating
+`src/routeTree.gen.ts`, which is committed. Switching tabs replaces the history
+entry rather than pushing one, so back never steps between tabs. Opening a
+date from Tasks carries the day in history state, not the URL; Home's date
+isn't in the URL yet.
+
 ### Home
 
 The days, with Pinned beside them. Days are separated by a sticky header:
@@ -146,8 +153,11 @@ one JSON file, and imports one back (`src/backup/`):
 - Importing only adds. Records already here are left alone; the rest are added
   under an ID derived from their own, since Starling never reuses a deleted ID.
   Importing the same file twice is a no-op, and entries deleted since the
-  export come back.
-- An import adds everything it can't find in one transaction, or nothing.
+  export come back; one deleted after an earlier import of the file stays
+  deleted.
+- An import commits in batches that each fit one Starling transaction, so a
+  notebook of any size imports. One that fails partway keeps the batches before
+  it, and importing the file again adds the rest.
 
 ## Data
 
