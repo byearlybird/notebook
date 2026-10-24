@@ -1,7 +1,8 @@
 import { expect, test } from "vite-plus/test";
-import { nestEntries, topLevelEntries, type EntryNode } from "../src/entries/entry-model.ts";
-import type { Entry } from "../src/entries/entry-schema.ts";
-import { entryID } from "./test-utils.ts";
+import { nestEntries, topLevelEntries } from "../src/entries/entry-model";
+import type { EntryNode } from "../src/entries/entry-model";
+import type { Entry } from "../src/entries/entry-schema";
+import { entryID } from "./test-utils";
 
 function entry(id: string, parentId: string | null, date = "2026-09-01"): Entry {
   return {

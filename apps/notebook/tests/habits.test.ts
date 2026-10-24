@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import type { NotebookSpace } from "../src/db.ts";
-import { createHabitActions, type HabitActions } from "../src/habits/habit-actions.ts";
-import { habitWeeks } from "../src/habits/habit-lanes.ts";
-import { habitsByDay } from "../src/habits/habit-queries.ts";
-import { newHabitID, type Habit, type HabitCompletion } from "../src/habits/habit-schema.ts";
-import { openTestNotebook } from "./test-utils.ts";
+import type { NotebookSpace } from "../src/db";
+import { createHabitActions } from "../src/habits/habit-actions";
+import type { HabitActions } from "../src/habits/habit-actions";
+import { habitWeeks } from "../src/habits/habit-lanes";
+import { habitsByDay } from "../src/habits/habit-queries";
+import { newHabitID } from "../src/habits/habit-schema";
+import type { Habit, HabitCompletion } from "../src/habits/habit-schema";
+import { openTestNotebook } from "./test-utils";
 
 let space: NotebookSpace;
 let habitActions: HabitActions;
@@ -19,7 +21,7 @@ afterEach(() => space.close());
 async function onlyHabit(): Promise<Habit> {
   const { data } = await space.query("habits");
   expect(data).toHaveLength(1);
-  return data[0];
+  return data[0]!;
 }
 
 async function completions(): Promise<HabitCompletion[]> {
@@ -139,8 +141,8 @@ test("a fourth active habit is refused, and archiving one makes room", async () 
   );
 
   const [first] = (await space.query("habits")).data;
-  await habitActions.toggleHabit(first.id, "2026-10-01");
-  await habitActions.archiveHabit(first.id);
+  await habitActions.toggleHabit(first!.id, "2026-10-01");
+  await habitActions.archiveHabit(first!.id);
   await habitActions.addHabit({ name: "Write", icon: "write" });
   expect((await space.query("habits")).data).toHaveLength(4);
 });

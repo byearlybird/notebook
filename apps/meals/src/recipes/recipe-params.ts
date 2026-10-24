@@ -1,5 +1,6 @@
 import { orThrow } from "@studio/utils";
-import { parseRecipeID, type RecipeID } from "./recipe.ts";
+import { parseRecipeID } from "./recipe";
+import type { RecipeID } from "./recipe";
 
 /** The `params` option of every route under `recipes/$recipeId`. */
 export const recipeParams = {

@@ -3,9 +3,9 @@ import { registerServiceWorker } from "@studio/app/pwa";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
-import { App } from "./app.tsx";
-import { openNotebook } from "./db.ts";
-import { pinWeekEntries } from "./entries/pin-week-entries.ts";
+import { App } from "./app";
+import { openNotebook } from "./db";
+import { pinWeekEntries } from "./entries/pin-week-entries";
 
 registerServiceWorker();
 

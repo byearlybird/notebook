@@ -1,5 +1,5 @@
 import { absurd } from "@studio/utils";
-import type { Display, Entry, EntryID, EntryKind, Placement, TaskStatus } from "./entry-schema.ts";
+import type { Display, Entry, EntryID, EntryKind, Placement, TaskStatus } from "./entry-schema";
 
 /** What a row says, independent of its identity, filing and placement. */
 export type Content =

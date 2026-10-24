@@ -1,7 +1,7 @@
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
-import type { RecapActions } from "./recap-actions.ts";
-import { RecapRequestError, requestRecap } from "./recap-client.ts";
+import type { RecapActions } from "./recap-actions";
+import { RecapRequestError, requestRecap } from "./recap-client";
 
 /** A recap under way or failed, for the week it was asked of; settled ones are dropped. */
 export type Recapping =

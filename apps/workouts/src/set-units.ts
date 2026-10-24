@@ -1,4 +1,5 @@
-import { parseOneOf, type ParseError, type Result } from "@studio/utils";
+import { parseOneOf } from "@studio/utils";
+import type { ParseError, Result } from "@studio/utils";
 
 const WEIGHT_UNITS = ["kg", "lbs"] as const;
 

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { RecipeEditorPage } from "../../../../recipes/recipe-editor-page.tsx";
-import { recipeParams } from "../../../../recipes/recipe-params.ts";
+import { RecipeEditorPage } from "../../../../recipes/recipe-editor-page";
+import { recipeParams } from "../../../../recipes/recipe-params";
 
 export const Route = createFileRoute("/_list/recipes/$recipeId/edit")({
   params: recipeParams,

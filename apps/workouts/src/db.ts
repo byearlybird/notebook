@@ -1,15 +1,9 @@
-import {
-  collection,
-  openClient,
-  type,
-  type ReadTransaction,
-  type Space,
-  type Client,
-} from "@byearlybird/starling-client";
+import { collection, openClient, type } from "@byearlybird/starling-client";
+import type { ReadTransaction, Space, Client } from "@byearlybird/starling-client";
 import { useClient } from "@byearlybird/starling-react";
 import type { AppIdentity } from "@studio/app";
-import type { Routine, RoutineExercise } from "./routines/routine-schema.ts";
-import type { Workout, WorkoutExercise, WorkoutSet } from "./workouts/workout-schema.ts";
+import type { Routine, RoutineExercise } from "./routines/routine-schema";
+import type { Workout, WorkoutExercise, WorkoutSet } from "./workouts/workout-schema";
 
 /**
  * Routines are the plans kept in the library; workouts are dated instances started from them.

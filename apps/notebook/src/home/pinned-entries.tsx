@@ -1,10 +1,10 @@
 import { PlusIcon } from "@phosphor-icons/react";
 import { Button } from "@studio/ui";
 import { useEffect, useEffectEvent, useId } from "react";
-import { EntryArea } from "../editor/entry-area.tsx";
-import type { EntryNode } from "../entries/entry-model.ts";
-import { MoveToDatePicker } from "../editor/move-to-date-picker.tsx";
-import { useEntryEditor } from "../editor/use-entry-editor.ts";
+import { EntryArea } from "../editor/entry-area";
+import type { EntryNode } from "../entries/entry-model";
+import { MoveToDatePicker } from "../editor/move-to-date-picker";
+import { useEntryEditor } from "../editor/use-entry-editor";
 
 type PinnedEntriesProps = { nodes: EntryNode[]; today: Date };
 

@@ -1,9 +1,9 @@
-import { InputDialog } from "../page/input-dialog.tsx";
-import { Page } from "../page/page.tsx";
-import { PageHeader } from "../page/page-header.tsx";
-import { RoutineRow } from "./routine-row.tsx";
-import { useWorkoutsSpace } from "../db.ts";
-import { readRoutinesInfo } from "./routine-queries.ts";
+import { InputDialog } from "../page/input-dialog";
+import { Page } from "../page/page";
+import { PageHeader } from "../page/page-header";
+import { RoutineRow } from "./routine-row";
+import { useWorkoutsSpace } from "../db";
+import { readRoutinesInfo } from "./routine-queries";
 import { useLiveQuery } from "@studio/app";
 import { Button, EmptyState } from "@studio/ui";
 import { PlusIcon, StackIcon } from "@phosphor-icons/react";

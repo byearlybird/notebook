@@ -12,13 +12,13 @@ export default defineConfig({
       "apps/notebook/worker-configuration.d.ts",
       "apps/ai/worker-configuration.d.ts",
       "apps/workouts/src/routeTree.gen.ts",
-      "packages/starling/packages/server/worker-configuration.d.ts",
+      "packages/starling-server/worker-configuration.d.ts",
       // Rewritten by `pnpm bench`
-      "packages/starling/packages/client/bench/results.md",
+      "packages/starling-client/bench/results.md",
     ],
   },
   lint: {
-    plugins: ["react", "typescript", "oxc"],
+    plugins: ["react", "typescript", "oxc", "import"],
     categories: {
       correctness: "error",
     },
@@ -32,6 +32,18 @@ export default defineConfig({
         },
       ],
       "vite-plus/prefer-vite-plus-imports": "error",
+      // Local imports carry no file extension; stylesheets keep theirs, since Vite tells them from modules by it
+      "import/extensions": [
+        "error",
+        "never",
+        { ignorePackages: true, checkTypeImports: true, pattern: { css: "always" } },
+      ],
+      // Types are imported on their own line: `import type { … }`, never `{ type … }`
+      "typescript/consistent-type-imports": [
+        "error",
+        { prefer: "type-imports", fixStyle: "separate-type-imports" },
+      ],
+      "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
     },
     overrides: [
       {
@@ -44,7 +56,7 @@ export default defineConfig({
       {
         // A library, so fast refresh doesn't apply; its hooks take caller-supplied deps (useQuery)
         // or key on a stable ID rather than a fresh object (useFileStatus) on purpose
-        files: ["packages/starling/packages/react/src/**"],
+        files: ["packages/starling-react/src/**"],
         rules: {
           "react/only-export-components": "off",
           "react-hooks/exhaustive-deps": "off",

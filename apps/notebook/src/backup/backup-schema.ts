@@ -7,25 +7,17 @@ import {
   parseNullable,
   parseOneOf,
   parseString,
-  type ParseError,
-  type Result,
 } from "@studio/utils";
-import {
-  parseEntryID,
-  type Entry,
-  type EntryKind,
-  type TaskStatus,
-} from "../entries/entry-schema.ts";
-import type { StoredEntry } from "../db.ts";
-import { withContent } from "../entries/entry-model.ts";
-import { pinnedWeekPlacements } from "../entries/pin-week-entries.ts";
-import {
-  HABIT_ICONS,
-  parseHabitID,
-  type Habit,
-  type HabitCompletion,
-} from "../habits/habit-schema.ts";
-import { parseRecapID, type Recap } from "../recaps/recap-schema.ts";
+import type { ParseError, Result } from "@studio/utils";
+import { parseEntryID } from "../entries/entry-schema";
+import type { Entry, EntryKind, TaskStatus } from "../entries/entry-schema";
+import type { StoredEntry } from "../db";
+import { withContent } from "../entries/entry-model";
+import { pinnedWeekPlacements } from "../entries/pin-week-entries";
+import { HABIT_ICONS, parseHabitID } from "../habits/habit-schema";
+import type { Habit, HabitCompletion } from "../habits/habit-schema";
+import { parseRecapID } from "../recaps/recap-schema";
+import type { Recap } from "../recaps/recap-schema";
 
 /**
  * Everything in a notebook, as the JSON file settings exports and imports.

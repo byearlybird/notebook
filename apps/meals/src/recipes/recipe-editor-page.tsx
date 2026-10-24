@@ -1,23 +1,21 @@
 import { Button, Field, FieldDescription, FieldLabel, Input, Textarea } from "@studio/ui";
 import { debounce } from "@studio/utils";
 import { useEffect, useState } from "react";
-import { NotFound } from "../page/not-found.tsx";
-import { DoneButton, PageHeader } from "../page/page-header.tsx";
-import { Page } from "../page/page.tsx";
-import { useGoBack } from "../page/use-go-back.ts";
-import { PhotoField } from "./photo-field.tsx";
-import { useMealsSpace, useRecipe, useRecipes } from "./recipe-queries.ts";
+import { NotFound } from "../page/not-found";
+import { DoneButton, PageHeader } from "../page/page-header";
+import { Page } from "../page/page";
+import { useGoBack } from "../page/use-go-back";
+import { PhotoField } from "./photo-field";
+import { useMealsSpace, useRecipe, useRecipes } from "./recipe-queries";
 import {
   changedContent,
   completeTag,
   itemsFromText,
-  type Recipe,
-  type RecipeContent,
-  type RecipeID,
   tagsFromText,
   tagsInUse,
   tagSuggestions,
-} from "./recipe.ts";
+} from "./recipe";
+import type { Recipe, RecipeContent, RecipeID } from "./recipe";
 
 const SAVE_DELAY_MS = 400;
 

@@ -1,8 +1,10 @@
 import { localDayKey } from "@studio/utils";
 import type { ReadTransaction } from "@byearlybird/starling-client";
-import { wholeEntries, type collections, type NotebookSpace } from "../db.ts";
-import { nestEntries, topLevelEntries, type EntryNode } from "./entry-model.ts";
-import type { Entry, EntryID } from "./entry-schema.ts";
+import { wholeEntries } from "../db";
+import type { collections, NotebookSpace } from "../db";
+import { nestEntries, topLevelEntries } from "./entry-model";
+import type { EntryNode } from "./entry-model";
+import type { Entry, EntryID } from "./entry-schema";
 
 /** Where a former week entry is filed now. */
 type PinnedPlacement = { date: string; pinned: boolean };

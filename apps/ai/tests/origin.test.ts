@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { allowedOrigin } from "../src/origin.ts";
+import { allowedOrigin } from "../src/origin";
 
 test("allowedOrigin admits the apps, their previews, and their dev servers", () => {
   for (const origin of [

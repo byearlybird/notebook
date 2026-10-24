@@ -3,8 +3,8 @@ import {
   consoleEmail,
   createServer,
   unconfiguredEmail,
-  type EmailSender,
 } from "@byearlybird/starling-server";
+import type { EmailSender } from "@byearlybird/starling-server";
 
 export { SpaceObject } from "@byearlybird/starling-server";
 

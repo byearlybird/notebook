@@ -1,4 +1,5 @@
-import { Err, isRecord, Ok, parseString, type ParseError, type Result } from "@studio/utils";
+import { Err, isRecord, Ok, parseString } from "@studio/utils";
+import type { ParseError, Result } from "@studio/utils";
 
 /**
  * A busy week of notes, a few times extract's cap. The cap bounds what one

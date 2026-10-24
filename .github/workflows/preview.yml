@@ -43,9 +43,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      # An app is affected when the PR touches its folder, a @studio/* package it
-      # depends on, or shared root config. Diffing the whole PR (not just the last
-      # push) keeps the set stable across pushes.
+      # An app is affected when the PR touches its folder, a workspace package it
+      # depends on directly or through other packages, or shared root config.
+      # Package folders are named after the package without its scope. Diffing
+      # the whole PR (not just the last push) keeps the set stable across pushes.
       - name: Find affected apps
         id: affected
         env:
@@ -53,11 +54,20 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          workspace_deps() {
+            jq -r '(.dependencies // {}) + (.devDependencies // {}) | [to_entries[] | select(.value | startswith("workspace:")) | .key | sub("^@[^/]+/"; "")] | join(" ")' "$1"
+          }
           affected=""
           for app in $APPS; do
             paths="apps/$app/ package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json .github/workflows/preview.yml"
-            for pkg in $(jq -r '.dependencies // {} | keys[] | select(startswith("@studio/")) | sub("@studio/"; "")' "apps/$app/package.json"); do
+            pkgs=""
+            queue=$(workspace_deps "apps/$app/package.json")
+            while [ -n "$queue" ]; do
+              read -r pkg queue <<<"$queue"
+              case " $pkgs " in *" $pkg "*) continue ;; esac
+              pkgs="$pkgs $pkg"
               paths="$paths packages/$pkg/"
+              queue="$queue $(workspace_deps "packages/$pkg/package.json")"
             done
             for path in $paths; do
               if awk -v p="$path" 'index($0, p) == 1 { found = 1 } END { exit !found }' <<<"$changed"; then

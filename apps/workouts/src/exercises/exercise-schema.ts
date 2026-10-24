@@ -6,9 +6,8 @@ import {
   parseNullable,
   parseOneOf,
   parseString,
-  type ParseError,
-  type Result,
 } from "@studio/utils";
+import type { ParseError, Result } from "@studio/utils";
 
 const FORCES = ["pull", "push", "static"] as const;
 const LEVELS = ["beginner", "intermediate", "expert"] as const;

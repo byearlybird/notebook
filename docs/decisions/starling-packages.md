@@ -7,7 +7,7 @@ Starling makes end-to-end encrypted, offline-first apps with email sign-in on Cl
 ## Decision
 
 - **Three SDK packages, private to this workspace:** `@byearlybird/starling-server` (`createServer`: sign-in, key bundles and the relay, under `src/relay/`), `@byearlybird/starling-client` (`openClient`: the session and its encryption provider, and the database, under `src/db/`) and `@byearlybird/starling-react` (`ClientProvider` and hooks). Apps depend on them with `workspace:*` and build their TypeScript source directly; nothing is bundled or published.
-- **`@starling/protocol` is the only code both sides share,** kept as its own package so the dependency direction stays visible: react → client → protocol ← server. The browser and Worker packages never depend on each other.
+- **`@byearlybird/starling-protocol` is the only code both sides share,** kept as its own package so the dependency direction stays visible: react → client → protocol ← server. The browser and Worker packages never depend on each other.
 - **The server serves every route through one router and one context,** so sign-in, keys and the relay share how a request is matched, authenticated and refused.
 - **The session is a controller without React.** It enforces every rule; which form to show for a state is the app's.
 - **Every route lives below `relay/`,** at `/relay/` unless the app gives a base path, which only goes in front (`/sync` → `/sync/relay/`). The URLs never name Starling. In `single-page-application` mode Cloudflare serves the page for navigations only, so calls to `/relay/` reach the Worker with no routing rule.

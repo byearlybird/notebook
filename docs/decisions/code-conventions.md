@@ -2,7 +2,7 @@
 
 2026-10-14
 
-All code in the repo, Starling and the apps alike, follows four small conventions: a `Result` for failures on bad input, a `kind` field on every union, exhaustive `switch`es, and branded types for validated values that share a primitive type with values they must never be swapped for. There are no helper libraries, constructors or `match`. Starling's helpers live in `@starling/protocol` (`/result` and `/ids`, re-exported by `@byearlybird/starling-client`); the apps' live in `@studio/utils`.
+All code in the repo, Starling and the apps alike, follows four small conventions: a `Result` for failures on bad input, a `kind` field on every union, exhaustive `switch`es, and branded types for validated values that share a primitive type with values they must never be swapped for. There are no helper libraries, constructors or `match`. The helpers live in `@studio/utils`, which Starling shares with the apps; Starling's branded IDs live in `@byearlybird/starling-protocol/ids`.
 
 ## Result
 
@@ -65,9 +65,9 @@ export type EntryID = Branded<string, "EntryID">;
 export function parseEntryID(value: unknown): Result<EntryID, ParseError> { … }
 ```
 
-- **Each brand is cast in one place:** the module that defines it, in its parsers and the functions that make new values. Starling keeps every brand in `@starling/protocol/ids`. Anywhere else, a cast to a brand is a review flag.
+- **Each brand is cast in one place:** the module that defines it, in its parsers and the functions that make new values. Starling keeps every brand in `@byearlybird/starling-protocol/ids`. Anywhere else, a cast to a brand is a review flag.
 - **Brands cost nothing at runtime.** Values stay plain strings and numbers in storage, JSON and RPC. Rows read back from SQL or IndexedDB carry the brands of what was written, by their types, without a cast.
-- **Tests never cast.** They get branded values from the parsers, unwrapped with `orThrow`, or from `@starling/protocol/test-utils`, whose `spaceID("space-1")` and the like parse their input.
+- **Tests never cast.** They get branded values from the parsers, unwrapped with `orThrow`, or from `@byearlybird/starling-protocol/test-utils`, whose `spaceID("space-1")` and the like parse their input.
 
 ## Not adopted
 

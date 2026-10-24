@@ -1,8 +1,9 @@
 import type { ClientActions } from "@byearlybird/starling-client";
 import { Button } from "@studio/ui";
-import { useState, type ReactNode } from "react";
-import type { AppIdentity } from "../app-identity.ts";
-import { DialogForm } from "./dialog-form.tsx";
+import { useState } from "react";
+import type { ReactNode } from "react";
+import type { AppIdentity } from "../app-identity";
+import { DialogForm } from "./dialog-form";
 
 type SignInFormProps = {
   app: AppIdentity;

@@ -1,5 +1,5 @@
-import { ConfirmHost } from "../page/confirm-host.tsx";
-import { WORKOUTS_APP } from "../db.ts";
+import { ConfirmHost } from "../page/confirm-host";
+import { WORKOUTS_APP } from "../db";
 import { IconContext } from "@phosphor-icons/react";
 import { UpdatePrompt, WelcomeDialog } from "@studio/app";
 import { createRootRoute, Outlet } from "@tanstack/react-router";

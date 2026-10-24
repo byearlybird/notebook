@@ -1,14 +1,15 @@
 import { UpdatePrompt, WelcomeDialog } from "@studio/app";
 import { absurd } from "@studio/utils";
-import { Component, useState, type ReactNode } from "react";
-import { DailyNotesView } from "./home/daily-notes-view.tsx";
-import { NOTEBOOK_APP } from "./db.ts";
-import { HabitsView } from "./habits/habits-view.tsx";
-import { NavSidebar } from "./layout/nav-sidebar.tsx";
-import { SettingsView } from "./settings/settings-view.tsx";
-import { TabNav } from "./layout/tab-nav.tsx";
-import type { Tab } from "./layout/tabs.tsx";
-import { TasksView } from "./tasks/tasks-view.tsx";
+import { Component, useState } from "react";
+import type { ReactNode } from "react";
+import { DailyNotesView } from "./home/daily-notes-view";
+import { NOTEBOOK_APP } from "./db";
+import { HabitsView } from "./habits/habits-view";
+import { NavSidebar } from "./layout/nav-sidebar";
+import { SettingsView } from "./settings/settings-view";
+import { TabNav } from "./layout/tab-nav";
+import type { Tab } from "./layout/tabs";
+import { TasksView } from "./tasks/tasks-view";
 
 /** The tab on screen; Home opens on a date, today unless another tab sent it elsewhere. */
 type View =
@@ -61,13 +62,13 @@ function CurrentView({ view, onOpenDate }: { view: View; onOpenDate: (date: Date
  * (its default onCaughtError calls console.error), so this doesn't log again.
  */
 class ReadErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
+  override state = { failed: false };
 
   static getDerivedStateFromError() {
     return { failed: true };
   }
 
-  render() {
+  override render() {
     if (!this.state.failed) return this.props.children;
     return (
       <p role="alert" className="p-6 text-sm">

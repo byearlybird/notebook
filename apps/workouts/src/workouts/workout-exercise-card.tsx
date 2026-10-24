@@ -1,8 +1,8 @@
 import { Card } from "@studio/ui";
 import { CaretDownIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
-import { formatSetProgress } from "./completion.ts";
-import { CompletionIcon } from "./completion-icon.tsx";
+import { formatSetProgress } from "./completion";
+import { CompletionIcon } from "./completion-icon";
 
 type Props = {
   exerciseName: string;

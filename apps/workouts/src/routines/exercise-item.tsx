@@ -1,4 +1,4 @@
-import type { WeightUnit } from "../set-units.ts";
+import type { WeightUnit } from "../set-units";
 
 type Props = {
   name: string;

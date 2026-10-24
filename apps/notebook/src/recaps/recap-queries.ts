@@ -1,9 +1,9 @@
 import { useLastRead, useLiveQuery } from "@studio/app";
 import { localDayKey } from "@studio/utils";
 import { useMemo } from "react";
-import { useNotebookSpace } from "../entries/use-notebook.ts";
-import { newestByWeek } from "./recap-week.ts";
-import type { Recap } from "./recap-schema.ts";
+import { useNotebookSpace } from "../entries/use-notebook";
+import { newestByWeek } from "./recap-week";
+import type { Recap } from "./recap-schema";
 
 const NO_RECAPS = new Map<string, Recap>();
 

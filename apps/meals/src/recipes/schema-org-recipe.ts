@@ -1,14 +1,8 @@
-import {
-  Err,
-  isRecord,
-  Ok,
-  parseArray,
-  parseString,
-  type ParseError,
-  type Result,
-} from "@studio/utils";
+import { Err, isRecord, Ok, parseArray, parseString } from "@studio/utils";
+import type { ParseError, Result } from "@studio/utils";
 import { decodeHTML } from "entities";
-import { itemsFromText, tagsFromText, type RecipeContent } from "./recipe.ts";
+import { itemsFromText, tagsFromText } from "./recipe";
+import type { RecipeContent } from "./recipe";
 
 /**
  * A schema.org Recipe, as JSON-LD, as the content of a new recipe: pasted, or

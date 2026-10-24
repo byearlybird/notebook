@@ -1,6 +1,8 @@
-import { Button, Tooltip, type ButtonProps } from "@studio/ui";
+import { Button, Tooltip } from "@studio/ui";
+import type { ButtonProps } from "@studio/ui";
 import type { ReactElement } from "react";
-import { SHORTCUTS, shortcutLabel, type ToolName } from "./entry-keys.ts";
+import { SHORTCUTS, shortcutLabel } from "./entry-keys";
+import type { ToolName } from "./entry-keys";
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
 

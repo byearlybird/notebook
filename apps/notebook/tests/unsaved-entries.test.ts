@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
-import type { Entry } from "../src/entries/entry-schema.ts";
-import { withUnsaved } from "../src/entries/unsaved-entries.ts";
-import { entryID } from "./test-utils.ts";
+import type { Entry } from "../src/entries/entry-schema";
+import { withUnsaved } from "../src/entries/unsaved-entries";
+import { entryID } from "./test-utils";
 
 function stored(id: string, sortKey: string): Entry {
   return {

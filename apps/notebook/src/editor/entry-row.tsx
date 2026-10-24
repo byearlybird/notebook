@@ -2,24 +2,19 @@ import { DotsSixVerticalIcon } from "@phosphor-icons/react";
 import { cva } from "class-variance-authority";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
-import { KIND_LABEL } from "../entries/entry-model.ts";
-import type { Content } from "../entries/entry-model.ts";
-import type { EntryID, EntryKind } from "../entries/entry-schema.ts";
+import { KIND_LABEL } from "../entries/entry-model";
+import type { Content } from "../entries/entry-model";
+import type { EntryID, EntryKind } from "../entries/entry-schema";
 import {
   caretLeftPx,
   measureCaretLine,
   offsetOnEdgeLine,
   offsetUnderPoint,
-} from "./caret-geometry.ts";
-import {
-  commandFor,
-  keyForEdit,
-  type EditorCommand,
-  type EntryTools,
-  type KeyPress,
-} from "./entry-keys.ts";
-import { planPaste } from "./entry-paste.ts";
-import { rowEntryID } from "./row-entry-id.ts";
+} from "./caret-geometry";
+import { commandFor, keyForEdit } from "./entry-keys";
+import type { EditorCommand, EntryTools, KeyPress } from "./entry-keys";
+import { planPaste } from "./entry-paste";
+import { rowEntryID } from "./row-entry-id";
 
 /**
  * Shared by the input and the display so the text keeps its metrics -- and a

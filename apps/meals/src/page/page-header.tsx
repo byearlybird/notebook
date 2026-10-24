@@ -1,7 +1,7 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { Button } from "@studio/ui";
 import type { ReactNode } from "react";
-import { useGoBack } from "./use-go-back.ts";
+import { useGoBack } from "./use-go-back";
 
 type PageHeaderProps = {
   title: string;

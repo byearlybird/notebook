@@ -8,7 +8,7 @@ import {
   parseNullable,
   parseOneOf,
   parseString,
-} from "../src/parse.ts";
+} from "../src/parse";
 
 test("parseCount accepts safe integers of at least min", () => {
   expect(parseCount(3, "count")).toEqual({ ok: true, value: 3 });
@@ -24,6 +24,18 @@ test("describeParseError gives each kind a sentence", () => {
   expect(describeParseError({ kind: "invalid", label: "entry ID" })).toBe("Invalid entry ID");
   expect(describeParseError({ kind: "too-small", label: "page", min: 1 })).toBe(
     "Page must be a safe integer of at least 1",
+  );
+  expect(
+    describeParseError({ kind: "out-of-range", label: "a part number", min: 1, max: 10 }),
+  ).toBe("A part number must be from 1 to 10");
+  expect(describeParseError({ kind: "too-large", label: "a payload", max: 4, unit: "bytes" })).toBe(
+    "A payload can be at most 4 bytes",
+  );
+  expect(describeParseError({ kind: "out-of-order", label: "mutation IDs" })).toBe(
+    "Mutation IDs must increase",
+  );
+  expect(describeParseError({ kind: "unencrypted" })).toBe(
+    "Invalid key ID: payloads must be encrypted",
   );
 });
 

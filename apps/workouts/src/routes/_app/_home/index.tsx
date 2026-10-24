@@ -1,4 +1,4 @@
-import { Page } from "../../../page/page.tsx";
+import { Page } from "../../../page/page";
 import { EmptyState } from "@studio/ui";
 import { BarbellIcon } from "@phosphor-icons/react";
 import { createFileRoute } from "@tanstack/react-router";

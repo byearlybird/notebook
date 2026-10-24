@@ -5,6 +5,23 @@ Code is a liability. Before adding an abstraction, dependency, option, or test, 
 ## Tooling
 
 - Use exclusively ESM.
+- Node (24 or later) runs the tooling. Vite+ (`vite-plus`, its CLI `vp`) builds, runs tests with Vitest, lints with Oxlint and formats with Oxfmt. Import Vitest's APIs from `vite-plus/test` and config helpers from `vite-plus`. Scripts run as `node <file>.ts`.
+- pnpm manages the workspace. Run commands from the root: `pnpm test`, `pnpm <script>` (or `pnpm exec vp run --filter <package> <script>`), `pnpm --filter <package> add`, `pnpm dlx`. No npm, Bun, Jest, ESLint, Prettier or dotenv.
+- Every package's tsconfig extends the root `tsconfig.base.json` ([typescript-and-lint](docs/decisions/typescript-and-lint.md)). Lint and format settings live in the root `vite.config.ts`. `pnpm check` runs format, lint and type checks; `pnpm check --fix` fixes what it can. The pre-commit hook runs `vp check --fix` on staged files; `VP_GIT_HOOKS=0` skips it.
+- Before committing: `pnpm check`, `pnpm test`, `pnpm typecheck` and `pnpm build` all pass.
+
+## Starling
+
+Starling is the sync SDK the studio apps build on: a local-first database in IndexedDB, synced end-to-end encrypted through a relay on Cloudflare Workers. Apps build on three packages, private to this workspace ([starling-packages](docs/decisions/starling-packages.md)): `packages/starling-client` (`@byearlybird/starling-client`, the browser side: the database and its session's sign-in, encryption and local data), `packages/starling-react` (`@byearlybird/starling-react`, React bindings) and `packages/starling-server` (`@byearlybird/starling-server`, the Worker side: sign-in, key bundles and the relay). The database lives in `packages/starling-client/src/db/` and the relay in `packages/starling-server/src/relay/`; under them sits `packages/starling-protocol` (`@byearlybird/starling-protocol`, the wire format between the two). Dependencies point one way: react → client → protocol ← server. The client uses the server only in tests, for its relay harness. Start with the [client README](packages/starling-client/README.md).
+
+- The packages export TypeScript source with no build step, and apps depend on them with `workspace:*`, so each app's build type-checks this source under the app's tsconfig.
+- The server is a Cloudflare Worker: one SQLite-backed Durable Object per sync log, and accounts in D1. `packages/starling-server/wrangler.jsonc` configures its test Worker, and `wrangler.relay-test.jsonc` the permissive relay Worker that Node sync tests run. The accounts D1 schema is `packages/starling-server/migrations/`. Run `pnpm types` after changing bindings.
+- Worker code runs on workerd, so it uses Web and Workers APIs (Durable Object SQL, D1, `WebSocketPair`). Node-only code (scripts, Node-side tests) uses the standard library before packages.
+- Tests sit beside the code as `<name>.test.ts`, or `<name>.test.tsx` with JSX, configured in the `test` block of each package's `vite.config.ts`. Tests named `<name>.worker.test.ts` run inside workerd through `@cloudflare/vitest-plugin`, in projects that set `fsModuleCache: false` since workerd can't read Vitest's module cache. Other tests run on Node, with happy-dom for `starling-react` and the client's session tests; the database's run on plain Node. Node tests that need a relay import `@byearlybird/starling-server/test-utils`.
+- Everything that syncs is encrypted end to end with the account's key; the relay refuses plaintext. How a device comes by the key is the session's `Encryption` provider, `passphraseEncryption` by default ([encryption](docs/decisions/encryption.md)).
+- Follow [code-conventions](docs/decisions/code-conventions.md): code that can fail on bad input returns a `Result` from `@studio/utils` rather than throwing; unions carry a `kind` field and every `switch` over one ends with `default: return absurd(x)`; IDs and log positions are branded types from `@byearlybird/starling-protocol/ids`, made only by their parsers and creators there.
+- The root `vite.config.ts` turns off two React rules for `packages/starling-react`.
+- Each package's README, and those of `src/db/` and `src/relay/`, list the requirements their modules meet; update them with behavior changes.
 
 ## Writing code
 

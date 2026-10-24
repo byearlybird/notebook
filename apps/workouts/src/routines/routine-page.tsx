@@ -1,20 +1,16 @@
-import { ExerciseCatalogSheet } from "./exercise-catalog-sheet.tsx";
-import { ExerciseDrawer } from "./exercise-drawer.tsx";
-import { RoutineHistorySheet } from "./routine-history-sheet.tsx";
-import { InputDialog } from "../page/input-dialog.tsx";
-import { NotFound } from "../page/not-found.tsx";
-import { Page } from "../page/page.tsx";
-import { BackButton, PageHeader } from "../page/page-header.tsx";
-import { SortableExerciseList } from "./sortable-exercise-list.tsx";
-import { Toolbar } from "../page/toolbar.tsx";
-import { useWorkoutsSpace } from "../db.ts";
-import {
-  deleteRoutine,
-  removeRoutineExercise,
-  reorderRoutineExercises,
-} from "./routine-mutations.ts";
-import type { RoutineExercise } from "./routine-schema.ts";
-import type { ExerciseData } from "../exercises/exercise-data.ts";
+import { ExerciseCatalogSheet } from "./exercise-catalog-sheet";
+import { ExerciseDrawer } from "./exercise-drawer";
+import { RoutineHistorySheet } from "./routine-history-sheet";
+import { InputDialog } from "../page/input-dialog";
+import { NotFound } from "../page/not-found";
+import { Page } from "../page/page";
+import { BackButton, PageHeader } from "../page/page-header";
+import { SortableExerciseList } from "./sortable-exercise-list";
+import { Toolbar } from "../page/toolbar";
+import { useWorkoutsSpace } from "../db";
+import { deleteRoutine, removeRoutineExercise, reorderRoutineExercises } from "./routine-mutations";
+import type { RoutineExercise } from "./routine-schema";
+import type { ExerciseData } from "../exercises/exercise-data";
 import { useLiveQuery } from "@studio/app";
 import {
   Button,
@@ -26,12 +22,12 @@ import {
   MenuTrigger,
   useIsDesktop,
 } from "@studio/ui";
-import { confirm } from "../page/confirm.ts";
-import { useGoBack } from "../page/use-go-back.ts";
-import { useSheetSelection } from "../page/use-sheet-selection.ts";
-import { useStartWorkout } from "../workouts/use-start-workout.ts";
-import { arraymove } from "./array.ts";
-import { getDefaultWeightUnit } from "../settings/default-weight-unit.ts";
+import { confirm } from "../page/confirm";
+import { useGoBack } from "../page/use-go-back";
+import { useSheetSelection } from "../page/use-sheet-selection";
+import { useStartWorkout } from "../workouts/use-start-workout";
+import { arraymove } from "./array";
+import { getDefaultWeightUnit } from "../settings/default-weight-unit";
 import {
   ArrowRightIcon,
   BarbellIcon,

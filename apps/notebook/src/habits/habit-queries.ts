@@ -1,8 +1,8 @@
 import { useLastRead, useLiveQuery } from "@studio/app";
 import { localDayKey } from "@studio/utils";
 import { useMemo } from "react";
-import { useNotebookSpace } from "../entries/use-notebook.ts";
-import type { Habit, HabitCompletion } from "./habit-schema.ts";
+import { useNotebookSpace } from "../entries/use-notebook";
+import type { Habit, HabitCompletion } from "./habit-schema";
 
 /** A habit as one day shows it. */
 export type DayHabit = { habit: Habit; done: boolean };

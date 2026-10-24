@@ -1,15 +1,16 @@
 import { addDays, dateRange, isSameDay, startOfWeek } from "@studio/utils";
 import { useMemo, useState } from "react";
-import { useHomeEntries } from "../entries/entry-queries.ts";
-import { useHabitActions } from "../entries/use-notebook.ts";
-import { useDayHabits, type DayHabit } from "../habits/habit-queries.ts";
-import { useWeekRecaps } from "../recaps/recap-queries.ts";
-import { HomeSidebar } from "./home-sidebar.tsx";
-import { MobileTopBar } from "./mobile-top-bar.tsx";
-import { MoveToDatePicker } from "../editor/move-to-date-picker.tsx";
-import { useEntryEditor } from "../editor/use-entry-editor.ts";
-import { useToday } from "../use-today.ts";
-import { WeekView } from "./week-view.tsx";
+import { useHomeEntries } from "../entries/entry-queries";
+import { useHabitActions } from "../entries/use-notebook";
+import { useDayHabits } from "../habits/habit-queries";
+import type { DayHabit } from "../habits/habit-queries";
+import { useWeekRecaps } from "../recaps/recap-queries";
+import { HomeSidebar } from "./home-sidebar";
+import { MobileTopBar } from "./mobile-top-bar";
+import { MoveToDatePicker } from "../editor/move-to-date-picker";
+import { useEntryEditor } from "../editor/use-entry-editor";
+import { useToday } from "../use-today";
+import { WeekView } from "./week-view";
 
 const DAYS_PER_PAGE = 7 * 3;
 

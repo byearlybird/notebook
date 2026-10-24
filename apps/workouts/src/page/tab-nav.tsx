@@ -1,6 +1,6 @@
 import { TabBar, TabBarItem } from "@studio/ui";
 import { Link, useMatchRoute } from "@tanstack/react-router";
-import { sections } from "./sections.tsx";
+import { sections } from "./sections";
 
 /**
  * Bottom tab bar for the top-level pages on phones; desktop has the sidebar instead.

@@ -1,6 +1,7 @@
 import { orThrow } from "@studio/utils";
-import { AI_URL } from "../ai-service.ts";
-import { parseExtractResponse, type ExtractedItem } from "./extract-schema.ts";
+import { AI_URL } from "../ai-service";
+import { parseExtractResponse } from "./extract-schema";
+import type { ExtractedItem } from "./extract-schema";
 
 const EXTRACT_URL = new URL("extract", AI_URL);
 

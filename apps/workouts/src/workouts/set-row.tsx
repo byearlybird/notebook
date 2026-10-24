@@ -1,4 +1,4 @@
-import type { WeightUnit } from "../set-units.ts";
+import type { WeightUnit } from "../set-units";
 import { Field, Input, ToggleButton } from "@studio/ui";
 import { CheckIcon } from "@phosphor-icons/react";
 

@@ -1,0 +1,24 @@
+{
+  "name": "@byearlybird/starling-protocol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./ids": "./src/ids.ts",
+    "./sync": "./src/sync.ts",
+    "./account": "./src/account.ts",
+    "./files": "./src/files.ts",
+    "./routes": "./src/routes.ts",
+    "./test-utils": "./src/test-utils.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@studio/utils": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "~7.0.2"
+  }
+}

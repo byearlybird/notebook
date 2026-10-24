@@ -7,7 +7,7 @@ import {
   DialogPopup,
   DialogTitle,
 } from "@studio/ui";
-import { $pendingUpdate } from "./pending-update.ts";
+import { $pendingUpdate } from "./pending-update";
 
 /**
  * Offers to reload when a new version is waiting; mount once at the app root.

@@ -10,9 +10,8 @@ import {
   tagsInUse,
   tagSuggestions,
   upgradeRecipe,
-  type Recipe,
-  type RecipeContent,
-} from "../src/recipes/recipe.ts";
+} from "../src/recipes/recipe";
+import type { Recipe, RecipeContent } from "../src/recipes/recipe";
 
 const pasta: Recipe = {
   id: orThrow(parseRecipeID("00000000-0000-4000-8000-000000000001"), "Test recipe ID"),

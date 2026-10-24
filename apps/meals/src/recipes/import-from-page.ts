@@ -1,6 +1,7 @@
-import { Err, isRecord, type Result } from "@studio/utils";
-import type { RecipeContent } from "./recipe.ts";
-import { parseSchemaOrgRecipe } from "./schema-org-recipe.ts";
+import { Err, isRecord } from "@studio/utils";
+import type { Result } from "@studio/utils";
+import type { RecipeContent } from "./recipe";
+import { parseSchemaOrgRecipe } from "./schema-org-recipe";
 
 // The ai Worker, as the notebook's extract-client.ts finds it (docs/decisions/ai-worker.md)
 const AI_URL =

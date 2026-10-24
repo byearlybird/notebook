@@ -1,7 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": ["@cloudflare/vitest-plugin/types"] },
-  // Everything here runs in workerd; vite.config.ts and the relay's Node test harness run on Node.
-  "include": ["src", "worker-configuration.d.ts"],
-  "exclude": ["src/relay/test-utils.ts"]
-}

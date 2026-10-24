@@ -1,12 +1,13 @@
 import type { ReadTransaction } from "@byearlybird/starling-client";
 import { useLastRead, useLiveQuery } from "@studio/app";
 import { localDayKey } from "@studio/utils";
-import { wholeEntries, type collections } from "../db.ts";
-import { compareEntries, nestEntries, topLevelEntries } from "../entries/entry-model.ts";
-import type { EntryNode } from "../entries/entry-model.ts";
-import { compareRoots } from "../entries/entry-queries.ts";
-import type { Entry, EntryID } from "../entries/entry-schema.ts";
-import { useNotebookSpace } from "../entries/use-notebook.ts";
+import { wholeEntries } from "../db";
+import type { collections } from "../db";
+import { compareEntries, nestEntries, topLevelEntries } from "../entries/entry-model";
+import type { EntryNode } from "../entries/entry-model";
+import { compareRoots } from "../entries/entry-queries";
+import type { Entry, EntryID } from "../entries/entry-schema";
+import { useNotebookSpace } from "../entries/use-notebook";
 
 export type TaskEntry = Extract<Entry, { kind: "task" }>;
 

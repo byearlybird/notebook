@@ -1,5 +1,5 @@
-import type { Equipment, Exercise, Muscle } from "./exercise-schema.ts";
-import { isEquipmentMatch, isMuscleMatch, isNameMatch } from "./exercise-filters.ts";
+import type { Equipment, Exercise, Muscle } from "./exercise-schema";
+import { isEquipmentMatch, isMuscleMatch, isNameMatch } from "./exercise-filters";
 import { useDeferredValue, useMemo, useState } from "react";
 
 function useExerciseSearch(exercises: Exercise[]) {

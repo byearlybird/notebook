@@ -1,12 +1,12 @@
 import { useLastRead, useLiveQuery } from "@studio/app";
 import { localDayKey } from "@studio/utils";
 import { useEffect, useMemo } from "react";
-import { wholeEntries } from "../db.ts";
-import { compareEntries, nestEntries, topLevelEntries } from "./entry-model.ts";
-import type { EntryDay, EntryNode } from "./entry-model.ts";
-import type { Entry } from "./entry-schema.ts";
-import { confirmUnsaved, useUnsavedEntries, withUnsaved } from "./unsaved-entries.ts";
-import { useNotebookSpace } from "./use-notebook.ts";
+import { wholeEntries } from "../db";
+import { compareEntries, nestEntries, topLevelEntries } from "./entry-model";
+import type { EntryDay, EntryNode } from "./entry-model";
+import type { Entry } from "./entry-schema";
+import { confirmUnsaved, useUnsavedEntries, withUnsaved } from "./unsaved-entries";
+import { useNotebookSpace } from "./use-notebook";
 
 // A stable result while a query first loads, so memoized readers don't rerun.
 const NO_ENTRIES: Entry[] = [];

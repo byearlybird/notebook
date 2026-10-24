@@ -1,6 +1,6 @@
-import type { EntryNode } from "../entries/entry-model.ts";
-import { MonthCalendar } from "./month-calendar.tsx";
-import { PinnedEntries } from "./pinned-entries.tsx";
+import type { EntryNode } from "../entries/entry-model";
+import { MonthCalendar } from "./month-calendar";
+import { PinnedEntries } from "./pinned-entries";
 
 /**
  * Home's sidebar on a wide screen: the month to jump around in, over the

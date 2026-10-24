@@ -1,4 +1,4 @@
-import type { ReadTx } from "../db.ts";
+import type { ReadTx } from "../db";
 
 type RoutineInfo = {
   id: string;

@@ -1,6 +1,7 @@
 import { dateRange, localDayKey } from "@studio/utils";
-import { compareHabits, type DayHabit } from "./habit-queries.ts";
-import type { Habit, HabitID } from "./habit-schema.ts";
+import { compareHabits } from "./habit-queries";
+import type { DayHabit } from "./habit-queries";
+import type { Habit, HabitID } from "./habit-schema";
 
 /**
  * A habit on one day: done, missed, or nothing to mark, because the day is

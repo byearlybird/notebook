@@ -1,0 +1,214 @@
+import { env } from "cloudflare:workers";
+import { beforeEach, expect, test } from "vite-plus/test";
+import { createAuth } from "./auth";
+import type { CodeCheck } from "./auth";
+import type { Email } from "./email";
+import type { ParseError, Result } from "@studio/utils";
+
+const HOUR_MS = 60 * 60_000;
+
+// The database lasts for the whole file, so each test starts from empty tables.
+beforeEach(async () => {
+  await env.ACCOUNTS.batch(
+    ["sessions", "users", "sign_in_codes", "code_requests"].map((table) =>
+      env.ACCOUNTS.prepare(`DELETE FROM ${table}`),
+    ),
+  );
+});
+
+/** The session a code check opened; fails the test when it opened none. */
+function signedIn(check: Result<CodeCheck, ParseError>) {
+  if (!check.ok || check.value.kind !== "signed-in") throw new Error("Expected to sign in");
+  return check.value;
+}
+
+function testAuth() {
+  const sent: Email[] = [];
+  let nowMs = Date.UTC(2026, 0, 1);
+  const auth = createAuth({
+    db: env.ACCOUNTS,
+    sendEmail: async (email) => {
+      sent.push(email);
+    },
+    nowMs: () => nowMs,
+  });
+  return {
+    auth,
+    sent,
+    advance: (ms: number) => {
+      nowMs += ms;
+    },
+    /** The code in the latest email to `to`. */
+    codeFor: (to: string) => sent.findLast((email) => email.to === to)!.text.match(/\b\d{6}\b/)![0],
+  };
+}
+
+test("a code emailed to an address signs in to one account and one space, whatever the letter case", async () => {
+  const { auth, sent, codeFor } = testAuth();
+  expect(await auth.requestCode(" Ada@Example.com ", "ip")).toEqual({
+    ok: true,
+    value: { kind: "sent" },
+  });
+  expect(sent).toHaveLength(1);
+  expect(sent[0]!.to).toBe("ada@example.com");
+  expect(sent[0]!.subject).toContain(codeFor("ada@example.com"));
+  const first = signedIn(await auth.verifyCode("ada@example.com", codeFor("ada@example.com")));
+  expect(first.account.email).toBe("ada@example.com");
+  expect(await auth.accountForSession(first.sessionToken)).toEqual(first.account);
+
+  await auth.requestCode("ADA@example.com", "ip");
+  const second = signedIn(await auth.verifyCode("ada@example.com", codeFor("ada@example.com")));
+  expect(second.account).toEqual(first.account);
+  expect(second.sessionToken).not.toBe(first.sessionToken);
+
+  await auth.requestCode("grace@example.com", "ip");
+  const other = signedIn(await auth.verifyCode("grace@example.com", codeFor("grace@example.com")));
+  expect(other.account.spaceID).not.toBe(first.account.spaceID);
+});
+
+test("codes work once, expire, are replaced by newer ones, and stop working after five wrong guesses", async () => {
+  const { auth, codeFor, advance } = testAuth();
+  const email = "ada@example.com";
+  const wrong = (code: string) => (code === "000000" ? "000001" : "000000");
+  await auth.requestCode(email, "ip");
+  const used = codeFor(email);
+  expect(await auth.verifyCode(email, used)).toMatchObject({
+    ok: true,
+    value: { kind: "signed-in" },
+  });
+  expect(await auth.verifyCode(email, used)).toEqual({ ok: true, value: { kind: "invalid" } });
+
+  await auth.requestCode(email, "ip");
+  const replaced = codeFor(email);
+  await auth.requestCode(email, "ip");
+  if (replaced !== codeFor(email))
+    expect(await auth.verifyCode(email, replaced)).toEqual({
+      ok: true,
+      value: { kind: "invalid" },
+    });
+  advance(10 * 60_000);
+  expect(await auth.verifyCode(email, codeFor(email))).toEqual({
+    ok: true,
+    value: { kind: "invalid" },
+  });
+
+  await auth.requestCode(email, "ip");
+  const code = codeFor(email);
+  for (let i = 0; i < 4; i++)
+    expect(await auth.verifyCode(email, wrong(code))).toEqual({
+      ok: true,
+      value: { kind: "invalid" },
+    });
+  expect(await auth.verifyCode(email, code)).toMatchObject({
+    ok: true,
+    value: { kind: "signed-in" },
+  });
+  await auth.requestCode(email, "ip");
+  const guessed = codeFor(email);
+  for (let i = 0; i < 5; i++) await auth.verifyCode(email, wrong(guessed));
+  expect(await auth.verifyCode(email, guessed)).toEqual({ ok: true, value: { kind: "invalid" } });
+});
+
+test("guesses sent at once still get five tries at a code between them", async () => {
+  const { auth, codeFor } = testAuth();
+  const email = "ada@example.com";
+  await auth.requestCode(email, "ip");
+  const code = codeFor(email);
+  const wrong = code === "000000" ? "000001" : "000000";
+  const checks = await Promise.all([
+    ...Array.from({ length: 5 }, () => auth.verifyCode(email, wrong)),
+    auth.verifyCode(email, code),
+  ]);
+  expect(checks.filter((check) => check.ok && check.value.kind === "signed-in")).toHaveLength(0);
+});
+
+test("code requests are limited per email and per IP within an hour", async () => {
+  const { auth, sent, advance } = testAuth();
+  for (let i = 0; i < 5; i++)
+    expect(await auth.requestCode("ada@example.com", `ip-${i}`)).toEqual({
+      ok: true,
+      value: { kind: "sent" },
+    });
+  expect(await auth.requestCode("ada@example.com", "fresh-ip")).toEqual({
+    ok: true,
+    value: { kind: "rate-limited", retryAfterMs: HOUR_MS },
+  });
+  advance(HOUR_MS);
+  expect(await auth.requestCode("ada@example.com", "fresh-ip")).toEqual({
+    ok: true,
+    value: { kind: "sent" },
+  });
+
+  for (let i = 0; i < 20; i++) await auth.requestCode(`user-${i}@example.com`, "shared-ip");
+  advance(1000);
+  expect(await auth.requestCode("someone@example.com", "shared-ip")).toEqual({
+    ok: true,
+    value: { kind: "rate-limited", retryAfterMs: HOUR_MS - 1000 },
+  });
+  expect(sent).toHaveLength(26);
+});
+
+test("sessions end when signed out or after ninety days", async () => {
+  const { auth, codeFor, advance } = testAuth();
+  const signIn = async () => {
+    await auth.requestCode("ada@example.com", "ip");
+    const result = signedIn(await auth.verifyCode("ada@example.com", codeFor("ada@example.com")));
+    return result.sessionToken;
+  };
+  const signedOut = await signIn();
+  const expiring = await signIn();
+  await auth.signOut(signedOut);
+  expect(await auth.accountForSession(signedOut)).toBeUndefined();
+  expect(await auth.accountForSession(expiring)).toBeDefined();
+  advance(90 * 24 * HOUR_MS);
+  expect(await auth.accountForSession(expiring)).toBeUndefined();
+  expect(await auth.accountForSession("unknown")).toBeUndefined();
+  expect(await auth.accountForSession(null)).toBeUndefined();
+});
+
+test("malformed emails and codes are rejected before anything is stored or sent", async () => {
+  const { auth, sent } = testAuth();
+  for (const email of [
+    "",
+    "ada",
+    "ada@example",
+    "a b@example.com",
+    7,
+    `${"a".repeat(250)}@example.com`,
+  ]) {
+    expect(await auth.requestCode(email, "ip")).toEqual({
+      ok: false,
+      error: { kind: "invalid", label: "email address" },
+    });
+  }
+  for (const code of ["12345", "1234567", "abcdef", 123456]) {
+    expect(await auth.verifyCode("ada@example.com", code)).toMatchObject({
+      ok: false,
+      error: { kind: "invalid" },
+    });
+  }
+  expect(sent).toEqual([]);
+});
+
+test("a code request fails with the provider's error when the email cannot be sent", async () => {
+  const auth = createAuth({
+    db: env.ACCOUNTS,
+    sendEmail: async () => {
+      throw new Error("Provider is down");
+    },
+  });
+  await expect(auth.requestCode("ada@example.com", "ip")).rejects.toThrow("Provider is down");
+});
+
+test("sign-in emails name the app when given its name", async () => {
+  const sent: Email[] = [];
+  const auth = createAuth({
+    db: env.ACCOUNTS,
+    sendEmail: async (email) => {
+      sent.push(email);
+    },
+    appName: "Notes",
+  });
+  await auth.requestCode("ada@example.com", "ip");
+  expect(sent[0]!.subject).toMatch(/^\d{6} is your Notes sign-in code$/);
+});

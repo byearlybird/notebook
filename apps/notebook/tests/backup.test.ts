@@ -1,13 +1,15 @@
 import { orThrow } from "@studio/utils";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import { exportNotebook, importNotebook } from "../src/backup/backup-actions.ts";
-import { parseNotebookBackup, type NotebookBackup } from "../src/backup/backup-schema.ts";
-import { wholeEntries, type NotebookSpace } from "../src/db.ts";
-import { createEntryActions } from "../src/entries/entry-actions.ts";
-import { toggleTaskStatus } from "../src/entries/entry-model.ts";
-import { createHabitActions } from "../src/habits/habit-actions.ts";
-import { createRecapActions } from "../src/recaps/recap-actions.ts";
-import { openTestNotebook } from "./test-utils.ts";
+import { exportNotebook, importNotebook } from "../src/backup/backup-actions";
+import { parseNotebookBackup } from "../src/backup/backup-schema";
+import type { NotebookBackup } from "../src/backup/backup-schema";
+import { wholeEntries } from "../src/db";
+import type { NotebookSpace } from "../src/db";
+import { createEntryActions } from "../src/entries/entry-actions";
+import { toggleTaskStatus } from "../src/entries/entry-model";
+import { createHabitActions } from "../src/habits/habit-actions";
+import { createRecapActions } from "../src/recaps/recap-actions";
+import { openTestNotebook } from "./test-utils";
 
 let space: NotebookSpace;
 
@@ -37,12 +39,12 @@ async function writeSample(): Promise<void> {
     pinned: true,
   });
   const [parent] = wholeEntries(await space.query("entries"));
-  await entries.appendChildren(parent.id, [{ kind: "task", text: "milk", status: "incomplete" }]);
+  await entries.appendChildren(parent!.id, [{ kind: "task", text: "milk", status: "incomplete" }]);
 
   const habits = createHabitActions(space);
   await habits.addHabit({ name: "read", icon: "book" });
   const [habit] = (await space.query("habits")).data;
-  await habits.toggleHabit(habit.id, "2026-09-01");
+  await habits.toggleHabit(habit!.id, "2026-09-01");
 
   await createRecapActions(space).saveRecap("2026-08-31", "You shopped.", new Date(2026, 8, 6));
 }
@@ -181,7 +183,7 @@ test("an export doesn't carry the period a week entry was converted from", async
   await writeSample();
   const [groceries] = wholeEntries(await space.query("entries"));
   // As `pinWeekEntries` leaves a converted week entry.
-  await space.update("entries", groceries.id, { period: "day" });
+  await space.update("entries", groceries!.id, { period: "day" });
 
   const { backup } = await exportNotebook(space);
 
@@ -195,13 +197,13 @@ test("an entry stored without a valid kind is left out of the export, which stil
     await space.query("entries", { filter: (q) => q.eq("parentId", null) }),
   );
   // Storage doesn't check records, so this writes what a damaged row looks like.
-  await space.update("entries", groceries.id, { kind: "idea" } as unknown as { kind: "note" });
+  await space.update("entries", groceries!.id, { kind: "idea" } as unknown as { kind: "note" });
 
   const { backup, skipped } = await exportNotebook(space);
   const json: unknown = JSON.parse(JSON.stringify(backup));
 
   expect(skipped).toEqual([
-    { collection: "entries", id: groceries.id, error: { kind: "invalid", label: "entry kind" } },
+    { collection: "entries", id: groceries!.id, error: { kind: "invalid", label: "entry kind" } },
   ]);
   expect(backup.entries.map((entry) => entry.text)).toEqual(["milk"]);
   expect(parseNotebookBackup(json).ok).toBe(true);

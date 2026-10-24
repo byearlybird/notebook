@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { kindsFor, LONG_TEXT_CHARS, MAX_TEXT_CHARS, parseExtractRequest } from "../src/extract.ts";
+import { kindsFor, LONG_TEXT_CHARS, MAX_TEXT_CHARS, parseExtractRequest } from "../src/extract";
 
 test("parseExtractRequest trims the text", () => {
   expect(parseExtractRequest({ text: "  call the dentist \n" })).toEqual({

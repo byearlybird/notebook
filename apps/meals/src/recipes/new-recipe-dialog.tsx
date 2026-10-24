@@ -7,7 +7,8 @@ import {
   DialogTitle,
   Input,
 } from "@studio/ui";
-import { useRef, useState, type SubmitEvent } from "react";
+import { useRef, useState } from "react";
+import type { SubmitEvent } from "react";
 
 type NewRecipeDialogProps = {
   open: boolean;

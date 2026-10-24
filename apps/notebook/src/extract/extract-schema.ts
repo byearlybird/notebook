@@ -1,14 +1,6 @@
-import {
-  Err,
-  isRecord,
-  Ok,
-  parseArray,
-  parseOneOf,
-  parseString,
-  type ParseError,
-  type Result,
-} from "@studio/utils";
-import type { EntryKind } from "../entries/entry-schema.ts";
+import { Err, isRecord, Ok, parseArray, parseOneOf, parseString } from "@studio/utils";
+import type { ParseError, Result } from "@studio/utils";
+import type { EntryKind } from "../entries/entry-schema";
 
 /**
  * A key point (as a note), task or mood the ai service pulled out of a note.

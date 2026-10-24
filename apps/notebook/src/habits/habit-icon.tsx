@@ -11,9 +11,9 @@ import {
   PillIcon,
   PlantIcon,
   ToothIcon,
-  type Icon,
 } from "@phosphor-icons/react";
-import type { HabitIcon as HabitIconName } from "./habit-schema.ts";
+import type { Icon } from "@phosphor-icons/react";
+import type { HabitIcon as HabitIconName } from "./habit-schema";
 
 const ICONS = {
   book: BookOpenIcon,

@@ -1,5 +1,5 @@
 import { absurd } from "@studio/utils";
-import { useAccount } from "./use-account.ts";
+import { useAccount } from "./use-account";
 
 /**
  * Whether the account is waiting on the user: a passphrase to choose or to

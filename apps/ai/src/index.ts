@@ -1,8 +1,9 @@
-import { describeParseError, Err, Ok, type Result } from "@studio/utils";
-import { allowedOrigin } from "./origin.ts";
-import { kindsFor, outputSchema, parseExtractRequest, systemPrompt } from "./extract.ts";
-import { jsonLdBlocks, parseImportRequest } from "./import.ts";
-import { parseRecapRequest, RECAP_PROMPT, RECAP_SCHEMA } from "./recap.ts";
+import { describeParseError, Err, Ok } from "@studio/utils";
+import type { Result } from "@studio/utils";
+import { allowedOrigin } from "./origin";
+import { kindsFor, outputSchema, parseExtractRequest, systemPrompt } from "./extract";
+import { jsonLdBlocks, parseImportRequest } from "./import";
+import { parseRecapRequest, RECAP_PROMPT, RECAP_SCHEMA } from "./recap";
 
 /**
  * Supports JSON mode, which holds the reply to the output schema. Chosen over

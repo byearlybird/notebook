@@ -1,4 +1,4 @@
-export type { Branded } from "./brand.ts";
+export type { Branded } from "./brand";
 export {
   addDays,
   addMonths,
@@ -15,9 +15,10 @@ export {
   monthGrid,
   startOfMonth,
   startOfWeek,
-} from "./date.ts";
+} from "./date";
 export {
   describeParseError,
+  isCount,
   isRecord,
   orThrow,
   parseArray,
@@ -25,9 +26,9 @@ export {
   parseNullable,
   parseOneOf,
   parseString,
-} from "./parse.ts";
-export type { ParseError } from "./parse.ts";
-export { absurd, Err, Ok } from "./result.ts";
-export type { Result } from "./result.ts";
-export { debounce } from "./timing.ts";
-export type { Debounced } from "./timing.ts";
+} from "./parse";
+export type { ParseError } from "./parse";
+export { absurd, Err, Ok } from "./result";
+export type { Result } from "./result";
+export { debounce } from "./timing";
+export type { Debounced } from "./timing";

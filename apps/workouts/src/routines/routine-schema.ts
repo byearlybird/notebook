@@ -1,4 +1,4 @@
-import type { TrackExercise } from "../set-units.ts";
+import type { TrackExercise } from "../set-units";
 
 type Routine = {
   readonly id: string;

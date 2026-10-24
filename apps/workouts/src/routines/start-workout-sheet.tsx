@@ -1,7 +1,7 @@
-import type { RoutineInfo } from "./routine-queries.ts";
+import type { RoutineInfo } from "./routine-queries";
 import { Button, EmptyState } from "@studio/ui";
 import { ArrowRightIcon, StackIcon } from "@phosphor-icons/react";
-import { Sheet } from "../page/sheet.tsx";
+import { Sheet } from "../page/sheet";
 
 type Props = {
   open: boolean;

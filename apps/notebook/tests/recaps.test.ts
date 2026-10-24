@@ -1,16 +1,13 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import type { NotebookSpace } from "../src/db.ts";
+import type { NotebookSpace } from "../src/db";
 import { orThrow } from "@studio/utils";
-import {
-  withContent,
-  type Content,
-  type EntryDay,
-  type EntryNode,
-} from "../src/entries/entry-model.ts";
-import { createRecapActions } from "../src/recaps/recap-actions.ts";
-import { parseRecapID, parseRecapResponse, type Recap } from "../src/recaps/recap-schema.ts";
-import { canRecap, newestByWeek, weekOutline } from "../src/recaps/recap-week.ts";
-import { entryID, openTestNotebook } from "./test-utils.ts";
+import { withContent } from "../src/entries/entry-model";
+import type { Content, EntryDay, EntryNode } from "../src/entries/entry-model";
+import { createRecapActions } from "../src/recaps/recap-actions";
+import { parseRecapID, parseRecapResponse } from "../src/recaps/recap-schema";
+import type { Recap } from "../src/recaps/recap-schema";
+import { canRecap, newestByWeek, weekOutline } from "../src/recaps/recap-week";
+import { entryID, openTestNotebook } from "./test-utils";
 
 /** A week of days from Monday 2026-10-12, with entries on the days given. */
 function week(entriesByDay: Record<number, EntryNode[]> = {}): EntryDay[] {
@@ -123,7 +120,7 @@ test("a folded recap unfolds when the week is recapped again", async () => {
   await recaps.saveRecap("2026-10-12", "First", new Date(2026, 9, 19));
   const [recap] = (await space.query("recaps")).data;
 
-  await recaps.setCollapsed(recap.id, true);
+  await recaps.setCollapsed(recap!.id, true);
   expect((await space.query("recaps")).data).toMatchObject([{ collapsed: true }]);
 
   await recaps.saveRecap("2026-10-12", "Second", new Date(2026, 9, 23));
@@ -148,8 +145,8 @@ test("recapping a week again replaces its recap, and deleting removes every copy
   expect(stored).toHaveLength(2);
 
   // As another device's recap of the same week would arrive before syncing settled it.
-  await space.insert("recaps", { ...stored[0], id: recapID("from-elsewhere") });
-  await recaps.deleteRecap(stored[0].weekStart);
+  await space.insert("recaps", { ...stored[0]!, id: recapID("from-elsewhere") });
+  await recaps.deleteRecap(stored[0]!.weekStart);
 
   expect((await space.query("recaps")).data).toEqual([stored[1]]);
 });

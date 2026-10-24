@@ -1,4 +1,5 @@
-import { Err, Ok, type Branded, type ParseError, type Result } from "@studio/utils";
+import { Err, Ok } from "@studio/utils";
+import type { Branded, ParseError, Result } from "@studio/utils";
 
 /** A habit's ID, made by the device that created the habit. */
 export type HabitID = Branded<string, "HabitID">;

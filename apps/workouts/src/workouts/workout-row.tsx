@@ -1,7 +1,8 @@
-import { ListRow, type ListRowProps } from "@studio/ui";
+import { ListRow } from "@studio/ui";
+import type { ListRowProps } from "@studio/ui";
 import { Link } from "@tanstack/react-router";
-import { formatSetProgress } from "./completion.ts";
-import { CompletionIcon } from "./completion-icon.tsx";
+import { formatSetProgress } from "./completion";
+import { CompletionIcon } from "./completion-icon";
 
 type Props = {
   workoutId: string;

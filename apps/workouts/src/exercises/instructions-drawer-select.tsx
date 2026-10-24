@@ -1,7 +1,7 @@
 import { Button } from "@studio/ui";
 import { CheckIcon, MinusIcon } from "@phosphor-icons/react";
 import type { ComponentProps } from "react";
-import { InstructionsDrawer } from "./instructions-drawer.tsx";
+import { InstructionsDrawer } from "./instructions-drawer";
 
 type Props = Omit<ComponentProps<typeof InstructionsDrawer>, "footer"> & {
   isSelected: boolean;

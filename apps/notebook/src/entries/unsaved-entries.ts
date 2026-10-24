@@ -1,8 +1,8 @@
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
-import { compareEntries, pinnedAt, withContent } from "./entry-model.ts";
-import type { Content, SiblingPosition } from "./entry-model.ts";
-import type { Entry, EntryID } from "./entry-schema.ts";
+import { compareEntries, pinnedAt, withContent } from "./entry-model";
+import type { Content, SiblingPosition } from "./entry-model";
+import type { Entry, EntryID } from "./entry-schema";
 
 /**
  * A write the live queries have not delivered yet: a new row, or new content

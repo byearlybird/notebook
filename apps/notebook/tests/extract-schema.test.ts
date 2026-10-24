@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { parseExtractResponse } from "../src/extract/extract-schema.ts";
+import { parseExtractResponse } from "../src/extract/extract-schema";
 
 test("parseExtractResponse reads the key points, tasks and moods", () => {
   const entries = [

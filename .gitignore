@@ -25,11 +25,9 @@ dist-ssr
 .wrangler/
 
 # Starling's test and benchmark output
-coverage
-tmp/
 .vitest/
-packages/starling/packages/client/bench/.baselines/
-packages/starling/packages/client/bench/.subjects.ts
+packages/starling-client/bench/.baselines/
+packages/starling-client/bench/.subjects.ts
 
 # Local Worker secrets
 .dev.vars*

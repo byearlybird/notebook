@@ -1,13 +1,8 @@
 import { expect, test } from "vite-plus/test";
-import {
-  toggleStatus,
-  toggleTaskStatus,
-  withContent,
-  withKind,
-  type Content,
-} from "../src/entries/entry-model.ts";
-import type { Entry } from "../src/entries/entry-schema.ts";
-import { entryID } from "./test-utils.ts";
+import { toggleStatus, toggleTaskStatus, withContent, withKind } from "../src/entries/entry-model";
+import type { Content } from "../src/entries/entry-model";
+import type { Entry } from "../src/entries/entry-schema";
+import { entryID } from "./test-utils";
 
 const task: Entry = {
   id: entryID("11111111-1111-4111-8111-111111111111"),

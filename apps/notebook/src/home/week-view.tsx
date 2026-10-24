@@ -4,17 +4,17 @@ import { formatCalendarDate, localDayKey } from "@studio/utils";
 import { cx } from "class-variance-authority";
 import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
 import type { Ref } from "react";
-import { DayHeader } from "./day-header.tsx";
-import { EntryArea } from "../editor/entry-area.tsx";
-import type { EntryAreaActions } from "../editor/entry-area.tsx";
-import type { EntryDay } from "../entries/entry-model.ts";
-import type { Editing } from "../editor/use-entry-editor.ts";
-import { HabitIcon } from "../habits/habit-icon.tsx";
-import type { DayHabit } from "../habits/habit-queries.ts";
-import type { HabitID } from "../habits/habit-schema.ts";
-import { RecapSlot } from "../recaps/recap-slot.tsx";
-import type { Recap } from "../recaps/recap-schema.ts";
-import { canRecap } from "../recaps/recap-week.ts";
+import { DayHeader } from "./day-header";
+import { EntryArea } from "../editor/entry-area";
+import type { EntryAreaActions } from "../editor/entry-area";
+import type { EntryDay } from "../entries/entry-model";
+import type { Editing } from "../editor/use-entry-editor";
+import { HabitIcon } from "../habits/habit-icon";
+import type { DayHabit } from "../habits/habit-queries";
+import type { HabitID } from "../habits/habit-schema";
+import { RecapSlot } from "../recaps/recap-slot";
+import type { Recap } from "../recaps/recap-schema";
+import { canRecap } from "../recaps/recap-week";
 
 /** How close to an edge the reader gets before the next weeks are added. */
 const EXTEND_THRESHOLD_PX = 600;

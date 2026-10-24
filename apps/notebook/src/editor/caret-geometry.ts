@@ -1,4 +1,4 @@
-import type { CaretLine } from "./entry-keys.ts";
+import type { CaretLine } from "./entry-keys";
 
 /** Everything that decides where a textarea's text wraps and how wide it sets. */
 const MIRRORED_STYLES = [
@@ -36,8 +36,12 @@ type CaretPoint = { topPx: number; leftPx: number };
  * box. A textarea exposes no caret geometry, so this lays its text out again
  * in a hidden copy and measures a marker placed at each offset. The marker
  * holds the rest of the text, so the copy wraps exactly as the textarea does.
+ * One point per offset, in order, so callers can destructure them.
  */
-function caretPoints(textarea: HTMLTextAreaElement, offsets: number[]): CaretPoint[] {
+function caretPoints<const Offsets extends readonly number[]>(
+  textarea: HTMLTextAreaElement,
+  offsets: Offsets,
+): { [I in keyof Offsets]: CaretPoint } {
   const computed = getComputedStyle(textarea);
   const mirror = document.createElement("div");
   for (const property of MIRRORED_STYLES) mirror.style[property] = computed[property];
@@ -58,7 +62,8 @@ function caretPoints(textarea: HTMLTextAreaElement, offsets: number[]): CaretPoi
     return { topPx: marker.offsetTop, leftPx: marker.offsetLeft };
   });
   mirror.remove();
-  return points;
+  // map keeps the length, which its array return type can't say
+  return points as { [I in keyof Offsets]: CaretPoint };
 }
 
 export function measureCaretLine(textarea: HTMLTextAreaElement): CaretLine {

@@ -1,4 +1,4 @@
-import { getCompletion } from "./completion.ts";
+import { getCompletion } from "./completion";
 import { absurd } from "@studio/utils";
 import { CheckCircleIcon, CircleIcon, MinusCircleIcon } from "@phosphor-icons/react";
 

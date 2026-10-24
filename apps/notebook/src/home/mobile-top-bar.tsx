@@ -2,10 +2,10 @@ import { CaretDownIcon, PushPinIcon } from "@phosphor-icons/react";
 import { Button, Drawer, DrawerPopup, DrawerTitle } from "@studio/ui";
 import { formatMonthYear } from "@studio/utils";
 import { useState } from "react";
-import type { EntryNode } from "../entries/entry-model.ts";
-import { MonthCalendar } from "./month-calendar.tsx";
-import { PageTopBar } from "../layout/page-top-bar.tsx";
-import { PinnedEntries } from "./pinned-entries.tsx";
+import type { EntryNode } from "../entries/entry-model";
+import { MonthCalendar } from "./month-calendar";
+import { PageTopBar } from "../layout/page-top-bar";
+import { PinnedEntries } from "./pinned-entries";
 
 type OpenSheet = "none" | "calendar" | "pinned";
 

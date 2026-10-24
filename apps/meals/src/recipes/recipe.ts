@@ -1,5 +1,7 @@
-import { isFileRef, type FileRef } from "@byearlybird/starling-client";
-import { Err, Ok, type Branded, type ParseError, type Result } from "@studio/utils";
+import { isFileRef } from "@byearlybird/starling-client";
+import type { FileRef } from "@byearlybird/starling-client";
+import { Err, Ok } from "@studio/utils";
+import type { Branded, ParseError, Result } from "@studio/utils";
 
 /** A recipe's ID, made by the device that created the recipe. */
 export type RecipeID = Branded<string, "RecipeID">;

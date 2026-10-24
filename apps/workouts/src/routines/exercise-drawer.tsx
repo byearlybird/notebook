@@ -1,10 +1,10 @@
-import type { WeightUnit } from "../set-units.ts";
+import type { WeightUnit } from "../set-units";
 import { Button, Field, FieldLabel, Input } from "@studio/ui";
 import { TrashIcon } from "@phosphor-icons/react";
-import { InstructionsList } from "../exercises/instructions-list.tsx";
-import { SelectField } from "../page/select-field.tsx";
-import { Sheet } from "../page/sheet.tsx";
-import { WeightUnitSelect } from "../settings/weight-unit-select.tsx";
+import { InstructionsList } from "../exercises/instructions-list";
+import { SelectField } from "../page/select-field";
+import { Sheet } from "../page/sheet";
+import { WeightUnitSelect } from "../settings/weight-unit-select";
 
 const range = (count: number) =>
   Array.from({ length: count }, (_, idx) => ({

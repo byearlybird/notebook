@@ -1,16 +1,16 @@
-import { InstructionsDrawer } from "../exercises/instructions-drawer.tsx";
-import { NotFound } from "../page/not-found.tsx";
-import { Page } from "../page/page.tsx";
-import { BackButton, PageHeader } from "../page/page-header.tsx";
-import { SetRow, SetRowLabels } from "./set-row.tsx";
-import { Sheet } from "../page/sheet.tsx";
-import { Toolbar } from "../page/toolbar.tsx";
-import { WeightUnitSelect } from "../settings/weight-unit-select.tsx";
-import { WorkoutExerciseCard } from "./workout-exercise-card.tsx";
-import { addWorkoutExercise, deleteWorkout, removeWorkoutExercise } from "./workout-mutations.ts";
-import { useWorkoutsSpace } from "../db.ts";
-import type { Exercise } from "../exercises/exercise-schema.ts";
-import type { WorkoutExercise, WorkoutSet } from "./workout-schema.ts";
+import { InstructionsDrawer } from "../exercises/instructions-drawer";
+import { NotFound } from "../page/not-found";
+import { Page } from "../page/page";
+import { BackButton, PageHeader } from "../page/page-header";
+import { SetRow, SetRowLabels } from "./set-row";
+import { Sheet } from "../page/sheet";
+import { Toolbar } from "../page/toolbar";
+import { WeightUnitSelect } from "../settings/weight-unit-select";
+import { WorkoutExerciseCard } from "./workout-exercise-card";
+import { addWorkoutExercise, deleteWorkout, removeWorkoutExercise } from "./workout-mutations";
+import { useWorkoutsSpace } from "../db";
+import type { Exercise } from "../exercises/exercise-schema";
+import type { WorkoutExercise, WorkoutSet } from "./workout-schema";
 import { useLiveQuery } from "@studio/app";
 import {
   Button,
@@ -23,13 +23,13 @@ import {
   useIsDesktop,
 } from "@studio/ui";
 import { formatFullDate } from "@studio/utils";
-import { confirm } from "../page/confirm.ts";
-import { useExerciseSearch } from "../exercises/use-exercise-search.ts";
-import { useGoBack } from "../page/use-go-back.ts";
-import { useSheetSelection } from "../page/use-sheet-selection.ts";
-import { totalTonnage } from "./tonnage.ts";
-import { formatSetProgress, getCompletion } from "./completion.ts";
-import { getDefaultWeightUnit } from "../settings/default-weight-unit.ts";
+import { confirm } from "../page/confirm";
+import { useExerciseSearch } from "../exercises/use-exercise-search";
+import { useGoBack } from "../page/use-go-back";
+import { useSheetSelection } from "../page/use-sheet-selection";
+import { totalTonnage } from "./tonnage";
+import { formatSetProgress, getCompletion } from "./completion";
+import { getDefaultWeightUnit } from "../settings/default-weight-unit";
 import {
   BarbellIcon,
   CheckCircleIcon,

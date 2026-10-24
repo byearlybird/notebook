@@ -1,6 +1,6 @@
 import { orThrow } from "@studio/utils";
-import { AI_URL } from "../ai-service.ts";
-import { parseRecapResponse } from "./recap-schema.ts";
+import { AI_URL } from "../ai-service";
+import { parseRecapResponse } from "./recap-schema";
 
 const RECAP_URL = new URL("recap", AI_URL);
 

@@ -1,12 +1,7 @@
-import {
-  parseDiscreteEquipment,
-  parseDiscreteMuscle,
-  parseExercise,
-  type DiscreteEquipment,
-  type DiscreteMuscle,
-  type Exercise,
-} from "./exercise-schema.ts";
-import { orThrow, parseArray, type ParseError, type Result } from "@studio/utils";
+import { parseDiscreteEquipment, parseDiscreteMuscle, parseExercise } from "./exercise-schema";
+import type { DiscreteEquipment, DiscreteMuscle, Exercise } from "./exercise-schema";
+import { orThrow, parseArray } from "@studio/utils";
+import type { ParseError, Result } from "@studio/utils";
 
 type ExerciseData = {
   allEquipment: DiscreteEquipment[];

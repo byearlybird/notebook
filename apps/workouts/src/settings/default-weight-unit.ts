@@ -1,4 +1,5 @@
-import { parseWeightUnit, type WeightUnit } from "../set-units.ts";
+import { parseWeightUnit } from "../set-units";
+import type { WeightUnit } from "../set-units";
 
 const KEY = "defaultWeightUnit";
 

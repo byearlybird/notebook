@@ -1,4 +1,4 @@
-import { WorkoutPage } from "../../../../workouts/workout-page.tsx";
+import { WorkoutPage } from "../../../../workouts/workout-page";
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 
 // Exercise data is loaded once by the parent /workouts route

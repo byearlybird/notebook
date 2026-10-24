@@ -13,19 +13,21 @@ import {
   MenuPopup,
   MenuTrigger,
 } from "@studio/ui";
-import { useState, type ReactNode } from "react";
-import type { AppIdentity } from "../app-identity.ts";
-import { DialogForm } from "./dialog-form.tsx";
+import { useState } from "react";
+import type { ReactNode } from "react";
+import type { AppIdentity } from "../app-identity";
+import { DialogForm } from "./dialog-form";
 import {
   CONFIRMATION,
   NEW_PASSPHRASE,
   NEW_PASSPHRASE_FIELDS,
   noRecovery,
   passphraseProblem,
-} from "./passphrase.ts";
-import { PassphraseStep } from "./passphrase-step.tsx";
-import { SignInForm } from "./sign-in-form.tsx";
-import { useAccount, type AccountActions, type AccountSession } from "./use-account.ts";
+} from "./passphrase";
+import { PassphraseStep } from "./passphrase-step";
+import { SignInForm } from "./sign-in-form";
+import { useAccount } from "./use-account";
+import type { AccountActions, AccountSession } from "./use-account";
 
 /** The dialog the account panel has open. */
 type AccountDialog =

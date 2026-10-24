@@ -7,8 +7,9 @@ import {
   parseCookingProgress,
   serializeCookingProgress,
   withChecked,
-} from "../src/cooking/cooking-progress.ts";
-import { parseRecipeID, type Recipe } from "../src/recipes/recipe.ts";
+} from "../src/cooking/cooking-progress";
+import { parseRecipeID } from "../src/recipes/recipe";
+import type { Recipe } from "../src/recipes/recipe";
 
 const recipe: Recipe = {
   id: orThrow(parseRecipeID("00000000-0000-4000-8000-000000000001"), "Test recipe ID"),

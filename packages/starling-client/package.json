@@ -1,0 +1,31 @@
+{
+  "name": "@byearlybird/starling-client",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts",
+    "./test-utils": "./src/test-utils.ts"
+  },
+  "scripts": {
+    "bench": "node bench/bench.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "idb": "^8.0.3"
+  },
+  "devDependencies": {
+    "@byearlybird/starling-protocol": "workspace:*",
+    "@byearlybird/starling-server": "workspace:*",
+    "@studio/utils": "workspace:*",
+    "dexie": "4.4.6",
+    "dexie-cloud-addon": "4.4.15",
+    "fake-indexeddb": "^6.2.5",
+    "happy-dom": "^20.14.5",
+    "playwright-core": "1.56.1",
+    "typescript": "~7.0.2",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

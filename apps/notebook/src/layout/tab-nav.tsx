@@ -1,6 +1,7 @@
 import { TabBar, TabBarItem } from "@studio/ui";
-import { SETTINGS_TAB, VIEW_TABS, type Tab } from "./tabs.tsx";
-import { useKeyboardInsetPx } from "../editor/use-keyboard-inset.ts";
+import { SETTINGS_TAB, VIEW_TABS } from "./tabs";
+import type { Tab } from "./tabs";
+import { useKeyboardInsetPx } from "../editor/use-keyboard-inset";
 
 /**
  * The tabs on a phone, floating along the bottom of the screen; a wide screen

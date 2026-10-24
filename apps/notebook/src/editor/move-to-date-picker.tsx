@@ -9,8 +9,8 @@ import {
 } from "@studio/ui";
 import { localDayFromKey } from "@studio/utils";
 import { useState } from "react";
-import { MonthCalendar } from "../home/month-calendar.tsx";
-import type { DatePick } from "./use-entry-editor.ts";
+import { MonthCalendar } from "../home/month-calendar";
+import type { DatePick } from "./use-entry-editor";
 
 /**
  * The month calendar, for choosing the day an entry moves to: a dialog on a

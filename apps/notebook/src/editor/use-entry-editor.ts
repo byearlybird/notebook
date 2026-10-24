@@ -1,12 +1,12 @@
 import { debounce, localDayKey } from "@studio/utils";
 import { useEffect, useState } from "react";
-import type { EntryAreaActions } from "./entry-area.tsx";
-import { contentOfKind, emptyContent, withKind } from "../entries/entry-model.ts";
-import type { Content, SiblingPosition } from "../entries/entry-model.ts";
-import { newEntryID } from "../entries/entry-schema.ts";
-import type { Entry, EntryID, EntryKind } from "../entries/entry-schema.ts";
-import { discardUnsaved, showUntilSaved } from "../entries/unsaved-entries.ts";
-import { useEntryActions, useNotebookSpace } from "../entries/use-notebook.ts";
+import type { EntryAreaActions } from "./entry-area";
+import { contentOfKind, emptyContent, withKind } from "../entries/entry-model";
+import type { Content, SiblingPosition } from "../entries/entry-model";
+import { newEntryID } from "../entries/entry-schema";
+import type { Entry, EntryID, EntryKind } from "../entries/entry-schema";
+import { discardUnsaved, showUntilSaved } from "../entries/unsaved-entries";
+import { useEntryActions, useNotebookSpace } from "../entries/use-notebook";
 
 const SAVE_DELAY_MS = 300;
 

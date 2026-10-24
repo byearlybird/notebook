@@ -1,4 +1,4 @@
-import type { Equipment, Exercise, Muscle } from "./exercise-schema.ts";
+import type { Equipment, Exercise, Muscle } from "./exercise-schema";
 
 function isNameMatch(exercise: Exercise, term: string) {
   return exercise.name.toLowerCase().includes(term.trim().toLowerCase());

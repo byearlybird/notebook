@@ -1,0 +1,21 @@
+{
+  "name": "@byearlybird/starling-react",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vp test run"
+  },
+  "devDependencies": {
+    "@byearlybird/starling-client": "workspace:*",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "happy-dom": "^20.14.5",
+    "react": "^19",
+    "react-dom": "^19",
+    "typescript": "~7.0.2"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "@byearlybird/starling-server",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/relay/test-utils.ts"
+  },
+  "scripts": {
+    "types": "wrangler types",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "test": "vp test run"
+  },
+  "devDependencies": {
+    "@byearlybird/starling-protocol": "workspace:*",
+    "@cloudflare/vitest-plugin": "^1.4.0",
+    "@studio/utils": "workspace:*",
+    "typescript": "~7.0.2",
+    "vite-plus": "catalog:",
+    "vitest": "catalog:",
+    "wrangler": "catalog:"
+  }
+}

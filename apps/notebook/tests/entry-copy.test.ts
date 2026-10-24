@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { copiedText } from "../src/editor/entry-copy.ts";
+import { copiedText } from "../src/editor/entry-copy";
 
 const leaf = (text: string) => ({ text, children: [] });
 

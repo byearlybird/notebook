@@ -26,5 +26,8 @@
     "@types/node": "^24.13.3",
     "vite-plus": "catalog:"
   },
+  "engines": {
+    "node": ">=24"
+  },
   "packageManager": "pnpm@12.11.2"
 }

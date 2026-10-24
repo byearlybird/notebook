@@ -18,11 +18,11 @@ import { ToggleGroup, ToggleGroupItem, TooltipProvider } from "@studio/ui";
 import { cva } from "class-variance-authority";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
-import type { Content } from "../entries/entry-model.ts";
-import type { EntryKind } from "../entries/entry-schema.ts";
-import type { EntryTools } from "./entry-keys.ts";
-import { ToolButton, ToolTooltip } from "./tool-button.tsx";
-import { useKeyboardInsetPx } from "./use-keyboard-inset.ts";
+import type { Content } from "../entries/entry-model";
+import type { EntryKind } from "../entries/entry-schema";
+import type { EntryTools } from "./entry-keys";
+import { ToolButton, ToolTooltip } from "./tool-button";
+import { useKeyboardInsetPx } from "./use-keyboard-inset";
 
 /** The toolbar floats clear of the keyboard rather than docking to it. */
 const FLOAT_GAP_PX = 8;

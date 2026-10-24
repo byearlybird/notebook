@@ -9,12 +9,13 @@ import {
 } from "@phosphor-icons/react";
 import { Button, Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger, Working } from "@studio/ui";
 import { formatCalendarDate, localDayKey } from "@studio/utils";
-import { useId, type ReactNode } from "react";
-import type { EntryDay } from "../entries/entry-model.ts";
-import { useRecapActions } from "../entries/use-notebook.ts";
-import type { Recap } from "./recap-schema.ts";
-import { formatWeek, weekOutline } from "./recap-week.ts";
-import { recapWeek, useRecapping } from "./recapping.ts";
+import { useId } from "react";
+import type { ReactNode } from "react";
+import type { EntryDay } from "../entries/entry-model";
+import { useRecapActions } from "../entries/use-notebook";
+import type { Recap } from "./recap-schema";
+import { formatWeek, weekOutline } from "./recap-week";
+import { recapWeek, useRecapping } from "./recapping";
 
 /**
  * The space between a week's Sunday and the Monday after it: a quiet button

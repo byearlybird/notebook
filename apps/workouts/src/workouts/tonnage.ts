@@ -1,4 +1,4 @@
-import type { WorkoutSet } from "./workout-schema.ts";
+import type { WorkoutSet } from "./workout-schema";
 
 /** Weight moved in a set once it's complete, in lbs */
 function setTonnage(set: WorkoutSet) {

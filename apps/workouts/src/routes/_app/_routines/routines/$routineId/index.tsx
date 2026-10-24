@@ -1,4 +1,4 @@
-import { RoutinePage } from "../../../../../routines/routine-page.tsx";
+import { RoutinePage } from "../../../../../routines/routine-page";
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 
 type Search = {

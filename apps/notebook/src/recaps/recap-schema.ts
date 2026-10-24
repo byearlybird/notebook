@@ -1,12 +1,5 @@
-import {
-  Err,
-  isRecord,
-  Ok,
-  parseString,
-  type Branded,
-  type ParseError,
-  type Result,
-} from "@studio/utils";
+import { Err, isRecord, Ok, parseString } from "@studio/utils";
+import type { Branded, ParseError, Result } from "@studio/utils";
 
 /** A recap's ID, made by the device that wrote the recap. */
 export type RecapID = Branded<string, "RecapID">;

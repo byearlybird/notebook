@@ -1,6 +1,6 @@
 import { MIN_PASSPHRASE_LENGTH } from "@byearlybird/starling-client";
-import type { AppIdentity } from "../app-identity.ts";
-import type { FormField } from "./dialog-form.tsx";
+import type { AppIdentity } from "../app-identity";
+import type { FormField } from "./dialog-form";
 
 export const NEW_PASSPHRASE: FormField = {
   name: "passphrase",

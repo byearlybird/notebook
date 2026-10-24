@@ -1,11 +1,12 @@
 import type { Transaction } from "@byearlybird/starling-client";
 import { localDayKey } from "@studio/utils";
 import { generateKeyBetween, generateNKeysBetween } from "jittered-fractional-indexing";
-import { wholeEntries, type collections, type NotebookSpace } from "../db.ts";
-import { compareEntries, pinnedAt, withContent } from "./entry-model.ts";
-import { newEntryID } from "./entry-schema.ts";
-import type { Content, SiblingPosition } from "./entry-model.ts";
-import type { Entry, EntryID } from "./entry-schema.ts";
+import { wholeEntries } from "../db";
+import type { collections, NotebookSpace } from "../db";
+import { compareEntries, pinnedAt, withContent } from "./entry-model";
+import { newEntryID } from "./entry-schema";
+import type { Content, SiblingPosition } from "./entry-model";
+import type { Entry, EntryID } from "./entry-schema";
 
 type Tx = Transaction<typeof collections>;
 
@@ -97,7 +98,7 @@ function sortKeysAfter(siblings: Entry[], after: EntryID, count: number): string
   const ordered = siblings.toSorted(compareEntries);
   const index = ordered.findIndex((entry) => entry.id === after);
   if (index === -1) return null;
-  return generateNKeysBetween(ordered[index].sortKey, ordered[index + 1]?.sortKey, count);
+  return generateNKeysBetween(ordered[index]!.sortKey, ordered[index + 1]?.sortKey, count);
 }
 
 /** A rank for a new sibling at position; one placed after an entry that is no longer a sibling goes last. */
@@ -281,7 +282,7 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         if (!sortKeys) return;
         await writeContent(tx, entry, { ...entry, text: keepText });
         for (const [index, part] of parts.entries()) {
-          const sortKey = sortKeys[index];
+          const sortKey = sortKeys[index]!;
           await tx.insert(
             "entries",
             makeEntry(part.content, entry.date, sortKey, entry.parentId, pinned, part.id),

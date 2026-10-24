@@ -9,16 +9,17 @@ import { EmptyState, Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } fro
 import { formatCalendarDate, formatRelativeDay, isSameDay, localDayFromKey } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useState } from "react";
-import { toggleStatus, toggleTaskStatus, type Content } from "../entries/entry-model.ts";
-import type { EntryID, TaskStatus } from "../entries/entry-schema.ts";
-import { useEntryActions } from "../entries/use-notebook.ts";
-import { TaskCheckbox } from "../editor/entry-glyph.tsx";
-import { MoveToDatePicker } from "../editor/move-to-date-picker.tsx";
-import type { DatePick } from "../editor/use-entry-editor.ts";
-import { TabPage } from "../layout/tab-page.tsx";
-import { useToday } from "../use-today.ts";
-import { taskSections, useListedTasks } from "./task-queries.ts";
-import type { ListedTask, TaskEntry } from "./task-queries.ts";
+import { toggleStatus, toggleTaskStatus } from "../entries/entry-model";
+import type { Content } from "../entries/entry-model";
+import type { EntryID, TaskStatus } from "../entries/entry-schema";
+import { useEntryActions } from "../entries/use-notebook";
+import { TaskCheckbox } from "../editor/entry-glyph";
+import { MoveToDatePicker } from "../editor/move-to-date-picker";
+import type { DatePick } from "../editor/use-entry-editor";
+import { TabPage } from "../layout/tab-page";
+import { useToday } from "../use-today";
+import { taskSections, useListedTasks } from "./task-queries";
+import type { ListedTask, TaskEntry } from "./task-queries";
 
 /** The task's text is the button that opens its actions, and stays lit while they're open. */
 const taskText = cva(

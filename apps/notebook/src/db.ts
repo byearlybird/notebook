@@ -1,15 +1,9 @@
-import {
-  collection,
-  openClient,
-  type,
-  type QueryResult,
-  type Space,
-  type Client,
-} from "@byearlybird/starling-client";
+import { collection, openClient, type } from "@byearlybird/starling-client";
+import type { QueryResult, Space, Client } from "@byearlybird/starling-client";
 import type { AppIdentity } from "@studio/app";
-import type { Entry } from "./entries/entry-schema.ts";
-import type { Habit, HabitCompletion } from "./habits/habit-schema.ts";
-import type { Recap } from "./recaps/recap-schema.ts";
+import type { Entry } from "./entries/entry-schema";
+import type { Habit, HabitCompletion } from "./habits/habit-schema";
+import type { Recap } from "./recaps/recap-schema";
 
 /**
  * An entry as stored. Versions before pinning filed entries under a day or a

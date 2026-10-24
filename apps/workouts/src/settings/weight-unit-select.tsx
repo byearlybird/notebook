@@ -1,6 +1,7 @@
-import { parseWeightUnit, type WeightUnit } from "../set-units.ts";
+import { parseWeightUnit } from "../set-units";
+import type { WeightUnit } from "../set-units";
 import { orThrow } from "@studio/utils";
-import { SelectField } from "../page/select-field.tsx";
+import { SelectField } from "../page/select-field";
 
 const items = [
   { label: "lbs", value: "lbs" },

@@ -1,5 +1,5 @@
 import { registerSW } from "virtual:pwa-register";
-import { $pendingUpdate } from "./pending-update.ts";
+import { $pendingUpdate } from "./pending-update";
 
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Sheet } from "../page/sheet.tsx";
-import { InstructionsList } from "./instructions-list.tsx";
+import { Sheet } from "../page/sheet";
+import { InstructionsList } from "./instructions-list";
 
 type Props = {
   open: boolean;

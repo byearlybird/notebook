@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import { wholeEntries, type NotebookSpace } from "../src/db.ts";
-import { createEntryActions, type EntryActions } from "../src/entries/entry-actions.ts";
-import { compareEntries } from "../src/entries/entry-model.ts";
-import { newEntryID, type Entry } from "../src/entries/entry-schema.ts";
-import { entryID, openTestNotebook } from "./test-utils.ts";
+import { wholeEntries } from "../src/db";
+import type { NotebookSpace } from "../src/db";
+import { createEntryActions } from "../src/entries/entry-actions";
+import type { EntryActions } from "../src/entries/entry-actions";
+import { compareEntries } from "../src/entries/entry-model";
+import { newEntryID } from "../src/entries/entry-schema";
+import type { Entry } from "../src/entries/entry-schema";
+import { entryID, openTestNotebook } from "./test-utils";
 
 let space: NotebookSpace;
 let entryActions: EntryActions;

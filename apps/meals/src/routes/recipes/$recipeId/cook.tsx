@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CookPage } from "../../../cooking/cook-page.tsx";
-import { recipeParams } from "../../../recipes/recipe-params.ts";
+import { CookPage } from "../../../cooking/cook-page";
+import { recipeParams } from "../../../recipes/recipe-params";
 
 /** Full screen: outside the list's layout, so nothing sits beside it on desktop either. */
 export const Route = createFileRoute("/recipes/$recipeId/cook")({

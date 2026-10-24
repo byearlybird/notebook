@@ -1,4 +1,4 @@
-import type { WeightUnit } from "../set-units.ts";
+import type { WeightUnit } from "../set-units";
 import {
   closestCenter,
   DndContext,
@@ -18,7 +18,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react";
 import { cx } from "class-variance-authority";
-import { ExerciseItem } from "./exercise-item.tsx";
+import { ExerciseItem } from "./exercise-item";
 
 type Exercise = {
   id: string;

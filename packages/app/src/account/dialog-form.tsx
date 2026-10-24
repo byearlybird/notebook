@@ -7,7 +7,8 @@ import {
   FieldLabel,
   Input,
 } from "@studio/ui";
-import { useState, type ReactNode, type SubmitEvent } from "react";
+import { useState } from "react";
+import type { ReactNode, SubmitEvent } from "react";
 
 export type FormField = {
   name: string;

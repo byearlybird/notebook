@@ -6,7 +6,7 @@ Sync needs every local write recorded in an outbox inside the same storage trans
 
 ## Decision
 
-Keep our own database and sync client (`packages/starling/packages/client/src/db/`), not Dexie, because the Dexie version:
+Keep our own database and sync client (`packages/starling-client/src/db/`), not Dexie, because the Dexie version:
 
 - relied on two undocumented behaviors: middleware at level -0.5 running below hooks and observability, and `req.trans` being the IndexedDB transaction;
 - duplicated the rebase logic, so we would maintain two clients;

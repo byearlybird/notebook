@@ -2,7 +2,8 @@ import { ListIcon, SquaresFourIcon } from "@phosphor-icons/react";
 import { Button, Drawer, DrawerPopup, DrawerTitle, DrawerTrigger, EmptyState } from "@studio/ui";
 import { useState, useSyncExternalStore } from "react";
 
-import { type Preview, previews } from "./previews.ts";
+import { previews } from "./previews";
+import type { Preview } from "./previews";
 
 function subscribeToHash(onChange: () => void) {
   window.addEventListener("hashchange", onChange);

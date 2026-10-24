@@ -1,6 +1,7 @@
-import type { NotebookSpace } from "../db.ts";
-import { newRecapID, type RecapID } from "./recap-schema.ts";
-import { newestByWeek } from "./recap-week.ts";
+import type { NotebookSpace } from "../db";
+import { newRecapID } from "./recap-schema";
+import type { RecapID } from "./recap-schema";
+import { newestByWeek } from "./recap-week";
 
 export type RecapActions = {
   /**

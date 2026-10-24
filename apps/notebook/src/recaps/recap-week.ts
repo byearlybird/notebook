@@ -1,7 +1,7 @@
 import { addDays, formatDateRange, localDayKey } from "@studio/utils";
-import type { EntryDay, EntryNode } from "../entries/entry-model.ts";
-import type { TaskStatus } from "../entries/entry-schema.ts";
-import type { Recap } from "./recap-schema.ts";
+import type { EntryDay, EntryNode } from "../entries/entry-model";
+import type { TaskStatus } from "../entries/entry-schema";
+import type { Recap } from "./recap-schema";
 
 /** The Sunday that ends the week beginning weekStart. */
 function weekEnd(weekStart: Date): Date {

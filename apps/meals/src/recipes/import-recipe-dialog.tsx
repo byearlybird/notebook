@@ -15,10 +15,11 @@ import {
   Textarea,
 } from "@studio/ui";
 import { describeParseError } from "@studio/utils";
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
-import { importFromPage } from "./import-from-page.ts";
-import type { RecipeContent } from "./recipe.ts";
-import { parseSchemaOrgRecipe } from "./schema-org-recipe.ts";
+import { useEffect, useRef, useState } from "react";
+import type { SubmitEvent } from "react";
+import { importFromPage } from "./import-from-page";
+import type { RecipeContent } from "./recipe";
+import { parseSchemaOrgRecipe } from "./schema-org-recipe";
 
 type ImportRecipeDialogProps = {
   open: boolean;

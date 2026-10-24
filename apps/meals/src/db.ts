@@ -1,12 +1,8 @@
-import {
-  collection,
-  openClient,
-  type,
-  type Space,
-  type Client,
-} from "@byearlybird/starling-client";
+import { collection, openClient, type } from "@byearlybird/starling-client";
+import type { Space, Client } from "@byearlybird/starling-client";
 import type { AppIdentity } from "@studio/app";
-import { upgradeRecipe, type Recipe } from "./recipes/recipe.ts";
+import { upgradeRecipe } from "./recipes/recipe";
+import type { Recipe } from "./recipes/recipe";
 
 /**
  * The app's collections. Recipes are stored whole, keyed by their

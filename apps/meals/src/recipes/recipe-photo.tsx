@@ -1,6 +1,6 @@
 import type { FileRef } from "@byearlybird/starling-client";
 import { useEffect, useState } from "react";
-import { useMealsSpace } from "./recipe-queries.ts";
+import { useMealsSpace } from "./recipe-queries";
 
 /**
  * A recipe's photo, filling its parent, which sets its shape. Until the file is

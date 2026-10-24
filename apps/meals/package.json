@@ -35,12 +35,12 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.1.0",
-    "typescript": "~6.0.2",
+    "typescript": "~7.0.2",
     "vite": "catalog:",
     "vite-plugin-pwa": "^2.0.0",
     "vite-plus": "catalog:",
     "workbox-build": "^7.4.1",
     "workbox-window": "^7.4.1",
-    "wrangler": "^4.150.0"
+    "wrangler": "catalog:"
   }
 }

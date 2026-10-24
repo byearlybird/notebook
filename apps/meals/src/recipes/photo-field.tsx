@@ -1,10 +1,11 @@
 import { ImageIcon } from "@phosphor-icons/react";
 import { Button } from "@studio/ui";
-import { useRef, useState, type ChangeEvent } from "react";
-import { RecipePhoto } from "./recipe-photo.tsx";
-import { useMealsSpace } from "./recipe-queries.ts";
-import { shrinkPhoto } from "./shrink-photo.ts";
-import type { Recipe } from "./recipe.ts";
+import { useRef, useState } from "react";
+import type { ChangeEvent } from "react";
+import { RecipePhoto } from "./recipe-photo";
+import { useMealsSpace } from "./recipe-queries";
+import { shrinkPhoto } from "./shrink-photo";
+import type { Recipe } from "./recipe";
 
 type Attach = "idle" | "busy" | "failed";
 

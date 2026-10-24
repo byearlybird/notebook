@@ -1,22 +1,23 @@
 import { CheckIcon, SunIcon } from "@phosphor-icons/react";
 import { Checkbox } from "@studio/ui";
 import { cva } from "class-variance-authority";
-import { NotFound } from "../page/not-found.tsx";
-import { DoneButton, PageHeader } from "../page/page-header.tsx";
-import { Page } from "../page/page.tsx";
-import { SectionHeader } from "../page/section-header.tsx";
-import { useGoBack } from "../page/use-go-back.ts";
-import { useRecipe } from "../recipes/recipe-queries.ts";
-import { displayTitle, type Recipe, type RecipeID } from "../recipes/recipe.ts";
+import { NotFound } from "../page/not-found";
+import { DoneButton, PageHeader } from "../page/page-header";
+import { Page } from "../page/page";
+import { SectionHeader } from "../page/section-header";
+import { useGoBack } from "../page/use-go-back";
+import { useRecipe } from "../recipes/recipe-queries";
+import { displayTitle } from "../recipes/recipe";
+import type { Recipe, RecipeID } from "../recipes/recipe";
 import {
   clearCookingProgress,
   countChecked,
   saveCookingProgress,
   useCookingProgress,
   withChecked,
-  type CookingList,
-} from "./cooking-progress.ts";
-import { useScreenWakeLock } from "./use-screen-wake-lock.ts";
+} from "./cooking-progress";
+import type { CookingList } from "./cooking-progress";
+import { useScreenWakeLock } from "./use-screen-wake-lock";
 
 /**
  * Cooking mode: the recipe as one checklist, full screen, without the list

@@ -1,5 +1,6 @@
 import { cva } from "class-variance-authority";
-import { SETTINGS_TAB, VIEW_TABS, type Tab, type TabItem } from "./tabs.tsx";
+import { SETTINGS_TAB, VIEW_TABS } from "./tabs";
+import type { Tab, TabItem } from "./tabs";
 
 const navItem = cva(
   "flex h-10 w-full items-center gap-2.5 rounded-control px-3 font-display text-control outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring [&>svg]:size-5",

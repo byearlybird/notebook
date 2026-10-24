@@ -9,7 +9,7 @@ import {
   localDayKey,
   monthGrid,
   startOfWeek,
-} from "../src/date.ts";
+} from "../src/date";
 
 test("monthGrid starts on Monday and fills boundary weeks with adjacent-month dates", () => {
   const grid = monthGrid(new Date(2026, 7, 15));

@@ -1,15 +1,11 @@
 import { ArchiveIcon } from "@phosphor-icons/react";
 import { Button, Input, ToggleGroup, ToggleGroupItem } from "@studio/ui";
 import { useState } from "react";
-import { useHabitActions } from "../entries/use-notebook.ts";
-import { HabitIcon } from "./habit-icon.tsx";
-import { useActiveHabits } from "./habit-queries.ts";
-import {
-  HABIT_ICON_LABEL,
-  HABIT_ICONS,
-  MAX_ACTIVE_HABITS,
-  type HabitIcon as HabitIconName,
-} from "./habit-schema.ts";
+import { useHabitActions } from "../entries/use-notebook";
+import { HabitIcon } from "./habit-icon";
+import { useActiveHabits } from "./habit-queries";
+import { HABIT_ICON_LABEL, HABIT_ICONS, MAX_ACTIVE_HABITS } from "./habit-schema";
+import type { HabitIcon as HabitIconName } from "./habit-schema";
 
 /**
  * The active habits, in the Habits tab's drawer: a list to archive them from

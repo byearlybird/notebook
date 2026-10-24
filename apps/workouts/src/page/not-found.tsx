@@ -1,7 +1,7 @@
 import { EmptyState } from "@studio/ui";
 import { QuestionIcon } from "@phosphor-icons/react";
-import { Page } from "./page.tsx";
-import { BackButton, PageHeader } from "./page-header.tsx";
+import { Page } from "./page";
+import { BackButton, PageHeader } from "./page-header";
 
 export function NotFound() {
   return (

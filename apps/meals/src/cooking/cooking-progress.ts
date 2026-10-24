@@ -1,14 +1,7 @@
-import {
-  Err,
-  isRecord,
-  Ok,
-  parseArray,
-  parseCount,
-  type ParseError,
-  type Result,
-} from "@studio/utils";
+import { Err, isRecord, Ok, parseArray, parseCount } from "@studio/utils";
+import type { ParseError, Result } from "@studio/utils";
 import { useMemo, useSyncExternalStore } from "react";
-import type { Recipe, RecipeID } from "../recipes/recipe.ts";
+import type { Recipe, RecipeID } from "../recipes/recipe";
 
 /**
  * What is checked off in cooking mode, by line position. It lives on this

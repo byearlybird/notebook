@@ -4,11 +4,11 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
-import { openMeals } from "./db.ts";
-import { NotFound } from "./page/not-found.tsx";
-import { BackButton, PageHeader } from "./page/page-header.tsx";
-import { Page } from "./page/page.tsx";
-import { routeTree } from "./routeTree.gen.ts";
+import { openMeals } from "./db";
+import { NotFound } from "./page/not-found";
+import { BackButton, PageHeader } from "./page/page-header";
+import { Page } from "./page/page";
+import { routeTree } from "./routeTree.gen";
 
 registerServiceWorker();
 

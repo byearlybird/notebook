@@ -1,8 +1,8 @@
 import { SparkleIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { Working } from "@studio/ui";
-import type { EntryID } from "../entries/entry-schema.ts";
-import { ToolButton } from "../editor/tool-button.tsx";
-import { useExtraction } from "./extraction.ts";
+import type { EntryID } from "../entries/entry-schema";
+import { ToolButton } from "../editor/tool-button";
+import { useExtraction } from "./extraction";
 
 /**
  * Pulls the tasks and moods out of a note's text, and its key points when

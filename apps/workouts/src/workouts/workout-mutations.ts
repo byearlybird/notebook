@@ -1,5 +1,5 @@
-import type { WorkoutsSpace } from "../db.ts";
-import type { WeightUnit } from "../set-units.ts";
+import type { WorkoutsSpace } from "../db";
+import type { WeightUnit } from "../set-units";
 
 /** Starts a workout from a routine, copying its planned sets in as incomplete. */
 function startWorkout(space: WorkoutsSpace, routineId: string): Promise<string> {

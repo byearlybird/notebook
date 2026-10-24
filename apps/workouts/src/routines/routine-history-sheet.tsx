@@ -1,11 +1,11 @@
-import { useWorkoutsSpace } from "../db.ts";
-import { readWorkoutsInfo } from "../workouts/workout-queries.ts";
+import { useWorkoutsSpace } from "../db";
+import { readWorkoutsInfo } from "../workouts/workout-queries";
 import { useLiveQuery } from "@studio/app";
 import { EmptyState } from "@studio/ui";
 import { formatFullDate } from "@studio/utils";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
-import { Sheet } from "../page/sheet.tsx";
-import { WorkoutRow } from "../workouts/workout-row.tsx";
+import { Sheet } from "../page/sheet";
+import { WorkoutRow } from "../workouts/workout-row";
 
 type Props = {
   open: boolean;

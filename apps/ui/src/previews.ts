@@ -31,9 +31,10 @@ export interface Preview {
 export const previews: Preview[] = Object.entries(modules)
   .map(([path, module]) => {
     const slug = path.slice(path.lastIndexOf("/") + 1, -".preview.tsx".length);
+    // Both globs match the same files, and the regex always captures a name.
     const names = Array.from(
-      sources[path].matchAll(/^export function (\w+)/gm),
-      ([, name]) => name,
+      sources[path]!.matchAll(/^export function (\w+)/gm),
+      ([, name]) => name!,
     );
 
     return {
@@ -44,7 +45,7 @@ export const previews: Preview[] = Object.entries(modules)
         name,
         // `WithIcons` -> `With icons`.
         title: name.replace(/(?<=.)([A-Z])/g, (letter) => ` ${letter.toLowerCase()}`),
-        Component: module[name],
+        Component: module[name]!,
       })),
     };
   })

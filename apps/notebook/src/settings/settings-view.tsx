@@ -1,7 +1,7 @@
 import { AccountPanel } from "@studio/app";
-import { BackupPanel } from "../backup/backup-panel.tsx";
-import { NOTEBOOK_APP } from "../db.ts";
-import { TabPage } from "../layout/tab-page.tsx";
+import { BackupPanel } from "../backup/backup-panel";
+import { NOTEBOOK_APP } from "../db";
+import { TabPage } from "../layout/tab-page";
 
 export function SettingsView() {
   return (

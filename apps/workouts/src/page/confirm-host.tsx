@@ -7,7 +7,7 @@ import {
   DialogPopup,
   DialogTitle,
 } from "@studio/ui";
-import { $confirm, answerConfirm } from "./confirm.ts";
+import { $confirm, answerConfirm } from "./confirm";
 
 /** Renders requests from confirm(); mount once at the app root. */
 export function ConfirmHost() {

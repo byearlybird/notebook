@@ -1,13 +1,9 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import type { NotebookSpace } from "../src/db.ts";
-import type { Entry, EntryID } from "../src/entries/entry-schema.ts";
-import {
-  readListedTasks,
-  taskSections,
-  type ListedTask,
-  type TaskEntry,
-} from "../src/tasks/task-queries.ts";
-import { entryID, openTestNotebook } from "./test-utils.ts";
+import type { NotebookSpace } from "../src/db";
+import type { Entry, EntryID } from "../src/entries/entry-schema";
+import { readListedTasks, taskSections } from "../src/tasks/task-queries";
+import type { ListedTask, TaskEntry } from "../src/tasks/task-queries";
+import { entryID, openTestNotebook } from "./test-utils";
 
 let space: NotebookSpace;
 

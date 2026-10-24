@@ -9,6 +9,7 @@ Why the repo is built the way it is, for Starling and the apps alike. Code and R
 ## Shared
 
 - [code-conventions](code-conventions.md): `Result` for bad input, `kind` unions, exhaustive `switch`, branded types.
+- [typescript-and-lint](typescript-and-lint.md): one base tsconfig, extensionless imports, separate type imports.
 
 ## Starling
 

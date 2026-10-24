@@ -2,7 +2,7 @@ import { Select as BaseSelect } from "@base-ui/react/select";
 import { CaretDownIcon, CheckIcon } from "@phosphor-icons/react";
 import { cx } from "class-variance-authority";
 
-import { optionVariants, popupVariants } from "./popup.ts";
+import { optionVariants, popupVariants } from "./popup";
 
 export const Select = BaseSelect.Root;
 

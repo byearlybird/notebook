@@ -2,7 +2,7 @@ import { Menu as BaseMenu } from "@base-ui/react/menu";
 import type { VariantProps } from "class-variance-authority";
 import { cx } from "class-variance-authority";
 
-import { optionVariants, popupVariants } from "./popup.ts";
+import { optionVariants, popupVariants } from "./popup";
 
 // Unstyled, as with `DialogTrigger`: `<MenuTrigger render={<Button />}>`.
 export const Menu = BaseMenu.Root;

@@ -1,7 +1,7 @@
 import { localDayKey } from "@studio/utils";
-import type { NotebookSpace } from "../db.ts";
-import { MAX_ACTIVE_HABITS, newHabitID } from "./habit-schema.ts";
-import type { HabitIcon, HabitID } from "./habit-schema.ts";
+import type { NotebookSpace } from "../db";
+import { MAX_ACTIVE_HABITS, newHabitID } from "./habit-schema";
+import type { HabitIcon, HabitID } from "./habit-schema";
 
 export type HabitActions = {
   /** name must already be trimmed and non-empty. Rejects once MAX_ACTIVE_HABITS are active. */

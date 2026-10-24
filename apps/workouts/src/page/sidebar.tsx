@@ -1,7 +1,7 @@
-import { SidebarSettings } from "../settings/settings-button.tsx";
+import { SidebarSettings } from "../settings/settings-button";
 import { Link, useMatches } from "@tanstack/react-router";
 import { cva } from "class-variance-authority";
-import { sections } from "./sections.tsx";
+import { sections } from "./sections";
 
 const navLinkVariants = cva(
   "flex h-10 items-center gap-3 rounded-control px-4 font-display text-control outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring [&>svg]:size-5",

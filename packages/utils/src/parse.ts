@@ -1,9 +1,25 @@
-import { absurd, Err, Ok, type Result } from "./result.ts";
+import { absurd, Err, Ok } from "./result";
+import type { Result } from "./result";
 
 /** Why a value from outside failed to parse. `label` names the value, in lower case. */
 export type ParseError =
   | { readonly kind: "invalid"; readonly label: string }
-  | { readonly kind: "too-small"; readonly label: string; readonly min: number };
+  | { readonly kind: "too-small"; readonly label: string; readonly min: number }
+  | {
+      readonly kind: "out-of-range";
+      readonly label: string;
+      readonly min: number;
+      readonly max: number;
+    }
+  | {
+      readonly kind: "too-large";
+      readonly label: string;
+      readonly max: number;
+      readonly unit: string;
+    }
+  | { readonly kind: "out-of-order"; readonly label: string }
+  // Starling's relay refuses a payload without a key ID: plaintext must never sync.
+  | { readonly kind: "unencrypted" };
 
 const capitalized = (label: string): string => label.charAt(0).toUpperCase() + label.slice(1);
 
@@ -14,6 +30,14 @@ export function describeParseError(error: ParseError): string {
       return `Invalid ${error.label}`;
     case "too-small":
       return `${capitalized(error.label)} must be a safe integer of at least ${error.min}`;
+    case "out-of-range":
+      return `${capitalized(error.label)} must be from ${error.min} to ${error.max}`;
+    case "too-large":
+      return `${capitalized(error.label)} can be at most ${error.max} ${error.unit}`;
+    case "out-of-order":
+      return `${capitalized(error.label)} must increase`;
+    case "unencrypted":
+      return "Invalid key ID: payloads must be encrypted";
     default:
       return absurd(error);
   }
@@ -21,7 +45,7 @@ export function describeParseError(error: ParseError): string {
 
 /**
  * The value of an Ok. For an Err, throws a TypeError that starts with `what`,
- * for input no caller can handle, such as a malformed response from a server.
+ * for input no caller can handle, such as a malformed response from a server or a broken relay.
  */
 export function orThrow<T>(result: Result<T, ParseError>, what: string): T {
   if (!result.ok) throw new TypeError(`${what}: ${describeParseError(result.error)}`);
@@ -45,11 +69,13 @@ export function parseNullable<T>(
   return value === null ? Ok(null) : parse(value);
 }
 
+/** Whether a value is a safe integer of at least `min`. */
+export const isCount = (value: unknown, min = 0): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= min;
+
 /** A safe integer of at least `min`. */
 export function parseCount(value: unknown, label: string, min = 0): Result<number, ParseError> {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= min
-    ? Ok(value)
-    : Err({ kind: "too-small", label, min });
+  return isCount(value, min) ? Ok(value) : Err({ kind: "too-small", label, min });
 }
 
 /** One of `values`, such as a member of a string union kept as an `as const` array. */

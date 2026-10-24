@@ -1,7 +1,8 @@
 import { ScrollArea, ScrollAreaViewport } from "@studio/ui";
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
 import type { ReactNode } from "react";
-import { PageTopBar } from "./page-top-bar.tsx";
+import { PageTopBar } from "./page-top-bar";
 
 const column = cva(
   "mx-auto flex min-h-full w-full flex-col px-3 pb-10 max-sm:pointer-coarse:px-5 max-lg:pb-(--tab-bar-clearance) sm:px-6",

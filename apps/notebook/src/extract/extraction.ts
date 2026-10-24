@@ -1,8 +1,9 @@
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
-import { contentOfKind, type Content } from "../entries/entry-model.ts";
-import type { EntryID } from "../entries/entry-schema.ts";
-import { ExtractRequestError, requestExtraction } from "./extract-client.ts";
+import { contentOfKind } from "../entries/entry-model";
+import type { Content } from "../entries/entry-model";
+import type { EntryID } from "../entries/entry-schema";
+import { ExtractRequestError, requestExtraction } from "./extract-client";
 
 /** An extraction under way or failed, for the entry it was asked of; settled ones are dropped. */
 export type Extraction =

@@ -1,9 +1,9 @@
-import type { AccountActions, AccountSession } from "./use-account.ts";
+import type { AccountActions, AccountSession } from "./use-account";
 import { absurd } from "@studio/utils";
 import { Button, DialogClose, DialogDescription, DialogPopup, DialogTitle } from "@studio/ui";
-import type { AppIdentity } from "../app-identity.ts";
-import { DialogForm } from "./dialog-form.tsx";
-import { NEW_PASSPHRASE_FIELDS, noRecovery, passphraseProblem } from "./passphrase.ts";
+import type { AppIdentity } from "../app-identity";
+import { DialogForm } from "./dialog-form";
+import { NEW_PASSPHRASE_FIELDS, noRecovery, passphraseProblem } from "./passphrase";
 
 type PassphraseStepProps = {
   app: AppIdentity;

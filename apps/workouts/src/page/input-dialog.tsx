@@ -7,7 +7,8 @@ import {
   DialogTitle,
   Input,
 } from "@studio/ui";
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState } from "react";
+import type { FormEvent } from "react";
 
 type Props = {
   open: boolean;

@@ -1,7 +1,7 @@
 import { useClient } from "@byearlybird/starling-react";
 import { useLiveQuery } from "@studio/app";
-import type { MealsSpace, MealsClient } from "../db.ts";
-import type { Recipe, RecipeID } from "./recipe.ts";
+import type { MealsSpace, MealsClient } from "../db";
+import type { Recipe, RecipeID } from "./recipe";
 
 /** The app's data, from the ClientProvider that main.tsx opens. */
 export function useMealsSpace(): MealsSpace {

@@ -1,5 +1,5 @@
-import { BackButton, PageHeader } from "./page-header.tsx";
-import { Page } from "./page.tsx";
+import { BackButton, PageHeader } from "./page-header";
+import { Page } from "./page";
 
 /** A screen whose recipe is gone, such as one reached by swiping forward after a delete. */
 export function NotFound() {

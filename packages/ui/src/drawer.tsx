@@ -3,7 +3,7 @@ import { XIcon } from "@phosphor-icons/react";
 import { cva, cx } from "class-variance-authority";
 import { createContext, use } from "react";
 
-import { Button } from "./button.tsx";
+import { Button } from "./button";
 
 type DrawerSide = "left" | "right" | "bottom";
 

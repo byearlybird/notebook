@@ -1,5 +1,5 @@
-import { useWorkoutsSpace } from "../db.ts";
-import { startWorkout } from "./workout-mutations.ts";
+import { useWorkoutsSpace } from "../db";
+import { startWorkout } from "./workout-mutations";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef } from "react";
 

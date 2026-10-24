@@ -1,15 +1,15 @@
 import "./index.css";
 
-import { openWorkouts } from "./db.ts";
-import { NotFound } from "./page/not-found.tsx";
-import { Page } from "./page/page.tsx";
-import { BackButton, PageHeader } from "./page/page-header.tsx";
+import { openWorkouts } from "./db";
+import { NotFound } from "./page/not-found";
+import { Page } from "./page/page";
+import { BackButton, PageHeader } from "./page/page-header";
 import { ClientProvider } from "@byearlybird/starling-react";
 import { registerServiceWorker } from "@studio/app/pwa";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { routeTree } from "./routeTree.gen.ts";
+import { routeTree } from "./routeTree.gen";
 
 registerServiceWorker();
 

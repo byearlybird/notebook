@@ -1,4 +1,4 @@
-import type { EntryKind, TaskStatus } from "../entries/entry-schema.ts";
+import type { EntryKind, TaskStatus } from "../entries/entry-schema";
 
 /** The parts of a key press the editor reads; a DOM or React keyboard event fits as is. */
 export type KeyPress = Pick<
@@ -117,7 +117,7 @@ export type ToolName = keyof typeof SHORTCUTS;
  */
 function shortcutKey(press: KeyPress): string {
   const digit = /^Digit(\d)$/.exec(press.code);
-  if (digit) return digit[1];
+  if (digit) return digit[1]!;
   return press.key.length === 1 ? press.key.toLowerCase() : press.key;
 }
 

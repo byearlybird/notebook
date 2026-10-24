@@ -2,9 +2,10 @@ import { DownloadSimpleIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import { Button } from "@studio/ui";
 import { describeParseError, localDayKey } from "@studio/utils";
 import { useRef, useState } from "react";
-import { useNotebookSpace } from "../entries/use-notebook.ts";
-import { exportNotebook, importNotebook, type ImportCounts } from "./backup-actions.ts";
-import { parseNotebookBackup } from "./backup-schema.ts";
+import { useNotebookSpace } from "../entries/use-notebook";
+import { exportNotebook, importNotebook } from "./backup-actions";
+import type { ImportCounts } from "./backup-actions";
+import { parseNotebookBackup } from "./backup-schema";
 
 type BackupStatus =
   | { readonly kind: "idle" }

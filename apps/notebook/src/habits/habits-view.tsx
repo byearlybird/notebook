@@ -20,14 +20,15 @@ import {
 } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useMemo, useState } from "react";
-import { useHabitActions } from "../entries/use-notebook.ts";
-import { TabPage } from "../layout/tab-page.tsx";
-import { useToday } from "../use-today.ts";
-import { HabitIcon } from "./habit-icon.tsx";
-import { habitWeeks, type HabitLane, type HabitWeek } from "./habit-lanes.ts";
-import { HabitPanel } from "./habit-panel.tsx";
-import { useDayHabits } from "./habit-queries.ts";
-import type { Habit, HabitID } from "./habit-schema.ts";
+import { useHabitActions } from "../entries/use-notebook";
+import { TabPage } from "../layout/tab-page";
+import { useToday } from "../use-today";
+import { HabitIcon } from "./habit-icon";
+import { habitWeeks } from "./habit-lanes";
+import type { HabitLane, HabitWeek } from "./habit-lanes";
+import { HabitPanel } from "./habit-panel";
+import { useDayHabits } from "./habit-queries";
+import type { Habit, HabitID } from "./habit-schema";
 
 const WEEKS_PER_PAGE = 8;
 

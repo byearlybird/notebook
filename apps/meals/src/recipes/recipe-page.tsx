@@ -26,15 +26,16 @@ import {
   clearCookingProgress,
   countChecked,
   useCookingProgress,
-} from "../cooking/cooking-progress.ts";
-import { NotFound } from "../page/not-found.tsx";
-import { BackButton, PageHeader } from "../page/page-header.tsx";
-import { Page } from "../page/page.tsx";
-import { SectionHeader } from "../page/section-header.tsx";
-import { useGoBack } from "../page/use-go-back.ts";
-import { RecipePhoto } from "./recipe-photo.tsx";
-import { useMealsSpace, useRecipe } from "./recipe-queries.ts";
-import { displayTitle, type Recipe, type RecipeID } from "./recipe.ts";
+} from "../cooking/cooking-progress";
+import { NotFound } from "../page/not-found";
+import { BackButton, PageHeader } from "../page/page-header";
+import { Page } from "../page/page";
+import { SectionHeader } from "../page/section-header";
+import { useGoBack } from "../page/use-go-back";
+import { RecipePhoto } from "./recipe-photo";
+import { useMealsSpace, useRecipe } from "./recipe-queries";
+import { displayTitle } from "./recipe";
+import type { Recipe, RecipeID } from "./recipe";
 
 export function RecipePage({ recipeId }: { recipeId: RecipeID }) {
   const space = useMealsSpace();

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import { wholeEntries, type NotebookSpace } from "../src/db.ts";
-import type { Entry } from "../src/entries/entry-schema.ts";
-import { pinnedWeekPlacements, pinWeekEntries } from "../src/entries/pin-week-entries.ts";
-import { entryID, openTestNotebook } from "./test-utils.ts";
+import { wholeEntries } from "../src/db";
+import type { NotebookSpace } from "../src/db";
+import type { Entry } from "../src/entries/entry-schema";
+import { pinnedWeekPlacements, pinWeekEntries } from "../src/entries/pin-week-entries";
+import { entryID, openTestNotebook } from "./test-utils";
 
 /** A note filed under the week starting Sunday 2026-08-30, created at 9am local on day. */
 function weekEntry(id: string, parentId: string | null, day: number): Entry {

@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { parseSchemaOrgRecipe } from "../src/recipes/schema-org-recipe.ts";
+import { parseSchemaOrgRecipe } from "../src/recipes/schema-org-recipe";
 
 const hash = {
   "@context": "https://schema.org",

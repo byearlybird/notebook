@@ -1,6 +1,7 @@
 import type { Watchable } from "@byearlybird/starling-client";
 import { useQuery } from "@byearlybird/starling-react";
-import { useState, type DependencyList } from "react";
+import { useState } from "react";
+import type { DependencyList } from "react";
 
 /**
  * A read that reruns after every write to the collections it read. Undefined while it loads;

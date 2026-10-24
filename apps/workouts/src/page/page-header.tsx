@@ -1,4 +1,4 @@
-import { useGoBack } from "./use-go-back.ts";
+import { useGoBack } from "./use-go-back";
 import { Button } from "@studio/ui";
 import { ArrowLeftIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";

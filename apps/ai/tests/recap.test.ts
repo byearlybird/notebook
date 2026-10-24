@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { MAX_RECAP_CHARS, parseRecapRequest } from "../src/recap.ts";
+import { MAX_RECAP_CHARS, parseRecapRequest } from "../src/recap";
 
 test("parseRecapRequest trims the outline", () => {
   expect(parseRecapRequest({ text: "\n## Sunday\n- walk \n" })).toEqual({

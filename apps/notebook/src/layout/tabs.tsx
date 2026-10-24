@@ -1,6 +1,6 @@
 import { CalendarCheckIcon, HouseSimpleIcon, ListChecksIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
-import { SettingsIcon } from "../settings/settings-icon.tsx";
+import { SettingsIcon } from "../settings/settings-icon";
 
 export type Tab = "home" | "tasks" | "habits" | "settings";
 

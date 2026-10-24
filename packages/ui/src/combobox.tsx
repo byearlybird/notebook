@@ -2,8 +2,8 @@ import { Combobox as BaseCombobox } from "@base-ui/react/combobox";
 import { CaretDownIcon, CheckIcon } from "@phosphor-icons/react";
 import { cx } from "class-variance-authority";
 
-import { Input, InputAction, InputGroup } from "./input.tsx";
-import { optionVariants, popupVariants } from "./popup.ts";
+import { Input, InputAction, InputGroup } from "./input";
+import { optionVariants, popupVariants } from "./popup";
 
 export const Combobox = BaseCombobox.Root;
 export const ComboboxList = BaseCombobox.List;

@@ -20,20 +20,15 @@ import {
 import { AccountPanel } from "@studio/app";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { MEALS_APP } from "../db.ts";
-import { PageHeader } from "../page/page-header.tsx";
-import { Page } from "../page/page.tsx";
-import { ImportRecipeDialog } from "./import-recipe-dialog.tsx";
-import { NewRecipeDialog } from "./new-recipe-dialog.tsx";
-import { RecipePhoto } from "./recipe-photo.tsx";
-import { useMealsSpace, useRecipes } from "./recipe-queries.ts";
-import {
-  displayTitle,
-  matchesSearch,
-  newRecipe,
-  type Recipe,
-  type RecipeContent,
-} from "./recipe.ts";
+import { MEALS_APP } from "../db";
+import { PageHeader } from "../page/page-header";
+import { Page } from "../page/page";
+import { ImportRecipeDialog } from "./import-recipe-dialog";
+import { NewRecipeDialog } from "./new-recipe-dialog";
+import { RecipePhoto } from "./recipe-photo";
+import { useMealsSpace, useRecipes } from "./recipe-queries";
+import { displayTitle, matchesSearch, newRecipe } from "./recipe";
+import type { Recipe, RecipeContent } from "./recipe";
 
 type OpenDialog = "none" | "new-recipe" | "import-recipe" | "settings";
 

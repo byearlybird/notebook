@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { jsonLdBlocks, parseImportRequest } from "../src/import.ts";
+import { jsonLdBlocks, parseImportRequest } from "../src/import";
 
 test("an import request is a web page's absolute URL", () => {
   const parsed = parseImportRequest({

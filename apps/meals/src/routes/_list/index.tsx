@@ -1,7 +1,7 @@
 import { CookingPotIcon } from "@phosphor-icons/react";
 import { EmptyState } from "@studio/ui";
 import { createFileRoute } from "@tanstack/react-router";
-import { Page } from "../../page/page.tsx";
+import { Page } from "../../page/page";
 
 export const Route = createFileRoute("/_list/")({
   component: NoRecipeOpen,

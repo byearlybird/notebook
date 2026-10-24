@@ -2,7 +2,7 @@ import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { XIcon } from "@phosphor-icons/react";
 import { cx } from "class-variance-authority";
 
-import { Button } from "./button.tsx";
+import { Button } from "./button";
 
 // Root, trigger, and close carry no styling of their own. Give a trigger the
 // look of a button by rendering one: `<DialogTrigger render={<Button />}>`.

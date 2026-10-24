@@ -1,13 +1,13 @@
-import type { DiscreteEquipment, DiscreteMuscle, Exercise } from "../exercises/exercise-schema.ts";
-import { useExerciseSearch } from "../exercises/use-exercise-search.ts";
-import { useSheetSelection } from "../page/use-sheet-selection.ts";
+import type { DiscreteEquipment, DiscreteMuscle, Exercise } from "../exercises/exercise-schema";
+import { useExerciseSearch } from "../exercises/use-exercise-search";
+import { useSheetSelection } from "../page/use-sheet-selection";
 import { EmptyState, Input } from "@studio/ui";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useMemo } from "react";
-import { ExerciseSelectFilters } from "../exercises/exercise-select-filters.tsx";
-import { ExerciseSelectList } from "../exercises/exercise-select-list.tsx";
-import { InstructionsDrawerSelect } from "../exercises/instructions-drawer-select.tsx";
-import { Sheet } from "../page/sheet.tsx";
+import { ExerciseSelectFilters } from "../exercises/exercise-select-filters";
+import { ExerciseSelectList } from "../exercises/exercise-select-list";
+import { InstructionsDrawerSelect } from "../exercises/instructions-drawer-select";
+import { Sheet } from "../page/sheet";
 
 type Props = {
   open: boolean;

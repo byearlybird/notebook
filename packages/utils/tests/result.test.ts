@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { absurd } from "../src/result.ts";
+import { absurd } from "../src/result";
 
 type Shape =
   | { readonly kind: "circle"; readonly r: number }

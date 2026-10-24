@@ -1,6 +1,6 @@
-import { setTonnage } from "./tonnage.ts";
-import type { ReadTx } from "../db.ts";
-import type { Workout, WorkoutExercise, WorkoutSet } from "./workout-schema.ts";
+import { setTonnage } from "./tonnage";
+import type { ReadTx } from "../db";
+import type { Workout, WorkoutExercise, WorkoutSet } from "./workout-schema";
 
 type WorkoutInfo = Workout & {
   setCount: number;

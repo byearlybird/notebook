@@ -1,4 +1,4 @@
-import type { WorkoutsSpace } from "../db.ts";
+import type { WorkoutsSpace } from "../db";
 
 /** Deletes a routine and its exercises; workouts started from it are kept. */
 function deleteRoutine(space: WorkoutsSpace, routineId: string) {
