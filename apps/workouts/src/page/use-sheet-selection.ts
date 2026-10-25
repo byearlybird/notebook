@@ -1,21 +1,20 @@
+import { useLastRead } from "@studio/app";
 import { useState } from "react";
 
 /**
  * A sheet opened on one item. The item is kept after the sheet closes, and
  * after it is removed, so the sheet can animate out with its content.
  */
-function useSheetSelection<T>(find: (id: string) => T | undefined) {
-  const [id, setId] = useState<string | null>(null);
+function useSheetSelection<ID extends string, T>(find: (id: ID) => T | undefined) {
+  const [id, setId] = useState<ID | null>(null);
   const [open, setOpen] = useState(false);
-  const found = id === null ? undefined : find(id);
-  const [last, setLast] = useState(found);
-  if (found && found !== last) setLast(found);
+  const item = useLastRead(id === null ? undefined : find(id));
 
   return {
-    item: found ?? last,
+    item,
     open,
     onOpenChange: setOpen,
-    select: (nextId: string) => {
+    select: (nextId: ID) => {
       setId(nextId);
       // Callers render the sheet only once there's an item, and a drawer that
       // mounts already open skips its entrance animation. Opening a frame later

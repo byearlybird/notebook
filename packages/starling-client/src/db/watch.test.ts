@@ -1,23 +1,13 @@
-import { createIndexedDBStorage } from "./storage-indexeddb";
-import "fake-indexeddb/auto";
 import { expect, test } from "vite-plus/test";
-import { collection, createDB, type } from "./database";
+import { openStorage, openTestDB } from "./test-utils";
+import type { TestDB } from "./test-utils";
 import { watch } from "./watch";
 import type { WatchSource } from "./watch";
 
-type Note = { id: string; title: string; done: boolean };
-type Task = { id: string; title: string };
-
-async function openDB() {
-  return createDB({
-    storage: await createIndexedDBStorage({ name: `watch-test-${crypto.randomUUID()}` }),
-    collections: {
-      notes: collection({ schema: type<Note>(), key: "id" }),
-      tasks: collection({ schema: type<Task>(), key: "id" }),
-    },
-  });
+/** A database on IndexedDB, where commits and reads interleave as they do in a browser. */
+async function openDB(): Promise<TestDB> {
+  return openTestDB(await openStorage("indexeddb", `watch-test-${crypto.randomUUID()}`));
 }
-type TestDB = Awaited<ReturnType<typeof openDB>>;
 type ReadTx = Parameters<Parameters<TestDB["read"]>[0]>[0];
 
 function deferred() {
@@ -54,10 +44,7 @@ function record<Data>(db: WatchSource<ReadTx>, read: (tx: ReadTx) => Data | Prom
 
 test("watch loads and republishes after commits to the collections it read", async () => {
   const db = await openDB();
-  const notes = record(
-    db,
-    async (tx) => (await tx.query("notes", { filter: (q) => q.eq("done", true) })).data,
-  );
+  const notes = record(db, async (tx) => await tx.query("notes", { where: { done: true } }));
   expect(await notes.next()).toEqual({ data: [], error: undefined });
 
   const inserted = notes.next();
@@ -87,7 +74,6 @@ test("watch loads and republishes after commits to the collections it read", asy
   await db.update("notes", "first", { title: "After stop" });
   await new Promise((resolve) => setTimeout(resolve, 10));
   expect(notes.deliveries).toHaveLength(3);
-  await db.close();
 });
 
 test("watch follows every collection a read uses, including ones it reaches only sometimes", async () => {
@@ -95,7 +81,7 @@ test("watch follows every collection a read uses, including ones it reaches only
   // Reads tasks only once the note exists.
   const joined = record(db, async (tx) => {
     const note = await tx.get("notes", "n");
-    return note && { note, tasks: (await tx.query("tasks")).data.map((task) => task.title) };
+    return note && { note, tasks: (await tx.query("tasks")).map((task) => task.title) };
   });
   expect((await joined.next()).data).toBeUndefined();
 
@@ -118,7 +104,6 @@ test("watch follows every collection a read uses, including ones it reaches only
     tasks: ["Before", "After"],
   });
   joined.stop();
-  await db.close();
 });
 
 test("watch follows the collections state reads", async () => {
@@ -137,7 +122,6 @@ test("watch follows the collections state reads", async () => {
   await db.delete("notes", "n");
   expect((await deleted).data).toEqual({ kind: "deleted" });
   state.stop();
-  await db.close();
 });
 
 test("watch delivers read errors and recovers on a later successful read", async () => {
@@ -145,7 +129,7 @@ test("watch delivers read errors and recovers on a later successful read", async
   await db.insert("notes", { id: "first", title: "First", done: true });
   let failRead = false;
   const notes = record(db, async (tx) => {
-    const { data } = await tx.query("notes");
+    const data = await tx.query("notes");
     if (failRead) throw new Error("Read failed");
     return data;
   });
@@ -168,15 +152,24 @@ test("watch delivers read errors and recovers on a later successful read", async
     error: undefined,
   });
   notes.stop();
-  await db.close();
+});
+
+test("watch follows collections read a page at a time", async () => {
+  const db = await openDB();
+  const notes = record(db, async (tx) => (await tx.queryPage("notes", { limit: 1 })).data);
+  expect(await notes.next()).toEqual({ data: [], error: undefined });
+
+  const inserted = notes.next();
+  await db.insert("notes", { id: "first", title: "First" });
+  expect(await inserted).toEqual({ data: [{ id: "first", title: "First" }], error: undefined });
+  notes.stop();
 });
 
 test("watch reports an initial read error", async () => {
   const db = await openDB();
-  const notes = record(db, (tx) => tx.query("notes", { filter: (q) => q.and() }));
+  const notes = record(db, (tx) => tx.query("notes", { where: {} }));
   expect((await notes.next()).error).toBeInstanceOf(TypeError);
   notes.stop();
-  await db.close();
 });
 
 test("watch ignores superseded reads and results after stop", async () => {
@@ -201,9 +194,7 @@ test("watch ignores superseded reads and results after stop", async () => {
       return result;
     },
   };
-  const notes = record(gated, async (tx) =>
-    (await tx.query("notes")).data.map((note) => note.title),
-  );
+  const notes = record(gated, async (tx) => (await tx.query("notes")).map((note) => note.title));
   const loaded = notes.next();
   gate(1).release.resolve();
   expect((await loaded).data).toEqual([]);
@@ -228,7 +219,6 @@ test("watch ignores superseded reads and results after stop", async () => {
   await db.insert("notes", { id: "d", title: "D", done: false });
   await new Promise((resolve) => setTimeout(resolve, 10));
   expect(notes.deliveries).toHaveLength(2);
-  await db.close();
 });
 
 test("watch reruns when a commit lands while a read is learning what it uses", async () => {
@@ -247,9 +237,7 @@ test("watch reruns when a commit lands while a read is learning what it uses", a
       return result;
     },
   };
-  const notes = record(paused, async (tx) =>
-    (await tx.query("notes")).data.map((note) => note.title),
-  );
+  const notes = record(paused, async (tx) => (await tx.query("notes")).map((note) => note.title));
   await snapshotTaken.promise;
   // The first read's snapshot misses this insert, and it has not yet told watch what it used.
   await db.insert("notes", { id: "a", title: "A", done: false });
@@ -258,7 +246,6 @@ test("watch reruns when a commit lands while a read is learning what it uses", a
   while (titles.at(-1)?.length !== 1) titles.push((await notes.next()).data);
   expect(titles.at(-1)).toEqual(["A"]);
   notes.stop();
-  await db.close();
 });
 
 test("watch keeps an ordered, limited list current", async () => {
@@ -267,18 +254,15 @@ test("watch keeps an ordered, limited list current", async () => {
   const titles = record(
     db,
     async (tx) =>
-      (
-        await tx.query("notes", {
-          orderBy: { field: "title", direction: "desc" },
-          limit: 2,
-          fields: ["title"],
-        })
-      ).data,
+      await tx.query("notes", {
+        orderBy: { field: "title", direction: "desc" },
+        limit: 2,
+        fields: ["title"],
+      }),
   );
   expect((await titles.next()).data).toEqual([{ title: "d" }, { title: "b" }]);
   const inserted = titles.next();
   await db.insert("notes", { id: "c", title: "c", done: true });
   expect((await inserted).data).toEqual([{ title: "d" }, { title: "c" }]);
   titles.stop();
-  await db.close();
 });

@@ -173,6 +173,18 @@ type LogRow = {
 };
 /** A log row as a pull reads it, without the payloads of the caller's own entries. */
 type PulledLogRow = Omit<LogRow, "payload"> & { payload: Ciphertext | null };
+
+/** A log row as a pull or a compaction's read sends it. */
+const logEntry = (row: LogRow): LogEntry => ({
+  kind: "entry",
+  seq: row.seq,
+  deviceID: row.device_id,
+  mutationID: row.mutation_id,
+  epoch: row.epoch,
+  format: row.format,
+  keyID: row.key_id,
+  payload: row.payload,
+});
 type SegmentRow = {
   start_seq: Seq;
   end_seq: Seq;
@@ -626,25 +638,22 @@ export class SpaceObject extends DurableObject<unknown> {
     );
     const entries: (LogEntry | OwnLogEntry)[] = [];
     let payloadLength = heldLength;
-    for (const {
-      seq,
-      device_id: deviceID,
-      mutation_id: mutationID,
-      epoch,
-      format,
-      key_id: keyID,
-      payload,
-    } of rows) {
-      const length = payload?.length ?? 0;
+    for (const row of rows) {
+      const length = row.payload?.length ?? 0;
       if (!hasRoom(held + entries.length, payloadLength, length, pageSize))
         return { entries, hasMore: true };
       payloadLength += length;
       // The payload column is never null, so only the caller's own entries come without one.
-      if (payload === null) {
-        entries.push({ kind: "own-entry", seq, deviceID, mutationID });
-      } else {
-        entries.push({ kind: "entry", seq, deviceID, mutationID, epoch, format, keyID, payload });
-      }
+      entries.push(
+        row.payload === null
+          ? {
+              kind: "own-entry",
+              seq: row.seq,
+              deviceID: row.device_id,
+              mutationID: row.mutation_id,
+            }
+          : logEntry({ ...row, payload: row.payload }),
+      );
     }
     return { entries, hasMore: false };
   }
@@ -746,28 +755,11 @@ export class SpaceObject extends DurableObject<unknown> {
     );
     const entries: LogEntry[] = [];
     let pageLength = 0;
-    for (const {
-      seq,
-      device_id: deviceID,
-      mutation_id: mutationID,
-      epoch,
-      format,
-      key_id: keyID,
-      payload,
-    } of rows) {
-      pageLength += payload.length;
-      if (entries.length === limit || (entries.length && pageLength > PAGE_PAYLOAD_LENGTH))
+    for (const row of rows) {
+      if (!hasRoom(entries.length, pageLength, row.payload.length, limit))
         return { entries, hasMore: true };
-      entries.push({
-        kind: "entry",
-        seq,
-        deviceID,
-        mutationID,
-        epoch,
-        format,
-        keyID,
-        payload,
-      });
+      pageLength += row.payload.length;
+      entries.push(logEntry(row));
     }
     return { entries, hasMore: false };
   }

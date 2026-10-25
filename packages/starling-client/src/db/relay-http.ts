@@ -1,4 +1,4 @@
-import { getJSON, postJSON, RelayError, refusal, relayBase, send } from "../http";
+import { getJSON, postJSON, RelayError, refusal, relayBase, send } from "./http";
 import {
   parseBlobPage,
   parseReservationResponse,
@@ -17,7 +17,7 @@ import type { FileTransport } from "./files";
  */
 export type Relay = SyncTransport & { files?: FileTransport };
 
-export type HttpRelayOptions = {
+type HttpRelayOptions = {
   /** Where the relay's routes are, such as `relayBase(basePath)`; relative URLs resolve against the page. Defaults to `relayBase()`, /relay/ on the page's origin. */
   url?: string | URL;
 };
@@ -39,7 +39,7 @@ export function httpRelay({ url: relayURL }: HttpRelayOptions = {}): Relay {
 /** How long a closed change feed waits before reconnecting. */
 const RECONNECT_DELAY_MS = 5_000;
 
-export type HttpTransportOptions = {
+type HttpTransportOptions = {
   /** Where the relay's sync routes are, such as `sync/` below `relayBase()`. */
   url: string | URL;
 };
@@ -52,43 +52,43 @@ export type HttpTransportOptions = {
 export function httpTransport({ url: syncURL }: HttpTransportOptions): SyncTransport {
   const base = new URL(syncURL, globalThis.location?.origin);
   if (!base.pathname.endsWith("/")) base.pathname += "/";
-  const url = (path: string) => new URL(path, base);
-  const getJSON = async (path: string, signal: AbortSignal, init?: RequestInit) => {
-    const response = await fetch(url(path), { cache: "no-store", ...init, signal });
-    if (!response.ok) return refusal(response);
-    return response.json();
-  };
+  const url = (path: string, params?: Record<string, string>) => routeURL(base, path, params);
   const post = (path: string, body: object, signal: AbortSignal) =>
-    getJSON(path, signal, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    postJSON(url(path), body, { signal });
   return {
     push: (request, signal) => post("push", request, signal),
     pull: ({ spaceID, deviceID, after, segment, limit }, signal) =>
       getJSON(
-        `pull?${new URLSearchParams({
+        url("pull", {
           space: spaceID,
           device: deviceID,
           after: String(after),
           limit: String(limit),
           ...(segment && { segmentEnd: String(segment.end), applied: String(segment.applied) }),
-        })}`,
-        signal,
+        }),
+        { signal },
       ),
     compact: {
-      plan: ({ spaceID, ...request }, signal) =>
-        post("compact/plan", { spaceID, ...request }, signal),
+      plan: (request, signal) => post("compact/plan", request, signal),
       readLog: ({ spaceID, after, end, limit }, signal) =>
         getJSON(
-          `compact/log?${new URLSearchParams({ space: spaceID, after: String(after), end: String(end), limit: String(limit) })}`,
-          signal,
+          url("compact/log", {
+            space: spaceID,
+            after: String(after),
+            end: String(end),
+            limit: String(limit),
+          }),
+          { signal },
         ),
       readSegment: ({ spaceID, start, end, part }, signal) =>
         getJSON(
-          `compact/segment?${new URLSearchParams({ space: spaceID, start: String(start), end: String(end), part: String(part) })}`,
-          signal,
+          url("compact/segment", {
+            space: spaceID,
+            start: String(start),
+            end: String(end),
+            part: String(part),
+          }),
+          { signal },
         ),
       upload: (request, signal) => post("compact/upload", request, signal),
       commit: (request, signal) => post("compact/commit", request, signal),
@@ -98,7 +98,7 @@ export function httpTransport({ url: syncURL }: HttpTransportOptions): SyncTrans
       let retry: ReturnType<typeof setTimeout> | undefined;
       let stopped = false;
       const connect = () => {
-        const feed = url(`events?${new URLSearchParams({ space: spaceID })}`);
+        const feed = url("events", { space: spaceID });
         feed.protocol = feed.protocol === "https:" ? "wss:" : "ws:";
         socket = new WebSocket(feed);
         socket.onopen = () => onConnection(true);
@@ -122,17 +122,19 @@ export function httpTransport({ url: syncURL }: HttpTransportOptions): SyncTrans
   };
 }
 
+function routeURL(base: URL, path: string, params: Record<string, string> = {}): URL {
+  const target = new URL(path, base);
+  target.search = new URLSearchParams(params).toString();
+  return target;
+}
+
 /** The relay has no such upload any more: it expired, was aborted, or completed from another device. */
 const isGone = (error: unknown) =>
   error instanceof RelayError && (error.status === 404 || error.status === 409);
 
 /** The blob routes the server serves when it has a bucket, with the statuses it refuses with mapped to the transport's outcomes. */
 function httpFiles(base: URL): FileTransport {
-  const url = (path: string, params: Record<string, string>) => {
-    const target = new URL(path, base);
-    target.search = new URLSearchParams(params).toString();
-    return target;
-  };
+  const url = (path: string, params: Record<string, string>) => routeURL(base, path, params);
   return {
     async reserve({ spaceID, blobID, size, multipart }, signal) {
       let response: Record<string, unknown>;

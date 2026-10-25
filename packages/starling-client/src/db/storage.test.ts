@@ -41,7 +41,8 @@ test("indexeddb: scans request bounded batches and keep lookahead key-only", asy
     query,
     count,
   ) {
-    if (typeof count !== "number" || count < 1 || count > 128)
+    // One key past the page, to learn whether more follow.
+    if (typeof count !== "number" || count < 1 || count > 129)
       throw new Error("Unbounded key read");
     keyCounts.push(count);
     return getAllKeys.call(this, query, count);
@@ -68,7 +69,7 @@ test("indexeddb: scans request bounded batches and keep lookahead key-only", asy
       expect(third).toEqual({ items: [{ key: ["batch", 256], value: 256 }], hasMore: false });
     });
     expect(valueCounts).toEqual([128, 128, 128]);
-    expect(keyCounts).toEqual([128, 128, 128]);
+    expect(keyCounts).toEqual([129, 129, 129]);
   } finally {
     values.mockRestore();
     keys.mockRestore();

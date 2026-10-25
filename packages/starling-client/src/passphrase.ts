@@ -1,7 +1,8 @@
-import { absurd } from "@studio/utils";
+import { absurd, listeners } from "@studio/utils";
 import type { KeyID } from "@byearlybird/starling-protocol/ids";
 import { changePassphrase, createAccountKey, unlockAccountKey } from "./db/encryption";
 import type { AccountKey, KeyBundle } from "./db/encryption";
+import { retryDelayMs } from "./db/retry";
 import type { DataOwner, Encryption, EncryptionState, OpenedEncryption } from "./encryption";
 import { httpKeyClient, indexedDBDeviceKeys, KeyConflictError } from "./keys";
 import type { DeviceKey, DeviceKeys, KeyClient } from "./keys";
@@ -121,9 +122,8 @@ function stateOf(key: KeyState, owner: DataOwner): PassphraseState {
   }
 }
 
-/** A confirmed session whose key check could not reach the server checks again after this, then twice as long each time, up to a minute. */
-const CHECK_RETRY_MS = 5_000;
-const MAX_CHECK_RETRY_MS = 60_000;
+/** How long a confirmed session whose key check could not reach the server waits to check again. */
+const CHECK_RETRY = { baseMs: 5_000, maxMs: 60_000 };
 
 const sameState = (a: EncryptionState, b: EncryptionState) =>
   JSON.stringify(a) === JSON.stringify(b);
@@ -153,10 +153,10 @@ export function passphraseEncryption(options: PassphraseOptions = {}): Passphras
       let account: { userID: string; confirmed: boolean } | null = null;
       let state: PassphraseState = { kind: "checking" };
       let closed = false;
-      const listeners = new Set<() => void>();
+      const stateListeners = listeners();
       // A check of a confirmed session that could not reach the server runs again when this fires, or once the browser is online.
       let retryTimer: ReturnType<typeof setTimeout> | undefined;
-      let retryDelayMs = CHECK_RETRY_MS;
+      let failedChecks = 0;
       const checkAgain = () => {
         if (retryTimer === undefined) return;
         clearTimeout(retryTimer);
@@ -175,7 +175,7 @@ export function passphraseEncryption(options: PassphraseOptions = {}): Passphras
         if (closed) return;
         const next = stateOf(key, owner);
         if (!sameState(next, state)) state = next;
-        for (const listener of Array.from(listeners)) listener();
+        stateListeners.notify();
       }
 
       function setKey(next: KeyState) {
@@ -211,9 +211,9 @@ export function passphraseEncryption(options: PassphraseOptions = {}): Passphras
         const reached = server.kind !== "unreachable";
         confirmed = isConfirmed && reached;
         if (!reached) {
-          retryTimer = setTimeout(checkAgain, retryDelayMs);
-          retryDelayMs = Math.min(retryDelayMs * 2, MAX_CHECK_RETRY_MS);
-        } else retryDelayMs = CHECK_RETRY_MS;
+          retryTimer = setTimeout(checkAgain, retryDelayMs(failedChecks, CHECK_RETRY));
+          failedChecks++;
+        } else failedChecks = 0;
         setKey(keyStateFor(server, stored?.userID === userID ? stored.key : null));
       }
 
@@ -314,19 +314,14 @@ export function passphraseEncryption(options: PassphraseOptions = {}): Passphras
         get owner() {
           return owner;
         },
-        subscribe(listener) {
-          listeners.add(listener);
-          return () => {
-            listeners.delete(listener);
-          };
-        },
+        subscribe: stateListeners.subscribe,
         setAccount(userID, isConfirmed) {
           account = userID === null ? null : { userID, confirmed: isConfirmed };
           check();
         },
         close() {
           closed = true;
-          listeners.clear();
+          stateListeners.clear();
           clearTimeout(retryTimer);
           globalThis.removeEventListener?.("online", checkAgain);
           keyChannel?.close();

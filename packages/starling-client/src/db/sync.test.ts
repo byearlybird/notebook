@@ -214,7 +214,7 @@ describe("server-ordered convergence", () => {
       await expect(offline!.insert("notes", { id: "doomed", title: "Reused" })).rejects.toThrow(
         "cannot be reused",
       );
-      expect((await offline!.query("notes")).data).toHaveLength(1202);
+      expect(await offline!.query("notes")).toHaveLength(1202);
       expect(await readState(online!)).toEqual(await readState(offline!));
       expect(await offline!["~sync"].readPendingTransactions(0, 10)).toEqual([]);
     });
@@ -257,7 +257,7 @@ describe("server-ordered convergence", () => {
         6,
       );
       await syncAll();
-      expect((await first!.query("notes")).data).toEqual([{ id: "a", title: "Valid" }]);
+      expect(await first!.query("notes")).toEqual([{ id: "a", title: "Valid" }]);
       expect(await readState(second!)).toEqual(await readState(first!));
       expect((await first!["~sync"].getSyncPosition()).cursor).toBe(7);
     });
@@ -286,7 +286,7 @@ describe("server-ordered convergence", () => {
           await decodePull(page, { spaceID: SPACE, epoch: ids.epoch(1) }, accountKey),
         ),
       ).toBe(true);
-      expect((await reader!.query("notes")).data).toEqual([{ id: "b", title: "B" }]);
+      expect(await reader!.query("notes")).toEqual([{ id: "b", title: "B" }]);
     });
 
     test("field removals sync, and a concurrent update to another field survives", async () => {
@@ -455,7 +455,7 @@ describe("schema epochs", () => {
       expect(await loggedEpochs(relay)).toEqual([1, 2, 2]);
       expect(await updated["~sync"].readPendingTransactions(0, 10)).toEqual([]);
       await syncWith(relay, reader["~sync"]);
-      expect((await reader.query("notes")).data.map(({ id, done }) => ({ id, done }))).toEqual([
+      expect((await reader.query("notes")).map(({ id, done }) => ({ id, done }))).toEqual([
         { id: "a", done: false },
         { id: "b", done: true },
         { id: "c", done: true },
@@ -522,11 +522,11 @@ describe("storage compatibility", () => {
           await syncWith(relay, first["~sync"]);
           await syncWith(relay, second["~sync"]);
           await syncWith(relay, first["~sync"]);
-          expect((await first.query("notes")).data).toEqual<unknown>([
+          expect(await first.query("notes")).toEqual<unknown>([
             { id: "\ud800", title: "Lone surrogate", object: { a: null, b: 2 } },
             { id: "😀", title: "Edited", done: true },
           ]);
-          expect((await second.query("notes")).data).toEqual((await first.query("notes")).data);
+          expect(await second.query("notes")).toEqual(await first.query("notes"));
           expect(await readState(first)).toEqual(await readState(second));
         },
       );

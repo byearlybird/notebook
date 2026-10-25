@@ -1,10 +1,7 @@
+import { NotFound, Page, PageHeader, save, useDebouncedSave, useGoBack } from "@studio/app";
+import { DoneButton } from "../page/done-button";
 import { Button, Field, FieldDescription, FieldLabel, Input, Textarea } from "@studio/ui";
-import { debounce } from "@studio/utils";
-import { useEffect, useState } from "react";
-import { NotFound } from "../page/not-found";
-import { DoneButton, PageHeader } from "../page/page-header";
-import { Page } from "../page/page";
-import { useGoBack } from "../page/use-go-back";
+import { useMemo, useRef, useState } from "react";
 import { PhotoField } from "./photo-field";
 import { useMealsSpace, useRecipe, useRecipes } from "./recipe-queries";
 import {
@@ -60,49 +57,26 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
     steps: recipe.steps.join("\n"),
     tags: recipe.tags.join(", "),
   }));
-  const [saveFailed, setSaveFailed] = useState(false);
 
-  // One debounced save for the screen's life. The router remounts the screen
-  // for another recipe, and the space stays open for the page's life.
-  const [save] = useState(() => {
-    // What this screen last wrote, to write only what changed since
-    let saved: RecipeContent = recipe;
-    return debounce((content: RecipeContent) => {
-      const changes = changedContent(saved, content);
-      if (Object.keys(changes).length === 0) return;
-      saved = content;
-      space.update("recipes", recipe.id, changes).catch((error: unknown) => {
-        console.error("Could not save the recipe", error);
-        setSaveFailed(true);
-      });
-    }, SAVE_DELAY_MS);
-  });
-
-  useEffect(() => {
-    const flushWhenHidden = () => {
-      if (document.visibilityState === "hidden") save.flush();
-    };
-    document.addEventListener("visibilitychange", flushWhenHidden);
-    return () => {
-      document.removeEventListener("visibilitychange", flushWhenHidden);
-      save.flush();
-    };
-  }, [save]);
+  // What this screen last wrote, to write only what changed since. The router
+  // remounts the screen for another recipe, and the space stays open for the page's life.
+  const saved = useRef<RecipeContent>(recipe);
+  const saveSoon = useDebouncedSave((content: RecipeContent) => {
+    const changes = changedContent(saved.current, content);
+    if (Object.keys(changes).length === 0) return;
+    saved.current = content;
+    save(space.update("recipes", recipe.id, changes));
+  }, SAVE_DELAY_MS);
 
   function change(field: keyof Draft, value: string) {
     const next = { ...draft, [field]: value };
     setDraft(next);
-    save.call(contentOf(next));
+    saveSoon.call(contentOf(next));
   }
 
   return (
     <Page>
       <PageHeader title="Edit recipe" leading={<DoneButton onClick={goBack} />} />
-      {saveFailed && (
-        <p role="alert" className="text-danger">
-          Couldn't save your changes. Copy anything you need, then reload to try again.
-        </p>
-      )}
       <Field>
         <FieldLabel>Title</FieldLabel>
         <Input
@@ -150,7 +124,9 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
  */
 function TagsField({ text, onChange }: { text: string; onChange: (text: string) => void }) {
   const recipes = useRecipes();
-  const suggestions = tagSuggestions(tagsInUse(recipes ?? []), text);
+  // Every keystroke in any field re-renders the editor; the recipes change far less often.
+  const inUse = useMemo(() => tagsInUse(recipes ?? []), [recipes]);
+  const suggestions = tagSuggestions(inUse, text);
   return (
     <Field>
       <FieldLabel>Tags</FieldLabel>

@@ -92,7 +92,7 @@ function parseSharedStatus(value: unknown): Result<SharedStatus, ParseError> {
   }
 }
 
-export type ElectionOptions = {
+type ElectionOptions = {
   /** The shared storage's name; clients on the same name elect one leader. */
   name: string;
   lockManager: LockManagerLike;
@@ -109,7 +109,7 @@ export type ElectionOptions = {
 };
 
 /** This client's place in an election, which it leaves with `stop`. */
-export type Election = {
+type Election = {
   /** Sends the leader's status to followers. */
   share: (status: SyncStatus) => void;
   /** Gives up leading, or waiting to lead, once this client cannot sync. */

@@ -2,7 +2,8 @@ import { parseSpaceID } from "@byearlybird/starling-protocol/ids";
 import { relayPath } from "@byearlybird/starling-protocol/routes";
 import type { RelayContext } from "../routes/context";
 import { filesContext } from "./files";
-import { relayRoute, routeName, serveRoute } from "./http";
+import { relayRoute } from "./routes";
+import { routeName, serveRoute } from "../routes/serve";
 import { DEFAULT_COMPACTION_POLICY, SpaceObject as RelaySpaceObject } from "./space";
 import type { CompactionPolicy } from "./space";
 

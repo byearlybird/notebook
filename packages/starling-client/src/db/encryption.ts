@@ -1,11 +1,13 @@
-import { describeParseError, Err, isRecord, Ok } from "@studio/utils";
+import { describeParseError, Err, isCount, isRecord, Ok } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import {
+  fromBase64url,
   isBlobID,
   newBlobID,
   newKeyID,
   parseCiphertext,
   parseKeyID,
+  toBase64url,
 } from "@byearlybird/starling-protocol/ids";
 import type {
   BlobID,
@@ -76,27 +78,23 @@ export class UnknownKeyError extends Error {
 const utf8 = new TextEncoder();
 const fromUTF8 = new TextDecoder("utf-8", { fatal: true });
 
-function toBase64url(bytes: Uint8Array): string {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 0x8000)
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-function fromBase64url(text: string): Uint8Array<ArrayBuffer> {
-  if (!/^[A-Za-z0-9_-]*$/.test(text)) throw new TypeError("Invalid base64url");
-  const binary = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
 const randomBytes = (length: number) => crypto.getRandomValues(new Uint8Array(length));
 
-function checkPassphrase(passphrase: string): void {
-  // Counts code points, so a character outside the BMP counts once.
+/**
+ * Why a passphrase can't wrap an account key, as a sentence to show, or null
+ * when it can. Counts code points, so a character outside the BMP counts once.
+ */
+export function passphraseProblem(passphrase: string): string | null {
   // oxlint-disable-next-line typescript/no-misused-spread
   if (typeof passphrase !== "string" || [...passphrase].length < MIN_PASSPHRASE_LENGTH) {
-    throw new RangeError(`A passphrase needs at least ${MIN_PASSPHRASE_LENGTH} characters`);
+    return `A passphrase needs at least ${MIN_PASSPHRASE_LENGTH} characters`;
   }
+  return null;
+}
+
+function checkPassphrase(passphrase: string): void {
+  const problem = passphraseProblem(passphrase);
+  if (problem) throw new RangeError(problem);
 }
 
 async function deriveKEK(passphrase: string, kdf: KeyBundle["kdf"]): Promise<CryptoKey> {
@@ -119,9 +117,6 @@ async function deriveKEK(passphrase: string, kdf: KeyBundle["kdf"]): Promise<Cry
 /** Binds a wrapped key to its account and ID, so a bundle cannot be passed off as another account's or key's. */
 const wrapAAD = (userID: string, keyID: KeyID) =>
   utf8.encode(JSON.stringify(["starling-account-key", userID, keyID]));
-
-const isSize = (value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): value is number =>
-  typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
 
 const importAESKey = (raw: Uint8Array<ArrayBuffer>) =>
   crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
@@ -267,7 +262,8 @@ export function parseKeyBundle(value: unknown): Result<KeyBundle, ParseError> {
   if (
     name !== "PBKDF2" ||
     hash !== "SHA-256" ||
-    !isSize(iterations, 1, MAX_ITERATIONS) ||
+    !isCount(iterations, 1) ||
+    iterations > MAX_ITERATIONS ||
     !isBase64url(salt)
   ) {
     return invalid;
@@ -330,7 +326,7 @@ const segmentAAD = ({ spaceID, start, end, epoch, part, last }: SegmentContext, 
   );
 
 /** Where a segment's part sits: its space, the log range after `start` up to `end` it replaced, its epoch, and its index among the parts. */
-export type SegmentContext = {
+type SegmentContext = {
   spaceID: SpaceID;
   start: Seq;
   end: Seq;
@@ -472,17 +468,19 @@ export function isFileRef(value: unknown): value is FileRef {
     isBlobID(value.blobID) &&
     typeof value.key === "string" &&
     /^[A-Za-z0-9_-]{43}$/.test(value.key) &&
-    isSize(value.size, 0) &&
+    isCount(value.size) &&
     typeof value.type === "string" &&
     value.type.length <= MAX_TYPE_LENGTH &&
-    isSize(value.chunkSize, 1, MAX_CHUNK_BYTES)
+    isCount(value.chunkSize, 1) &&
+    value.chunkSize <= MAX_CHUNK_BYTES
   );
 }
 
 /** A new file reference for `size` bytes of media type `type`, with a new blob ID and key. */
 export function createFileRef(size: number, type: string, chunkSize = FILE_CHUNK_BYTES): FileRef {
-  if (!isSize(size, 0)) throw new RangeError("A file's size must be a safe integer");
-  if (!isSize(chunkSize, 1, MAX_CHUNK_BYTES)) throw new RangeError("Invalid chunk size");
+  if (!isCount(size)) throw new RangeError("A file's size must be a safe integer");
+  if (!isCount(chunkSize, 1) || chunkSize > MAX_CHUNK_BYTES)
+    throw new RangeError("Invalid chunk size");
   const mediaType = typeof type === "string" && type.length <= MAX_TYPE_LENGTH ? type : "";
   return {
     "~file": 1,

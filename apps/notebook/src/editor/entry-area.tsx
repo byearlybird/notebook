@@ -1,4 +1,6 @@
-import { localDayFromKey } from "@studio/utils";
+import { save } from "@studio/app";
+import { localDayFromKey, parseDayKey } from "@studio/utils";
+import type { DayKey } from "@studio/utils";
 import { useEffect, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import Sortable from "sortablejs";
@@ -279,8 +281,8 @@ function dropTarget(list: HTMLElement): MoveTarget | null {
     return id.ok ? { kind: "child", parentId: id.value } : null;
   }
   if (list.dataset.list === "pinned") return { kind: "pinned" };
-  if (!dayKey) return null;
-  return { kind: "day", date: localDayFromKey(dayKey) };
+  const day = parseDayKey(dayKey, "day key");
+  return day.ok ? { kind: "day", date: localDayFromKey(day.value) } : null;
 }
 
 /** Only direct children are siblings; descendants belong to their own lists. */
@@ -363,7 +365,7 @@ function glyphFor(
       <FoldBullet
         kind={content.kind}
         collapsed={collapsed}
-        onToggle={() => void actions.setCollapsed(node.id, !collapsed)}
+        onToggle={() => save(actions.setCollapsed(node.id, !collapsed))}
       />
     );
   }
@@ -385,7 +387,7 @@ export function EntryArea({
   list,
 }: {
   /** The day a day's top level files what's dropped in it under. */
-  dayKey?: string;
+  dayKey?: DayKey;
   nodes: EntryNode[];
   /** The nesting props default to the root level; only the recursive call sets them. */
   parentId?: EntryID | null;
@@ -399,7 +401,7 @@ export function EntryArea({
 
   useSortableList(listRef, (entryId, targetList, orderedIds) => {
     const target = dropTarget(targetList);
-    if (target) void actions.moveEntry(entryId, target, orderedIds);
+    if (target) save(actions.moveEntry(entryId, target, orderedIds));
   });
 
   function renderNode(node: EntryNode, index: number): ReactNode {
@@ -413,12 +415,12 @@ export function EntryArea({
       onSetCollapsed:
         node.children.length > 0
           ? (collapsed) => {
-              if (collapsed !== row.collapsed) void actions.setCollapsed(node.id, collapsed);
+              if (collapsed !== row.collapsed) save(actions.setCollapsed(node.id, collapsed));
             }
           : undefined,
       onMoveToDate: row.canMoveToDate ? () => actions.pickDateFor(node) : undefined,
       onCopy: row.canCopy ? () => copyEntry(current.text, node.children) : undefined,
-      onTogglePinned: row.canPin ? () => void actions.setPinned(node.id, !node.pinned) : undefined,
+      onTogglePinned: row.canPin ? () => save(actions.setPinned(node.id, !node.pinned)) : undefined,
       onDelete: row.canDelete ? actions.deleteEdited : undefined,
       onToggleStatus: (status) =>
         actions.editNow(node, (content) => toggleTaskStatus(content, status)),
@@ -456,7 +458,6 @@ export function EntryArea({
         onMergeInto={row.canMerge ? actions.mergeEdited : undefined}
         onFocusEntry={actions.startEditById}
         onCaretKept={(caretOffset) => actions.keepCaret(node.id, caretOffset)}
-        onSetKind={actions.setKind}
         onStartEdit={(caretOffset) => actions.startEdit(node, caretOffset)}
         glyph={glyphFor(node, current, row.collapsed, actions)}
         tools={tools}

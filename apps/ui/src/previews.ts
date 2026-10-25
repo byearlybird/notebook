@@ -16,7 +16,7 @@ const sources = import.meta.glob<string>("../../../packages/ui/previews/*.previe
   query: "?raw",
 });
 
-export interface Story {
+interface Story {
   name: string;
   title: string;
   Component: ComponentType;

@@ -5,7 +5,7 @@ import { testSyncURL } from "@byearlybird/starling-server/test-utils";
 import { collection, createDB, type } from "./database";
 import { createMemoryStorage } from "./storage-memory";
 import { createSyncClient } from "./sync-client";
-import { RelayError, relayBase } from "../http";
+import { RelayError, relayBase } from "./http";
 import { httpTransport } from "./relay-http";
 import type { FeedMessage } from "@byearlybird/starling-protocol/sync";
 import { testAccountKey } from "./test-utils";
@@ -64,7 +64,7 @@ test("clients converge over HTTP with field-level merges and permanent deletion"
       }).sync(),
     ).rejects.toThrow();
     await syncAll();
-    expect((await second.query("todos")).data).toEqual([todo("a", "Original"), todo("b")]);
+    expect(await second.query("todos")).toEqual([todo("a", "Original"), todo("b")]);
 
     await first.update("todos", "a", { title: "Renamed" });
     await second.update("todos", "a", { completed: true });
@@ -72,12 +72,10 @@ test("clients converge over HTTP with field-level merges and permanent deletion"
     await first.delete("todos", "b");
     await syncAll();
     for (const db of [first, second]) {
-      expect((await db.query("todos")).data).toEqual([
-        { id: "a", title: "Renamed", completed: true },
-      ]);
+      expect(await db.query("todos")).toEqual([{ id: "a", title: "Renamed", completed: true }]);
       await expect(db.insert("todos", todo("b"))).rejects.toThrow("cannot be reused");
     }
-    expect((await first.query("todos")).data).toEqual((await second.query("todos")).data);
+    expect(await first.query("todos")).toEqual(await second.query("todos"));
   } finally {
     await first.close();
     await second.close();
@@ -136,8 +134,8 @@ test("subsequent syncs converge when writes happen during synchronization", asyn
 
     await sync(first, spaceID);
     await sync(second, spaceID);
-    expect((await second.query("todos")).data.map((item) => item.id)).toEqual(["before", "during"]);
-    expect((await first.query("todos")).data).toEqual((await second.query("todos")).data);
+    expect((await second.query("todos")).map((item) => item.id)).toEqual(["before", "during"]);
+    expect(await first.query("todos")).toEqual(await second.query("todos"));
   } finally {
     fetchSpy.mockRestore();
     await first.close();

@@ -1,13 +1,37 @@
-/** Stable key for grouping dates by the reader's local calendar day. */
-export function localDayKey(date: Date): string {
+import type { Branded } from "./brand";
+import type { ParseError } from "./parse";
+import { Err, Ok } from "./result";
+import type { Result } from "./result";
+
+/** A local calendar day as `YYYY-MM-DD`: a stable key for grouping dates by the reader's day. */
+export type DayKey = Branded<string, "DayKey">;
+
+export function localDayKey(date: Date): DayKey {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return `${year}-${month}-${day}` as DayKey;
 }
 
-/** Rebuilds a local midnight from a `localDayKey`, without a UTC parse shift. */
-export function localDayFromKey(key: string): Date {
+/** A `DayKey` from outside, such as a backup file: a malformed one would never match a day. */
+export function parseDayKey(value: unknown, label: string): Result<DayKey, ParseError> {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? Ok(value as DayKey)
+    : Err({ kind: "invalid", label });
+}
+
+/** The first and last day keys of a run of dates, as a range query over them needs. */
+export type DaySpan = { readonly first: DayKey; readonly last: DayKey };
+
+/** The span of `dates`, which run in order, or undefined for none. */
+export function daySpan(dates: readonly Date[]): DaySpan | undefined {
+  const first = dates[0];
+  const last = dates.at(-1);
+  return first && last ? { first: localDayKey(first), last: localDayKey(last) } : undefined;
+}
+
+/** Rebuilds a local midnight from a `DayKey`, without a UTC parse shift. */
+export function localDayFromKey(key: DayKey): Date {
   const [year, month, day] = key.split("-").map(Number);
   return new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);
 }
@@ -66,6 +90,21 @@ export function monthGrid(date: Date): Date[][] {
   return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7));
 }
 
+// `toLocaleDateString` builds a formatter on every call, which costs more than
+// the formatting itself, and a view formats dozens of dates per render.
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/** `date` in the reader's locale, by a formatter kept for the options. */
+function formatDate(date: Date, options: Intl.DateTimeFormatOptions): string {
+  const key = JSON.stringify(options);
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(undefined, options);
+    formatters.set(key, formatter);
+  }
+  return formatter.format(date);
+}
+
 /**
  * Formats a calendar date against a reference point, dropping the year the
  * reader can infer: `Aug 24` within the same year, `Aug 24, 2025` for anything
@@ -86,7 +125,7 @@ export function formatCalendarDate(
   const options: Intl.DateTimeFormatOptions = { month, day: "numeric" };
   if (weekday) options.weekday = "long";
   if (date.getFullYear() !== now.getFullYear()) options.year = "numeric";
-  return date.toLocaleDateString(undefined, options);
+  return formatDate(date, options);
 }
 
 /**
@@ -97,17 +136,17 @@ export function formatFullDate(
   date: Date,
   { weekday = false }: { weekday?: boolean } = {},
 ): string {
-  return date.toLocaleDateString(undefined, { dateStyle: weekday ? "full" : "long" });
+  return formatDate(date, { dateStyle: weekday ? "full" : "long" });
 }
 
 /** The month and year alone, as a calendar titles a page: `August 2026`. */
 export function formatMonthYear(date: Date): string {
-  return date.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  return formatDate(date, { month: "long", year: "numeric" });
 }
 
 /** The day's name: `Monday`. */
 export function formatWeekday(date: Date): string {
-  return date.toLocaleDateString(undefined, { weekday: "long" });
+  return formatDate(date, { weekday: "long" });
 }
 
 /**
@@ -127,7 +166,7 @@ export function formatDateRange(
     return `${formatCalendarDate(start, { month, now })} - ${formatCalendarDate(end, { month, now })}`;
   }
 
-  const from = start.toLocaleDateString(undefined, { month, day: "numeric" });
+  const from = formatDate(start, { month, day: "numeric" });
   const to =
     end.getFullYear() === now.getFullYear()
       ? String(end.getDate())

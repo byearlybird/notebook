@@ -2,11 +2,13 @@ import { relayPath } from "@byearlybird/starling-protocol/routes";
 import type { SpaceID } from "@byearlybird/starling-protocol/ids";
 import type { User } from "@byearlybird/starling-protocol/account";
 import { createAuth } from "./auth";
+import type { CodeRequestLimits } from "./auth";
 import type { EmailSender } from "./email";
 import { createKeys } from "./keys";
 import { deleteSpaceBlobs, filesContext } from "./relay/files";
 import type { FilesOptions } from "./relay/files";
-import { relayRoute, routeName, serveRoute } from "./relay/http";
+import { relayRoute } from "./relay/routes";
+import { routeName, serveRoute } from "./routes/serve";
 import type { SpaceObject } from "./relay/space";
 import { authRoutes, sessionToken } from "./routes/auth";
 import type { AccountContext } from "./routes/context";
@@ -19,10 +21,12 @@ export { SpaceObject } from "./relay/space";
 export {
   cloudflareEmail,
   consoleEmail,
+  signInEmail,
   unconfiguredEmail,
   type Email,
   type EmailSender,
 } from "./email";
+export type { CodeRequestLimits } from "./auth";
 
 export type ServerOptions<Env> = {
   /** The Durable Object binding holding the spaces, one `SpaceObject` each. */
@@ -33,6 +37,12 @@ export type ServerOptions<Env> = {
   email: (env: Env) => EmailSender;
   /** Names the app in sign-in emails. */
   appName?: string;
+  /**
+   * Whether code requests are limited per email and per IP; "enforced" unless
+   * given. Only development, where codes are printed rather than sent and
+   * every request shares one IP, should ever answer "off".
+   */
+  codeRequestLimits?: (env: Env) => CodeRequestLimits;
   /** Stores encrypted files in an R2 bucket; without it, the file routes are refused. */
   files?: FilesOptions<Env>;
   /**
@@ -55,6 +65,7 @@ export function createServer<Env>({
   accounts,
   email,
   appName,
+  codeRequestLimits,
   files,
   basePath,
 }: ServerOptions<Env>): { serve(request: Request, env: Env): Promise<Response> | undefined } {
@@ -73,7 +84,12 @@ export function createServer<Env>({
     serve(request: Request, env: Env): Promise<Response> | undefined {
       const name = routeName(request, prefix);
       if (name === undefined) return undefined;
-      const auth = createAuth({ db: accounts(env), sendEmail: email(env), appName });
+      const auth = createAuth({
+        db: accounts(env),
+        sendEmail: email(env),
+        appName,
+        codeRequestLimits: codeRequestLimits?.(env),
+      });
       // Looked up on the first call, so sign-in, which never reads the session, skips the lookup.
       let user: Promise<User | null> | undefined;
       const context = async (): Promise<AccountContext> => ({

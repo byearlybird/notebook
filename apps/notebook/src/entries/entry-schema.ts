@@ -1,10 +1,11 @@
-import { Err, Ok } from "@studio/utils";
-import type { Branded, ParseError, Result } from "@studio/utils";
+import { parseID } from "@studio/utils";
+import type { Branded, DayKey, ParseError, Result } from "@studio/utils";
 
 /** An entry's ID, made by the device that created the entry. */
 export type EntryID = Branded<string, "EntryID">;
 
-export type EntryKind = "note" | "task" | "mood";
+export const ENTRY_KINDS = ["note", "task", "mood"] as const;
+export type EntryKind = (typeof ENTRY_KINDS)[number];
 /** A cancelled task stays where it was filed, like a completed one, but marked as not to be done. */
 export type TaskStatus = "incomplete" | "complete" | "cancelled";
 
@@ -12,8 +13,8 @@ export type TaskStatus = "incomplete" | "complete" | "cancelled";
 export type Placement = {
   readonly id: EntryID;
   readonly createdAt: string;
-  /** The local day the entry is filed under, as a `localDayKey`. */
-  readonly date: string;
+  /** The local day the entry is filed under. */
+  readonly date: DayKey;
   readonly sortKey: string;
   readonly parentId: EntryID | null;
   /** Also listed under Pinned, whatever its day; only a root is pinned. */
@@ -33,9 +34,7 @@ export type Entry =
   | (Placement & Display & { readonly kind: "mood"; readonly text: string; readonly status: null });
 
 export function parseEntryID(value: unknown): Result<EntryID, ParseError> {
-  return typeof value === "string" && value.length > 0 && value.length <= 128
-    ? Ok(value as EntryID)
-    : Err({ kind: "invalid", label: "entry ID" });
+  return parseID<EntryID>(value, "entry ID");
 }
 
 export const newEntryID = (): EntryID => crypto.randomUUID() as EntryID;

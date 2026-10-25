@@ -1,4 +1,4 @@
-import { UpdatePrompt, WelcomeDialog } from "@studio/app";
+import { SaveFailedDialog, UpdatePrompt, WelcomeDialog } from "@studio/app";
 import { createRootRoute, Outlet } from "@tanstack/react-router";
 import { MEALS_APP } from "../db";
 
@@ -16,7 +16,8 @@ function RootLayout() {
     <>
       <Outlet />
       <WelcomeDialog app={MEALS_APP} />
-      <UpdatePrompt appName={MEALS_APP.name} />
+      <UpdatePrompt app={MEALS_APP} />
+      <SaveFailedDialog />
     </>
   );
 }

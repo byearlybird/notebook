@@ -4,13 +4,12 @@ import { exportNotebook, importNotebook } from "../src/backup/backup-actions";
 import { parseNotebookBackup } from "../src/backup/backup-schema";
 import { parseEntryID } from "../src/entries/entry-schema";
 import type { NotebookBackup } from "../src/backup/backup-schema";
-import { wholeEntries } from "../src/db";
 import type { NotebookSpace } from "../src/db";
 import { createEntryActions } from "../src/entries/entry-actions";
 import { toggleTaskStatus } from "../src/entries/entry-model";
 import { createHabitActions } from "../src/habits/habit-actions";
 import { createRecapActions } from "../src/recaps/recap-actions";
-import { openTestNotebook } from "./test-utils";
+import { dayKey, openTestNotebook } from "./test-utils";
 
 let space: NotebookSpace;
 
@@ -39,23 +38,27 @@ async function writeSample(): Promise<void> {
     parentId: null,
     pinned: true,
   });
-  const [parent] = wholeEntries(await space.query("entries"));
+  const [parent] = await space.query("entries");
   await entries.appendChildren(parent!.id, [{ kind: "task", text: "milk", status: "incomplete" }]);
 
   const habits = createHabitActions(space);
   await habits.addHabit({ name: "read", icon: "book" });
-  const [habit] = (await space.query("habits")).data;
-  await habits.toggleHabit(habit!.id, "2026-09-01");
+  const [habit] = await space.query("habits");
+  await habits.toggleHabit(habit!.id, dayKey("2026-09-01"));
 
-  await createRecapActions(space).saveRecap("2026-08-31", "You shopped.", new Date(2026, 8, 6));
+  await createRecapActions(space).saveRecap(
+    dayKey("2026-08-31"),
+    "You shopped.",
+    new Date(2026, 8, 6),
+  );
 }
 
 /** What a notebook says, without the IDs an import replaces. */
 async function contents(of: NotebookSpace) {
-  const entries = wholeEntries(await of.query("entries"));
-  const habits = (await of.query("habits")).data;
-  const completions = (await of.query("habitCompletions")).data;
-  const recaps = (await of.query("recaps")).data;
+  const entries = await of.query("entries");
+  const habits = await of.query("habits");
+  const completions = await of.query("habitCompletions");
+  const recaps = await of.query("recaps");
   return {
     entries: entries
       .map((entry) => ({
@@ -122,7 +125,7 @@ test("an entry deleted since the export comes back, under its parent", async () 
   await writeSample();
   const backup = await exportThroughFile(space);
   const before = await contents(space);
-  const milk = wholeEntries(await space.query("entries")).find((entry) => entry.text === "milk");
+  const milk = (await space.query("entries")).find((entry) => entry.text === "milk");
   if (!milk) throw new Error("Sample has no milk task");
   await space.delete("entries", milk.id);
 
@@ -139,11 +142,11 @@ test("importing a file again leaves what was deleted since the last import delet
   const other = await openTestNotebook();
   try {
     await importNotebook(other, backup);
-    const milk = wholeEntries(await other.query("entries")).find((entry) => entry.text === "milk");
+    const milk = (await other.query("entries")).find((entry) => entry.text === "milk");
     if (!milk) throw new Error("Import has no milk task");
     await other.delete("entries", milk.id);
-    const [habit] = (await other.query("habits")).data;
-    await createHabitActions(other).toggleHabit(habit!.id, "2026-09-01");
+    const [habit] = await other.query("habits");
+    await createHabitActions(other).toggleHabit(habit!.id, dayKey("2026-09-01"));
     const after = await contents(other);
 
     expect(await importNotebook(other, backup)).toEqual({
@@ -160,7 +163,7 @@ test("importing a file again leaves what was deleted since the last import delet
 
 test("a cancelled task survives export and import", async () => {
   await writeSample();
-  const milk = wholeEntries(await space.query("entries")).find((entry) => entry.text === "milk");
+  const milk = (await space.query("entries")).find((entry) => entry.text === "milk");
   if (!milk) throw new Error("Sample has no milk task");
   await createEntryActions(space).updateEntry(milk.id, (content) =>
     toggleTaskStatus(content, "cancelled"),
@@ -208,7 +211,7 @@ test("a version 2 file, from before recaps, imports with none", async () => {
 
 test("an export doesn't carry the period a week entry was converted from", async () => {
   await writeSample();
-  const [groceries] = wholeEntries(await space.query("entries"));
+  const [groceries] = await space.query("entries");
   // As `pinWeekEntries` leaves a converted week entry.
   await space.update("entries", groceries!.id, { period: "day" });
 
@@ -220,9 +223,7 @@ test("an export doesn't carry the period a week entry was converted from", async
 test("an entry stored without a valid kind is left out of the export, which still imports", async () => {
   await writeSample();
   // The top-level entry, since IDs are random and an unfiltered query could return "milk" first.
-  const [groceries] = wholeEntries(
-    await space.query("entries", { filter: (q) => q.eq("parentId", null) }),
-  );
+  const [groceries] = await space.query("entries", { where: { parentId: null } });
   // Storage doesn't check records, so this writes what a damaged row looks like.
   await space.update("entries", groceries!.id, { kind: "idea" } as unknown as { kind: "note" });
 
@@ -248,18 +249,32 @@ test("a version 1 file's week entries import pinned, on the day they were create
     format: "notebook",
     version: 1,
     entries: [
-      { ...filed, id: "plan", text: "plan", date: "2026-08-30", period: "week", parentId: null },
+      {
+        ...filed,
+        id: "plan",
+        text: "plan",
+        date: dayKey("2026-08-30"),
+        period: "week",
+        parentId: null,
+      },
       {
         ...filed,
         id: "step",
         text: "step",
         // Written later in the week, but filed with its root.
         createdAt: new Date(2026, 8, 4, 9).toISOString(),
-        date: "2026-08-30",
+        date: dayKey("2026-08-30"),
         period: "week",
         parentId: "plan",
       },
-      { ...filed, id: "today", text: "today", date: "2026-09-03", period: "day", parentId: null },
+      {
+        ...filed,
+        id: "today",
+        text: "today",
+        date: dayKey("2026-09-03"),
+        period: "day",
+        parentId: null,
+      },
     ],
     habits: [],
     habitCompletions: [],
@@ -269,9 +284,9 @@ test("a version 1 file's week entries import pinned, on the day they were create
 
   expect(backup.version).toBe(3);
   expect(backup.entries.map(({ text, date, pinned }) => ({ text, date, pinned }))).toEqual([
-    { text: "plan", date: "2026-09-02", pinned: true },
-    { text: "step", date: "2026-09-02", pinned: false },
-    { text: "today", date: "2026-09-03", pinned: false },
+    { text: "plan", date: dayKey("2026-09-02"), pinned: true },
+    { text: "step", date: dayKey("2026-09-02"), pinned: false },
+    { text: "today", date: dayKey("2026-09-03"), pinned: false },
   ]);
 });
 
@@ -292,7 +307,7 @@ test("a file too large for one transaction imports whole", async () => {
     const counts = await importNotebook(other, { ...backup, entries });
 
     expect(counts.entries).toBe(3000);
-    expect((await other.query("entries")).data).toHaveLength(3000);
+    expect(await other.query("entries")).toHaveLength(3000);
   } finally {
     await other.close();
   }

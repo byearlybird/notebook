@@ -1,3 +1,4 @@
+import type { Branded } from "./brand";
 import { absurd, Err, Ok } from "./result";
 import type { Result } from "./result";
 
@@ -56,6 +57,15 @@ export function orThrow<T>(result: Result<T, ParseError>, what: string): T {
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 
+/** The value JSON `text` encodes, before its shape is checked; `label` names the text, such as "backup file". */
+export function parseJSON(text: string, label: string): Result<unknown, ParseError> {
+  try {
+    return Ok(JSON.parse(text));
+  } catch {
+    return Err({ kind: "invalid", label });
+  }
+}
+
 /** A string. */
 export function parseString(value: unknown, label: string): Result<string, ParseError> {
   return typeof value === "string" ? Ok(value) : Err({ kind: "invalid", label });
@@ -67,6 +77,18 @@ export function parseNullable<T>(
   parse: (value: unknown) => Result<T, ParseError>,
 ): Result<T | null, ParseError> {
   return value === null ? Ok(null) : parse(value);
+}
+
+/** Whether a value is an ID string: non-empty, and at most 128 characters. */
+export const isID = (value: unknown): value is string =>
+  typeof value === "string" && value.length > 0 && value.length <= 128;
+
+/** An ID string, branded as `ID`. Each brand's parser is the one caller for its brand. */
+export function parseID<ID extends Branded<string, string>>(
+  value: unknown,
+  label: string,
+): Result<ID, ParseError> {
+  return isID(value) ? Ok(value as ID) : Err({ kind: "invalid", label });
 }
 
 /** Whether a value is a safe integer of at least `min`. */

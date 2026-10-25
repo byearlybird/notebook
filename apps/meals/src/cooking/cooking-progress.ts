@@ -1,4 +1,4 @@
-import { Err, isRecord, Ok, parseArray, parseCount } from "@studio/utils";
+import { Err, isRecord, Ok, parseArray, parseCount, parseJSON } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import { useMemo, useSyncExternalStore } from "react";
 import type { Recipe, RecipeID } from "../recipes/recipe";
@@ -10,7 +10,7 @@ import type { Recipe, RecipeID } from "../recipes/recipe";
  * words out of storage the account doesn't manage; an edit that moves lines
  * mid-cook can leave a check on the wrong line, which a tap fixes.
  */
-export type CookingProgress = {
+type CookingProgress = {
   readonly ingredients: ReadonlySet<number>;
   readonly steps: ReadonlySet<number>;
 };
@@ -20,12 +20,9 @@ export type CookingList = keyof CookingProgress;
 export const NO_PROGRESS: CookingProgress = { ingredients: new Set(), steps: new Set() };
 
 export function parseCookingProgress(json: string): Result<CookingProgress, ParseError> {
-  let value: unknown;
-  try {
-    value = JSON.parse(json);
-  } catch {
-    return Err({ kind: "invalid", label: "cooking progress" });
-  }
+  const parsed = parseJSON(json, "cooking progress");
+  if (!parsed.ok) return parsed;
+  const { value } = parsed;
   if (!isRecord(value)) return Err({ kind: "invalid", label: "cooking progress" });
   const ingredients = parseArray(value.ingredients, (item) => parseCount(item, "line"), "lines");
   if (!ingredients.ok) return ingredients;

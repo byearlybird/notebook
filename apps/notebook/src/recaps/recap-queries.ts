@@ -1,27 +1,27 @@
 import { useLastRead, useLiveQuery } from "@studio/app";
-import { localDayKey } from "@studio/utils";
+import { daySpan } from "@studio/utils";
+import type { DayKey } from "@studio/utils";
 import { useMemo } from "react";
 import { useNotebookSpace } from "../entries/use-notebook";
 import { newestByWeek } from "./recap-week";
 import type { Recap } from "./recap-schema";
 
-const NO_RECAPS = new Map<string, Recap>();
+const NO_RECAPS = new Map<DayKey, Recap>();
 
 /** The recap of each week that begins among dates, keyed by its `weekStart`. */
-export function useWeekRecaps(dates: Date[]): Map<string, Recap> {
-  const firstDate = dates[0];
-  const lastDate = dates.at(-1);
-  const first = firstDate ? localDayKey(firstDate) : "";
-  const last = lastDate ? localDayKey(lastDate) : "";
+export function useWeekRecaps(dates: Date[]): Map<DayKey, Recap> {
+  const span = daySpan(dates);
   const latest = useLiveQuery(
     useNotebookSpace(),
-    async (tx) =>
-      (
-        await tx.query("recaps", {
-          filter: (q) => q.and(q.gte("weekStart", first), q.lte("weekStart", last)),
-        })
-      ).data,
-    [first, last],
+    async (tx) => {
+      if (!span) return [];
+      return await tx.query("recaps", {
+        where: { weekStart: { gte: span.first, lte: span.last } },
+        // Ordering by the indexed field turns the bounds into an index range, not a full scan.
+        orderBy: { field: "weekStart" },
+      });
+    },
+    [span?.first, span?.last],
   );
   // As with entries, the last recaps stay on screen while a wider window reads.
   const stored = useLastRead(latest);

@@ -1,7 +1,7 @@
 import { useLastRead, useLiveQuery } from "@studio/app";
-import { localDayKey } from "@studio/utils";
+import { daySpan, localDayKey } from "@studio/utils";
+import type { DayKey } from "@studio/utils";
 import { useEffect, useMemo } from "react";
-import { wholeEntries } from "../db";
 import { compareEntries, nestEntries, topLevelEntries } from "./entry-model";
 import type { EntryDay, EntryNode } from "./entry-model";
 import type { Entry } from "./entry-schema";
@@ -25,7 +25,7 @@ function nestRoots(rows: Entry[], isShown: (root: Entry) => boolean): EntryNode[
 }
 
 /** Home's entries: the days on screen, each with a row, and every pinned tree, oldest day first. */
-export type HomeEntries = { days: EntryDay[]; pinned: EntryNode[] };
+type HomeEntries = { days: EntryDay[]; pinned: EntryNode[] };
 
 /**
  * Home's entries, from one read with unsaved writes laid over it. A pinned
@@ -36,27 +36,24 @@ export type HomeEntries = { days: EntryDay[]; pinned: EntryNode[] };
  * A child is filed with its root, so reading a day reads its whole trees.
  */
 export function useHomeEntries(dates: Date[]): HomeEntries {
-  const firstDate = dates[0];
-  const lastDate = dates.at(-1);
-  const first = firstDate ? localDayKey(firstDate) : "";
-  const last = lastDate ? localDayKey(lastDate) : "";
+  const span = daySpan(dates);
+  const first = span?.first;
+  const last = span?.last;
   const latest = useLiveQuery(
     useNotebookSpace(),
     async (tx) => {
-      const rows = wholeEntries(
-        await tx.query("entries", {
-          filter: (q) => q.and(q.gte("date", first), q.lte("date", last)),
-        }),
-      );
-      const pinned = wholeEntries(
-        await tx.query("entries", { filter: (q) => q.eq("pinned", true) }),
-      );
+      const rows = span
+        ? await tx.query("entries", {
+            where: { date: { gte: span.first, lte: span.last } },
+            // Ordering by the indexed field turns the bounds into an index range, not a full scan.
+            orderBy: { field: "date" },
+          })
+        : [];
+      const pinned = await tx.query("entries", { where: { pinned: true } });
       // One query a day, since a query over several days with `or` can't use the date index.
       for (const date of new Set(pinned.map((entry) => entry.date))) {
-        if (date >= first && date <= last) continue;
-        rows.push(
-          ...wholeEntries(await tx.query("entries", { filter: (q) => q.eq("date", date) })),
-        );
+        if (span && date >= span.first && date <= span.last) continue;
+        rows.push(...(await tx.query("entries", { where: { date } })));
       }
       return rows.sort(compareEntries);
     },
@@ -72,8 +69,10 @@ export function useHomeEntries(dates: Date[]): HomeEntries {
 
   const rows = useMemo(() => withUnsaved(stored, unsaved), [stored, unsaved]);
   const days = useMemo(() => {
-    const rootsByDate = new Map<string, EntryNode[]>();
-    for (const node of nestRoots(rows, (root) => root.date >= first && root.date <= last)) {
+    const rootsByDate = new Map<DayKey, EntryNode[]>();
+    const onScreen = (root: Entry) =>
+      first !== undefined && last !== undefined && root.date >= first && root.date <= last;
+    for (const node of nestRoots(rows, onScreen)) {
       const dateRoots = rootsByDate.get(node.date);
       if (dateRoots) dateRoots.push(node);
       else rootsByDate.set(node.date, [node]);

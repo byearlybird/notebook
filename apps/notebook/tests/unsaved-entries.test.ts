@@ -1,14 +1,14 @@
 import { expect, test } from "vite-plus/test";
 import type { Entry } from "../src/entries/entry-schema";
 import { withUnsaved } from "../src/entries/unsaved-entries";
-import { entryID } from "./test-utils";
+import { dayKey, entryID } from "./test-utils";
 
 function stored(id: string, sortKey: string): Entry {
   return {
     id: entryID(id),
     text: id,
     createdAt: "2026-09-01T10:00:00.000Z",
-    date: "2026-09-01",
+    date: dayKey("2026-09-01"),
     sortKey,
     parentId: null,
     pinned: false,
@@ -18,7 +18,7 @@ function stored(id: string, sortKey: string): Entry {
   };
 }
 
-const filing = { date: "2026-09-01", parentId: null, pinned: false } as const;
+const filing = { date: dayKey("2026-09-01"), parentId: null, pinned: false } as const;
 const atEnd = { ...filing, position: { kind: "end" } } as const;
 const note = (text: string) => ({ kind: "note", text, status: null }) as const;
 

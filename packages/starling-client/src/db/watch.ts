@@ -3,6 +3,7 @@ type Reads = {
   get(collection: string, ...rest: unknown[]): Promise<unknown>;
   state(collection: string, ...rest: unknown[]): Promise<unknown>;
   query(collection: string, ...rest: unknown[]): Promise<unknown>;
+  queryPage(collection: string, ...rest: unknown[]): Promise<unknown>;
 };
 
 /** What `watch` needs from a database. */
@@ -79,6 +80,10 @@ export function watch<Tx extends Reads, Data>(
       query: (collection, ...rest) => {
         used.add(collection);
         return tx.query(collection, ...rest);
+      },
+      queryPage: (collection, ...rest) => {
+        used.add(collection);
+        return tx.queryPage(collection, ...rest);
       },
     });
     let deliverResult: () => void;

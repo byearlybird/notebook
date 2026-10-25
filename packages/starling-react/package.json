@@ -17,5 +17,9 @@
     "react": "^19",
     "react-dom": "^19",
     "typescript": "~7.0.2"
+  },
+  "peerDependencies": {
+    "@byearlybird/starling-client": "workspace:*",
+    "react": "^19"
   }
 }

@@ -2,19 +2,21 @@ import { useStore } from "@nanostores/react";
 import {
   Button,
   Dialog,
-  DialogClose,
+  DialogActions,
+  DialogCancel,
   DialogDescription,
   DialogPopup,
   DialogTitle,
 } from "@studio/ui";
+import type { AppIdentity } from "./app-identity";
 import { $pendingUpdate } from "./pending-update";
 
 /**
  * Offers to reload when a new version is waiting; mount once at the app root.
- * Separate from any confirm dialog host, such as workouts' ConfirmHost, so it
- * never cancels, or is cancelled by, a confirm() in progress.
+ * Its own dialog, apart from any the app shares between callers, so it never
+ * cancels, or is cancelled by, a question the app is asking.
  */
-export function UpdatePrompt({ appName }: { appName: string }) {
+export function UpdatePrompt({ app }: { app: AppIdentity }) {
   const update = useStore($pendingUpdate);
 
   return (
@@ -26,11 +28,11 @@ export function UpdatePrompt({ appName }: { appName: string }) {
     >
       <DialogPopup>
         <DialogTitle>Update available</DialogTitle>
-        <DialogDescription>Reload to get the latest version of {appName}.</DialogDescription>
-        <div className="flex justify-end gap-3">
-          <DialogClose render={<Button intent="secondary" />}>Cancel</DialogClose>
+        <DialogDescription>Reload to get the latest version of {app.name}.</DialogDescription>
+        <DialogActions>
+          <DialogCancel />
           <Button onClick={() => void update?.()}>Reload</Button>
-        </div>
+        </DialogActions>
       </DialogPopup>
     </Dialog>
   );

@@ -1,4 +1,4 @@
-import { Err, isRecord, Ok, parseCount } from "@studio/utils";
+import { Err, isRecord, Ok, parseArray, parseCount } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import {
   parseCiphertext,
@@ -403,7 +403,11 @@ function parseProgress(value: unknown): Result<SegmentProgress, ParseError> {
   return applied.ok ? Ok({ end: end.value, applied: applied.value }) : applied;
 }
 
-const sameProgress = (left: SegmentProgress | undefined, right: SegmentProgress | undefined) =>
+/** Whether two positions within a segment, or their absence, match. */
+export const sameProgress = (
+  left: SegmentProgress | undefined,
+  right: SegmentProgress | undefined,
+): boolean =>
   left === right || (!!left && !!right && left.end === right.end && left.applied === right.applied);
 
 /** Parses a page of the log, checking that it starts where `request` asked and that its own entries are the caller's. */
@@ -412,12 +416,7 @@ export function parsePullResponse(
   request: { deviceID: DeviceID; after: Seq; segment?: SegmentProgress },
 ): Result<PullResponse, ParseError> {
   const invalid: Result<never, ParseError> = Err({ kind: "invalid", label: "pull response" });
-  if (
-    !isRecord(value) ||
-    value.from !== request.after ||
-    typeof value.hasMore !== "boolean" ||
-    !Array.isArray(value.entries)
-  )
+  if (!isRecord(value) || value.from !== request.after || typeof value.hasMore !== "boolean")
     return invalid;
   let fromSegment: SegmentProgress | undefined;
   if (value.fromSegment !== undefined) {
@@ -436,12 +435,12 @@ export function parsePullResponse(
   }
   const epoch = parseEpoch(value.epoch);
   if (!epoch.ok) return epoch;
-  const entries: PulledEntry[] = [];
-  for (const item of value.entries as unknown[]) {
-    const entry = parsePulledEntry(item, request.deviceID);
-    if (!entry.ok) return entry;
-    entries.push(entry.value);
-  }
+  const entries = parseArray(
+    value.entries,
+    (item) => parsePulledEntry(item, request.deviceID),
+    "pull response",
+  );
+  if (!entries.ok) return entries;
   return Ok({
     from: request.after,
     ...(fromSegment && { fromSegment }),
@@ -449,7 +448,7 @@ export function parsePullResponse(
     ...(cursorSegment && { cursorSegment }),
     hasMore: value.hasMore,
     epoch: epoch.value,
-    entries,
+    entries: entries.value,
   });
 }
 

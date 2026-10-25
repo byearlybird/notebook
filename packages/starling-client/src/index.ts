@@ -1,5 +1,5 @@
 // A Starling app's browser side: `openClient` opens the account's space on this device and runs its session,
-// and everything apps use from the database in `./db` is re-exported, so an app depends on this package alone.
+// and everything apps use from the database in `./db` is exported here too, so an app depends on this package alone.
 export {
   openClient,
   type Session,
@@ -34,43 +34,42 @@ export { absurd, Err, Ok, type Result } from "@studio/utils";
 export {
   collection,
   type,
-  httpRelay,
-  RelayError,
-  SyncUpdateRequiredError,
-  SpaceMismatchError,
-  WrongPassphraseError,
-  UnknownKeyError,
-  MIN_PASSPHRASE_LENGTH,
-  ENCRYPTED_FORMAT,
-  isFileRef,
+  type CollectionDefinition,
+  type Definitions,
+  type IndexDeclaration,
+  type OrderBy,
+  type QueryCursor,
+  type PageOptions,
+  type QueryOptions,
+  type QueryPage,
+  type ReadTransaction,
+  type RecordState,
+  type RecordType,
+  type Transaction,
+  type Watchable,
+  type Where,
+} from "./db/database";
+export type { Space } from "./db/space";
+export { SpaceMismatchError, SyncUpdateRequiredError } from "./db/sync";
+export type { SyncStatus } from "./db/sync-client";
+export { httpRelay, type Relay } from "./db/relay-http";
+export { RelayError } from "./db/http";
+export type { StorageDescriptor } from "./db/storage";
+export {
   FileIntegrityError,
+  isFileRef,
+  MIN_PASSPHRASE_LENGTH,
+  passphraseProblem,
+  UnknownKeyError,
+  WrongPassphraseError,
+  type AccountKey,
+  type FileRef,
+  type KeyBundle,
+} from "./db/encryption";
+export {
   FileNotAvailableError,
   FileRefusedError,
-} from "./db/space";
-export type {
-  Space,
-  SyncStatus,
-  Relay,
-  StorageDescriptor,
-  BlobStoreDescriptor,
-  CollectionDefinition,
-  Definitions,
-  IndexDeclaration,
-  ReadTransaction,
-  RecordType,
-  Transaction,
-  Watchable,
-  OrderBy,
-  QueryBuilder,
-  QueryCondition,
-  QueryCursor,
-  QueryFilter,
-  QueryOptions,
-  QueryResult,
-  RecordState,
-  AccountKey,
-  KeyBundle,
-  FileRef,
-  Files,
-  FileStatus,
-} from "./db/space";
+  type BlobStoreDescriptor,
+  type Files,
+  type FileStatus,
+} from "./db/files";

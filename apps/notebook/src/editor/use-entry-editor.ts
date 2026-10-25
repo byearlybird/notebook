@@ -1,5 +1,7 @@
-import { debounce, localDayKey } from "@studio/utils";
-import { useEffect, useState } from "react";
+import { save, useDebouncedSave } from "@studio/app";
+import { localDayKey } from "@studio/utils";
+import type { DayKey } from "@studio/utils";
+import { useState } from "react";
 import type { EntryAreaActions } from "./entry-area";
 import { contentOfKind, emptyContent, withKind } from "../entries/entry-model";
 import type { Content, SiblingPosition } from "../entries/entry-model";
@@ -19,8 +21,8 @@ export type Editing = { id: EntryID; content: Content; caretOffset: number };
 
 /** An entry waiting on the date picker. */
 export type DatePick = {
-  /** The `localDayKey` the entry is filed under. */
-  dayKey: string;
+  /** The day the entry is filed under. */
+  dayKey: DayKey;
   moveTo: (date: Date) => void;
   cancel: () => void;
 };
@@ -59,35 +61,24 @@ export function useEntryEditor(list: EntryList): EntryEditor {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [lastKind, setLastKind] = useState<EntryKind>("note");
   const [pickingDateFor, setPickingDateFor] = useState<Entry | null>(null);
-  const [save] = useState(() =>
-    debounce((id: EntryID, content: Content) => updateEntry(id, () => content), SAVE_DELAY_MS),
+  const saveSoon = useDebouncedSave(
+    (id: EntryID, content: Content) => save(updateEntry(id, () => content)),
+    SAVE_DELAY_MS,
   );
-
-  // A home-screen app can be closed while hidden, so the last pause in typing can't wait.
-  useEffect(() => {
-    const flushWhenHidden = () => {
-      if (document.visibilityState === "hidden") save.flush();
-    };
-    document.addEventListener("visibilitychange", flushWhenHidden);
-    return () => {
-      document.removeEventListener("visibilitychange", flushWhenHidden);
-      save.flush();
-    };
-  }, [save]);
 
   const editText = (text: string) => {
     if (!editing) return;
     const content = { ...editing.content, text };
     setEditing({ ...editing, content });
-    save.call(editing.id, content);
+    saveSoon.call(editing.id, content);
   };
 
   /** Stores the edited entry's content at once, rather than after a pause in typing. */
   const saveEditedNow = (content: Content) => {
     if (!editing) return;
-    save.cancel();
+    saveSoon.cancel();
     setEditing({ ...editing, content });
-    void updateEntry(editing.id, () => content);
+    save(updateEntry(editing.id, () => content));
   };
 
   const editNow = (entry: Entry, transform: (content: Content) => Content) => {
@@ -108,7 +99,7 @@ export function useEntryEditor(list: EntryList): EntryEditor {
 
   const commitEntry = () => {
     if (!editing) return;
-    save.cancel();
+    saveSoon.cancel();
     const { id, content } = editing;
     const text = content.text.trim();
     if (text) {
@@ -121,7 +112,7 @@ export function useEntryEditor(list: EntryList): EntryEditor {
       // A row opened and left empty goes again, possibly before it ever reads
       // back as stored, so the row standing in for it goes too.
       discardUnsaved(id);
-      void deleteEmptyEntry(id);
+      save(deleteEmptyEntry(id));
     }
     setEditing(null);
   };
@@ -129,9 +120,9 @@ export function useEntryEditor(list: EntryList): EntryEditor {
   const deleteEdited = () => {
     if (!editing) return;
     // Flushed rather than cancelled: if the delete is refused, the text as typed stays.
-    save.flush();
+    saveSoon.flush();
     discardUnsaved(editing.id);
-    void deleteEntry(editing.id);
+    save(deleteEntry(editing.id));
     setEditing(null);
   };
 
@@ -189,7 +180,7 @@ export function useEntryEditor(list: EntryList): EntryEditor {
     const last = filed.at(-1);
     if (!last) return;
     // A pending save still holds the whole text, which would undo the cut.
-    save.cancel();
+    saveSoon.cancel();
     const write = splitEntry(entry.id, keepText, filed, pinsNewRoots);
     showUntilSaved({ id: entry.id, content: { ...editing.content, text: keepText } }, write);
     const { date, parentId } = entry;
@@ -210,7 +201,7 @@ export function useEntryEditor(list: EntryList): EntryEditor {
     if (!editing) return;
     const { id, content } = editing;
     // The merge is handed the text as typed, which a pending save would only repeat.
-    save.cancel();
+    saveSoon.cancel();
     space.get("entries", intoId).then(
       (into) => {
         if (!into) return;
@@ -238,7 +229,7 @@ export function useEntryEditor(list: EntryList): EntryEditor {
     dayKey: pickingDateFor.date,
     moveTo: (date) => {
       setPickingDateFor(null);
-      void moveEntryToDay(pickingDateFor.id, date);
+      save(moveEntryToDay(pickingDateFor.id, date));
     },
     cancel: () => setPickingDateFor(null),
   };

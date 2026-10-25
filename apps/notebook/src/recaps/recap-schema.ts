@@ -1,5 +1,5 @@
-import { Err, isRecord, Ok, parseString } from "@studio/utils";
-import type { Branded, ParseError, Result } from "@studio/utils";
+import { Err, isRecord, Ok, parseID, parseString } from "@studio/utils";
+import type { Branded, DayKey, ParseError, Result } from "@studio/utils";
 
 /** A recap's ID, made by the device that wrote the recap. */
 export type RecapID = Branded<string, "RecapID">;
@@ -12,8 +12,8 @@ export type RecapID = Branded<string, "RecapID">;
  */
 export type Recap = {
   readonly id: RecapID;
-  /** The Monday the week begins, as a `localDayKey`. */
-  readonly weekStart: string;
+  /** The Monday the week begins. */
+  readonly weekStart: DayKey;
   readonly summary: string;
   /** When the summary was written, as an ISO timestamp. */
   readonly generatedAt: string;
@@ -24,9 +24,7 @@ export type Recap = {
 export const newRecapID = (): RecapID => crypto.randomUUID() as RecapID;
 
 export function parseRecapID(value: unknown): Result<RecapID, ParseError> {
-  return typeof value === "string" && value.length > 0 && value.length <= 128
-    ? Ok(value as RecapID)
-    : Err({ kind: "invalid", label: "recap ID" });
+  return parseID<RecapID>(value, "recap ID");
 }
 
 /**

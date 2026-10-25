@@ -11,14 +11,7 @@ import {
 } from "./test-utils";
 import type { Note } from "./test-utils";
 import { readEntities, readEntity } from "./query";
-import type {
-  QueryBuilder,
-  QueryCondition,
-  QueryCursor,
-  QueryOptions,
-  QueryResult,
-  Upgrade,
-} from "./query";
+import type { PageOptions, QueryCursor, QueryOptions, QueryPage, Upgrade } from "./query";
 import type { Key, StorageReader } from "./storage";
 import { defineIndexes } from "./indexes";
 
@@ -140,7 +133,7 @@ describe("collection reads", () => {
         const expected = stored.map((note, i) =>
           i === 63 ? { id: "empty" } : i === 64 ? { ...fields, id: "wide" } : note,
         );
-        expect((await db.query("notes")).data).toEqual(expected as Note[]);
+        expect(await db.query("notes")).toEqual(expected as Note[]);
         expect(await db.get("notes", "wide")).toEqual({ ...fields, id: "wide" });
         await storage.read(async (tx) => {
           let batches = 0;
@@ -196,7 +189,7 @@ describe("collection reads", () => {
             await readEntities<Note>(
               reader,
               "notes",
-              { filter: (q) => q.eq("done", false) },
+              { where: { done: false } },
               asStored,
               noIndexes,
             )
@@ -209,15 +202,15 @@ describe("collection reads", () => {
         expect(scans).toBe(3);
       });
       await db.insert("notes", { id: "zz-live", title: "Visible" });
-      expect(await db.query("notes", { limit: 1 })).toEqual({
+      expect(await db.queryPage("notes", { limit: 1 })).toEqual({
         data: [{ id: "zz-live", title: "Visible" }],
         cursor: null,
       });
       await db.transaction(async (tx) => {
         await tx.delete("notes", "zz-live");
-        expect((await tx.query("notes")).data).toEqual([]);
+        expect(await tx.query("notes")).toEqual([]);
         await tx.insert("notes", { id: "zz-replacement", title: "Replacement" });
-        expect(await tx.query("notes", { limit: 1 })).toEqual({
+        expect(await tx.queryPage("notes", { limit: 1 })).toEqual({
           data: [{ id: "zz-replacement", title: "Replacement" }],
           cursor: null,
         });
@@ -229,7 +222,7 @@ describe("collection reads", () => {
         create("0000", { title: "Late" }),
         update("0000", { title: "Later" }),
       );
-      expect((await db.query("notes")).data).toEqual([]);
+      expect(await db.query("notes")).toEqual([]);
     });
   }
 });
@@ -250,15 +243,15 @@ describe("filters", () => {
       await db.insert("notes", { id: "note-3", title: "Third" });
       await db.insert("notes", { id: "note-0", title: "Replacement" });
 
-      expect((await db.query("notes")).data).toEqual([
+      expect(await db.query("notes")).toEqual([
         { id: "note-0", title: "Replacement" },
         { id: "note-2", title: "Revised", done: false },
         { id: "note-3", title: "Third" },
       ]);
-      expect((await db.query("tasks")).data).toEqual([{ id: "task-1", title: "Other collection" }]);
+      expect(await db.query("tasks")).toEqual([{ id: "task-1", title: "Other collection" }]);
 
       const reopened = backend === "memory" ? db : await reopenDB(backend, name);
-      expect((await reopened.query("notes")).data).toEqual([
+      expect(await reopened.query("notes")).toEqual([
         { id: "note-0", title: "Replacement" },
         { id: "note-2", title: "Revised", done: false },
         { id: "note-3", title: "Third" },
@@ -275,33 +268,27 @@ describe("filters", () => {
       await db.update("notes", "one", { score: 10 });
 
       expect(
-        (
-          await db.query("notes", {
-            filter: (q) =>
-              q.and(q.eq("done", true), q.or(q.gte("score", 8), q.eq("title", "Priority"))),
-          })
-        ).data,
+        await db.query("notes", {
+          where: [
+            { done: true, score: { gte: 8 } },
+            { done: true, title: "Priority" },
+          ],
+        }),
       ).toEqual([
         { id: "one", title: "First", done: true, score: 10 },
         { id: "three", title: "Priority", done: true, score: 1 },
         { id: "two", title: "Second", done: true, score: 8 },
       ]);
       expect(
-        (await db.query("notes", { filter: (q) => q.lt("score", 8) })).data.map(
-          (note) => note.title,
-        ),
+        (await db.query("notes", { where: { score: { lt: 8 } } })).map((note) => note.title),
       ).toEqual(["Priority"]);
       expect(
-        (await db.query("notes", { filter: (q) => q.ne("done", true) })).data.map(
-          (note) => note.title,
-        ),
+        (await db.query("notes", { where: { done: { ne: true } } })).map((note) => note.title),
       ).toEqual(["Fourth"]);
 
       await db.delete("notes", "two");
       expect(
-        (await db.query("notes", { filter: (q) => q.eq("done", true) })).data.map(
-          (note) => note.title,
-        ),
+        (await db.query("notes", { where: { done: true } })).map((note) => note.title),
       ).toEqual(["First", "Priority"]);
     });
 
@@ -312,14 +299,10 @@ describe("filters", () => {
       await db.insert("notes", { id: "ready", title: "Ready", status: "ready" });
 
       expect(
-        (await db.query("notes", { filter: (q) => q.eq("status", null) })).data.map(
-          (note) => note.title,
-        ),
+        (await db.query("notes", { where: { status: null } })).map((note) => note.title),
       ).toEqual(["Null"]);
       expect(
-        (await db.query("notes", { filter: (q) => q.ne("status", null) })).data.map(
-          (note) => note.title,
-        ),
+        (await db.query("notes", { where: { status: { ne: null } } })).map((note) => note.title),
       ).toEqual(["Ready"]);
     });
 
@@ -329,38 +312,24 @@ describe("filters", () => {
       await db.insert("notes", { id: "b", title: "Beta", score: 4, done: true });
       await db.insert("notes", { id: "c", title: "Gamma", score: 8, done: false });
       expect(
-        (await db.query("notes", { filter: (q) => q.lte("score", 4) })).data.map(
-          (note) => note.title,
-        ),
+        (await db.query("notes", { where: { score: { lte: 4 } } })).map((note) => note.title),
       ).toEqual(["Alpha", "Beta"]);
       expect(
-        (await db.query("notes", { filter: (q) => q.gt("score", 4) })).data.map(
-          (note) => note.title,
-        ),
+        (await db.query("notes", { where: { score: { gt: 4 } } })).map((note) => note.title),
       ).toEqual(["Gamma"]);
       expect(
-        (await db.query("notes", { filter: (q) => q.gte("title", "Beta") })).data.map(
-          (note) => note.title,
-        ),
+        (await db.query("notes", { where: { title: { gte: "Beta" } } })).map((note) => note.title),
       ).toEqual(["Beta", "Gamma"]);
       expect(
-        (await db.query("notes", { filter: (q) => q.lt("title", "Beta") })).data.map(
-          (note) => note.title,
-        ),
+        (await db.query("notes", { where: { title: { lt: "Beta" } } })).map((note) => note.title),
       ).toEqual(["Alpha"]);
       expect(
-        (await db.query("notes", { filter: (q) => q.ne("done", false) })).data.map(
-          (note) => note.title,
-        ),
+        (await db.query("notes", { where: { done: { ne: false } } })).map((note) => note.title),
       ).toEqual(["Beta"]);
-      expect(
-        (await db.query("notes", { filter: (q) => q.lt("score", "4" as never) })).data,
-      ).toEqual([]);
+      expect(await db.query("notes", { where: { score: { lt: "4" as never } } })).toEqual([]);
       await db.update("notes", "a", { score: { number: 2 } as never });
       expect(
-        (await db.query("notes", { filter: (q) => q.ne("score", 2) })).data.map(
-          (note) => note.title,
-        ),
+        (await db.query("notes", { where: { score: { ne: 2 } } })).map((note) => note.title),
       ).toEqual(["Beta", "Gamma"]);
     });
 
@@ -370,31 +339,30 @@ describe("filters", () => {
       await db.insert("notes", { id: "b", title: "Docs for LOGIN", tags: ["docs"], done: false });
       await db.insert("notes", { id: "c", title: "Dark mode", tags: ["ui"], done: true });
       await db.insert("notes", { id: "d", title: "No tags", object: ["ui"] as never });
-      const titles = async (filter: QueryOptions<Note>["filter"]) =>
-        (await db.query("notes", { filter })).data.map((note) => note.title);
+      const titles = async (where: QueryOptions<Note>["where"]) =>
+        (await db.query("notes", { where })).map((note) => note.title);
 
-      expect(await titles((q) => q.has("tags", "ui"))).toEqual(["Login fails", "Dark mode"]);
-      expect(await titles((q) => q.contains("title", "login"))).toEqual([
+      expect(await titles({ tags: { has: "ui" } })).toEqual(["Login fails", "Dark mode"]);
+      expect(await titles({ title: { contains: "login" } })).toEqual([
         "Login fails",
         "Docs for LOGIN",
       ]);
-      expect(await titles((q) => q.contains("title", "LoGiN"))).toEqual([
+      expect(await titles({ title: { contains: "LoGiN" } })).toEqual([
         "Login fails",
         "Docs for LOGIN",
       ]);
       expect(
-        await titles((q) =>
-          q.and(q.has("tags", "ui"), q.eq("done", false), q.contains("title", "fail")),
-        ),
+        await titles({ tags: { has: "ui" }, done: false, title: { contains: "fail" } }),
       ).toEqual(["Login fails"]);
-      expect(await titles((q) => q.or(q.has("tags", "docs"), q.contains("title", "dark")))).toEqual(
-        ["Docs for LOGIN", "Dark mode"],
-      );
+      expect(await titles([{ tags: { has: "docs" } }, { title: { contains: "dark" } }])).toEqual([
+        "Docs for LOGIN",
+        "Dark mode",
+      ]);
       // Neither applies to a value of the wrong shape.
-      expect(await titles((q) => q.has("title" as never, "Login fails" as never))).toEqual([]);
-      expect(await titles((q) => q.contains("tags" as never, "ui"))).toEqual([]);
+      expect(await titles({ title: { has: "Login fails" } as never })).toEqual([]);
+      expect(await titles({ tags: { contains: "ui" } as never })).toEqual([]);
       // An empty text matches every string.
-      expect(await titles((q) => q.contains("title", ""))).toEqual([
+      expect(await titles({ title: { contains: "" } })).toEqual([
         "Login fails",
         "Docs for LOGIN",
         "Dark mode",
@@ -411,58 +379,49 @@ describe("filters", () => {
           score: 10 - i,
           tags: i % 2 ? ["x"] : [],
         });
-      const options: QueryOptions<Note> = {
-        filter: (q) => q.and(q.has("tags", "x"), q.contains("title", "match")),
+      const options: PageOptions<Note> = {
+        where: { tags: { has: "x" }, title: { contains: "match" } },
         orderBy: { field: "score" },
         limit: 2,
       };
-      const first = await db.query("notes", options);
+      const first = await db.queryPage("notes", options);
       expect(first.data.map((note) => note.id)).toEqual(["n5", "n3"]);
-      const second = await db.query("notes", { ...options, cursor: first.cursor });
+      const second = await db.queryPage("notes", { ...options, cursor: first.cursor });
       expect(second).toEqual({ data: [expect.objectContaining({ id: "n1" })], cursor: null });
     });
 
     test("a text condition on the sort field does not bound an index scan", async () => {
       const { db } = await createTestDB(backend, { indexes: { notes: ["title"] } });
       for (const title of ["beta", "Alpha", "zeta"]) await db.insert("notes", { id: title, title });
-      const { data } = await db.query("notes", {
-        filter: (q) => q.contains("title", "ta"),
+      const data = await db.query("notes", {
+        where: { title: { contains: "ta" } },
         orderBy: { field: "title" },
       });
       expect(data.map((note) => note.title)).toEqual(["beta", "zeta"]);
     });
 
-    test("invalid filters and helper tokens from another build reject", async () => {
+    test("invalid where clauses reject", async () => {
       const { db } = await testDB();
-      await expect(db.query("notes", { filter: {} as never })).rejects.toThrow("callback");
-      // Options are an object; a bare filter callback is not accepted.
-      await expect(db.query("notes", ((q: never) => q) as never)).rejects.toThrow(
-        "Query options must be an object",
+      await expect(db.query("notes", { where: "done" as never })).rejects.toThrow("object");
+      await expect(db.query("notes", { where: {} })).rejects.toThrow("must hold a condition");
+      await expect(db.query("notes", { where: [] })).rejects.toThrow("empty array");
+      await expect(db.query("notes", { where: { score: {} } })).rejects.toThrow("operator");
+      // A typo in an operator must not quietly match more records.
+      await expect(db.query("notes", { where: { score: { gtee: 3 } as never } })).rejects.toThrow(
+        'Unknown query operator "gtee"',
       );
-      await expect(db.query("notes", { filter: () => ({}) as never })).rejects.toThrow(
-        "helper-built",
+      // Nor must a value the caller has not set yet.
+      await expect(db.query("notes", { where: { title: undefined } })).rejects.toThrow("scalar");
+      await expect(db.query("notes", { where: { score: NaN } })).rejects.toThrow("scalar");
+      await expect(db.query("notes", { where: { score: { gt: null as never } } })).rejects.toThrow(
+        "range",
       );
-      await expect(db.query("notes", { filter: (q) => q.and() })).rejects.toThrow("requires");
-      await expect(db.query("notes", { filter: (q) => q.eq("score", NaN) })).rejects.toThrow(
+      await expect(db.query("notes", { where: { tags: { has: {} as never } } })).rejects.toThrow(
         "scalar",
       );
       await expect(
-        db.query("notes", { filter: (q) => q.gt("score", null as never) }),
-      ).rejects.toThrow("range");
-      await expect(
-        db.query("notes", { filter: (q) => q.has("tags", {} as never) }),
-      ).rejects.toThrow("scalar");
-      await expect(
-        db.query("notes", { filter: (q) => q.contains("title", 4 as never) }),
+        db.query("notes", { where: { title: { contains: 4 as never } } }),
       ).rejects.toThrow("string");
-      let token: QueryCondition | undefined;
-      await db.query("notes", {
-        filter: (q) => {
-          token = q.eq("done", true);
-          return token;
-        },
-      });
-      await expect(db.query("notes", { filter: () => token! })).rejects.toThrow("helper-built");
     });
   }
 });
@@ -482,17 +441,20 @@ describe("pagination", () => {
         create("e", { title: "E", done: false }),
         create("f", { title: "F", done: true }),
       );
-      const filter = (q: QueryBuilder<Note>) => q.eq("done", true);
-      const first = await db.query("notes", { limit: 1, filter });
+      const where = { done: true };
+      const first = await db.queryPage("notes", { limit: 1, where });
       expect(first.data).toEqual([{ id: "d", title: "D", done: true }]);
       expect(first.cursor?.after).toBe("d");
-      const second = await db.query("notes", { limit: 1, filter, cursor: first.cursor });
+      const second = await db.queryPage("notes", { limit: 1, where, cursor: first.cursor });
       expect(second.data).toEqual([{ id: "f", title: "F", done: true }]);
       expect(second.cursor).toBeNull();
       let cursor: QueryCursor | null = null;
       const titles: string[] = [];
       do {
-        const page: QueryResult<{ title: string }> = await db.query("notes", { limit: 1, cursor });
+        const page: QueryPage<{ title: string }> = await db.queryPage("notes", {
+          limit: 1,
+          cursor,
+        });
         titles.push(...page.data.map((note) => note.title));
         cursor = page.cursor;
       } while (cursor);
@@ -502,57 +464,57 @@ describe("pagination", () => {
     test("projections contain only present selected fields, preserving null and explicit empty selection", async () => {
       const { db } = await testDB();
       await db.insert("notes", { id: "a", title: "A", status: null });
-      const page = await db.query("notes", {
+      const page = await db.queryPage("notes", {
         limit: 2,
         fields: ["status", "done"],
-        filter: (q) => q.eq("title", "A"),
+        where: { title: "A" },
       });
       expect(page).toEqual({ data: [{ status: null }], cursor: null });
-      expect((await db.query("notes", { limit: 1, fields: [] })).data).toEqual([{}]);
+      expect((await db.queryPage("notes", { limit: 1, fields: [] })).data).toEqual([{}]);
       await db.delete("notes", "a");
       await db.insert("notes", { id: "replacement", title: "Replacement" });
-      expect((await db.query("notes", { limit: 1, fields: ["status", "title"] })).data).toEqual([
-        { title: "Replacement" },
-      ]);
+      expect((await db.queryPage("notes", { limit: 1, fields: ["status", "title"] })).data).toEqual(
+        [{ title: "Replacement" }],
+      );
     });
 
     test("continuations bind to collection, filter and normalized projection", async () => {
       const { db } = await testDB();
       await db.insert("notes", { id: "a", title: "A", done: true });
       await db.insert("notes", { id: "b", title: "B", done: true });
-      const first = await db.query("notes", {
+      const first = await db.queryPage("notes", {
         limit: 1,
         fields: ["title", "done"],
-        filter: (q) => q.eq("done", true),
+        where: { done: true },
       });
       expect(first.cursor).not.toBeNull();
       expect(
         (
-          await db.query("notes", {
+          await db.queryPage("notes", {
             limit: 5,
             fields: ["done", "title", "title"],
-            filter: (q) => q.eq("done", true),
+            where: { done: true },
             cursor: JSON.parse(JSON.stringify(first.cursor)),
           })
         ).data,
       ).toEqual([{ title: "B", done: true }]);
       await expect(
-        db.query("notes", {
+        db.queryPage("notes", {
           limit: 1,
           fields: ["title", "done"],
-          filter: (q) => q.eq("done", false),
+          where: { done: false },
           cursor: first.cursor,
         }),
       ).rejects.toThrow("same collection");
       await expect(
-        db.query("notes", {
+        db.queryPage("notes", {
           limit: 1,
           fields: ["title"],
-          filter: (q) => q.eq("done", true),
+          where: { done: true },
           cursor: first.cursor,
         }),
       ).rejects.toThrow("same collection");
-      await expect(db.query("tasks", { limit: 1, cursor: first.cursor })).rejects.toThrow(
+      await expect(db.queryPage("tasks", { limit: 1, cursor: first.cursor })).rejects.toThrow(
         "same collection",
       );
     });
@@ -561,37 +523,35 @@ describe("pagination", () => {
       const { db } = await testDB();
       await db.insert("notes", { id: "a", title: "A" });
       await db.insert("notes", { id: "b", title: "B" });
-      const first = await db.query("notes", { limit: 1 });
+      const first = await db.queryPage("notes", { limit: 1 });
       await db.update("notes", "b", { title: "Current" });
-      expect((await db.query("notes", { limit: 1, cursor: first.cursor })).data).toEqual([
+      expect((await db.queryPage("notes", { limit: 1, cursor: first.cursor })).data).toEqual([
         { id: "b", title: "Current" },
       ]);
       await db.transaction(async (tx) => {
         await tx.insert("notes", { id: "c", title: "C", done: true });
         expect(
           (
-            await tx.query("notes", {
+            await tx.queryPage("notes", {
               limit: 1,
-              filter: (q) => q.eq("done", true),
+              where: { done: true },
               fields: ["title"],
             })
           ).data,
         ).toEqual([{ title: "C" }]);
         await tx.delete("notes", "c");
-        expect(
-          (await tx.query("notes", { limit: 1, filter: (q) => q.eq("done", true) })).data,
-        ).toEqual([]);
+        expect((await tx.queryPage("notes", { limit: 1, where: { done: true } })).data).toEqual([]);
       });
     });
 
     test("limits reject unbounded or invalid values", async () => {
       const { db } = await testDB();
       for (const invalid of [0, -1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
-        await expect(db.query("notes", { limit: invalid })).rejects.toThrow(
+        await expect(db.queryPage("notes", { limit: invalid })).rejects.toThrow(
           "positive safe integer",
         );
       }
-      expect(await db.query("notes", { limit: 1 })).toEqual({ data: [], cursor: null });
+      expect(await db.queryPage("notes", { limit: 1 })).toEqual({ data: [], cursor: null });
     });
   }
 });
@@ -601,15 +561,12 @@ describe("ordering", () => {
   /** Reads every page of an ordered query, `limit` records at a time. */
   async function walk(
     db: Awaited<ReturnType<typeof createTestDB>>["db"],
-    options: { limit: number } & Omit<QueryOptions<Note>, "limit" | "cursor">,
+    options: Omit<PageOptions<Note>, "cursor">,
   ) {
     const seen: string[] = [];
     let cursor: QueryCursor | null = null;
     do {
-      const page: QueryResult<Note> = await db.query("notes", {
-        ...options,
-        cursor,
-      } as QueryOptions<Note>);
+      const page: QueryPage<Note> = await db.queryPage("notes", { ...options, cursor });
       expect(page.data.length).toBeLessThanOrEqual(options.limit);
       seen.push(...titles(page.data));
       cursor = page.cursor;
@@ -641,13 +598,9 @@ describe("ordering", () => {
         });
         // Ties keep ID order; the record without a score is left out.
         const ascending = ["D", "A", "B", "E", "C"];
-        expect(titles((await db.query("notes", { orderBy: { field: "score" } })).data)).toEqual(
-          ascending,
-        );
+        expect(titles(await db.query("notes", { orderBy: { field: "score" } }))).toEqual(ascending);
         expect(
-          titles(
-            (await db.query("notes", { orderBy: { field: "score", direction: "desc" } })).data,
-          ),
+          titles(await db.query("notes", { orderBy: { field: "score", direction: "desc" } })),
         ).toEqual([...ascending].reverse());
         for (const limit of [1, 2, 4, 10]) {
           expect(await walk(db, { orderBy: { field: "score" }, limit })).toEqual(ascending);
@@ -659,8 +612,8 @@ describe("ordering", () => {
         expect(
           titles(
             (
-              await db.query("notes", {
-                filter: (q) => q.gte("score", 2),
+              await db.queryPage("notes", {
+                where: { score: { gte: 2 } },
                 orderBy: { field: "score" },
                 limit: 2,
               })
@@ -687,7 +640,7 @@ describe("ordering", () => {
       ];
       for (const [id, status] of values)
         await db.insert("notes", { id, title: id, status: status as Note["status"] });
-      expect(titles((await db.query("notes", { orderBy: { field: "status" } })).data)).toEqual([
+      expect(titles(await db.query("notes", { orderBy: { field: "status" } }))).toEqual([
         "d",
         "f",
         "e",
@@ -711,13 +664,13 @@ describe("ordering", () => {
         ["d", 4],
       ] as const)
         await db.insert("notes", { id, title: id, score });
-      const first = await db.query("notes", { orderBy: { field: "score" }, limit: 2 });
+      const first = await db.queryPage("notes", { orderBy: { field: "score" }, limit: 2 });
       expect(titles(first.data)).toEqual(["a", "b"]);
       await db.delete("notes", "b");
       await db.insert("notes", { id: "early", title: "early", score: 1.5 });
       await db.insert("notes", { id: "late", title: "late", score: 3.5 });
       // Limits can change between pages; the cursor stays valid after its record is deleted.
-      const second = await db.query("notes", {
+      const second = await db.queryPage("notes", {
         orderBy: { field: "score" },
         limit: 5,
         cursor: first.cursor,
@@ -737,13 +690,16 @@ describe("ordering", () => {
       });
       await db.insert("notes", { id: "a", title: "xxx" });
       await db.insert("notes", { id: "b", title: "y", score: 2 });
-      expect(
-        (await db.query("notes", { orderBy: { field: "score" }, fields: ["title"] })).data,
-      ).toEqual([{ title: "y" }, { title: "xxx" }]);
+      expect(await db.query("notes", { orderBy: { field: "score" }, fields: ["title"] })).toEqual([
+        { title: "y" },
+        { title: "xxx" },
+      ]);
       expect(
         await db.transaction(async (tx) => {
           await tx.insert("notes", { id: "c", title: "z", score: 0 });
-          return titles((await tx.query("notes", { orderBy: { field: "score" }, limit: 1 })).data);
+          return titles(
+            (await tx.queryPage("notes", { orderBy: { field: "score" }, limit: 1 })).data,
+          );
         }),
       ).toEqual(["z"]);
     },
@@ -757,20 +713,25 @@ describe("ordering", () => {
         "Order must name a field",
       );
     }
-    const unordered = await db.query("notes", { limit: 1 });
-    const ordered = await db.query("notes", { orderBy: { field: "score" }, limit: 1 });
+    const unordered = await db.queryPage("notes", { limit: 1 });
+    const ordered = await db.queryPage("notes", { orderBy: { field: "score" }, limit: 1 });
     await expect(
-      db.query("notes", { orderBy: { field: "score" }, cursor: unordered.cursor }),
+      db.queryPage("notes", { orderBy: { field: "score" }, limit: 1, cursor: unordered.cursor }),
     ).rejects.toThrow("Continuation must use the same");
     await expect(
-      db.query("notes", { orderBy: { field: "score", direction: "desc" }, cursor: ordered.cursor }),
+      db.queryPage("notes", {
+        orderBy: { field: "score", direction: "desc" },
+        limit: 1,
+        cursor: ordered.cursor,
+      }),
     ).rejects.toThrow("Continuation must use the same");
-    await expect(db.query("notes", { limit: 1, cursor: ordered.cursor })).rejects.toThrow(
+    await expect(db.queryPage("notes", { limit: 1, cursor: ordered.cursor })).rejects.toThrow(
       "Continuation must use the same",
     );
     await expect(
-      db.query("notes", {
+      db.queryPage("notes", {
         orderBy: { field: "score" },
+        limit: 1,
         cursor: { ...ordered.cursor!, after: "not a position" },
       }),
     ).rejects.toThrow("Continuation must use the same");

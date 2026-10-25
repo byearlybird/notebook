@@ -7,12 +7,8 @@ export default defineConfig({
   fmt: {
     ignorePatterns: [
       ".agents/**",
-      "apps/meals/src/routeTree.gen.ts",
-      "apps/meals/worker-configuration.d.ts",
-      "apps/notebook/src/routeTree.gen.ts",
-      "apps/notebook/worker-configuration.d.ts",
-      "apps/ai/worker-configuration.d.ts",
-      "apps/workouts/src/routeTree.gen.ts",
+      "apps/*/src/routeTree.gen.ts",
+      "apps/*/worker-configuration.d.ts",
       "packages/starling-server/worker-configuration.d.ts",
       // Rewritten by `pnpm bench`
       "packages/starling-client/bench/results.md",
@@ -49,11 +45,7 @@ export default defineConfig({
     overrides: [
       {
         // Route files hold route definitions beside the components they mount
-        files: [
-          "apps/meals/src/routes/**",
-          "apps/notebook/src/routes/**",
-          "apps/workouts/src/routes/**",
-        ],
+        files: ["apps/*/src/routes/**"],
         rules: {
           "react/only-export-components": "off",
         },

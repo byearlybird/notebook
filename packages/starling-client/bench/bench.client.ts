@@ -67,11 +67,9 @@ async function ours(
       db.transaction(async (tx) => {
         for (const [i, id] of ids.entries()) await tx.update("todos", id, { done: i % 3 === 0 });
       }),
-    queryAll: async () => (await db.query("todos")).data.length,
-    queryFilter: async () =>
-      (await db.query("todos", { filter: (q) => q.eq("done", true) })).data.length,
-    queryPage: async (limit) =>
-      (await db.query("todos", { limit, filter: (q) => q.eq("done", true) })).data.length,
+    queryAll: async () => (await db.query("todos")).length,
+    queryFilter: async () => (await db.query("todos", { where: { done: true } })).length,
+    queryPage: async (limit) => (await db.query("todos", { limit, where: { done: true } })).length,
     async deleteEach(ids) {
       for (const id of ids) await db.delete("todos", id);
     },

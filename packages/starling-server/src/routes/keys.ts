@@ -1,5 +1,5 @@
-import { failure, invalid, readBody } from "../relay/http";
-import type { Route } from "../relay/http";
+import { failure, invalid, readBody } from "./serve";
+import type { Route } from "./serve";
 import { parseKeyID } from "@byearlybird/starling-protocol/ids";
 import type { KeyID } from "@byearlybird/starling-protocol/ids";
 import { absurd, Err, Ok } from "@studio/utils";

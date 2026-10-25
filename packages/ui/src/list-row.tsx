@@ -1,5 +1,5 @@
 import { useRender } from "@base-ui/react/use-render";
-import { cva } from "class-variance-authority";
+import { cva, cx } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import type { ReactNode } from "react";
 
@@ -67,9 +67,7 @@ export function ListRow({
             {detail !== undefined && (
               // Clipped by CSS rather than cut in code, so it fills its lines at any width
               <span
-                className={
-                  detailLines === 1 ? "truncate text-text-muted" : "line-clamp-2 text-text-muted"
-                }
+                className={cx("text-text-muted", detailLines === 1 ? "truncate" : "line-clamp-2")}
               >
                 {detail}
               </span>

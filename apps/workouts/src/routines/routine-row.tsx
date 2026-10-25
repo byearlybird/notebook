@@ -1,8 +1,9 @@
 import { ListRow } from "@studio/ui";
 import { Link } from "@tanstack/react-router";
+import type { RoutineID } from "./routine-schema";
 
 type Props = {
-  routineId: string;
+  routineId: RoutineID;
   name: string;
   exercises: string[];
 };

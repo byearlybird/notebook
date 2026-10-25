@@ -1,3 +1,4 @@
+import { save } from "@studio/app";
 import {
   CalendarBlankIcon,
   CheckCircleIcon,
@@ -60,13 +61,6 @@ export function TasksView({ onOpenDate }: { onOpenDate: (date: Date) => void }) 
   const [keptIds, setKeptIds] = useState<readonly EntryID[]>([]);
   const [movingTask, setMovingTask] = useState<TaskEntry | null>(null);
   const tasks = useListedTasks(keptIds);
-
-  /** The live query shows a write once it lands; one that fails leaves the list as it was. */
-  const save = (write: Promise<void>) => {
-    write.catch((error: unknown) => {
-      console.error("Failed to save task", error);
-    });
-  };
 
   const toggle = (task: TaskEntry, transform: (content: Content) => Content) => {
     if (!keptIds.includes(task.id)) setKeptIds([...keptIds, task.id]);

@@ -11,10 +11,12 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test": "vp test run"
   },
-  "devDependencies": {
+  "dependencies": {
     "@byearlybird/starling-protocol": "workspace:*",
+    "@studio/utils": "workspace:*"
+  },
+  "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.4.0",
-    "@studio/utils": "workspace:*",
     "typescript": "~7.0.2",
     "vite-plus": "catalog:",
     "vitest": "catalog:",

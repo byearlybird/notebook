@@ -1,19 +1,19 @@
-import { httpRelay, openSpace, SpaceMismatchError } from "./db/space";
-import type {
-  BlobStoreDescriptor,
-  AccountKey,
-  Definitions,
-  Relay,
-  Space,
-  SpaceOptions,
-  StorageDescriptor,
-} from "./db/space";
+import { openSpace } from "./db/space";
+import type { Space, SpaceOptions } from "./db/space";
+import type { Definitions } from "./db/database";
+import type { AccountKey } from "./db/encryption";
+import type { BlobStoreDescriptor } from "./db/files";
+import { httpRelay } from "./db/relay-http";
+import type { Relay } from "./db/relay-http";
+import type { StorageDescriptor } from "./db/storage";
+import { SpaceMismatchError } from "./db/sync";
 import { indexedDBBlobs } from "./db/blobs-indexeddb";
 import type { User } from "@byearlybird/starling-protocol/account";
 import type { SpaceID } from "@byearlybird/starling-protocol/ids";
-import { absurd } from "@studio/utils";
-import { relayBase } from "./http";
+import { absurd, listeners } from "@studio/utils";
+import { relayBase } from "./db/http";
 import { indexedDBStorage } from "./db/storage-indexeddb";
+import { retryDelayMs } from "./db/retry";
 import { httpAccountClient, localSessionCache } from "./accounts";
 import type { AccountClient, SavedSession, SessionCache } from "./accounts";
 import { browserDevice } from "./device";
@@ -133,21 +133,16 @@ type AccountState =
 /** What the space syncs: the account's space, with the provider's key. */
 type SyncTarget = { readonly spaceID: SpaceID; readonly key: AccountKey };
 
-/** How long to wait before asking an unreachable server again to confirm the session, doubling each time. */
-const CONFIRM_RETRY_MS = 5_000;
-const MAX_CONFIRM_RETRY_MS = 60_000;
+/** How long to wait before asking an unreachable server again to confirm the session. */
+const CONFIRM_RETRY = { baseMs: 5_000, maxMs: 60_000 };
 
-/**
- * Asking the server to confirm the session: not, now, or again once `timer`
- * fires. `delayMs` is how long to wait after the next failure.
- */
+/** Asking the server to confirm the session again once `timer` fires, after `failures` failures in a row, or not. */
 type Confirming =
   | { readonly kind: "idle" }
-  | { readonly kind: "asking"; readonly delayMs: number }
   | {
       readonly kind: "waiting";
       readonly timer: ReturnType<typeof setTimeout>;
-      readonly delayMs: number;
+      readonly failures: number;
     };
 
 /** The account once the server says who is signed in: `current`, or else the session this device saved ended, or there was none. */
@@ -246,7 +241,7 @@ export async function openClient<
 
   let account: AccountState = { kind: "unconfirmed", saved: sessionCache.read() };
   let closed = false;
-  const listeners = new Set<() => void>();
+  const sessionListeners = listeners();
 
   // What each reaction last saw, so it runs only when its inputs change.
   let syncingWith: SyncTarget | null = null;
@@ -285,7 +280,7 @@ export async function openClient<
     const next = derive(account, encryption);
     if (sameSession(next, session)) return;
     session = next;
-    for (const listener of Array.from(listeners)) listener();
+    sessionListeners.notify();
   }
 
   /**
@@ -426,11 +421,10 @@ export async function openClient<
 
   // Unreachable: keep working as the saved account, whose space keeps retrying its sync, and ask again.
   let confirming: Confirming = { kind: "idle" };
-  function confirm(asking: Promise<User | null>, delayMs: number) {
-    confirming = { kind: "asking", delayMs };
+  function confirm(asking: Promise<User | null>, failures: number) {
+    confirming = { kind: "idle" };
     asking.then(
       (current) => {
-        confirming = { kind: "idle" };
         // Signing in meanwhile already settled the account.
         if (closed || account.kind !== "unconfirmed") return;
         const saved = sessionCache.read();
@@ -446,14 +440,12 @@ export async function openClient<
         if (next.kind === "ended") void checkEnded();
       },
       (error: unknown) => {
-        confirming = { kind: "idle" };
         if (closed) return;
-        if (delayMs === CONFIRM_RETRY_MS)
-          console.warn("Could not reach the server to check the session", error);
+        if (!failures) console.warn("Could not reach the server to check the session", error);
         confirming = {
           kind: "waiting",
-          timer: setTimeout(confirmAgain, delayMs),
-          delayMs: Math.min(delayMs * 2, MAX_CONFIRM_RETRY_MS),
+          timer: setTimeout(confirmAgain, retryDelayMs(failures, CONFIRM_RETRY)),
+          failures: failures + 1,
         };
       },
     );
@@ -465,10 +457,10 @@ export async function openClient<
       confirming = { kind: "idle" };
       return;
     }
-    confirm(accounts.current(), confirming.delayMs);
+    confirm(accounts.current(), confirming.failures);
   }
   globalThis.addEventListener?.("online", confirmAgain);
-  confirm(currentAccount, CONFIRM_RETRY_MS);
+  confirm(currentAccount, 0);
   update();
 
   return {
@@ -476,12 +468,7 @@ export async function openClient<
     get session() {
       return session;
     },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe: sessionListeners.subscribe,
     actions,
     encryption: encryption.actions,
     async close() {
@@ -489,7 +476,7 @@ export async function openClient<
       closed = true;
       if (confirming.kind === "waiting") clearTimeout(confirming.timer);
       globalThis.removeEventListener?.("online", confirmAgain);
-      listeners.clear();
+      sessionListeners.clear();
       unsubscribeEncryption();
       encryption.close();
       device.close?.();

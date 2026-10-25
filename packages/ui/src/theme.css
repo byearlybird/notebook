@@ -108,6 +108,10 @@
     font-synthesis: none;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    /* What a view or `Sheet` leaves free at its foot. An installed app on iOS
+       26+ reports a zero bottom inset even with the home indicator over the
+       page, so the floor has to clear the indicator itself. */
+    --safe-bottom: max(env(safe-area-inset-bottom, 0px), 1.5rem);
   }
 
   /* iOS zooms the page into any focused field set under 16px. Body text is

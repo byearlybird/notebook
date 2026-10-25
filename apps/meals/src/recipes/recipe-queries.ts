@@ -12,10 +12,8 @@ export function useMealsSpace(): MealsSpace {
 export function useRecipes(): Recipe[] | undefined {
   return useLiveQuery(
     useMealsSpace(),
-    async (tx) => {
-      const { data } = await tx.query("recipes");
-      return data.sort((left, right) => left.title.localeCompare(right.title));
-    },
+    async (tx) =>
+      (await tx.query("recipes")).sort((left, right) => left.title.localeCompare(right.title)),
     [],
   );
 }

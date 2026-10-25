@@ -3,6 +3,7 @@ export {
   addDays,
   addMonths,
   dateRange,
+  daySpan,
   formatCalendarDate,
   formatDateRange,
   formatFullDate,
@@ -13,16 +14,23 @@ export {
   localDayFromKey,
   localDayKey,
   monthGrid,
+  parseDayKey,
   startOfMonth,
   startOfWeek,
 } from "./date";
+export type { DayKey, DaySpan } from "./date";
+export { listeners } from "./listeners";
+export type { Listeners } from "./listeners";
 export {
   describeParseError,
   isCount,
+  isID,
   isRecord,
   orThrow,
   parseArray,
   parseCount,
+  parseID,
+  parseJSON,
   parseNullable,
   parseOneOf,
   parseString,

@@ -3,9 +3,10 @@ import type { ListRowProps } from "@studio/ui";
 import { Link } from "@tanstack/react-router";
 import { formatSetProgress } from "./completion";
 import { CompletionIcon } from "./completion-icon";
+import type { WorkoutID } from "./workout-schema";
 
 type Props = {
-  workoutId: string;
+  workoutId: WorkoutID;
   /** The workout's name on the timeline, its date in a routine's history sheet */
   title: string;
   setCount: number;
@@ -31,7 +32,7 @@ export function WorkoutRow({
       render={<Link to="/workouts/$workoutId" params={{ workoutId }} />}
       ground={ground}
       leading={<CompletionIcon done={completeSets} total={setCount} />}
-      title={<span className="capitalize">{title}</span>}
+      title={title}
       meta={
         <span className="tabular-nums">
           {formatSetProgress(completeSets, setCount)} · {Math.round(tonnage).toLocaleString()} lbs

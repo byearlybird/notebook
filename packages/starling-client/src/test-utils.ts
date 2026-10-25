@@ -2,9 +2,13 @@
 // Not published: `@byearlybird/starling-client/testing` is the public part.
 import "fake-indexeddb/auto";
 import { vi } from "vite-plus/test";
-import { collection, createAccountKey, openSpace, type } from "./db/space";
-import type { BlobStoreDescriptor, KeyBundle, Relay, StorageDescriptor } from "./db/space";
-import type { StorageAdapter } from "./db/storage";
+import { collection, type } from "./db/database";
+import { createAccountKey } from "./db/encryption";
+import type { KeyBundle } from "./db/encryption";
+import type { BlobStoreDescriptor } from "./db/files";
+import type { Relay } from "./db/relay-http";
+import { openSpace } from "./db/space";
+import type { StorageAdapter, StorageDescriptor } from "./db/storage";
 import { createMemoryStorage } from "./db/storage-memory";
 import { memoryBlobs } from "./db/blobs-memory";
 import type { FeedMessage } from "@byearlybird/starling-protocol/sync";
@@ -23,7 +27,7 @@ import { passphraseEncryption } from "./passphrase";
 import type { PassphraseEncryption, PassphraseState } from "./passphrase";
 
 // The database's own parts that apps' tests reach for beyond the published `testing` entry.
-export { unlockAccountKey } from "./db/space";
+export { unlockAccountKey } from "./db/encryption";
 export { createMemoryStorage } from "./db/storage-memory";
 export { createMemoryBlobs } from "./db/blobs-memory";
 export type { StorageAdapter, StorageReader } from "./db/storage";

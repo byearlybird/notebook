@@ -1,13 +1,13 @@
 import { localDayKey } from "@studio/utils";
+import type { DayKey } from "@studio/utils";
 import type { ReadTransaction } from "@byearlybird/starling-client";
-import { wholeEntries } from "../db";
 import type { collections, NotebookSpace } from "../db";
 import { nestEntries, topLevelEntries } from "./entry-model";
 import type { EntryNode } from "./entry-model";
 import type { Entry, EntryID } from "./entry-schema";
 
 /** Where a former week entry is filed now. */
-type PinnedPlacement = { date: string; pinned: boolean };
+type PinnedPlacement = { date: DayKey; pinned: boolean };
 
 /**
  * Where each of a notebook's week entries goes now that weeks are gone: on the
@@ -27,7 +27,7 @@ export function pinnedWeekPlacements(weekRows: Entry[]): Map<EntryID, PinnedPlac
 }
 
 /** The local day row was created; a row whose creation time doesn't parse keeps its day. */
-function createdDay(row: Entry): string {
+function createdDay(row: Entry): DayKey {
   const createdAt = new Date(row.createdAt);
   return Number.isNaN(createdAt.getTime()) ? row.date : localDayKey(createdAt);
 }
@@ -52,5 +52,5 @@ export async function pinWeekEntries(space: NotebookSpace): Promise<void> {
 }
 
 async function readWeekRows(tx: ReadTransaction<typeof collections>): Promise<Entry[]> {
-  return wholeEntries(await tx.query("entries", { filter: (q) => q.eq("period", "week") }));
+  return await tx.query("entries", { where: { period: "week" } });
 }

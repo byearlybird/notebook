@@ -1,4 +1,5 @@
-import { addDays, formatDateRange, localDayKey } from "@studio/utils";
+import { absurd, addDays, formatDateRange, localDayKey } from "@studio/utils";
+import type { DayKey } from "@studio/utils";
 import type { EntryDay, EntryNode } from "../entries/entry-model";
 import type { TaskStatus } from "../entries/entry-schema";
 import type { Recap } from "./recap-schema";
@@ -24,8 +25,8 @@ export function canRecap(weekStart: Date, today: Date, days: EntryDay[]): boolea
 }
 
 /** Each week's newest recap, keyed by its `weekStart`. */
-export function newestByWeek(recaps: readonly Recap[]): Map<string, Recap> {
-  const byWeek = new Map<string, Recap>();
+export function newestByWeek(recaps: readonly Recap[]): Map<DayKey, Recap> {
+  const byWeek = new Map<DayKey, Recap>();
   for (const recap of recaps) {
     const shown = byWeek.get(recap.weekStart);
     if (!shown || recap.generatedAt > shown.generatedAt) byWeek.set(recap.weekStart, recap);
@@ -49,6 +50,8 @@ function entryLine(entry: EntryNode): string {
       return `Mood: ${entry.text}`;
     case "note":
       return entry.text;
+    default:
+      return absurd(entry);
   }
 }
 

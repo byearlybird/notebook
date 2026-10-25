@@ -65,7 +65,7 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
 - Cloudflare's edge sees the client's IP address on every request, as it does
   for the notebook itself. Hiding that would need an oblivious relay.
 - Nothing meters an anonymous caller. Caps bound what one request can cost (8,000
-  characters of text to extract from, 24,000 to recap; a 2,048-character link, a 5 MB page and 10 seconds), and
+  characters of text to extract from, 690,000 to recap; a 2,048-character link, a 5 MB page and 10 seconds), and
   the origin allowlist (byearlybird.com and its subdomains, the notebook's and
   Meals' per-PR Previews on workers.dev, and their dev servers on localhost)
   refuses other sites' pages with a 403, since CORS alone only hides the reply.

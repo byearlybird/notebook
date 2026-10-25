@@ -1,11 +1,7 @@
 import { CheckIcon, SunIcon } from "@phosphor-icons/react";
 import { Checkbox } from "@studio/ui";
 import { cva } from "class-variance-authority";
-import { NotFound } from "../page/not-found";
-import { DoneButton, PageHeader } from "../page/page-header";
-import { Page } from "../page/page";
 import { SectionHeader } from "../page/section-header";
-import { useGoBack } from "../page/use-go-back";
 import { useRecipe } from "../recipes/recipe-queries";
 import { displayTitle } from "../recipes/recipe";
 import type { Recipe, RecipeID } from "../recipes/recipe";
@@ -18,6 +14,8 @@ import {
 } from "./cooking-progress";
 import type { CookingList } from "./cooking-progress";
 import { useScreenWakeLock } from "./use-screen-wake-lock";
+import { NotFound, Page, PageHeader, useGoBack } from "@studio/app";
+import { DoneButton } from "../page/done-button";
 
 /**
  * Cooking mode: the recipe as one checklist, full screen, without the list

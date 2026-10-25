@@ -1,9 +1,10 @@
 import type { AccountActions, AccountSession } from "./use-account";
 import { absurd } from "@studio/utils";
-import { Button, DialogClose, DialogDescription, DialogPopup, DialogTitle } from "@studio/ui";
+import { Button, DialogCancel, DialogDescription, DialogPopup, DialogTitle } from "@studio/ui";
 import type { AppIdentity } from "../app-identity";
-import { DialogForm } from "./dialog-form";
-import { NEW_PASSPHRASE_FIELDS, noRecovery, passphraseProblem } from "./passphrase";
+import { DialogForm, DialogFormField } from "./dialog-form";
+import { formText } from "./form-text";
+import { noRecovery, newPassphraseProblem } from "./passphrase";
 
 type PassphraseStepProps = {
   app: AppIdentity;
@@ -35,43 +36,41 @@ export function PassphraseStep({
         <DialogForm
           title="Set up sync"
           description={`Your passphrase encrypts your ${app.data}: only devices you unlock with it can read what syncs, and the server can't. ${noRecovery(app)}`}
-          fields={NEW_PASSPHRASE_FIELDS}
           submitLabel="Start syncing"
-          secondaryAction={
-            <DialogClose render={<Button intent="secondary" />}>Not now</DialogClose>
-          }
-          onSubmit={async (values) => {
-            const problem = passphraseProblem(values);
+          secondaryAction={<DialogCancel>Not now</DialogCancel>}
+          onSubmit={async (form) => {
+            const problem = newPassphraseProblem(form);
             if (problem) return problem;
-            await actions.setUpPassphrase(values.passphrase ?? "");
+            await actions.setUpPassphrase(formText(form, "passphrase"));
             onDone();
           }}
-        />
+        >
+          <NewPassphraseFields />
+        </DialogForm>
       );
     case "locked":
       return (
         <DialogForm
           title="Unlock sync"
           description={`Enter your passphrase to sync your ${app.data} on this device.`}
-          fields={[
-            {
-              name: "passphrase",
-              label: "Passphrase",
-              type: "password",
-              autoComplete: "current-password",
-            },
-          ]}
           submitLabel="Unlock"
           secondaryAction={
             <Button intent="ghost" onClick={onForgotPassphrase}>
               Forgot passphrase?
             </Button>
           }
-          onSubmit={async ({ passphrase = "" }) => {
-            await actions.unlock(passphrase);
+          onSubmit={async (form) => {
+            await actions.unlock(formText(form, "passphrase"));
             onDone();
           }}
-        />
+        >
+          <DialogFormField
+            name="passphrase"
+            label="Passphrase"
+            type="password"
+            autoComplete="current-password"
+          />
+        </DialogForm>
       );
     case "signed-out":
     case "ended":
@@ -82,4 +81,24 @@ export function PassphraseStep({
     default:
       return absurd(session);
   }
+}
+
+/** A new passphrase and its repeat, named `passphrase` and `confirmation`, for `newPassphraseProblem`. */
+export function NewPassphraseFields({ label = "Passphrase" }: { label?: string }) {
+  return (
+    <>
+      <DialogFormField
+        name="passphrase"
+        label={label}
+        type="password"
+        autoComplete="new-password"
+      />
+      <DialogFormField
+        name="confirmation"
+        label="Repeat it"
+        type="password"
+        autoComplete="new-password"
+      />
+    </>
+  );
 }

@@ -158,14 +158,14 @@ export async function* packParts(
   let bytes = PART_OVERHEAD;
   for await (const mutation of mutations) {
     for (const piece of mutation.kind === "update" ? splitUpdate(mutation, maxBytes) : [mutation]) {
+      const pieceBytes = mutationBytes(piece);
       // A comma separates each mutation after the first.
-      const size = mutationBytes(piece) + (part.length ? 1 : 0);
-      if (part.length && bytes + size > maxBytes) {
+      if (part.length && bytes + pieceBytes + 1 > maxBytes) {
         yield part;
         part = [];
         bytes = PART_OVERHEAD;
       }
-      bytes += mutationBytes(piece) + (part.length ? 1 : 0);
+      bytes += pieceBytes + (part.length ? 1 : 0);
       part.push(piece);
     }
   }
@@ -196,7 +196,7 @@ export interface CompactionTransport {
   ): Promise<unknown>;
 }
 
-export type CompactionOptions = {
+type CompactionOptions = {
   spaceID: SpaceID;
   epoch: Epoch;
   accountKey: AccountKey;

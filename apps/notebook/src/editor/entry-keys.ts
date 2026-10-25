@@ -56,7 +56,8 @@ export type EditorCommand =
  * its keys to the textarea.
  */
 export type EntryTools = {
-  onSetKind: (kind: EntryKind) => void;
+  /** `text` replaces the row's text in the same edit, for a conversion typed as a prefix. */
+  onSetKind: (kind: EntryKind, text?: string) => void;
   onIndent?: () => void;
   onOutdent?: () => void;
   /** Absent on a row with no children to fold. */
@@ -81,7 +82,7 @@ export type EntryTools = {
  * fire without it, nor one without Shift with it. `mod` is ⌘ on a Mac and Ctrl
  * elsewhere; either is taken, so the platform needn't be known to match it.
  */
-export type Shortcut = { key: string; mod: boolean; shift: boolean; alt: boolean };
+type Shortcut = { key: string; mod: boolean; shift: boolean; alt: boolean };
 
 /** The toolbar's actions as keys. The toolbar shows these as hints, so they can't drift apart. */
 export const SHORTCUTS = {

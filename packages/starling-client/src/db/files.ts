@@ -62,12 +62,12 @@ export interface BlobStore {
 export type BlobStoreDescriptor = { open(): Promise<BlobStore> };
 
 /** The relay will not store the blob, such as for its size or the space's quota; `reason` is its explanation, for the app to show. */
-export type BlobRefused = { readonly kind: "refused"; readonly reason: string };
+type BlobRefused = { readonly kind: "refused"; readonly reason: string };
 /** What a reservation gave: room to upload, the blob already stored, or a refusal retrying cannot fix. */
 export type Reserved = Reservation | BlobRefused;
 /** `gone`: the relay has no such upload, because it expired, was aborted, or completed from another device. */
-export type PartUpload = { readonly kind: "uploaded"; readonly part: UploadedPart } | Gone;
-export type UploadCompletion = { readonly kind: "completed" } | Gone;
+type PartUpload = { readonly kind: "uploaded"; readonly part: UploadedPart } | Gone;
+type UploadCompletion = { readonly kind: "completed" } | Gone;
 type Gone = { readonly kind: "gone" };
 /** What one upload attempt did: the relay now has the file, or it refused to store it at all. */
 type UploadAttempt = { readonly kind: "uploaded" } | BlobRefused;
@@ -185,7 +185,7 @@ export interface Files {
 }
 
 /** The sync a space runs, which uploads follow: only the leader uploads and collects. */
-export type FileSync = {
+type FileSync = {
   readonly leader: boolean;
   readonly status: Pick<SyncStatus, "kind">;
   subscribe(callback: () => void): () => void;

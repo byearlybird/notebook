@@ -1,5 +1,5 @@
-import { Err, Ok } from "@studio/utils";
-import type { Branded, ParseError, Result } from "@studio/utils";
+import { parseID } from "@studio/utils";
+import type { Branded, DayKey, ParseError, Result } from "@studio/utils";
 
 /** A habit's ID, made by the device that created the habit. */
 export type HabitID = Branded<string, "HabitID">;
@@ -48,8 +48,8 @@ export type Habit = {
   readonly icon: HabitIcon;
   /** Orders habits in the day header and the list. */
   readonly createdAt: string;
-  /** The first day the habit shows, as a `localDayKey`. */
-  readonly createdOn: string;
+  /** The first day the habit shows. */
+  readonly createdOn: DayKey;
   /** An archived habit shows only on the days it was done. */
   readonly archived: boolean;
 };
@@ -63,14 +63,12 @@ export type Habit = {
 export type HabitCompletion = {
   readonly id: string;
   readonly habitId: HabitID;
-  /** The day it was done, as a `localDayKey`. */
-  readonly date: string;
+  /** The day it was done. */
+  readonly date: DayKey;
 };
 
 export const newHabitID = (): HabitID => crypto.randomUUID() as HabitID;
 
 export function parseHabitID(value: unknown): Result<HabitID, ParseError> {
-  return typeof value === "string" && value.length > 0 && value.length <= 128
-    ? Ok(value as HabitID)
-    : Err({ kind: "invalid", label: "habit ID" });
+  return parseID<HabitID>(value, "habit ID");
 }

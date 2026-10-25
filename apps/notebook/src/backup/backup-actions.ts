@@ -25,10 +25,10 @@ export function exportNotebook(
 ): Promise<{ backup: NotebookBackup; skipped: SkippedRecord[] }> {
   return space.read(async (tx) =>
     backupFromStored({
-      entries: (await tx.query("entries")).data,
-      habits: (await tx.query("habits")).data,
-      habitCompletions: (await tx.query("habitCompletions")).data,
-      recaps: (await tx.query("recaps")).data,
+      entries: await tx.query("entries"),
+      habits: await tx.query("habits"),
+      habitCompletions: await tx.query("habitCompletions"),
+      recaps: await tx.query("recaps"),
     }),
   );
 }

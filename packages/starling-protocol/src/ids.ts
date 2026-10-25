@@ -1,4 +1,4 @@
-import { Err, isCount, Ok } from "@studio/utils";
+import { Err, isCount, Ok, parseID } from "@studio/utils";
 import type { Branded, ParseError, Result } from "@studio/utils";
 
 // Each Starling brand (docs/decisions/code-conventions.md) is created here, by
@@ -23,16 +23,14 @@ export type Epoch = Branded<number, "Epoch">;
 /** An envelope's payload: ciphertext of bounded size, which the relay stores but cannot read. */
 export type Ciphertext = Branded<string, "Ciphertext">;
 
-const isID = (value: unknown): value is string =>
-  typeof value === "string" && value.length > 0 && value.length <= 128;
 const BASE64URL_ID = /^[A-Za-z0-9_-]{22}$/;
 
 export function parseSpaceID(value: unknown): Result<SpaceID, ParseError> {
-  return isID(value) ? Ok(value as SpaceID) : Err({ kind: "invalid", label: "space ID" });
+  return parseID<SpaceID>(value, "space ID");
 }
 
 export function parseDeviceID(value: unknown): Result<DeviceID, ParseError> {
-  return isID(value) ? Ok(value as DeviceID) : Err({ kind: "invalid", label: "device ID" });
+  return parseID<DeviceID>(value, "device ID");
 }
 
 /** A key ID: base64url, as `newKeyID` makes them, of at most 64 characters. */
@@ -43,7 +41,7 @@ export function parseKeyID(value: unknown): Result<KeyID, ParseError> {
 }
 
 export function parseJobID(value: unknown): Result<JobID, ParseError> {
-  return isID(value) ? Ok(value as JobID) : Err({ kind: "invalid", label: "job ID" });
+  return parseID<JobID>(value, "job ID");
 }
 
 /** Whether a value is a blob ID: 128 random bits in base64url. */
@@ -98,12 +96,25 @@ export const nextSeq = (seq: Seq): Seq => (seq + 1) as Seq;
 export const nextMutationID = (mutationID: MutationID): MutationID =>
   (mutationID + 1) as MutationID;
 
-function randomBase64url(bytes: number): string {
-  return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(bytes))))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+/** Bytes as unpadded base64url, the encoding of key IDs, blob IDs and ciphertext. */
+export function toBase64url(bytes: Uint8Array): string {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
+
+/** The bytes of unpadded base64url; throws for any other text. */
+export function fromBase64url(text: string): Uint8Array<ArrayBuffer> {
+  if (!/^[A-Za-z0-9_-]*$/.test(text)) throw new TypeError("Invalid base64url");
+  const binary = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+const randomBase64url = (bytes: number): string =>
+  toBase64url(crypto.getRandomValues(new Uint8Array(bytes)));
 
 export const newSpaceID = (): SpaceID => crypto.randomUUID() as SpaceID;
 export const newDeviceID = (): DeviceID => crypto.randomUUID() as DeviceID;

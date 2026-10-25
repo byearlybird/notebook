@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { defineIndexes, encodeIndexValue, indexChanges, planIndexScan } from "./indexes";
-import { buildQueryCondition } from "./query";
-import type { QueryFilter, QueryScalar, Upgrade } from "./query";
+import { parseWhere } from "./query";
+import type { QueryScalar, Upgrade, Where } from "./query";
 import { compareBytes, encodeKey } from "./storage";
 
 const asStored: Upgrade = (stored) => stored;
@@ -12,8 +12,8 @@ const indexes = (declarations: unknown) =>
     () => undefined,
   );
 type Note = { title: string; done: boolean; listID: string; score: number };
-const plan = (declarations: unknown, filter: QueryFilter<Note>) =>
-  planIndexScan(indexes(declarations), "notes", buildQueryCondition(filter));
+const plan = (declarations: unknown, where: Where<Note> | Where<Note>[]) =>
+  planIndexScan(indexes(declarations), "notes", parseWhere(where));
 
 test("encoded index values sort by type, then by value, as stored keys", () => {
   // Strings sort by UTF-16 code unit, as JavaScript compares them.
@@ -88,28 +88,24 @@ test("the version changes with the definitions and with how indexed records are 
 
 test("a query uses the index whose every field has an equality condition, preferring the most fields", () => {
   const declared = { notes: ["done", ["listID", "done"], "score"] };
-  expect(plan(declared, (q) => q.eq("done", true))).toEqual([
+  expect(plan(declared, { done: true })).toEqual([
     "index",
     "notes",
     '["done"]',
     encodeIndexValue(true),
   ]);
-  expect(
-    plan(declared, (q) =>
-      q.and(q.eq("title", "x"), q.and(q.eq("done", false), q.eq("listID", "l"))),
-    ),
-  ).toEqual([
+  expect(plan(declared, { title: "x", done: false, listID: "l" })).toEqual([
     "index",
     "notes",
     '["listID","done"]',
     encodeIndexValue("l"),
     encodeIndexValue(false),
   ]);
-  expect(plan(declared, (q) => q.eq("listID", "l"))).toBeUndefined();
-  expect(plan(declared, (q) => q.or(q.eq("done", true), q.eq("score", 1)))).toBeUndefined();
-  expect(plan(declared, (q) => q.and(q.ne("done", true), q.gt("score", 1)))).toBeUndefined();
+  expect(plan(declared, { listID: "l" })).toBeUndefined();
+  expect(plan(declared, [{ done: true }, { score: 1 }])).toBeUndefined();
+  expect(plan(declared, { done: { ne: true }, score: { gt: 1 } })).toBeUndefined();
   expect(planIndexScan(indexes(declared), "notes", undefined)).toBeUndefined();
-  expect(plan({ tasks: ["done"] }, (q) => q.eq("done", true))).toBeUndefined();
+  expect(plan({ tasks: ["done"] }, { done: true })).toBeUndefined();
 });
 
 test("index entries cover records whose indexed fields all hold single values, from the upgraded record", () => {

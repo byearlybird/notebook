@@ -1,5 +1,3 @@
-import { Page } from "../page/page";
-import { PageHeader } from "../page/page-header";
 import { StartWorkoutSheet } from "../routines/start-workout-sheet";
 import { SettingsButton } from "../settings/settings-button";
 import { WorkoutRow } from "./workout-row";
@@ -9,18 +7,20 @@ import { readWorkoutsInfo } from "./workout-queries";
 import type { WorkoutInfo } from "./workout-queries";
 import { useStartWorkout } from "./use-start-workout";
 import { formatDay } from "./format-day";
-import { useLiveQuery } from "@studio/app";
+import { Page, PageHeader, save, useLiveQuery } from "@studio/app";
 import { Button, EmptyState } from "@studio/ui";
+import { localDayKey } from "@studio/utils";
+import type { DayKey } from "@studio/utils";
 import { BarbellIcon, PlusIcon, SpinnerIcon } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
 /** Runs of workouts started on the same day, newest first like the list itself */
 function groupByDay(workouts: WorkoutInfo[]) {
-  const days: { key: string; date: Date; workouts: WorkoutInfo[] }[] = [];
+  const days: { key: DayKey; date: Date; workouts: WorkoutInfo[] }[] = [];
   for (const workout of workouts) {
     const date = new Date(workout.startTime);
-    const key = date.toDateString();
+    const key = localDayKey(date);
     const last = days.at(-1);
     if (last?.key === key) last.workouts.push(workout);
     else days.push({ key, date, workouts: [workout] });
@@ -99,7 +99,7 @@ function StartWorkoutButton() {
         // The timeline stays mounted while the started workout opens, so close it here
         onStart={(routineId) => {
           setOpen(false);
-          void start(routineId);
+          save(start(routineId));
         }}
         // Switching tabs replaces the entry, as TabNav does
         onOpenLibrary={() => navigate({ to: "/library", replace: true })}

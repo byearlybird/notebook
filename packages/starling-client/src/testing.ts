@@ -4,4 +4,5 @@ export { memorySessionCache } from "./accounts";
 export { memoryDeviceKeys } from "./keys";
 export { memoryStorage } from "./db/storage-memory";
 export { memoryBlobs } from "./db/blobs-memory";
-export { createAccountKey, openSpace } from "./db/space";
+export { createAccountKey } from "./db/encryption";
+export { openSpace } from "./db/space";

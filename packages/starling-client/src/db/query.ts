@@ -1,4 +1,4 @@
-import { absurd, isRecord } from "@studio/utils";
+import { absurd, isCount, isRecord } from "@studio/utils";
 import { canonicalJSON } from "./storage";
 import type { JsonObject, JsonValue, Key, Range, StorageReader } from "./storage";
 import {
@@ -21,15 +21,8 @@ import {
 } from "./indexes";
 import type { IndexSet } from "./indexes";
 
-// Filter construction and matching.
+// Filter parsing and matching.
 export type QueryScalar = string | number | boolean | null;
-
-const conditionBrand: unique symbol = Symbol("query condition");
-
-/** A condition created by a query builder helper. */
-export interface QueryCondition {
-  readonly [conditionBrand]: true;
-}
 
 export type FieldOfType<T extends object, V> = string extends keyof T
   ? string
@@ -40,55 +33,36 @@ export type FieldOfType<T extends object, V> = string extends keyof T
       string
     >;
 
-type FieldValue<T extends object, K extends string, V> = string extends keyof T
-  ? V
-  : K extends keyof T
-    ? Extract<Exclude<T[K], undefined>, V>
-    : never;
-
-type ElementValue<T extends object, K extends string> = string extends keyof T
-  ? QueryScalar
-  : K extends keyof T
-    ? Exclude<T[K], undefined> extends readonly (infer E)[]
-      ? Extract<E, QueryScalar>
-      : never
-    : never;
-
-export interface QueryBuilder<T extends object> {
-  and(...conditions: QueryCondition[]): QueryCondition;
-  or(...conditions: QueryCondition[]): QueryCondition;
-  eq<K extends FieldOfType<T, QueryScalar>>(
-    field: K,
-    value: FieldValue<T, K, QueryScalar>,
-  ): QueryCondition;
-  ne<K extends FieldOfType<T, QueryScalar>>(
-    field: K,
-    value: FieldValue<T, K, QueryScalar>,
-  ): QueryCondition;
-  lt<K extends FieldOfType<T, string | number>>(
-    field: K,
-    value: FieldValue<T, K, string | number>,
-  ): QueryCondition;
-  lte<K extends FieldOfType<T, string | number>>(
-    field: K,
-    value: FieldValue<T, K, string | number>,
-  ): QueryCondition;
-  gt<K extends FieldOfType<T, string | number>>(
-    field: K,
-    value: FieldValue<T, K, string | number>,
-  ): QueryCondition;
-  gte<K extends FieldOfType<T, string | number>>(
-    field: K,
-    value: FieldValue<T, K, string | number>,
-  ): QueryCondition;
-  /** The field is an array holding this value. */
-  has<K extends FieldOfType<T, readonly QueryScalar[]>>(
-    field: K,
-    value: ElementValue<T, K>,
-  ): QueryCondition;
+/** Conditions on a single-valued field besides equality; all of them must hold. */
+type Comparisons<V extends QueryScalar> = {
+  readonly ne?: V;
+  readonly lt?: Extract<V, string | number>;
+  readonly lte?: Extract<V, string | number>;
+  readonly gt?: Extract<V, string | number>;
+  readonly gte?: Extract<V, string | number>;
   /** The field is a string containing this text, ignoring case. */
-  contains<K extends FieldOfType<T, string>>(field: K, text: string): QueryCondition;
-}
+  readonly contains?: Extract<V, string> extends never ? never : string;
+};
+
+/** The field is an array holding this value. */
+type Membership<E extends QueryScalar> = { readonly has: E };
+
+/** A value the field must equal, or operators it must meet. */
+type FieldCondition<V> = [V] extends [readonly (infer E)[]]
+  ? Membership<Extract<E, QueryScalar>>
+  : [V] extends [QueryScalar]
+    ? V | Comparisons<V>
+    : never;
+
+/**
+ * Conditions on a record's fields, all of which must hold. A field maps to the
+ * value it must equal, or to operators such as `{ gte: 1, lt: 5 }` or `{ has: "x" }`.
+ */
+export type Where<T extends object> = string extends keyof T
+  ? Readonly<
+      Record<string, QueryScalar | (Comparisons<QueryScalar> & Partial<Membership<QueryScalar>>)>
+    >
+  : { readonly [K in keyof T & string]?: FieldCondition<Exclude<T[K], undefined>> };
 
 type ComparisonKind = "eq" | "ne" | "lt" | "lte" | "gt" | "gte";
 type RangeKind = Exclude<ComparisonKind, "eq" | "ne">;
@@ -118,73 +92,58 @@ function compareRange<T extends string | number>(actual: T, expected: T, kind: R
   }
 }
 
-export function buildQueryCondition<T extends object>(
-  build: (builder: QueryBuilder<T>) => QueryCondition,
-): Expression {
-  // Tokens are valid only for this build, so a callback cannot supply a condition from elsewhere.
-  const expressions = new WeakMap<QueryCondition, Expression>();
+/** A `where`: one object whose conditions all hold, or an array of them of which any one does. */
+export function parseWhere(where: unknown): Expression {
+  if (!Array.isArray(where)) return parseConditions(where);
+  if (where.length === 0) throw new TypeError("Query where must not be an empty array");
+  if (where.length === 1) return parseConditions(where[0]);
+  return { kind: "or", conditions: where.map(parseConditions) };
+}
 
-  const add = (expression: Expression): QueryCondition => {
-    const token: QueryCondition = Object.freeze({ [conditionBrand]: true as const });
-    expressions.set(token, expression);
-    return token;
-  };
-
-  const resolve = (condition: QueryCondition): Expression => {
-    const expression =
-      typeof condition === "object" && condition !== null ? expressions.get(condition) : undefined;
-    if (!expression) {
-      throw new TypeError("Query callback must return a helper-built condition");
+function parseConditions(where: unknown): Expression {
+  if (!isRecord(where)) throw new TypeError("Query where must be an object or an array of objects");
+  const conditions: Expression[] = [];
+  for (const [field, condition] of Object.entries(where)) {
+    if (isScalar(condition)) {
+      conditions.push({ kind: "eq", field, value: condition });
+      continue;
     }
-    return expression;
-  };
+    if (!isRecord(condition))
+      throw new TypeError(
+        `Query condition on "${field}" must be a scalar or an object of operators`,
+      );
+    const operators = Object.entries(condition);
+    if (operators.length === 0)
+      throw new TypeError(`Query condition on "${field}" must name an operator`);
+    for (const [operator, value] of operators)
+      conditions.push(parseOperator(field, operator, value));
+  }
+  if (conditions.length === 0) throw new TypeError("Query where must hold a condition");
+  return conditions.length === 1 ? conditions[0]! : { kind: "and", conditions };
+}
 
-  const group = (kind: "and" | "or", conditions: QueryCondition[]) => {
-    if (conditions.length === 0) {
-      throw new TypeError(`${kind} requires helper-built conditions`);
-    }
-    return add({ kind, conditions: conditions.map(resolve) });
-  };
-
-  const compare = (kind: ComparisonKind, field: string, value: QueryScalar) => {
-    if (typeof field !== "string" || !isScalar(value)) {
-      throw new TypeError("Query comparisons require a field and scalar value");
-    }
-    if (kind !== "eq" && kind !== "ne" && typeof value !== "string" && typeof value !== "number") {
-      throw new TypeError("Query range values must be strings or numbers");
-    }
-    return add({ kind, field, value });
-  };
-
-  const has = (field: string, value: QueryScalar) => {
-    if (typeof field !== "string" || !isScalar(value)) {
-      throw new TypeError("Query comparisons require a field and scalar value");
-    }
-    return add({ kind: "has", field, value });
-  };
-
-  const contains = (field: string, text: string) => {
-    if (typeof field !== "string" || typeof text !== "string") {
-      throw new TypeError("Text conditions require a field and a string");
-    }
-    // Stored lowercased, so matching lowercases only the record's value.
-    return add({ kind: "contains", field, value: text.toLowerCase() });
-  };
-
-  const builder: QueryBuilder<T> = {
-    and: (...conditions) => group("and", conditions),
-    or: (...conditions) => group("or", conditions),
-    eq: (field, value) => compare("eq", field, value),
-    ne: (field, value) => compare("ne", field, value),
-    lt: (field, value) => compare("lt", field, value),
-    lte: (field, value) => compare("lte", field, value),
-    gt: (field, value) => compare("gt", field, value),
-    gte: (field, value) => compare("gte", field, value),
-    has: (field, value) => has(field, value),
-    contains: (field, text) => contains(field, text),
-  };
-
-  return resolve(build(builder));
+function parseOperator(field: string, operator: string, value: unknown): Expression {
+  switch (operator) {
+    case "ne":
+    case "has":
+      if (!isScalar(value))
+        throw new TypeError(`Query ${operator} on "${field}" requires a scalar value`);
+      return { kind: operator, field, value };
+    case "lt":
+    case "lte":
+    case "gt":
+    case "gte":
+      if (typeof value !== "string" && !(typeof value === "number" && Number.isFinite(value)))
+        throw new TypeError(`Query range on "${field}" requires a string or finite number`);
+      return { kind: operator, field, value };
+    case "contains":
+      if (typeof value !== "string")
+        throw new TypeError(`Query contains on "${field}" requires a string`);
+      // Stored lowercased, so matching lowercases only the record's value.
+      return { kind: "contains", field, value: value.toLowerCase() };
+    default:
+      throw new TypeError(`Unknown query operator "${operator}" on "${field}"`);
+  }
 }
 
 function matchesQuery(condition: Expression, fields: Readonly<Record<string, JsonValue>>): boolean {
@@ -225,33 +184,39 @@ function matchesComparison(
   }
 }
 
-export type QueryFilter<T extends object> = (builder: QueryBuilder<T>) => QueryCondition;
-
 // A cursor is bound to collection, filter expression and projection, but limits
 // can change. It is a continuation of current state, not a snapshot.
 export type QueryCursor = { definition: string; after: string };
-/** Matching records, and a cursor when more matches follow. */
-export type QueryResult<T extends object> = { data: T[]; cursor: QueryCursor | null };
+/** A page of matching records, and a cursor when more matches follow. */
+export type QueryPage<T extends object> = { data: T[]; cursor: QueryCursor | null };
 /** Sorts by one field holding a single value, then by entity ID. Records without one are left out. */
 export type OrderBy<T extends object> = {
   field: FieldOfType<T, QueryScalar>;
   direction?: "asc" | "desc";
 };
 export type QueryOptions<T extends object, Field extends keyof T & string = keyof T & string> = {
-  filter?: QueryFilter<T>;
+  /** Records to read; every record by default. An array matches records meeting any one of its entries. */
+  where?: Where<T> | readonly Where<T>[];
   /** Sort order; entity-ID order by default. */
   orderBy?: OrderBy<T>;
   /** Fields to return; whole records by default. */
   fields?: readonly Field[];
   /** At most this many results; all of them by default. */
   limit?: number;
-  /** Where an earlier read with the same collection, filter, fields and order stopped. */
+};
+export type PageOptions<
+  T extends object,
+  Field extends keyof T & string = keyof T & string,
+> = QueryOptions<T, Field> & {
+  /** At most this many results in the page. */
+  limit: number;
+  /** Where an earlier page with the same collection, where, fields and order stopped. */
   cursor?: QueryCursor | null;
 };
+type ReadOptions<T extends object> = QueryOptions<T> & { cursor?: QueryCursor | null };
 
 function positiveInteger(value: number, label: string): void {
-  if (!Number.isSafeInteger(value) || value < 1)
-    throw new RangeError(`${label} must be a positive safe integer`);
+  if (!isCount(value, 1)) throw new RangeError(`${label} must be a positive safe integer`);
 }
 
 type Order = { field: string; direction: "asc" | "desc" };
@@ -267,7 +232,7 @@ type PreparedQuery = {
 
 function prepareQuery<T extends object>(
   collection: string,
-  options: QueryOptions<T> = {},
+  options: ReadOptions<T> = {},
 ): PreparedQuery {
   if (!isRecord(options)) throw new TypeError("Query options must be an object");
   const { limit = Number.MAX_SAFE_INTEGER } = options;
@@ -282,9 +247,7 @@ function prepareQuery<T extends object>(
       throw new TypeError("Order must name a field and a direction of asc or desc");
     order = { field, direction };
   }
-  if (options.filter !== undefined && typeof options.filter !== "function")
-    throw new TypeError("Query filter must be a callback");
-  const condition = options.filter ? buildQueryCondition(options.filter) : undefined;
+  const condition = options.where === undefined ? undefined : parseWhere(options.where);
   if (options.fields !== undefined && !Array.isArray(options.fields))
     throw new TypeError("Fields must be an array");
   // Fields are strings, checked below, in code-unit order.
@@ -307,13 +270,14 @@ function prepareQuery<T extends object>(
       continuation.definition !== definition ||
       typeof continuation.after !== "string")
   ) {
-    throw new TypeError("Continuation must use the same collection, filter, fields and order");
+    throw new TypeError("Continuation must use the same collection, where, fields and order");
   }
   return { condition, selectedFields, definition, order, limit, after: continuation?.after };
 }
 
+/** The selected fields of a record the collection's reader made, or the whole record. */
 function project(document: JsonObject, selectedFields: readonly string[] | undefined): JsonObject {
-  if (!selectedFields) return { ...document };
+  if (!selectedFields) return document;
   // A null prototype keeps a field named __proto__ as data; spreading copies it as an own property.
   const data: JsonObject = Object.create(null);
   for (const field of selectedFields)
@@ -393,7 +357,7 @@ function parsePosition(after: string): Position {
     const [value, id]: unknown[] = position;
     if (typeof value === "string" && typeof id === "string") return [value, id];
   }
-  throw new TypeError("Continuation must use the same collection, filter, fields and order");
+  throw new TypeError("Continuation must use the same collection, where, fields and order");
 }
 
 /** The upgraded record, when it exists and matches the query's filter. */
@@ -402,13 +366,12 @@ type Matching = (id: string, value: JsonObject | undefined) => JsonObject | unde
 export async function readEntities<T extends object>(
   store: StorageReader,
   collection: string,
-  options: QueryOptions<T> | undefined,
+  options: ReadOptions<T> | undefined,
   upgrade: Upgrade,
   indexes: IndexSet,
-): Promise<QueryResult<T>> {
+): Promise<QueryPage<T>> {
   const query = prepareQuery(collection, options);
   const { condition, selectedFields, definition, order, limit } = query;
-  const nextBatch = await candidateBatches(store, collection, condition, indexes);
   // Filters, sorts and projections see the upgraded record, as callers do.
   const matching: Matching = (id, value) => {
     const document = value && upgrade(value, id);
@@ -419,8 +382,10 @@ export async function readEntities<T extends object>(
     if (range && (await indexesCurrent(store, indexes))) {
       return readIndexOrder(store, collection, range, matching, { ...query, order });
     }
-    return sortEntities(nextBatch, matching, { ...query, order });
+    const batches = await candidateBatches(store, collection, condition, indexes);
+    return sortEntities(batches, matching, { ...query, order });
   }
+  const nextBatch = await candidateBatches(store, collection, condition, indexes);
 
   // Reads until one match past the page, so a cursor always means more matches follow.
   const data: T[] = [];
@@ -452,7 +417,7 @@ async function readIndexOrder<T extends object>(
   range: Range,
   matching: Matching,
   { selectedFields, definition, order, limit, after }: PreparedQuery & { order: Order },
-): Promise<QueryResult<T>> {
+): Promise<QueryPage<T>> {
   const data: T[] = [];
   // Set once the page is full: the position of its last record.
   let pageEnd: Position | undefined;
@@ -489,7 +454,7 @@ async function sortEntities<T extends object>(
   nextBatch: CandidateBatches,
   matching: Matching,
   { selectedFields, definition, order, limit, after }: PreparedQuery & { order: Order },
-): Promise<QueryResult<T>> {
+): Promise<QueryPage<T>> {
   const sign = order.direction === "asc" ? 1 : -1;
   const compare = (left: { position: Position }, right: { position: Position }) =>
     sign * comparePositions(left.position, right.position);
@@ -529,7 +494,7 @@ export async function readEntity<T extends object>(
 ): Promise<T | undefined> {
   validateEntityID(entityID);
   const document = await getLive(store, collection, entityID);
-  return document ? ({ ...upgrade(document, entityID) } as T) : undefined;
+  return document ? (upgrade(document, entityID) as T) : undefined;
 }
 
 /** What this device knows of an ID: a live record, a deletion, or nothing. */
@@ -548,5 +513,5 @@ export async function readEntityState<T extends object>(
   const { value } = await getEntity(store, collection, entityID);
   if (value === null) return { kind: "deleted" };
   if (value === undefined) return { kind: "absent" };
-  return { kind: "live", record: { ...upgrade(value, entityID) } as T };
+  return { kind: "live", record: upgrade(value, entityID) as T };
 }

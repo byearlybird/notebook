@@ -58,7 +58,7 @@ branded `RecipeID` (`docs/decisions/code-conventions.md`).
 Routes are files in `src/routes/`, as in Workouts; TanStack Router's Vite
 plugin generates `src/routeTree.gen.ts` from them, which is committed. The
 list sits beside the open recipe or its edit screen (`_list/route.tsx`, a
-`SplitView` from Workouts); cooking mode is outside that layout so it fills
+`SplitView` from `@studio/app`, shared with Workouts); cooking mode is outside that layout so it fills
 the screen. Below Tailwind's `lg` breakpoint one column shows at a time, and
 history mirrors the screens so iOS's edge swipe and the back buttons agree.
 The account panel sits at the foot of the list on desktop and, as in Notebook,

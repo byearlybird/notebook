@@ -1,8 +1,7 @@
 import type { DiscreteEquipment, DiscreteMuscle, Equipment, Muscle } from "./exercise-schema";
-import { Button, Checkbox } from "@studio/ui";
+import { Button, Checkbox, Sheet } from "@studio/ui";
 import { FunnelIcon } from "@phosphor-icons/react";
 import { useState } from "react";
-import { Sheet } from "../page/sheet";
 
 type Props = {
   muscleOptions: DiscreteMuscle[];

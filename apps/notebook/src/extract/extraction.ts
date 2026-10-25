@@ -3,7 +3,8 @@ import { atom } from "nanostores";
 import { contentOfKind } from "../entries/entry-model";
 import type { Content } from "../entries/entry-model";
 import type { EntryID } from "../entries/entry-schema";
-import { ExtractRequestError, requestExtraction } from "./extract-client";
+import { AiRequestError, requestFromAi } from "../ai-service";
+import { parseExtractResponse } from "./extract-schema";
 
 /** An extraction under way or failed, for the entry it was asked of; settled ones are dropped. */
 export type Extraction =
@@ -38,7 +39,10 @@ export async function extractInto(
   if ($extractions.get().get(entryId)?.kind === "working") return;
   setExtraction(entryId, { kind: "working" });
   try {
-    const items = await requestExtraction(text);
+    const items = await requestFromAi("extract", text, parseExtractResponse, {
+      refused: "That text couldn't be sent: it may be too long.",
+      failed: "The ai service couldn't read that text. Try again in a moment.",
+    });
     const contents = items
       .filter((item) => item.text.trim() !== "")
       .map((item) => contentOfKind(item.kind, item.text));
@@ -48,7 +52,7 @@ export async function extractInto(
     console.error("Failed to pull out key points, tasks and moods", failure);
     // A reply of the wrong shape, or a failed write, is a bug; the user can still try again.
     const message =
-      failure instanceof ExtractRequestError
+      failure instanceof AiRequestError
         ? failure.message
         : "Couldn't pull out key points, tasks and moods. Try again.";
     setExtraction(entryId, { kind: "failed", message });

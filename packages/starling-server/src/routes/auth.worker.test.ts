@@ -1,5 +1,5 @@
 import { env, exports } from "cloudflare:workers";
-import { relayRoute } from "../relay/http";
+import { relayRoute } from "../relay/routes";
 import { createServer } from "../index";
 import { expect, test, vi } from "vite-plus/test";
 import type { User } from "@byearlybird/starling-protocol/account";

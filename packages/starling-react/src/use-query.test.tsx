@@ -58,11 +58,9 @@ test("useQuery reruns only when its deps change, not when an inline callback is 
   let mounted = true;
 
   function View({ done }: { done: boolean }) {
-    const state = useQuery(
-      counted,
-      async (tx) => (await tx.query("notes", { filter: (q) => q.eq("done", done) })).data,
-      [done],
-    );
+    const state = useQuery(counted, async (tx) => await tx.query("notes", { where: { done } }), [
+      done,
+    ]);
     states.push(state);
     return (
       <div>
@@ -124,7 +122,7 @@ test("useQuery exposes read errors and recovers when its deps change", async () 
   function View({ invalid }: { invalid: boolean }) {
     const state = useQuery(
       db,
-      (tx) => tx.query("notes", { filter: (q) => (invalid ? q.and() : q.eq("done", true)) }),
+      (tx) => tx.query("notes", { where: invalid ? {} : { done: true } }),
       [invalid],
     );
     return (
@@ -133,7 +131,7 @@ test("useQuery exposes read errors and recovers when its deps change", async () 
           ? "Loading"
           : state.kind === "error"
             ? "Error"
-            : state.data.data[0]?.title}
+            : state.data[0]?.title}
       </div>
     );
   }
@@ -160,7 +158,7 @@ test("useQuery keeps the last data when a later read fails", async () => {
     const state = useQuery(
       db,
       async (tx) => {
-        const { data } = await tx.query("notes");
+        const data = await tx.query("notes");
         if (failRead) throw new Error("Read failed");
         return data;
       },
@@ -200,7 +198,7 @@ test("useQuery reads several collections together and follows changes to each", 
       db,
       async (tx) => ({
         note: await tx.get("notes", id),
-        tasks: (await tx.query("tasks")).data.length,
+        tasks: (await tx.query("tasks")).length,
       }),
       [id],
     );

@@ -20,12 +20,13 @@ import type {
   StoredEntity,
   SyncMeta,
 } from "./state";
+import { sameProgress } from "@byearlybird/starling-protocol/sync";
 import type {
   MutationEnvelope,
   PullResponse,
   SegmentProgress,
 } from "@byearlybird/starling-protocol/sync";
-import { absurd, Err, isRecord, Ok } from "@studio/utils";
+import { absurd, Err, isRecord, parseArray } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import { FIRST_MUTATION_ID, LOG_START, newDeviceID } from "@byearlybird/starling-protocol/ids";
 import type { DeviceID, Epoch, MutationID, Seq, SpaceID } from "@byearlybird/starling-protocol/ids";
@@ -82,15 +83,7 @@ export function parseJSON(text: string | undefined): unknown {
  */
 export function parseSegmentPartPayload(value: unknown): Result<Mutation[], ParseError> {
   if (!isRecord(value)) return Err({ kind: "invalid", label: "payload" });
-  const { mutations } = value;
-  if (!Array.isArray(mutations)) return Err({ kind: "invalid", label: "payload" });
-  const parsed: Mutation[] = [];
-  for (const input of mutations) {
-    const mutation = parseMutation(input);
-    if (!mutation.ok) return mutation;
-    parsed.push(mutation.value);
-  }
-  return Ok(parsed);
+  return parseArray(value.mutations, parseMutation, "payload");
 }
 
 /**
@@ -142,9 +135,6 @@ export function encodePending(
     })),
   );
 }
-
-const sameProgress = (left: SegmentProgress | undefined, right: SegmentProgress | undefined) =>
-  left === right || (!!left && !!right && left.end === right.end && left.applied === right.applied);
 
 /**
  * Payloads are decrypted only after they arrive. Invalid transactions, and ones
@@ -295,7 +285,7 @@ export interface SyncPort {
  * confirmed; or, after a segment, the last of our own transactions it holds,
  * which apply no further mutations since the segment's already did.
  */
-export type PulledTransaction =
+type PulledTransaction =
   | { readonly kind: "mutations"; readonly mutations: Mutation[] }
   | { readonly kind: "invalid" }
   | { readonly kind: "outbox"; readonly mutationID: MutationID }

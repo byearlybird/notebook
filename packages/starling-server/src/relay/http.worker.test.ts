@@ -4,7 +4,8 @@ import { valid } from "@byearlybird/starling-protocol/test-utils";
 import { expect, test } from "vite-plus/test";
 import type { User } from "@byearlybird/starling-protocol/account";
 import { relayPath } from "@byearlybird/starling-protocol/routes";
-import { invalid, relayRoute, routeName, serveRoute } from "./http";
+import { relayRoute } from "./routes";
+import { invalid, routeName, serveRoute } from "../routes/serve";
 import { parsePull } from "@byearlybird/starling-protocol/sync";
 
 // The relay's routes over real space objects, with users identified by a test

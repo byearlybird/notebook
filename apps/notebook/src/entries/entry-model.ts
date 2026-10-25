@@ -1,4 +1,5 @@
 import { absurd } from "@studio/utils";
+import type { DayKey } from "@studio/utils";
 import type { Display, Entry, EntryID, EntryKind, Placement, TaskStatus } from "./entry-schema";
 
 /** What a row says, independent of its identity, filing and placement. */
@@ -16,7 +17,7 @@ export type SiblingPosition =
   | { kind: "end" };
 
 export type EntryDay = {
-  key: string;
+  key: DayKey;
   date: Date;
   entries: EntryNode[];
 };
@@ -27,7 +28,7 @@ export const KIND_LABEL = {
   mood: "Mood",
 } as const satisfies Record<EntryKind, string>;
 
-function compareStrings(left: string, right: string): number {
+export function compareStrings(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
@@ -108,6 +109,8 @@ export function contentOfKind(kind: EntryKind, text: string): Content {
     case "note":
     case "mood":
       return { kind, text, status: null };
+    default:
+      return absurd(kind);
   }
 }
 

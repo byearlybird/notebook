@@ -1,7 +1,7 @@
 import { ConfirmHost } from "../page/confirm-host";
 import { WORKOUTS_APP } from "../db";
 import { IconContext } from "@phosphor-icons/react";
-import { UpdatePrompt, WelcomeDialog } from "@studio/app";
+import { SaveFailedDialog, UpdatePrompt, WelcomeDialog } from "@studio/app";
 import { createRootRoute, Outlet } from "@tanstack/react-router";
 
 export const Route = createRootRoute({
@@ -10,13 +10,14 @@ export const Route = createRootRoute({
 
 function RootLayout() {
   return (
-    <IconContext.Provider value={{ size: 24, weight: "bold" }}>
+    <IconContext value={{ size: 24, weight: "bold" }}>
       <div className="h-full">
         <Outlet />
         <ConfirmHost />
       </div>
       <WelcomeDialog app={WORKOUTS_APP} />
-      <UpdatePrompt appName={WORKOUTS_APP.name} />
-    </IconContext.Provider>
+      <UpdatePrompt app={WORKOUTS_APP} />
+      <SaveFailedDialog />
+    </IconContext>
   );
 }

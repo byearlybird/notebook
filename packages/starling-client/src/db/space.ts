@@ -11,6 +11,7 @@ import type { AccountKey } from "./encryption";
 import { createFiles } from "./files";
 import type { BlobStore, BlobStoreDescriptor, Files } from "./files";
 import { memoryBlobs } from "./blobs-memory";
+import { listeners } from "@studio/utils";
 
 export type SpaceOptions<S extends Definitions> = {
   storage: StorageDescriptor;
@@ -134,10 +135,7 @@ function spaceOf<S extends Definitions>(
   files: ReturnType<typeof createFiles>,
 ): Space<S> {
   const { "~sync": port, close, ...data } = db;
-  const listeners = new Set<() => void>();
-  const notify = () => {
-    for (const listener of Array.from(listeners)) listener();
-  };
+  const { notify, subscribe } = listeners();
 
   let running: Running | undefined;
   let starting: Promise<void> | undefined;
@@ -173,11 +171,7 @@ function spaceOf<S extends Definitions>(
       return running?.sync.status ?? stoppedStatus;
     },
     onStatus(callback) {
-      const listener = () => callback(space.status);
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      return subscribe(() => callback(space.status));
     },
     startSync(accountKey, spaceID) {
       if (closed) return Promise.reject(new Error("The space is closed"));
@@ -208,49 +202,3 @@ function spaceOf<S extends Definitions>(
   };
   return space;
 }
-
-export { collection, type, SyncUpdateRequiredError, SpaceMismatchError } from "./database";
-export type {
-  CollectionDefinition,
-  Definitions,
-  IndexDeclaration,
-  ReadTransaction,
-  RecordType,
-  Transaction,
-  Watchable,
-} from "./database";
-export type {
-  OrderBy,
-  QueryBuilder,
-  QueryCondition,
-  QueryCursor,
-  QueryFilter,
-  QueryOptions,
-  QueryResult,
-  RecordState,
-} from "./database";
-export type { SyncStatus } from "./sync-client";
-export {
-  createAccountKey,
-  unlockAccountKey,
-  changePassphrase,
-  parseKeyBundle,
-  WrongPassphraseError,
-  UnknownKeyError,
-  MIN_PASSPHRASE_LENGTH,
-  ENCRYPTED_FORMAT,
-  type AccountKey,
-  type KeyBundle,
-} from "./encryption";
-export { httpRelay, type Relay } from "./relay-http";
-export { RelayError } from "../http";
-export { isFileRef, FileIntegrityError, type FileRef } from "./encryption";
-export {
-  FileNotAvailableError,
-  FileRefusedError,
-  type BlobStoreDescriptor,
-  type Files,
-  type FileStatus,
-  type FileTransport,
-} from "./files";
-export type { StorageDescriptor } from "./storage";

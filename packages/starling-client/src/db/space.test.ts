@@ -5,7 +5,8 @@ import type { TestRelay } from "@byearlybird/starling-server/test-utils";
 import type { FeedMessage } from "@byearlybird/starling-protocol/sync";
 import { collection, type } from "./database";
 import type { Relay } from "./relay-http";
-import { openSpace, referencedBlobs, SpaceMismatchError } from "./space";
+import { openSpace, referencedBlobs } from "./space";
+import { SpaceMismatchError } from "./sync";
 import { createFileRef } from "./encryption";
 import { testAccountKey } from "./test-utils";
 

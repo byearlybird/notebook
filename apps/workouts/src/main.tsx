@@ -1,31 +1,15 @@
 import "./index.css";
 
-import { openWorkouts } from "./db";
-import { NotFound } from "./page/not-found";
-import { Page } from "./page/page";
-import { BackButton, PageHeader } from "./page/page-header";
-import { ClientProvider } from "@byearlybird/starling-react";
-import { registerServiceWorker } from "@studio/app/pwa";
-import { createRouter, RouterProvider } from "@tanstack/react-router";
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+import { NotFound, ReadFailed } from "@studio/app";
+import { mountApp } from "@studio/app/mount";
+import { createRouter } from "@tanstack/react-router";
+import { openWorkouts, WORKOUTS_APP } from "./db";
 import { routeTree } from "./routeTree.gen";
-
-registerServiceWorker();
 
 const router = createRouter({
   routeTree,
   defaultNotFoundComponent: NotFound,
-  // Mostly a failed read from this device's storage, thrown by useLiveQuery. React logs
-  // every error a boundary catches, so this only shows it.
-  defaultErrorComponent: () => (
-    <Page>
-      <PageHeader title="Something went wrong" leading={<BackButton fallbackHref="/" />} />
-      <p role="alert" className="text-danger">
-        Couldn't read your routines and workouts. Reload to try again.
-      </p>
-    </Page>
-  ),
+  defaultErrorComponent: () => <ReadFailed app={WORKOUTS_APP} />,
 });
 
 declare module "@tanstack/react-router" {
@@ -34,21 +18,4 @@ declare module "@tanstack/react-router" {
   }
 }
 
-const root = createRoot(document.getElementById("root")!);
-
-// The data stays open for the page's life
-openWorkouts().then(
-  (client) => {
-    root.render(
-      <StrictMode>
-        <ClientProvider client={client}>
-          <RouterProvider router={router} />
-        </ClientProvider>
-      </StrictMode>,
-    );
-  },
-  (error: unknown) => {
-    console.error("Could not open workouts data", error);
-    root.render(<p className="p-6">Could not open your workouts. Reload to try again.</p>);
-  },
-);
+mountApp({ app: WORKOUTS_APP, open: openWorkouts, router });

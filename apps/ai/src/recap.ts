@@ -1,23 +1,14 @@
-import { Err, isRecord, Ok, parseString } from "@studio/utils";
-import type { ParseError, Result } from "@studio/utils";
-
 /**
- * A busy week of notes, a few times extract's cap. The cap bounds what one
- * anonymous request can cost, since nothing identifies a caller to meter.
+ * The longest week's outline `parseTextRequest` accepts for a recap: as much
+ * as the model takes, less a margin, so no week is too long. Gemma 4's
+ * context on Workers AI is 256,000 tokens; 90% of that is 230,000, which also
+ * leaves room for the prompt and the reply, at a cautious 3 characters a token
+ * (English runs nearer 4). Text that tokenizes denser fails at the model with
+ * a 502 rather than here. The cap also bounds what one anonymous request can
+ * cost, since nothing identifies a caller to meter: about $0.02, or 2,100
+ * neurons, at the most.
  */
-export const MAX_RECAP_CHARS = 24_000;
-
-/** The week's notebook as an outline, from a request body `{ text }`. */
-export function parseRecapRequest(body: unknown): Result<string, ParseError> {
-  if (!isRecord(body)) return Err({ kind: "invalid", label: "request body" });
-  const text = parseString(body.text, "text");
-  if (!text.ok) return text;
-  const trimmed = text.value.trim();
-  if (trimmed.length === 0 || trimmed.length > MAX_RECAP_CHARS) {
-    return Err({ kind: "invalid", label: "text" });
-  }
-  return Ok(trimmed);
-}
+export const MAX_RECAP_CHARS = 690_000;
 
 export const RECAP_PROMPT = `You write a short recap of one week of a person's notebook, for them to read back later. The notebook comes as an outline: a heading per day, then that day's entries as a nested list. An entry marked [ ] is a task still open, [x] a task done, [-] a task cancelled, and "Mood:" how the writer felt; anything else is a note.
 

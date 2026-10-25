@@ -33,7 +33,7 @@ const newDB = async () => {
 };
 /** Everything sync could change locally. */
 const localState = async (db: Awaited<ReturnType<typeof newDB>>) => ({
-  todos: (await db.query("todos")).data,
+  todos: await db.query("todos"),
   position: await db["~sync"].getSyncPosition(),
   pending: await db["~sync"].readPendingTransactions(0, 100),
 });
@@ -250,7 +250,7 @@ test("the deadline applies to each request, so an attempt of several requests ma
       },
       timeoutMs: 100,
     }).sync();
-    expect((await db.query("todos")).data.map(({ id }) => id).sort()).toEqual(["local", "remote"]);
+    expect((await db.query("todos")).map(({ id }) => id).sort()).toEqual(["local", "remote"]);
   } finally {
     await db.close();
   }
@@ -275,7 +275,7 @@ test("a newer epoch in the log stops sync after applying what this client can re
     expect(client.status.kind).toBe("update-required");
     // The refused change stays pending, and only the entry before the newer epoch applied.
     expect(await db["~sync"].readPendingTransactions(0, 10)).toHaveLength(1);
-    expect((await db.query("todos")).data.map(({ id }) => id)).toEqual(["local", "readable"]);
+    expect((await db.query("todos")).map(({ id }) => id)).toEqual(["local", "readable"]);
     const requests = link.requests;
     await expect(client.sync()).rejects.toBeInstanceOf(SyncUpdateRequiredError);
     expect(link.requests).toBe(requests);
@@ -428,7 +428,7 @@ test("stopping cancels a hanging attempt and a queued one, and nothing they fetc
     link.release();
     await pause();
     expect(link.requests).toBe(1);
-    expect((await db.query("todos")).data).toEqual([]);
+    expect(await db.query("todos")).toEqual([]);
     expect(client.status.kind).toBe("stopped");
   } finally {
     stop();

@@ -1,4 +1,6 @@
+import { save } from "@studio/app";
 import { useStore } from "@nanostores/react";
+import type { DayKey } from "@studio/utils";
 import { atom } from "nanostores";
 import { compareEntries, pinnedAt, withContent } from "./entry-model";
 import type { Content, SiblingPosition } from "./entry-model";
@@ -15,7 +17,7 @@ type UnsavedEntry = {
   content: Content;
   /** Where a new row is filed; absent when the row is already stored. */
   filing?: {
-    date: string;
+    date: DayKey;
     parentId: EntryID | null;
     /** Whether a new root is pinned; a child never is. */
     pinned: boolean;
@@ -51,12 +53,14 @@ export function showUntilSaved(entry: UnsavedEntry, write: Promise<void>): void 
   const filing = entry.filing ?? unsaved.find((candidate) => candidate.id === entry.id)?.filing;
   const shown = filing ? { ...entry, filing } : entry;
   $unsavedEntries.set([...unsaved.filter((candidate) => candidate.id !== entry.id), shown]);
-  write.then(
-    () => committed.add(shown),
-    (error: unknown) => {
-      dropUnsaved((candidate) => candidate === shown);
-      console.error("Failed to save entry", error);
-    },
+  save(
+    write.then(
+      () => committed.add(shown),
+      (error: unknown) => {
+        dropUnsaved((candidate) => candidate === shown);
+        throw error;
+      },
+    ),
   );
 }
 

@@ -1,10 +1,9 @@
-import type { WeightUnit } from "../set-units";
-import { Button, Field, FieldLabel, Input } from "@studio/ui";
+import { Button, Field, FieldLabel, Input, Sheet } from "@studio/ui";
 import { TrashIcon } from "@phosphor-icons/react";
 import { InstructionsList } from "../exercises/instructions-list";
 import { SelectField } from "../page/select-field";
-import { Sheet } from "../page/sheet";
 import { WeightUnitSelect } from "../settings/weight-unit-select";
+import type { RoutineExercise } from "./routine-schema";
 
 const range = (count: number) =>
   Array.from({ length: count }, (_, idx) => ({
@@ -15,42 +14,33 @@ const range = (count: number) =>
 const setOptions = range(10);
 const repOptions = range(30);
 
+/** The fields of a routine's exercise the drawer edits, one at a time. */
+type Plan = Pick<RoutineExercise, "weight" | "weightUnit" | "sets" | "count">;
+
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  name: string;
+  exercise: RoutineExercise;
   instructions?: string[];
-  defaultWeight: number;
-  weightUnit: WeightUnit;
-  sets: number;
-  reps: number;
-  onWeightChange: (weight: number) => void;
-  onWeightUnitChange: (unit: WeightUnit) => void;
-  onSetsChange: (sets: number) => void;
-  onRepsChange: (reps: number) => void;
+  /** Each edit, with the one field it changed */
+  onChange: (changes: Partial<Plan>) => void;
   onRemove: () => void;
 };
 
+/** Edits the plan for one of a routine's exercises: its weight, sets and reps. */
 export function ExerciseDrawer({
   open,
   onOpenChange,
-  name,
+  exercise,
   instructions,
-  defaultWeight,
-  weightUnit,
-  sets,
-  reps,
-  onWeightChange,
-  onWeightUnitChange,
-  onSetsChange,
-  onRepsChange,
+  onChange,
   onRemove,
 }: Props) {
   return (
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title={name}
+      title={exercise.name}
       footer={
         <Button intent="ghost-danger" className="flex-1" onClick={onRemove}>
           <TrashIcon />
@@ -66,33 +56,33 @@ export function ExerciseDrawer({
             min={0}
             step={0.5}
             inputMode="decimal"
-            defaultValue={defaultWeight}
+            defaultValue={exercise.weight}
             onChange={(event) => {
               // A cleared or half-typed field reads "", which Number() takes as 0
               const { value } = event.currentTarget;
-              if (value !== "" && !Number.isNaN(Number(value))) onWeightChange(Number(value));
+              if (value !== "" && !Number.isNaN(Number(value))) onChange({ weight: Number(value) });
             }}
           />
         </Field>
         <WeightUnitSelect
           className="w-28"
           label="Unit"
-          value={weightUnit}
-          onValueChange={onWeightUnitChange}
+          value={exercise.weightUnit}
+          onValueChange={(weightUnit) => onChange({ weightUnit })}
         />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <SelectField
           label="Sets"
           items={setOptions}
-          value={String(sets)}
-          onValueChange={(value) => onSetsChange(Number(value))}
+          value={String(exercise.sets)}
+          onValueChange={(value) => onChange({ sets: Number(value) })}
         />
         <SelectField
           label="Reps"
           items={repOptions}
-          value={String(reps)}
-          onValueChange={(value) => onRepsChange(Number(value))}
+          value={String(exercise.count)}
+          onValueChange={(value) => onChange({ count: Number(value) })}
         />
       </div>
       {instructions && instructions.length > 0 && (

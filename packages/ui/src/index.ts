@@ -28,6 +28,8 @@ export type {
 } from "./combobox";
 export {
   Dialog,
+  DialogActions,
+  DialogCancel,
   DialogClose,
   DialogCloseButton,
   DialogDescription,
@@ -69,6 +71,8 @@ export type {
   InputProps,
   TextareaProps,
 } from "./input";
+export { InputDialog } from "./input-dialog";
+export type { InputDialogProps } from "./input-dialog";
 export { Menu, MenuItem, MenuLinkItem, MenuPopup, MenuSeparator, MenuTrigger } from "./menu";
 export type { MenuItemProps, MenuLinkItemProps, MenuPopupProps, MenuSeparatorProps } from "./menu";
 export { Radio, RadioGroup } from "./radio";
@@ -85,6 +89,8 @@ export type {
   SelectTriggerProps,
   SelectValueProps,
 } from "./select";
+export { Sheet } from "./sheet";
+export type { SheetProps } from "./sheet";
 export { Switch } from "./switch";
 export type { SwitchProps } from "./switch";
 export { ListRow } from "./list-row";
@@ -99,6 +105,7 @@ export { ToggleGroup, ToggleGroupItem } from "./toggle-group";
 export type { ToggleGroupItemProps, ToggleGroupProps } from "./toggle-group";
 export { Tooltip, TooltipProvider } from "./tooltip";
 export type { TooltipProps } from "./tooltip";
+export { isCoarsePointer } from "./is-coarse-pointer";
 export { useIsDesktop } from "./use-is-desktop";
 export { Working } from "./working";
 export type { WorkingProps } from "./working";

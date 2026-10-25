@@ -58,7 +58,7 @@ async function receiveTransactions(
 
 /** Everything a client shows, for comparing clients after they converge. */
 export async function readState(db: TestDB) {
-  return { notes: (await db.query("notes")).data, tasks: (await db.query("tasks")).data };
+  return { notes: await db.query("notes"), tasks: await db.query("tasks") };
 }
 
 export type Note = {

@@ -1,33 +1,32 @@
 import { Button } from "@studio/ui";
 import { CheckCircleIcon, CircleIcon, InfoIcon } from "@phosphor-icons/react";
-
-type Option = { value: string; label: string };
+import type { Exercise, ExerciseID } from "./exercise-schema";
 
 type Props = {
-  options: Option[];
-  selected: string[];
-  onAdd: (value: string) => void;
-  onRemove: (value: string) => void;
-  onSelectInfo: (value: string) => void;
+  exercises: Exercise[];
+  selected: ReadonlySet<ExerciseID>;
+  onAdd: (value: ExerciseID) => void;
+  onRemove: (value: ExerciseID) => void;
+  onSelectInfo: (value: ExerciseID) => void;
 };
 
-export function ExerciseSelectList({ options, selected, onAdd, onRemove, onSelectInfo }: Props) {
+export function ExerciseSelectList({ exercises, selected, onAdd, onRemove, onSelectInfo }: Props) {
   return (
     <ul className="divide-border divide-y">
-      {options.map((option) => {
-        const isSelected = selected.includes(option.value);
+      {exercises.map((exercise) => {
+        const isSelected = selected.has(exercise.id);
 
         return (
-          <li key={option.value} className="flex items-center gap-2">
+          <li key={exercise.id} className="flex items-center gap-2">
             <button
               type="button"
               aria-pressed={isSelected}
               className="flex flex-1 cursor-pointer items-center gap-3 py-3 text-left text-body transition-opacity active:opacity-60"
               onClick={() => {
                 if (isSelected) {
-                  onRemove(option.value);
+                  onRemove(exercise.id);
                 } else {
-                  onAdd(option.value);
+                  onAdd(exercise.id);
                 }
               }}
             >
@@ -36,13 +35,13 @@ export function ExerciseSelectList({ options, selected, onAdd, onRemove, onSelec
               ) : (
                 <CircleIcon className="text-text-muted shrink-0" />
               )}
-              {option.label}
+              {exercise.name}
             </button>
             <Button
               intent="ghost"
               size="icon"
-              aria-label={`About ${option.label}`}
-              onClick={() => onSelectInfo(option.value)}
+              aria-label={`About ${exercise.name}`}
+              onClick={() => onSelectInfo(exercise.id)}
             >
               <InfoIcon />
             </Button>

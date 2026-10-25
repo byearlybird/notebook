@@ -1,10 +1,12 @@
 import { DotsSixVerticalIcon } from "@phosphor-icons/react";
+import { isCoarsePointer } from "@studio/ui";
+import { absurd } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { KIND_LABEL } from "../entries/entry-model";
 import type { Content } from "../entries/entry-model";
-import type { EntryID, EntryKind } from "../entries/entry-schema";
+import type { EntryID } from "../entries/entry-schema";
 import {
   caretLeftPx,
   measureCaretLine,
@@ -58,9 +60,6 @@ function caretEntering(target: HTMLLIElement, step: 1 | -1, leftPx: number): num
 /** Typed at the start of a note, `[] ` or `[ ] ` turns it into a task, as in markdown. */
 const TASK_PREFIX = /^\[ ?\] /;
 
-/** Read once, as in `EntryToolbar`: a device doesn't swap its primary pointer mid-session. */
-const IS_COARSE_POINTER = window.matchMedia("(pointer: coarse)").matches;
-
 /**
  * An iPhone's keyboard turns Shift on by itself at the start of a row, for
  * the capital it expects there, so its Return arrives as Shift+Return. A touch
@@ -68,7 +67,7 @@ const IS_COARSE_POINTER = window.matchMedia("(pointer: coarse)").matches;
  * is dropped from Return; a keyboard attached to a tablet loses Shift+Return.
  */
 function asPressed(event: KeyPress): KeyPress {
-  if (!IS_COARSE_POINTER || event.key !== "Enter") return event;
+  if (!isCoarsePointer() || event.key !== "Enter") return event;
   return {
     key: event.key,
     code: event.code,
@@ -97,7 +96,6 @@ export function EntryRow({
   onMergeInto,
   onFocusEntry,
   onCaretKept,
-  onSetKind,
   onStartEdit,
   glyph,
   tools,
@@ -129,8 +127,6 @@ export function EntryRow({
    * place picks up there.
    */
   onCaretKept: (caretOffset: number) => void;
-  /** `text` replaces the row's text in the same edit, for a conversion typed as a prefix. */
-  onSetKind: (kind: EntryKind, text?: string) => void;
   /** Opens the row with the caret at caretOffset, where it was clicked. */
   onStartEdit: (caretOffset: number) => void;
   /** The mark that leads the row: a task's checkbox, a note's bullet, or a mood's half circle. */
@@ -194,10 +190,10 @@ export function EntryRow({
       case "native":
         return false;
       case "setKind":
-        onSetKind(command.entryKind);
+        tools.onSetKind(command.entryKind);
         return true;
       case "clearKind":
-        onSetKind("note");
+        tools.onSetKind("note");
         return true;
       case "mergeUp":
         return mergeIntoRowAbove();
@@ -242,6 +238,8 @@ export function EntryRow({
         return true;
       case "ignore":
         return true;
+      default:
+        return absurd(command);
     }
   }
 
@@ -336,7 +334,7 @@ export function EntryRow({
                 if (prefix) {
                   const caret = event.target.selectionStart - prefix[0].length;
                   pendingCaretRef.current = Math.max(0, caret);
-                  onSetKind("task", text.slice(prefix[0].length));
+                  tools.onSetKind("task", text.slice(prefix[0].length));
                 } else {
                   onChangeText(text);
                 }

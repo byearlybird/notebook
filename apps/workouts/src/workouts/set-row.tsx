@@ -1,16 +1,21 @@
 import type { WeightUnit } from "../set-units";
+import { useWorkoutsSpace } from "../db";
+import { save, useDebouncedSave } from "@studio/app";
+import type { WorkoutSet } from "./workout-schema";
 import { Field, Input, ToggleButton } from "@studio/ui";
 import { CheckIcon } from "@phosphor-icons/react";
 
+// Each write re-runs every live query over the sets, the timeline's whole history among them
+const SAVE_DELAY_MS = 400;
+
 type Props = {
+  setId: WorkoutSet["id"];
   setIndex: number;
   reps: number;
   weight: number;
   weightUnit: WeightUnit;
   isComplete: boolean;
   onToggleComplete: (isComplete: boolean) => void;
-  onRepsChange: (reps: number) => void;
-  onWeightChange: (weight: number) => void;
 };
 
 function numberHandler(onValue: (value: number) => void) {
@@ -20,16 +25,31 @@ function numberHandler(onValue: (value: number) => void) {
   };
 }
 
+/**
+ * One logged set. Reps and weight save as you type, debounced, and flush when
+ * the row goes away or the app goes to the background.
+ */
 export function SetRow({
+  setId,
   setIndex,
   reps,
   weight,
   weightUnit,
   isComplete,
   onToggleComplete,
-  onRepsChange,
-  onWeightChange,
 }: Props) {
+  const space = useWorkoutsSpace();
+  // One debounce per field, so typing in one doesn't drop a pending save of the other.
+  // The row is keyed by its set, and the space stays open for the page's life.
+  const saveReps = useDebouncedSave(
+    (count: number) => save(space.update("workoutSets", setId, { count })),
+    SAVE_DELAY_MS,
+  );
+  const saveWeight = useDebouncedSave(
+    (weight: number) => save(space.update("workoutSets", setId, { weight })),
+    SAVE_DELAY_MS,
+  );
+
   const setNumber = setIndex + 1;
 
   return (
@@ -42,7 +62,7 @@ export function SetRow({
           inputMode="numeric"
           min={0}
           defaultValue={reps}
-          onChange={numberHandler(onRepsChange)}
+          onChange={numberHandler(saveReps.call)}
         />
       </Field>
       <Field className="flex-1" disabled={isComplete}>
@@ -54,7 +74,7 @@ export function SetRow({
             min={0}
             step={0.5}
             defaultValue={weight}
-            onChange={numberHandler(onWeightChange)}
+            onChange={numberHandler(saveWeight.call)}
           />
           <span aria-hidden="true" className="text-text-muted">
             {weightUnit}

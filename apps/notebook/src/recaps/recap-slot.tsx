@@ -1,3 +1,4 @@
+import { save } from "@studio/app";
 import {
   ArrowClockwiseIcon,
   CaretDownIcon,
@@ -94,11 +95,7 @@ export function RecapSlot({
           aria-expanded={!recap.collapsed}
           aria-controls={summaryId}
           className="group flex w-full items-center gap-1.5 rounded-content text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-          onClick={() => {
-            setCollapsed(recap.id, !recap.collapsed).catch((error: unknown) => {
-              console.error("Failed to fold recap", error);
-            });
-          }}
+          onClick={() => save(setCollapsed(recap.id, !recap.collapsed))}
         >
           <SparkleIcon aria-hidden="true" weight="fill" className="size-3.5 shrink-0 text-accent" />
           {/* Laid out as a day header is: the name, then its date, muted, on one baseline. */}
@@ -143,14 +140,7 @@ export function RecapSlot({
                 Copy
               </MenuItem>
               <MenuSeparator />
-              <MenuItem
-                intent="danger"
-                onClick={() => {
-                  deleteRecap(weekKey).catch((error: unknown) => {
-                    console.error("Failed to delete recap", error);
-                  });
-                }}
-              >
+              <MenuItem intent="danger" onClick={() => save(deleteRecap(weekKey))}>
                 <TrashIcon />
                 Delete
               </MenuItem>

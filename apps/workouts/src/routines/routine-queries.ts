@@ -1,7 +1,8 @@
 import type { ReadTx } from "../db";
+import type { RoutineID } from "./routine-schema";
 
 type RoutineInfo = {
-  id: string;
+  id: RoutineID;
   name: string;
   exercises: string[];
 };
@@ -11,12 +12,14 @@ async function readRoutinesInfo(tx: ReadTx): Promise<RoutineInfo[]> {
   // In each routine's own order, as the routine screen lists them
   const exercises = await tx.query("routineExercises", { orderBy: { field: "order" } });
 
-  const names = new Map<string, string[]>();
-  for (const exercise of exercises.data) {
-    names.set(exercise.routineId, [...(names.get(exercise.routineId) ?? []), exercise.name]);
+  const names = new Map<RoutineID, string[]>();
+  for (const exercise of exercises) {
+    const listed = names.get(exercise.routineId);
+    if (listed) listed.push(exercise.name);
+    else names.set(exercise.routineId, [exercise.name]);
   }
 
-  return routines.data.map((routine) => ({
+  return routines.map((routine) => ({
     id: routine.id,
     name: routine.name,
     exercises: names.get(routine.id) ?? [],

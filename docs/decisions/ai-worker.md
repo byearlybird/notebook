@@ -11,7 +11,7 @@ The apps are end-to-end encrypted: the passphrase stays on the device, and the r
 - **Workers AI, through the binding.** Cloudflare's Workers AI data-usage terms commit to zero data retention and no training for standard inference. The call is `env.AI.run` with JSON mode, in one function, so the provider can change in one place.
 - **Import returns only the page's JSON-LD blocks,** never the page, so the route is no general proxy, and Meals reads them with the same schema.org parser it uses for pasted JSON.
 - **The client is the boundary.** Every reply is parsed in the app with the `@studio/utils` parsers before anything is shown or saved ([code-conventions](code-conventions.md)), and a reply of the wrong shape is refused whole. Nothing is reviewed before saving; results are edited or deleted like typed ones.
-- **It runs on request.** Text leaves the device only when someone taps the sparkle on a note or the recap slot for a week. Extraction sends one note; a recap sends a whole week, up to 24,000 characters, so more of the notebook leaves at once.
+- **It runs on request.** Text leaves the device only when someone taps the sparkle on a note or the recap slot for a week. Extraction sends one note; a recap sends a whole week, up to 690,000 characters (about as much as the model takes), so more of the notebook leaves at once.
 
 ## What this doesn't hide
 

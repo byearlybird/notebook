@@ -1,9 +1,8 @@
-import { Sheet } from "../page/sheet";
 import { WeightUnitSelect } from "./weight-unit-select";
 import { WORKOUTS_APP } from "../db";
 import { getDefaultWeightUnit, setDefaultWeightUnit } from "./default-weight-unit";
 import { AccountPanel } from "@studio/app";
-import { Button, Drawer, DrawerCloseButton, DrawerPopup, DrawerTitle } from "@studio/ui";
+import { Button, Drawer, DrawerCloseButton, DrawerPopup, DrawerTitle, Sheet } from "@studio/ui";
 import { GearIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 

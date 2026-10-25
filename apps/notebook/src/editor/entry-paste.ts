@@ -1,7 +1,7 @@
 /** A list marker a pasted line may lead with: a dash, star or bullet and the space after it. */
 const BULLET_PREFIX = /^[-*•]\s+/;
 
-export type PastePlan =
+type PastePlan =
   | { kind: "native" }
   | { kind: "insert"; text: string; caretOffset: number }
   | { kind: "split"; keepText: string; partTexts: string[]; caretOffset: number };

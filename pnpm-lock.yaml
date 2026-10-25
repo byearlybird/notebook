@@ -556,6 +556,9 @@ importers:
       '@studio/utils':
         specifier: workspace:*
         version: link:../utils
+      class-variance-authority:
+        specifier: ^0.7.1
+        version: 0.7.1
       nanostores:
         specifier: ^1.5.5
         version: 1.5.5
@@ -569,6 +572,9 @@ importers:
         specifier: ^2.0.0
         version: 2.0.0(@voidzero-dev/vite-plus-core@1.2.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2))(supports-color@10.2.2)(workbox-build@7.4.1(supports-color@10.2.2))(workbox-window@7.4.1)
     devDependencies:
+      '@tanstack/react-router':
+        specifier: ^1.170.41
+        version: 1.170.41(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@types/react':
         specifier: ^19.2.18
         version: 19.2.18
@@ -578,22 +584,25 @@ importers:
       typescript:
         specifier: ~7.0.2
         version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@1.2.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)'
 
   packages/starling-client:
     dependencies:
+      '@byearlybird/starling-protocol':
+        specifier: workspace:*
+        version: link:../starling-protocol
+      '@studio/utils':
+        specifier: workspace:*
+        version: link:../utils
       idb:
         specifier: ^8.0.3
         version: 8.0.4
     devDependencies:
-      '@byearlybird/starling-protocol':
-        specifier: workspace:*
-        version: link:../starling-protocol
       '@byearlybird/starling-server':
         specifier: workspace:*
         version: link:../starling-server
-      '@studio/utils':
-        specifier: workspace:*
-        version: link:../utils
       dexie:
         specifier: 4.4.6
         version: 4.4.6
@@ -654,16 +663,17 @@ importers:
         version: 7.0.2
 
   packages/starling-server:
-    devDependencies:
+    dependencies:
       '@byearlybird/starling-protocol':
         specifier: workspace:*
         version: link:../starling-protocol
-      '@cloudflare/vitest-plugin':
-        specifier: ^1.4.0
-        version: 1.4.7(@types/node@24.13.3)(vitest@5.0.4)
       '@studio/utils':
         specifier: workspace:*
         version: link:../utils
+    devDependencies:
+      '@cloudflare/vitest-plugin':
+        specifier: ^1.4.0
+        version: 1.4.7(@types/node@24.13.3)(vitest@5.0.4)
       typescript:
         specifier: ~7.0.2
         version: 7.0.2

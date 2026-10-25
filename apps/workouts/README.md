@@ -69,10 +69,10 @@ test offline behaviour with `build` and `preview`.
   the right, where delete leads) reads `useIsDesktop`.
 - **UI**: `@studio/ui` primitives and tokens. `src/` is laid out by feature, as
   the other apps are: `page/` holds the shell, navigation and the generic
-  pieces every screen uses (`Sheet`, `SelectField`, `InputDialog`,
-  `ConfirmHost`); `routines/`, `workouts/`, `exercises/` and `settings/` each
-  hold their views, schema, queries and mutations together. Bottom drawers go
-  through `Sheet`, which adds safe-area padding; confirmations use `confirm()`
+  pieces every screen uses (`SelectField`, `ConfirmHost`); `routines/`,
+  `workouts/`, `exercises/` and `settings/` each hold their views, schema,
+  queries and mutations together. Bottom drawers go through `@studio/ui`'s
+  `Sheet`, which adds safe-area padding; confirmations use `confirm()`
   from `src/page/confirm.ts`, never `window.confirm`.
 - **Data**: [Starling](https://github.com/nickrmurphy/starling)
   (`@byearlybird/starling-client`, with `@byearlybird/starling-react`'s

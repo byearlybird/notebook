@@ -2,10 +2,10 @@
 
 `@byearlybird/starling-server`: the Worker side of a Starling app. One `createServer` call serves sign-in with emailed codes, each account's key bundle, and [the relay](src/relay/README.md)'s sync and file routes, all under one base path; the browser side is [`@byearlybird/starling-client`](../starling-client/README.md). It runs on Cloudflare: spaces in SQLite-backed Durable Objects, accounts in D1, files in R2, email through Cloudflare Email Service. See [starling-packages](../../docs/decisions/starling-packages.md).
 
-| Export                         | File                | Contents                                                                                                                                                                                             |
-| ------------------------------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@byearlybird/starling-server` | `src/index.ts`      | `createServer({ spaces, accounts, email, appName?, files?, basePath? })`; `SpaceObject`, the relay's Durable Object; and the email senders `cloudflareEmail`, `consoleEmail` and `unconfiguredEmail` |
-| `migrations/`                  | `0001_starling.sql` | The accounts schema, for `wrangler d1 migrations apply`                                                                                                                                              |
+| Export                         | File                | Contents                                                                                                                                                                                                                                                                        |
+| ------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@byearlybird/starling-server` | `src/index.ts`      | `createServer({ spaces, accounts, email, appName?, codeRequestLimits?, files?, basePath? })`; `SpaceObject`, the relay's Durable Object; the email senders `cloudflareEmail`, `consoleEmail` and `unconfiguredEmail`, and `signInEmail`, which picks one from a Worker's `vars` |
+| `migrations/`                  | `0001_starling.sql` | The accounts schema, for `wrangler d1 migrations apply`                                                                                                                                                                                                                         |
 
 ## Serving it
 
@@ -72,7 +72,7 @@ Users sign in with a six-digit code emailed to them; there are no passwords. The
 
 - **Email** goes through the `email` function, picked per request from `env`: `cloudflareEmail(binding, { from })` sends through Cloudflare Email Service, `consoleEmail` prints codes in the server's output for development, and `unconfiguredEmail` refuses. Never print codes in production, which would let anyone who reads the logs sign in as anyone. Any provider is one `EmailSender` function. `appName` names the app in the subject, as in "123456 is your My App sign-in code".
 - **Sessions** are random tokens in an `HttpOnly`, `SameSite=Lax` cookie named `session`, stored only as hashes, for 90 days. The cookie is `Secure` except on `localhost`, `127.0.0.1` and `[::1]`, where browsers may drop secure cookies over plain HTTP.
-- **Limits:** a code lasts 10 minutes and allows 5 guesses; each email may request 5 codes an hour and each IP 20. The IP is Cloudflare's `CF-Connecting-IP`.
+- **Limits:** a code lasts 10 minutes and allows 5 guesses; each email may request 5 codes an hour and each IP 20. The IP is Cloudflare's `CF-Connecting-IP`. `codeRequestLimits` answering `"off"` lifts the request limits, for development only: codes are printed there, and every request shares one IP.
 - **Outcomes** are unions told apart by `kind`: `requestCode` gives `sent` or `rate-limited`, `verifyCode` `signed-in` or `invalid`, and saving a key bundle `saved` or `conflict`. A new account's space ID comes from `newSpaceID` in `@byearlybird/starling-protocol/ids`.
 - **Atomicity:** D1 has no interactive transactions, so each step is one statement or one batch with its conditions in SQL. Spending a code is a `DELETE … RETURNING`, so two requests cannot both use it.
 

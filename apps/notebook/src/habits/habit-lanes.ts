@@ -1,4 +1,5 @@
 import { dateRange, localDayKey } from "@studio/utils";
+import type { DayKey } from "@studio/utils";
 import { compareHabits } from "./habit-queries";
 import type { DayHabit } from "./habit-queries";
 import type { Habit, HabitID } from "./habit-schema";
@@ -8,7 +9,7 @@ import type { Habit, HabitID } from "./habit-schema";
  * before the habit began, the habit is archived and wasn't done then, or the
  * day hasn't come yet.
  */
-export type LaneDay = { date: Date; dayKey: string; state: "done" | "missed" | "none" };
+type LaneDay = { date: Date; dayKey: DayKey; state: "done" | "missed" | "none" };
 
 /** One habit across one week, with how many of its days so far were done. */
 export type HabitLane = { habit: Habit; days: LaneDay[]; doneCount: number; dueCount: number };
@@ -16,14 +17,14 @@ export type HabitLane = { habit: Habit; days: LaneDay[]; doneCount: number; dueC
 /** A week from its Monday, with a lane for each habit any of its days shows. */
 export type HabitWeek = { start: Date; lanes: HabitLane[] };
 
-type WeekDay = { date: Date; dayKey: string };
+type WeekDay = { date: Date; dayKey: DayKey };
 
 /**
  * The lanes for each week starting at weekStarts, read from what each day
  * shows (`habitsByDay`). A week with no habit on any day has no lanes.
  */
 export function habitWeeks(
-  byDay: Map<string, DayHabit[]>,
+  byDay: Map<DayKey, DayHabit[]>,
   weekStarts: Date[],
   today: Date,
 ): HabitWeek[] {
@@ -44,8 +45,8 @@ export function habitWeeks(
 function habitLane(
   habit: Habit,
   days: WeekDay[],
-  byDay: Map<string, DayHabit[]>,
-  todayKey: string,
+  byDay: Map<DayKey, DayHabit[]>,
+  todayKey: DayKey,
 ): HabitLane {
   const laneDays = days.map(({ date, dayKey }): LaneDay => {
     const shown = byDay.get(dayKey)?.find((dayHabit) => dayHabit.habit.id === habit.id);

@@ -1,6 +1,6 @@
-import { parseKeyBundle } from "./db/space";
-import type { AccountKey, KeyBundle } from "./db/space";
-import { getJSON, postJSON, RelayError } from "./http";
+import { parseKeyBundle } from "./db/encryption";
+import type { AccountKey, KeyBundle } from "./db/encryption";
+import { getJSON, postJSON, RelayError } from "./db/http";
 import { isRecord, orThrow } from "@studio/utils";
 import { parseUser } from "@byearlybird/starling-protocol/account";
 import type { User } from "@byearlybird/starling-protocol/account";

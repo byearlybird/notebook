@@ -7,8 +7,8 @@ import {
   DrawerTitle,
   useIsDesktop,
 } from "@studio/ui";
+import { useLastRead } from "@studio/app";
 import { localDayFromKey } from "@studio/utils";
-import { useState } from "react";
 import { MonthCalendar } from "../home/month-calendar";
 import type { DatePick } from "./use-entry-editor";
 
@@ -19,8 +19,7 @@ import type { DatePick } from "./use-entry-editor";
 export function MoveToDatePicker({ datePick, today }: { datePick: DatePick | null; today: Date }) {
   const isDesktop = useIsDesktop();
   // Kept after the pick ends, so the calendar doesn't empty out as the picker animates closed.
-  const [shownDayKey, setShownDayKey] = useState<string | null>(null);
-  if (datePick && datePick.dayKey !== shownDayKey) setShownDayKey(datePick.dayKey);
+  const shownDayKey = useLastRead(datePick?.dayKey);
 
   const open = datePick !== null;
   const onOpenChange = (nextOpen: boolean) => {

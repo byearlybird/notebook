@@ -2,13 +2,13 @@ import { expect, test } from "vite-plus/test";
 import { toggleStatus, toggleTaskStatus, withContent, withKind } from "../src/entries/entry-model";
 import type { Content } from "../src/entries/entry-model";
 import type { Entry } from "../src/entries/entry-schema";
-import { entryID } from "./test-utils";
+import { dayKey, entryID } from "./test-utils";
 
 const task: Entry = {
   id: entryID("11111111-1111-4111-8111-111111111111"),
   text: "buy milk",
   createdAt: "2026-09-01T10:00:00.000Z",
-  date: "2026-09-01",
+  date: dayKey("2026-09-01"),
   sortKey: "a0",
   parentId: null,
   pinned: false,

@@ -1,4 +1,6 @@
+import { save } from "@studio/app";
 import { addDays, dateRange, isSameDay, startOfWeek } from "@studio/utils";
+import type { DayKey } from "@studio/utils";
 import { useMemo, useState } from "react";
 import { useHomeEntries } from "../entries/entry-queries";
 import { useHabitActions } from "../entries/use-notebook";
@@ -14,7 +16,7 @@ import { WeekView } from "./week-view";
 
 const DAYS_PER_PAGE = 7 * 3;
 
-const NO_DAY_HABITS = new Map<string, DayHabit[]>();
+const NO_DAY_HABITS = new Map<DayKey, DayHabit[]>();
 
 /** The rendered span of days: a start date plus however many days follow it. */
 type DateWindow = { start: Date; days: number };
@@ -71,11 +73,7 @@ export function DailyNotesView({ initialDate }: { initialDate: Date }) {
         recapsByWeek={recapsByWeek}
         editing={editing}
         actions={actions}
-        onToggleHabit={(id, dayKey) => {
-          habitActions.toggleHabit(id, dayKey).catch((error: unknown) => {
-            console.error("Failed to save habit", error);
-          });
-        }}
+        onToggleHabit={(id, dayKey) => save(habitActions.toggleHabit(id, dayKey))}
         scrollRequest={scrollRequest}
         scrollTarget={scrollTargetDate}
         onVisibleDateChange={followVisibleDate}

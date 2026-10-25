@@ -1,6 +1,7 @@
 import type { SpaceObject } from "./space";
-import { failure, invalid, readBody, syncQuery } from "./http";
-import type { Route } from "./http";
+import { failure, invalid, readBody } from "../routes/serve";
+import type { Route } from "../routes/serve";
+import { syncQuery } from "./http";
 import type { RelayContext } from "../routes/context";
 import {
   MAX_BLOB_PAGE,

@@ -1,7 +1,7 @@
-import { Page } from "../../../page/page";
 import { EmptyState } from "@studio/ui";
 import { BarbellIcon } from "@phosphor-icons/react";
 import { createFileRoute } from "@tanstack/react-router";
+import { Page } from "@studio/app";
 
 export const Route = createFileRoute("/_app/_home/")({
   component: NoWorkoutOpen,

@@ -1,8 +1,10 @@
-import { Drawer, DrawerDescription, DrawerPopup, DrawerTitle, useIsDesktop } from "@studio/ui";
 import { cx } from "class-variance-authority";
 import type { ReactNode } from "react";
 
-type Props = {
+import { Drawer, DrawerDescription, DrawerPopup, DrawerTitle } from "./drawer";
+import { useIsDesktop } from "./use-is-desktop";
+
+export interface SheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: ReactNode;
@@ -11,7 +13,7 @@ type Props = {
   footer?: ReactNode;
   className?: string;
   children?: ReactNode;
-};
+}
 
 /** A bottom drawer with the app's safe-area padding; on desktop it slides in from the right. */
 export function Sheet({
@@ -22,7 +24,7 @@ export function Sheet({
   footer,
   className,
   children,
-}: Props) {
+}: SheetProps) {
   const isDesktop = useIsDesktop();
 
   return (

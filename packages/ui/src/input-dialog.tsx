@@ -1,26 +1,30 @@
+import { useRef, useState } from "react";
+import type { FormEvent, RefObject } from "react";
+import { Button } from "./button";
 import {
-  Button,
   Dialog,
-  DialogClose,
+  DialogActions,
+  DialogCancel,
   DialogCloseButton,
   DialogPopup,
   DialogTitle,
-  Input,
-} from "@studio/ui";
-import { useRef, useState } from "react";
-import type { FormEvent } from "react";
+} from "./dialog";
+import { Input } from "./input";
 
-type Props = {
+export interface InputDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Heads the dialog and labels its field. */
   title: string;
   submitText: string;
+  /** The trimmed text; blank text doesn't submit. */
   onSubmit: (value: string) => void;
   defaultValue?: string;
   placeholder?: string;
-};
+}
 
-export function InputDialog({ open, onOpenChange, title, ...props }: Props) {
+/** A dialog that asks for one line of text, such as a name, and closes on submit. */
+export function InputDialog({ open, onOpenChange, title, ...props }: InputDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -48,17 +52,19 @@ function InputDialogForm({
   label,
   inputRef,
   onDone,
-}: Omit<Props, "open" | "onOpenChange" | "title"> & {
+}: Omit<InputDialogProps, "open" | "onOpenChange" | "title"> & {
   label: string;
-  inputRef: React.RefObject<HTMLInputElement | null>;
+  inputRef: RefObject<HTMLInputElement | null>;
   onDone: () => void;
 }) {
   const [value, setValue] = useState(defaultValue ?? "");
 
-  function handleSubmit(event: FormEvent) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    onSubmit(value);
+    const trimmed = value.trim();
+    if (!trimmed) return;
     onDone();
+    onSubmit(trimmed);
   }
 
   return (
@@ -69,13 +75,13 @@ function InputDialogForm({
         value={value}
         onChange={(event) => setValue(event.currentTarget.value)}
         placeholder={placeholder}
-        minLength={1}
+        required
         enterKeyHint="done"
       />
-      <div className="flex justify-end gap-3">
-        <DialogClose render={<Button intent="secondary" />}>Cancel</DialogClose>
+      <DialogActions>
+        <DialogCancel />
         <Button type="submit">{submitText}</Button>
-      </div>
+      </DialogActions>
     </form>
   );
 }

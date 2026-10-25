@@ -1,23 +1,5 @@
-import { Err, isRecord, Ok, parseString } from "@studio/utils";
-import type { ParseError, Result } from "@studio/utils";
-
-/**
- * Long enough for a few screens of typing. The cap bounds what one anonymous
- * request can cost, since nothing identifies a caller to meter.
- */
+/** The most text to sort into entries at once (see `parseTextRequest`): a few screens of typing. */
 export const MAX_TEXT_CHARS = 8000;
-
-/** The text to sort into entries, from a request body `{ text }`. */
-export function parseExtractRequest(body: unknown): Result<string, ParseError> {
-  if (!isRecord(body)) return Err({ kind: "invalid", label: "request body" });
-  const text = parseString(body.text, "text");
-  if (!text.ok) return text;
-  const trimmed = text.value.trim();
-  if (trimmed.length === 0 || trimmed.length > MAX_TEXT_CHARS) {
-    return Err({ kind: "invalid", label: "text" });
-  }
-  return Ok(trimmed);
-}
 
 /**
  * Past this, a note is more than a glance can take in, so the reply also
@@ -25,7 +7,7 @@ export function parseExtractRequest(body: unknown): Result<string, ParseError> {
  */
 export const LONG_TEXT_CHARS = 600;
 
-export type ItemKind = "note" | "task" | "mood";
+type ItemKind = "note" | "task" | "mood";
 
 /** What to ask the model for: every text's tasks and moods, and a long text's key points too. */
 export function kindsFor(text: string): readonly ItemKind[] {

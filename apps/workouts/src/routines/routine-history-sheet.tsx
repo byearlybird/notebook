@@ -1,16 +1,16 @@
 import { useWorkoutsSpace } from "../db";
 import { readWorkoutsInfo } from "../workouts/workout-queries";
 import { useLiveQuery } from "@studio/app";
-import { EmptyState } from "@studio/ui";
+import { EmptyState, Sheet } from "@studio/ui";
 import { formatFullDate } from "@studio/utils";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
-import { Sheet } from "../page/sheet";
 import { WorkoutRow } from "../workouts/workout-row";
+import type { RoutineID } from "./routine-schema";
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  routineId: string;
+  routineId: RoutineID;
 };
 
 /** The workouts started from a routine, newest first; each opens the workout. */

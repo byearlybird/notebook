@@ -19,7 +19,7 @@ import {
 import type { Note, Task, TestDB } from "./test-utils";
 import { collection, createDB, type } from "./database";
 import type { DB } from "./database";
-import type { QueryBuilder, QueryCursor, QueryFilter } from "./query";
+import type { QueryCursor, QueryOptions } from "./query";
 import type { Key, Range, StorageAdapter, StorageReader } from "./storage";
 
 describe("atomic derived state", () => {
@@ -53,11 +53,11 @@ describe("atomic derived state", () => {
       await expect(faulty.delete("notes", "a")).rejects.toThrow("Metadata write failed");
       await expect(receive(faulty["~sync"], remove("a"))).rejects.toThrow("Metadata write failed");
       expect(await inspectStorage(storage).dump()).toEqual(before);
-      expect((await faulty.query("notes")).data).toEqual([{ id: "a", title: "Before" }]);
+      expect(await faulty.query("notes")).toEqual([{ id: "a", title: "Before" }]);
       expect(notifications).toBe(0);
       fail = false;
       await faulty.delete("notes", "a");
-      expect((await faulty.query("notes")).data).toEqual([]);
+      expect(await faulty.query("notes")).toEqual([]);
       expect(notifications).toBe(1);
       await faulty.close();
     });
@@ -92,7 +92,7 @@ describe("transactions", () => {
       );
       await db.delete("notes", "note-1");
       expect(await dump()).toEqual(deleted);
-      expect((await db.query("notes")).data).toEqual([]);
+      expect(await db.query("notes")).toEqual([]);
       expect((await stored.getMeta()).nextMutationID).toBe(3);
       expect(await stored.countEntities()).toBe(1);
       await db.insert("tasks", { id: "note-1", title: "Different collection" });
@@ -113,7 +113,7 @@ describe("transactions", () => {
       const stored = inspectStorage(storage);
       expect((await stored.getMeta()).nextMutationID).toBe(2);
       expect(await stored.countEntities()).toBe(1);
-      expect((await db.query("notes")).data).toEqual([{ id: "note-1", title: "First" }]);
+      expect(await db.query("notes")).toEqual([{ id: "note-1", title: "First" }]);
     });
 
     test("attempted ID reuse poisons a transaction and rolls back its other writes", async () => {
@@ -144,16 +144,16 @@ describe("transactions", () => {
         await tx.insert("tasks", { id: "task", title: "Task" });
         await tx.update("notes", "first", { done: true });
         await tx.insert("notes", { id: "second", title: "Second", done: true });
-        expect((await tx.query("notes", { filter: (q) => q.eq("done", true) })).data).toEqual([
+        expect(await tx.query("notes", { where: { done: true } })).toEqual([
           { id: "first", title: "First", done: true },
           { id: "second", title: "Second", done: true },
         ]);
         await tx.delete("notes", "first");
-        return (await tx.query("notes")).data;
+        return await tx.query("notes");
       });
 
       expect(matching).toEqual([{ id: "second", title: "Second", done: true }]);
-      expect((await db.query("notes")).data).toEqual(matching);
+      expect(await db.query("notes")).toEqual(matching);
       const stored = inspectStorage(storage);
       expect(await stored.countEntities()).toBe(3);
       // The whole transaction is one outbox entry.
@@ -230,7 +230,7 @@ describe("transactions", () => {
       ).rejects.toThrow("Record does not exist");
 
       const stored = inspectStorage(storage);
-      expect((await db.query("notes")).data).toEqual([{ id: "existing", title: "Existing" }]);
+      expect(await db.query("notes")).toEqual([{ id: "existing", title: "Existing" }]);
       expect(await stored.countEntities()).toBe(1);
       expect((await stored.getMeta()).nextMutationID).toBe(2);
       expect(notifications).toBe(0);
@@ -241,7 +241,7 @@ describe("transactions", () => {
           throw new Error("Cancel batch");
         }),
       ).rejects.toThrow("Cancel batch");
-      expect((await db.query("notes")).data).toEqual([{ id: "existing", title: "Existing" }]);
+      expect(await db.query("notes")).toEqual([{ id: "existing", title: "Existing" }]);
       expect(await stored.countPending()).toBe(1);
       expect(notifications).toBe(0);
     });
@@ -254,7 +254,7 @@ describe("transactions", () => {
           tx.insert("notes", { id: "first", title: "First" }),
           tx.insert("notes", { id: "second", title: "Second" }),
         ]);
-        expect((await tx.query("notes")).data).toEqual([
+        expect(await tx.query("notes")).toEqual([
           { id: "first", title: "First" },
           { id: "second", title: "Second" },
         ]);
@@ -284,7 +284,7 @@ describe("transactions", () => {
       let observedNotes: Promise<Note[]> | undefined;
       const unsubscribe = db.subscribe((changed) => {
         notifications.push([...changed].sort());
-        observedNotes = db.query("notes").then(({ data }) => data);
+        observedNotes = db.query("notes");
       });
 
       expect(notifications).toEqual([]);
@@ -331,7 +331,7 @@ describe("transactions", () => {
       }
 
       expect(notifications).toBe(1);
-      expect((await db.query("notes")).data).toEqual([{ id: "first", title: "First" }]);
+      expect(await db.query("notes")).toEqual([{ id: "first", title: "First" }]);
     });
 
     test("concurrent DB writes serialize with distinct mutation IDs", async () => {
@@ -344,7 +344,7 @@ describe("transactions", () => {
         (await db["~sync"].readPendingTransactions(0, 10)).map(({ mutationID }) => mutationID),
       ).toEqual([1, 2]);
       const reopened = backend === "memory" ? db : await reopenDB(backend, name);
-      expect((await reopened.query("notes")).data).toEqual([
+      expect(await reopened.query("notes")).toEqual([
         { id: "a", title: "A" },
         { id: "b", title: "B" },
       ]);
@@ -358,7 +358,7 @@ describe("transactions", () => {
           await tx.update("notes", "missing", { title: "Invalid" }).catch(() => {});
         }),
       ).rejects.toThrow("Record does not exist");
-      expect((await db.query("notes")).data).toEqual([]);
+      expect(await db.query("notes")).toEqual([]);
       const handle = await db.transaction((tx) => tx);
       await expect(handle.insert("notes", { id: "late", title: "Late" })).rejects.toThrow(
         "callback has finished",
@@ -466,7 +466,7 @@ describe("collections", () => {
         await tx.insert("notes", { title: "No key" } as never).catch(() => {});
       }),
     ).rejects.toThrow("Record key must be a non-empty string: notes.id");
-    expect((await db.query("notes")).data.map(({ id }) => id)).toEqual(["a"]);
+    expect((await db.query("notes")).map(({ id }) => id)).toEqual(["a"]);
     expect(await inspectStorage(storage).countPending()).toBe(1);
   });
 
@@ -519,19 +519,19 @@ describe("collections", () => {
       title: "Missing",
       done: true,
     });
-    expect((await db.query("notes")).data.map(({ id }) => id)).toEqual(["missing", "other"]);
+    expect((await db.query("notes")).map(({ id }) => id)).toEqual(["missing", "other"]);
     // Indexes see the same records reads do.
-    expect((await db.query("notes", { filter: (q) => q.eq("id", "other") })).data).toEqual([
+    expect(await db.query("notes", { where: { id: "other" } })).toEqual([
       { id: "other", title: "Wrong", done: true },
     ]);
-    expect((await db.query("notes", { filter: (q) => q.eq("id", "wrong") })).data).toEqual([]);
+    expect(await db.query("notes", { where: { id: "wrong" } })).toEqual([]);
     expect(
       (
         await db.query("notes", {
-          filter: (q) => q.eq("done", true),
+          where: { done: true },
           orderBy: { field: "id", direction: "desc" },
         })
-      ).data.map(({ id }) => id),
+      ).map(({ id }) => id),
     ).toEqual(["other", "missing"]);
   });
 
@@ -591,7 +591,7 @@ describe("collections", () => {
 
     const both = db.read(async (tx) => ({
       note: await tx.get("notes", "a"),
-      tasks: (await tx.query("tasks")).data,
+      tasks: await tx.query("tasks"),
     }));
     // A write that starts while the read runs does not show up in it.
     const write = db.update("notes", "a", { title: "Changed" });
@@ -648,20 +648,6 @@ describe("collections", () => {
       });
     };
     void typeChecks;
-    expect(Object.keys(db).sort()).toEqual([
-      "close",
-      "delete",
-      "get",
-      "insert",
-      "query",
-      "read",
-      "state",
-      "subscribe",
-      "transaction",
-      "update",
-      "watch",
-      "~sync",
-    ]);
   });
 });
 
@@ -702,16 +688,16 @@ describe("storage compatibility", () => {
       const options = {
         limit: 1,
         fields: ["title"] as const,
-        filter: (q: QueryBuilder<Note>) => q.eq("done", true),
+        where: { done: true },
       };
-      const first = await reader.query("notes", options);
+      const first = await reader.queryPage("notes", options);
       expect(first.data).toHaveLength(1);
       expect(first.cursor?.after).toBe("002");
       // Live documents arrive with the scan: no per-entity reads.
       expect(reads).toEqual([]);
-      const second = await reader.query("notes", { ...options, cursor: first.cursor });
+      const second = await reader.queryPage("notes", { ...options, cursor: first.cursor });
       expect(second.cursor?.after).toBe("129");
-      const third = await reader.query("notes", { ...options, cursor: second.cursor });
+      const third = await reader.queryPage("notes", { ...options, cursor: second.cursor });
       expect(third.data).toHaveLength(1);
       expect(third.cursor).toBeNull();
       expect(scans.every(({ limit }) => limit <= 128)).toBe(true);
@@ -723,7 +709,7 @@ describe("storage compatibility", () => {
       const inserting = db.insert("notes", { ...document, id: "a" });
       document.title = "Mutated";
       document.object.nested[0] = 99;
-      const reading = db.query("notes").then(({ data }) => data);
+      const reading = db.query("notes");
       const closing = db.close();
       await expect(db.query("notes")).rejects.toThrow("closed");
       await expect(db.get("notes", "a")).rejects.toThrow("closed");
@@ -745,7 +731,7 @@ describe("storage compatibility", () => {
         ...Array.from({ length: 300 }, (_, i) => create(`other-${i}`, { title: "Other" })),
       );
       expect(await db.get("notes", "wide")).toEqual({ ...fields, id: "wide" });
-      expect((await db.query("notes")).data).toHaveLength(301);
+      expect(await db.query("notes")).toHaveLength(301);
     });
   }
 
@@ -762,7 +748,7 @@ describe("storage compatibility", () => {
       cursor: 1,
       epoch: 1,
     });
-    expect((await reopened.query("notes")).data).toEqual([
+    expect(await reopened.query("notes")).toEqual([
       { id: "a", title: "Saved" },
       { id: "remote", title: "Remote" },
     ]);
@@ -846,10 +832,10 @@ describe("schema upgrades", () => {
         done: false,
       });
       // Filters and projections see the upgraded record.
-      expect((await upgraded.query("notes", { filter: (q) => q.eq("done", true) })).data).toEqual([
+      expect(await upgraded.query("notes", { where: { done: true } })).toEqual([
         { id: "a", title: "A", status: "done", done: true },
       ]);
-      expect((await upgraded.query("notes", { limit: 10, fields: ["done"] })).data).toEqual([
+      expect((await upgraded.queryPage("notes", { limit: 10, fields: ["done"] })).data).toEqual([
         { done: true },
         { done: false },
         { done: false },
@@ -960,16 +946,16 @@ describe("notifications across handles", () => {
 
 describe("indexes", () => {
   const declared = { notes: ["done", "status", ["status", "done"], "score"] } as const;
-  const filters: QueryFilter<Note>[] = [
-    (q) => q.eq("done", true),
-    (q) => q.eq("done", false),
-    (q) => q.eq("status", null),
-    (q) => q.eq("status", "x"),
-    (q) => q.and(q.eq("status", "x"), q.eq("done", true)),
-    (q) => q.eq("score", 1.5),
-    (q) => q.eq("score", 0),
-    (q) => q.and(q.eq("done", true), q.gt("score", 0)),
-    (q) => q.or(q.eq("done", true), q.eq("status", "x")),
+  const filters: QueryOptions<Note>["where"][] = [
+    { done: true },
+    { done: false },
+    { status: null },
+    { status: "x" },
+    { status: "x", done: true },
+    { score: 1.5 },
+    { score: 0 },
+    { done: true, score: { gt: 0 } },
+    [{ done: true }, { status: "x" }],
   ];
   const insertNotes = (db: TestDB, count: number) =>
     db.transaction(async (tx) => {
@@ -1009,9 +995,9 @@ describe("indexes", () => {
           else if (kind >= 3) await receive(db["~sync"], remote);
         }
         if (step % 20 === 19) {
-          for (const filter of filters)
-            expect((await indexed.query("notes", { filter: filter })).data).toEqual(
-              (await plain.query("notes", { filter: filter })).data,
+          for (const where of filters)
+            expect(await indexed.query("notes", { where })).toEqual(
+              await plain.query("notes", { where }),
             );
         }
       }
@@ -1046,39 +1032,39 @@ describe("indexes", () => {
       expect(await receive(db["~sync"], update(ids[0]!, { score: 9 }), remove(ids[1]!))).toBe(true);
     }
     type Ordered = {
-      filter?: QueryFilter<Note>;
+      where?: QueryOptions<Note>["where"];
       orderBy: { field: "score" | "status" | "title"; direction?: "asc" | "desc" };
     };
     const cases: Ordered[] = [
       { orderBy: { field: "score" } },
-      { filter: (q) => q.eq("status", "x"), orderBy: { field: "score", direction: "desc" } },
-      { filter: (q) => q.and(q.eq("status", "y"), q.gt("score", 0)), orderBy: { field: "score" } },
+      { where: { status: "x" }, orderBy: { field: "score", direction: "desc" } },
+      { where: { status: "y", score: { gt: 0 } }, orderBy: { field: "score" } },
       {
-        filter: (q) => q.and(q.gte("score", 0), q.lt("score", 2)),
+        where: { score: { gte: 0, lt: 2 } },
         orderBy: { field: "score", direction: "desc" },
       },
       {
-        filter: (q) => q.and(q.gt("score", -5), q.lte("score", 2), q.ne("title", "t1")),
+        where: { score: { gt: -5, lte: 2 }, title: { ne: "t1" } },
         orderBy: { field: "score" },
       },
-      { filter: (q) => q.eq("score", 2), orderBy: { field: "score", direction: "desc" } },
+      { where: { score: 2 }, orderBy: { field: "score", direction: "desc" } },
       {
-        filter: (q) => q.and(q.eq("done", true), q.gt("title", "t1")),
+        where: { done: true, title: { gt: "t1" } },
         orderBy: { field: "title" },
       },
-      { filter: (q) => q.eq("done", false), orderBy: { field: "status", direction: "desc" } },
-      { filter: (q) => q.or(q.eq("status", "x"), q.eq("done", true)), orderBy: { field: "score" } },
+      { where: { done: false }, orderBy: { field: "status", direction: "desc" } },
+      { where: [{ status: "x" }, { done: true }], orderBy: { field: "score" } },
       { orderBy: { field: "title", direction: "desc" } },
     ];
     for (const options of cases) {
-      const expected = (await plain.query("notes", options)).data;
-      expect((await indexed.query("notes", options)).data).toEqual(expected);
+      const expected = await plain.query("notes", options);
+      expect(await indexed.query("notes", options)).toEqual(expected);
       for (const limit of [1, 3, 50]) {
         for (const db of [indexed, plain]) {
           const seen: Note[] = [];
           let cursor: QueryCursor | null = null;
           do {
-            const page: { data: Note[]; cursor: QueryCursor | null } = await db.query("notes", {
+            const page: { data: Note[]; cursor: QueryCursor | null } = await db.queryPage("notes", {
               ...options,
               limit,
               cursor,
@@ -1114,7 +1100,7 @@ describe("indexes", () => {
         for (let i = 0; i < 200; i++)
           await tx.insert("notes", { id: `n${i}`, title: `${i}`, score: i % 50 });
       });
-      const page = await db.query("notes", {
+      const page = await db.queryPage("notes", {
         orderBy: { field: "score", direction: "desc" },
         limit: 3,
       });
@@ -1133,17 +1119,17 @@ describe("indexes", () => {
     await insertNotes(db, 20);
     await insertNotes(plain, 20);
     const titles = (page: { data: Note[] }) => page.data.map(({ title }) => title);
-    const indexedPage = await db.query("notes", { filter: (q) => q.eq("done", true), limit: 10 });
+    const indexedPage = await db.queryPage("notes", { where: { done: true }, limit: 10 });
     expect([titles(indexedPage), indexedPage.cursor]).toEqual([["0", "5", "10", "15"], null]);
-    const scannedPage = await plain.query("notes", {
-      filter: (q) => q.eq("done", true),
+    const scannedPage = await plain.queryPage("notes", {
+      where: { done: true },
       limit: 10,
     });
     expect([titles(scannedPage), scannedPage.cursor]).toEqual([["0", "5", "10", "15"], null]);
     const seen: string[] = [];
     let cursor: QueryCursor | null | undefined;
     do {
-      const page = await db.query("notes", { filter: (q) => q.eq("done", true), limit: 1, cursor });
+      const page = await db.queryPage("notes", { where: { done: true }, limit: 1, cursor });
       seen.push(...titles(page));
       cursor = page.cursor;
     } while (cursor);
@@ -1153,9 +1139,7 @@ describe("indexes", () => {
       await db.transaction(async (tx) => {
         await tx.update("notes", "n01", { done: true });
         await tx.delete("notes", "n05");
-        return (await tx.query("notes", { filter: (q) => q.eq("done", true) })).data.map(
-          ({ title }) => title,
-        );
+        return (await tx.query("notes", { where: { done: true } })).map(({ title }) => title);
       }),
     ).toEqual(["0", "1", "10", "15"]);
   });
@@ -1168,7 +1152,7 @@ describe("indexes", () => {
     await db.close();
     const indexes = { notes: ["done"] } as const;
     const indexed = await reopenDB("indexeddb", name, { indexes });
-    expect(await indexed.query("notes", { filter: (q) => q.eq("done", true), limit: 10 })).toEqual({
+    expect(await indexed.queryPage("notes", { where: { done: true }, limit: 10 })).toEqual({
       data: [{ id: "b", title: "B", done: true }],
       cursor: null,
     });
@@ -1180,7 +1164,7 @@ describe("indexes", () => {
     };
     const upgraded = await reopenDB("indexeddb", name, { indexes, upgrade });
     expect(
-      (await upgraded.query("notes", { filter: (q) => q.eq("done", true), limit: 10 })).data.map(
+      (await upgraded.queryPage("notes", { where: { done: true }, limit: 10 })).data.map(
         ({ title }) => title,
       ),
     ).toEqual(["A", "B"]);
@@ -1188,9 +1172,7 @@ describe("indexes", () => {
     // Dropping every declaration removes every entry.
     const storage = await openStorage("indexeddb", name);
     const unindexed = openTestDB(storage);
-    expect(
-      (await unindexed.query("notes", { filter: (q) => q.eq("done", true) })).data,
-    ).toHaveLength(1);
+    expect(await unindexed.query("notes", { where: { done: true } })).toHaveLength(1);
     expect(
       (await inspectStorage(storage).dump()).filter(
         ({ key }) => key[0] === "index" || key[1] === "indexes",
@@ -1203,9 +1185,7 @@ describe("indexes", () => {
     const { db: current, name } = await testDB("indexeddb", { indexes: { notes: ["done"] } });
     const earlier = await reopenDB("indexeddb", name);
     const done = async () =>
-      (await current.query("notes", { filter: (q) => q.eq("done", true) })).data.map(
-        ({ title }) => title,
-      );
+      (await current.query("notes", { where: { done: true } })).map(({ title }) => title);
     await earlier.insert("notes", { id: "x", title: "X", done: true });
     // The other handle dropped the entries, so this one scans until its next write.
     expect(await done()).toEqual(["X"]);
@@ -1230,7 +1210,7 @@ describe("indexes", () => {
     await db.insert("notes", { id: "a", title: "bad", done: true });
     expect(await receive(db["~sync"], create("b", { title: "bad", done: true }))).toBe(true);
     await db.insert("notes", { id: "c", title: "ok", done: true });
-    expect((await db.query("notes", { filter: (q) => q.eq("done", true) })).data).toEqual([
+    expect(await db.query("notes", { where: { done: true } })).toEqual([
       { id: "c", title: "ok", done: true },
     ]);
     await expect(db.query("notes")).rejects.toThrow("broken");

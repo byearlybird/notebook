@@ -1,13 +1,6 @@
+import { save } from "@studio/app";
 import { CalendarCheckIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
-import {
-  Button,
-  Drawer,
-  DrawerCloseButton,
-  DrawerPopup,
-  DrawerTitle,
-  EmptyState,
-  useIsDesktop,
-} from "@studio/ui";
+import { Button, DrawerCloseButton, EmptyState, Sheet, useIsDesktop } from "@studio/ui";
 import {
   addDays,
   dateRange,
@@ -18,6 +11,7 @@ import {
   localDayKey,
   startOfWeek,
 } from "@studio/utils";
+import type { DayKey } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useMemo, useState } from "react";
 import { useHabitActions } from "../entries/use-notebook";
@@ -85,10 +79,8 @@ export function HabitsView() {
   );
 
   const openManage = () => setManageOpen(true);
-  const toggle = (id: HabitID, dayKey: string) => {
-    toggleHabit(id, dayKey).catch((error: unknown) => {
-      console.error("Failed to save habit", error);
-    });
+  const toggle = (id: HabitID, dayKey: DayKey) => {
+    save(toggleHabit(id, dayKey));
   };
 
   return (
@@ -152,13 +144,10 @@ export function HabitsView() {
         </Button>
       ) : null}
 
-      <Drawer side={isDesktop ? "right" : "bottom"} open={manageOpen} onOpenChange={setManageOpen}>
-        <DrawerPopup>
-          <DrawerTitle>Habits</DrawerTitle>
-          {isDesktop ? <DrawerCloseButton /> : null}
-          <HabitPanel />
-        </DrawerPopup>
-      </Drawer>
+      <Sheet open={manageOpen} onOpenChange={setManageOpen} title="Habits">
+        {isDesktop ? <DrawerCloseButton /> : null}
+        <HabitPanel />
+      </Sheet>
     </TabPage>
   );
 }
@@ -177,7 +166,7 @@ function WeekLanes({
 }: {
   week: HabitWeek;
   today: Date;
-  onToggle: (id: HabitID, dayKey: string) => void;
+  onToggle: (id: HabitID, dayKey: DayKey) => void;
 }) {
   const title = weekTitle(week.start, today);
   return (
@@ -206,7 +195,7 @@ function Lane({
 }: {
   lane: HabitLane;
   today: Date;
-  onToggle: (id: HabitID, dayKey: string) => void;
+  onToggle: (id: HabitID, dayKey: DayKey) => void;
 }) {
   const { habit } = lane;
   return (

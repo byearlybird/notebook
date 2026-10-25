@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, test, vi } from "vite-plus/test";
-import { relayBase } from "./http";
+import { relayBase } from "./db/http";
 import { httpAccountClient } from "./accounts";
 import { httpKeyClient, KeyConflictError } from "./keys";
 import { accountKeys, ada, fakeDevice, waitForEncryption } from "./test-utils";
 import { passphraseEncryption } from "./passphrase";
 import { openClient } from "./client";
-import { collection, type } from "./db/space";
+import { collection, type } from "./db/database";
 import { memoryBlobs, memoryDeviceKeys, memorySessionCache, memoryStorage } from "./testing";
 
 /** Answers each request with `respond`, recording what was asked. */

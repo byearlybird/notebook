@@ -1,4 +1,4 @@
-import { Err, isRecord, Ok, parseArray, parseString } from "@studio/utils";
+import { Err, isRecord, Ok, parseArray, parseJSON, parseString } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import { decodeHTML } from "entities";
 import { itemsFromText, tagsFromText } from "./recipe";
@@ -16,13 +16,9 @@ import type { RecipeContent } from "./recipe";
  * skipped instead (see `tagsOf`).
  */
 export function parseSchemaOrgRecipe(json: string): Result<RecipeContent, ParseError> {
-  let value: unknown;
-  try {
-    value = JSON.parse(json);
-  } catch {
-    return Err({ kind: "invalid", label: "JSON" });
-  }
-  const recipe = nodesOf(value).find((node) => isRecord(node) && hasType(node, "Recipe"));
+  const value = parseJSON(json, "JSON");
+  if (!value.ok) return value;
+  const recipe = nodesOf(value.value).find((node) => isRecord(node) && hasType(node, "Recipe"));
   if (!isRecord(recipe)) return Err({ kind: "invalid", label: "schema.org recipe" });
 
   const title = parseOptionalText(recipe.name, "recipe name");

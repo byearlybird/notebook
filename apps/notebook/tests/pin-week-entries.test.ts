@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import { wholeEntries } from "../src/db";
 import type { NotebookSpace } from "../src/db";
 import type { Entry } from "../src/entries/entry-schema";
 import { pinnedWeekPlacements, pinWeekEntries } from "../src/entries/pin-week-entries";
-import { entryID, openTestNotebook } from "./test-utils";
+import { dayKey, entryID, openTestNotebook } from "./test-utils";
 
 /** A note filed under the week starting Sunday 2026-08-30, created at 9am local on day. */
 function weekEntry(id: string, parentId: string | null, day: number): Entry {
@@ -11,7 +10,7 @@ function weekEntry(id: string, parentId: string | null, day: number): Entry {
     id: entryID(id),
     text: id,
     createdAt: new Date(2026, 8, day, 9).toISOString(),
-    date: "2026-08-30",
+    date: dayKey("2026-08-30"),
     sortKey: "a0",
     parentId: parentId === null ? null : entryID(parentId),
     pinned: false,
@@ -29,9 +28,9 @@ test("a week entry is pinned on the local day it was created, its children filed
   ]);
 
   expect(Object.fromEntries(placements)).toEqual({
-    root: { date: "2026-09-01", pinned: true },
-    child: { date: "2026-09-01", pinned: false },
-    grandchild: { date: "2026-09-01", pinned: false },
+    root: { date: dayKey("2026-09-01"), pinned: true },
+    child: { date: dayKey("2026-09-01"), pinned: false },
+    grandchild: { date: dayKey("2026-09-01"), pinned: false },
   });
 });
 
@@ -41,23 +40,23 @@ test("a week entry whose parent is gone is pinned as the root of its own tree", 
     weekEntry("child", "orphan", 4),
   ]);
 
-  expect(placements.get(entryID("orphan"))).toEqual({ date: "2026-09-02", pinned: true });
-  expect(placements.get(entryID("child"))).toEqual({ date: "2026-09-02", pinned: false });
+  expect(placements.get(entryID("orphan"))).toEqual({ date: dayKey("2026-09-02"), pinned: true });
+  expect(placements.get(entryID("child"))).toEqual({ date: dayKey("2026-09-02"), pinned: false });
 });
 
 test("a cycle of parents becomes one pinned tree, as the views show it", () => {
   const placements = pinnedWeekPlacements([weekEntry("a", "b", 1), weekEntry("b", "a", 2)]);
 
   expect(Object.fromEntries(placements)).toEqual({
-    a: { date: "2026-09-01", pinned: true },
-    b: { date: "2026-09-01", pinned: false },
+    a: { date: dayKey("2026-09-01"), pinned: true },
+    b: { date: dayKey("2026-09-01"), pinned: false },
   });
 });
 
 test("a week entry whose creation time doesn't parse keeps its day", () => {
   const placements = pinnedWeekPlacements([{ ...weekEntry("odd", null, 1), createdAt: "" }]);
 
-  expect(placements.get(entryID("odd"))).toEqual({ date: "2026-08-30", pinned: true });
+  expect(placements.get(entryID("odd"))).toEqual({ date: dayKey("2026-08-30"), pinned: true });
 });
 
 let space: NotebookSpace;
@@ -69,7 +68,7 @@ beforeEach(async () => {
 afterEach(() => space.close());
 
 test("pinWeekEntries converts stored week entries once, leaving day entries alone", async () => {
-  const day = { ...weekEntry("day", null, 3), date: "2026-09-03", period: "day" } as const;
+  const day = { ...weekEntry("day", null, 3), date: dayKey("2026-09-03"), period: "day" } as const;
   await space.transaction(async (tx) => {
     // As versions before pinning stored them.
     await tx.insert("entries", { ...weekEntry("root", null, 1), period: "week" });
@@ -80,19 +79,16 @@ test("pinWeekEntries converts stored week entries once, leaving day entries alon
   await pinWeekEntries(space);
   const read = async () =>
     Object.fromEntries(
-      wholeEntries(await space.query("entries")).map(({ id, date, pinned }) => [
-        id,
-        { date, pinned },
-      ]),
+      (await space.query("entries")).map(({ id, date, pinned }) => [id, { date, pinned }]),
     );
   expect(await read()).toEqual({
-    root: { date: "2026-09-01", pinned: true },
-    child: { date: "2026-09-01", pinned: false },
-    day: { date: "2026-09-03", pinned: false },
+    root: { date: dayKey("2026-09-01"), pinned: true },
+    child: { date: dayKey("2026-09-01"), pinned: false },
+    day: { date: dayKey("2026-09-03"), pinned: false },
   });
 
   // Unpinned since, it stays unpinned when the notebook opens again.
   await space.update("entries", entryID("root"), { pinned: false });
   await pinWeekEntries(space);
-  expect((await read()).root).toEqual({ date: "2026-09-01", pinned: false });
+  expect((await read()).root).toEqual({ date: dayKey("2026-09-01"), pinned: false });
 });

@@ -5,12 +5,13 @@ import {
   Ok,
   parseArray,
   parseNullable,
+  parseDayKey,
   parseOneOf,
   parseString,
 } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
-import { parseEntryID } from "../entries/entry-schema";
-import type { Entry, EntryKind, TaskStatus } from "../entries/entry-schema";
+import { ENTRY_KINDS, parseEntryID } from "../entries/entry-schema";
+import type { Entry, TaskStatus } from "../entries/entry-schema";
 import type { StoredEntry } from "../db";
 import { withContent } from "../entries/entry-model";
 import { pinnedWeekPlacements } from "../entries/pin-week-entries";
@@ -35,7 +36,6 @@ export type NotebookBackup = {
   readonly recaps: readonly Recap[];
 };
 
-const ENTRY_KINDS = ["note", "task", "mood"] as const satisfies readonly EntryKind[];
 /** Where a version 1 file filed an entry, before pins replaced weeks. */
 const ENTRY_PERIODS = ["day", "week"] as const;
 const TASK_STATUSES = [
@@ -46,13 +46,6 @@ const TASK_STATUSES = [
 
 function parseBoolean(value: unknown, label: string): Result<boolean, ParseError> {
   return typeof value === "boolean" ? Ok(value) : Err({ kind: "invalid", label });
-}
-
-/** A `localDayKey`. Views find rows by their day, so a malformed one would never show. */
-function parseDayKey(value: unknown, label: string): Result<string, ParseError> {
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
-    ? Ok(value)
-    : Err({ kind: "invalid", label });
 }
 
 /** An entry from a file, in its stored shape: a version 1 file's keeps its `period`. */

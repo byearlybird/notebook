@@ -1,13 +1,16 @@
-import type { DiscreteEquipment, DiscreteMuscle, Exercise } from "../exercises/exercise-schema";
+import type {
+  DiscreteEquipment,
+  DiscreteMuscle,
+  Exercise,
+  ExerciseID,
+} from "../exercises/exercise-schema";
 import { useExerciseSearch } from "../exercises/use-exercise-search";
 import { useSheetSelection } from "../page/use-sheet-selection";
-import { EmptyState, Input } from "@studio/ui";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react";
-import { useMemo } from "react";
+import { Button, EmptyState, Input, Sheet } from "@studio/ui";
+import { CheckIcon, MagnifyingGlassIcon, MinusIcon } from "@phosphor-icons/react";
 import { ExerciseSelectFilters } from "../exercises/exercise-select-filters";
 import { ExerciseSelectList } from "../exercises/exercise-select-list";
-import { InstructionsDrawerSelect } from "../exercises/instructions-drawer-select";
-import { Sheet } from "../page/sheet";
+import { InstructionsDrawer } from "../exercises/instructions-drawer";
 
 type Props = {
   open: boolean;
@@ -16,9 +19,9 @@ type Props = {
   muscles: DiscreteMuscle[];
   equipment: DiscreteEquipment[];
   /** Catalog ids already in the routine */
-  selectedIds: string[];
-  onAdd: (exerciseId: string) => void;
-  onRemove: (exerciseId: string) => void;
+  selectedIds: ReadonlySet<ExerciseID>;
+  onAdd: (exerciseId: ExerciseID) => void;
+  onRemove: (exerciseId: ExerciseID) => void;
 };
 
 /** The searchable exercise catalog, toggling exercises in and out of a routine. */
@@ -33,13 +36,9 @@ export function ExerciseCatalogSheet({
   onRemove,
 }: Props) {
   const search = useExerciseSearch(exercises);
-  const info = useSheetSelection((id) => exercises.find((e) => e.id === id));
+  const info = useSheetSelection((id: ExerciseID) => exercises.find((e) => e.id === id));
 
-  const options = useMemo(
-    () => search.filteredOptions.map((e) => ({ value: e.id, label: e.name })),
-    [search.filteredOptions],
-  );
-
+  const shown = info.item;
   return (
     <>
       {/* Full height from the start, so filtering doesn't resize it; a desktop drawer already is */}
@@ -68,7 +67,7 @@ export function ExerciseCatalogSheet({
             onEquipmentChange={search.setEquipmentIds}
           />
         </div>
-        {options.length === 0 && (
+        {search.filteredOptions.length === 0 && (
           <EmptyState
             icon={MagnifyingGlassIcon}
             title="No matches."
@@ -76,7 +75,7 @@ export function ExerciseCatalogSheet({
           />
         )}
         <ExerciseSelectList
-          options={options}
+          exercises={search.filteredOptions}
           selected={selectedIds}
           onAdd={onAdd}
           onRemove={onRemove}
@@ -84,16 +83,38 @@ export function ExerciseCatalogSheet({
         />
       </Sheet>
 
-      {info.item && (
-        <InstructionsDrawerSelect
+      {shown && (
+        <InstructionsDrawer
           open={info.open}
           onOpenChange={info.onOpenChange}
-          name={info.item.name}
-          exerciseId={info.item.id}
-          instructions={info.item.instructions}
-          isSelected={selectedIds.includes(info.item.id)}
-          onAddExercise={onAdd}
-          onRemoveExercise={onRemove}
+          name={shown.name}
+          instructions={shown.instructions}
+          footer={
+            selectedIds.has(shown.id) ? (
+              <Button
+                className="flex-1"
+                intent="secondary"
+                onClick={() => {
+                  onRemove(shown.id);
+                  info.onOpenChange(false);
+                }}
+              >
+                <MinusIcon />
+                Remove exercise
+              </Button>
+            ) : (
+              <Button
+                className="flex-1"
+                onClick={() => {
+                  onAdd(shown.id);
+                  info.onOpenChange(false);
+                }}
+              >
+                <CheckIcon />
+                Add exercise
+              </Button>
+            )
+          }
         />
       )}
     </>

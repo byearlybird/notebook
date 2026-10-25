@@ -2,7 +2,8 @@ import { useStore } from "@nanostores/react";
 import {
   Button,
   Dialog,
-  DialogClose,
+  DialogActions,
+  DialogCancel,
   DialogDescription,
   DialogPopup,
   DialogTitle,
@@ -11,11 +12,12 @@ import { $confirm, answerConfirm } from "./confirm";
 
 /** Renders requests from confirm(); mount once at the app root. */
 export function ConfirmHost() {
-  const { open, request } = useStore($confirm);
+  const snapshot = useStore($confirm);
+  const request = snapshot.kind === "open" ? snapshot.request : snapshot.last;
 
   return (
     <Dialog
-      open={open}
+      open={snapshot.kind === "open"}
       onOpenChange={(nextOpen) => {
         if (!nextOpen) answerConfirm(false);
       }}
@@ -23,10 +25,10 @@ export function ConfirmHost() {
       <DialogPopup>
         <DialogTitle>{request?.title}</DialogTitle>
         <DialogDescription>{request?.message}</DialogDescription>
-        <div className="flex justify-end gap-3">
-          <DialogClose render={<Button intent="secondary" />}>Cancel</DialogClose>
+        <DialogActions>
+          <DialogCancel />
           <Button onClick={() => answerConfirm(true)}>{request?.okLabel ?? "OK"}</Button>
-        </div>
+        </DialogActions>
       </DialogPopup>
     </Dialog>
   );

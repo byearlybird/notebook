@@ -1,6 +1,6 @@
-import { SplitView } from "../../../page/split-view";
 import { TimelinePage } from "../../../workouts/timeline-page";
 import { createFileRoute, Outlet, useMatch } from "@tanstack/react-router";
+import { SplitView } from "@studio/app";
 
 export const Route = createFileRoute("/_app/_home")({
   component: HomeLayout,

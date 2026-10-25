@@ -10,14 +10,12 @@ type ConfirmRequest = ConfirmOptions & {
   resolve: (confirmed: boolean) => void;
 };
 
-type ConfirmSnapshot = {
-  open: boolean;
-  /** Kept after closing so the dialog can animate out with its content */
-  request?: ConfirmRequest;
-};
+type ConfirmSnapshot =
+  /** `last` is kept after closing so the dialog can animate out with its content */
+  { kind: "closed"; last?: ConfirmRequest } | { kind: "open"; request: ConfirmRequest };
 
 /** The confirm dialog's state, rendered by ConfirmHost. */
-const $confirm = atom<ConfirmSnapshot>({ open: false });
+const $confirm = atom<ConfirmSnapshot>({ kind: "closed" });
 
 /**
  * Asks the user to confirm in an in-app dialog (rendered by ConfirmHost).
@@ -26,16 +24,17 @@ const $confirm = atom<ConfirmSnapshot>({ open: false });
 function confirm(message: string, options: ConfirmOptions): Promise<boolean> {
   return new Promise((resolve) => {
     // A newer request cancels one still open
-    $confirm.get().request?.resolve(false);
-    $confirm.set({ open: true, request: { ...options, message, resolve } });
+    const current = $confirm.get();
+    if (current.kind === "open") current.request.resolve(false);
+    $confirm.set({ kind: "open", request: { ...options, message, resolve } });
   });
 }
 
 function answerConfirm(confirmed: boolean) {
-  const { open, request } = $confirm.get();
-  if (!open) return;
-  request?.resolve(confirmed);
-  $confirm.set({ open: false, request });
+  const current = $confirm.get();
+  if (current.kind !== "open") return;
+  current.request.resolve(confirmed);
+  $confirm.set({ kind: "closed", last: current.request });
 }
 
 export { $confirm, answerConfirm, confirm };

@@ -18,5 +18,11 @@ function parseWeightUnit(value: unknown): Result<WeightUnit, ParseError> {
   return parseOneOf(WEIGHT_UNITS, value, "weight unit");
 }
 
-export { parseWeightUnit };
+/** What a set starts as, in a routine's plan or logged, before the lifter adjusts it; the weight unit is the app setting */
+const DEFAULT_SET = { weight: 40, count: 10, countUnit: "reps" } as const satisfies Omit<
+  TrackExercise,
+  "weightUnit"
+>;
+
+export { DEFAULT_SET, parseWeightUnit };
 export type { CountUnit, TrackExercise, WeightUnit };

@@ -1,19 +1,20 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 import type { NotebookSpace } from "../src/db";
-import { orThrow } from "@studio/utils";
+import { localDayKey, orThrow } from "@studio/utils";
+import type { DayKey } from "@studio/utils";
 import { withContent } from "../src/entries/entry-model";
 import type { Content, EntryDay, EntryNode } from "../src/entries/entry-model";
 import { createRecapActions } from "../src/recaps/recap-actions";
 import { parseRecapID, parseRecapResponse } from "../src/recaps/recap-schema";
 import type { Recap } from "../src/recaps/recap-schema";
 import { canRecap, newestByWeek, weekOutline } from "../src/recaps/recap-week";
-import { entryID, openTestNotebook } from "./test-utils";
+import { dayKey, entryID, openTestNotebook } from "./test-utils";
 
 /** A week of days from Monday 2026-10-12, with entries on the days given. */
 function week(entriesByDay: Record<number, EntryNode[]> = {}): EntryDay[] {
   return Array.from({ length: 7 }, (_, offset) => {
     const date = new Date(2026, 9, 12 + offset);
-    return { key: `2026-10-${12 + offset}`, date, entries: entriesByDay[offset] ?? [] };
+    return { key: localDayKey(date), date, entries: entriesByDay[offset] ?? [] };
   });
 }
 
@@ -22,7 +23,7 @@ function node(content: Content, children: EntryNode[] = []): EntryNode {
   const placement = {
     id: entryID(content.text),
     createdAt: "2026-10-12T09:00:00.000Z",
-    date: "2026-10-12",
+    date: dayKey("2026-10-12"),
     sortKey: "a0",
     parentId: null,
     pinned: false,
@@ -78,21 +79,21 @@ test("canRecap offers a week once its Sunday comes, and only if something was wr
 });
 
 test("newestByWeek keeps each week's newest recap", () => {
-  const recap = (id: string, weekStart: string, generatedAt: string): Recap => ({
+  const recap = (id: string, weekStart: DayKey, generatedAt: string): Recap => ({
     id: recapID(id),
     weekStart,
     summary: id,
     generatedAt,
     collapsed: false,
   });
-  const older = recap("older", "2026-10-12", "2026-10-18T09:00:00.000Z");
-  const newer = recap("newer", "2026-10-12", "2026-10-23T09:00:00.000Z");
-  const other = recap("other", "2026-10-05", "2026-10-10T09:00:00.000Z");
+  const older = recap("older", dayKey("2026-10-12"), "2026-10-18T09:00:00.000Z");
+  const newer = recap("newer", dayKey("2026-10-12"), "2026-10-23T09:00:00.000Z");
+  const other = recap("other", dayKey("2026-10-05"), "2026-10-10T09:00:00.000Z");
 
   expect(newestByWeek([newer, older, other])).toEqual(
     new Map([
-      ["2026-10-12", newer],
-      ["2026-10-05", other],
+      [dayKey("2026-10-12"), newer],
+      [dayKey("2026-10-05"), other],
     ]),
   );
 });
@@ -117,29 +118,27 @@ afterEach(() => space.close());
 
 test("a folded recap unfolds when the week is recapped again", async () => {
   const recaps = createRecapActions(space);
-  await recaps.saveRecap("2026-10-12", "First", new Date(2026, 9, 19));
-  const [recap] = (await space.query("recaps")).data;
+  await recaps.saveRecap(dayKey("2026-10-12"), "First", new Date(2026, 9, 19));
+  const [recap] = await space.query("recaps");
 
   await recaps.setCollapsed(recap!.id, true);
-  expect((await space.query("recaps")).data).toMatchObject([{ collapsed: true }]);
+  expect(await space.query("recaps")).toMatchObject([{ collapsed: true }]);
 
-  await recaps.saveRecap("2026-10-12", "Second", new Date(2026, 9, 23));
-  expect((await space.query("recaps")).data).toMatchObject([
-    { summary: "Second", collapsed: false },
-  ]);
+  await recaps.saveRecap(dayKey("2026-10-12"), "Second", new Date(2026, 9, 23));
+  expect(await space.query("recaps")).toMatchObject([{ summary: "Second", collapsed: false }]);
 });
 
 test("recapping a week again replaces its recap, and deleting removes every copy", async () => {
   const recaps = createRecapActions(space);
-  await recaps.saveRecap("2026-10-12", "First", new Date(2026, 9, 18));
-  await recaps.saveRecap("2026-10-12", "Second", new Date(2026, 9, 23));
-  await recaps.saveRecap("2026-10-05", "Other week", new Date(2026, 9, 11));
+  await recaps.saveRecap(dayKey("2026-10-12"), "First", new Date(2026, 9, 18));
+  await recaps.saveRecap(dayKey("2026-10-12"), "Second", new Date(2026, 9, 23));
+  await recaps.saveRecap(dayKey("2026-10-05"), "Other week", new Date(2026, 9, 11));
 
-  const stored = (await space.query("recaps")).data;
+  const stored = await space.query("recaps");
   expect(stored.map(({ weekStart, summary }) => ({ weekStart, summary }))).toEqual(
     expect.arrayContaining([
-      { weekStart: "2026-10-12", summary: "Second" },
-      { weekStart: "2026-10-05", summary: "Other week" },
+      { weekStart: dayKey("2026-10-12"), summary: "Second" },
+      { weekStart: dayKey("2026-10-05"), summary: "Other week" },
     ]),
   );
   expect(stored).toHaveLength(2);
@@ -148,5 +147,5 @@ test("recapping a week again replaces its recap, and deleting removes every copy
   await space.insert("recaps", { ...stored[0]!, id: recapID("from-elsewhere") });
   await recaps.deleteRecap(stored[0]!.weekStart);
 
-  expect((await space.query("recaps")).data).toEqual([stored[1]]);
+  expect(await space.query("recaps")).toEqual([stored[1]]);
 });

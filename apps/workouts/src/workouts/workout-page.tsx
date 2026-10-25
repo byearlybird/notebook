@@ -1,17 +1,14 @@
 import { InstructionsDrawer } from "../exercises/instructions-drawer";
-import { NotFound } from "../page/not-found";
-import { Page } from "../page/page";
-import { BackButton, PageHeader } from "../page/page-header";
 import { SetRow, SetRowLabels } from "./set-row";
-import { Sheet } from "../page/sheet";
 import { Toolbar } from "../page/toolbar";
 import { WeightUnitSelect } from "../settings/weight-unit-select";
 import { WorkoutExerciseCard } from "./workout-exercise-card";
 import { addWorkoutExercise, deleteWorkout, removeWorkoutExercise } from "./workout-mutations";
 import { useWorkoutsSpace } from "../db";
-import type { Exercise } from "../exercises/exercise-schema";
-import type { WorkoutExercise, WorkoutSet } from "./workout-schema";
-import { useLiveQuery } from "@studio/app";
+import type { Exercise, ExerciseID } from "../exercises/exercise-schema";
+import { newWorkoutSetID } from "./workout-schema";
+import type { WorkoutExercise, WorkoutExerciseID, WorkoutID, WorkoutSet } from "./workout-schema";
+import { NotFound, Page, PageHeader, save, useLeaveDetail, useLiveQuery } from "@studio/app";
 import {
   Button,
   EmptyState,
@@ -20,12 +17,13 @@ import {
   MenuItem,
   MenuPopup,
   MenuTrigger,
-  useIsDesktop,
+  Sheet,
 } from "@studio/ui";
 import { formatFullDate } from "@studio/utils";
+import { DEFAULT_SET } from "../set-units";
+import type { TrackExercise } from "../set-units";
 import { confirm } from "../page/confirm";
 import { useExerciseSearch } from "../exercises/use-exercise-search";
-import { useGoBack } from "../page/use-go-back";
 import { useSheetSelection } from "../page/use-sheet-selection";
 import { totalTonnage } from "./tonnage";
 import { formatSetProgress, getCompletion } from "./completion";
@@ -39,50 +37,35 @@ import {
   PlusIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
-import { useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-
-function withoutKey<T>(record: Record<string, T>, key: string): Record<string, T> {
-  const next = { ...record };
-  delete next[key];
-  return next;
-}
 
 /** One workout and the sets logged for each of its exercises. On desktop it opens beside the timeline. */
 export function WorkoutPage({
   workoutId,
   allExercises,
 }: {
-  workoutId: string;
+  workoutId: WorkoutID;
   allExercises: Exercise[];
 }) {
   const space = useWorkoutsSpace();
-  const goBack = useGoBack("/");
-  const navigate = useNavigate();
-  const isDesktop = useIsDesktop();
+  const { leave, leaving, backButton } = useLeaveDetail("/");
 
   const [addOpen, setAddOpen] = useState(false);
-  // Exercises the user folded or unfolded; the rest fold once every set is done
-  const [toggled, setToggled] = useState<Record<string, boolean>>({});
-  // Deleting pops back; until then, the emptied page isn't "not found"
-  const [deleting, setDeleting] = useState(false);
+  // Whether each exercise the user folded or unfolded is folded; the rest fold once every set is done
+  const [toggled, setToggled] = useState(new Map<WorkoutExerciseID, boolean>());
 
   const stored = useLiveQuery(
     space,
     async (tx) => ({
       workout: (await tx.get("workouts", workoutId)) ?? null,
-      exercises: (
-        await tx.query("workoutExercises", {
-          filter: (q) => q.eq("workoutId", workoutId),
-          orderBy: { field: "order" },
-        })
-      ).data,
-      sets: (
-        await tx.query("workoutSets", {
-          filter: (q) => q.eq("workoutId", workoutId),
-          orderBy: { field: "order" },
-        })
-      ).data,
+      exercises: await tx.query("workoutExercises", {
+        where: { workoutId },
+        orderBy: { field: "order" },
+      }),
+      sets: await tx.query("workoutSets", {
+        where: { workoutId },
+        orderBy: { field: "order" },
+      }),
     }),
     [workoutId],
   );
@@ -95,21 +78,24 @@ export function WorkoutPage({
   // workout exercise, not catalog id: a routine synced from two devices can hold
   // the same exercise twice, and each card owns only its own sets.
   const setsByExercise = useMemo(() => {
-    const groups = new Map<string, WorkoutSet[]>();
+    const groups = new Map<WorkoutExerciseID, WorkoutSet[]>();
     for (const set of exerciseSets ?? []) {
-      groups.set(set.workoutExerciseId, [...(groups.get(set.workoutExerciseId) ?? []), set]);
+      const group = groups.get(set.workoutExerciseId);
+      if (group) group.push(set);
+      else groups.set(set.workoutExerciseId, [set]);
     }
     return groups;
   }, [exerciseSets]);
-  const setsOf = (workoutExerciseId: string) => setsByExercise.get(workoutExerciseId) ?? [];
+  const setsOf = (workoutExerciseId: WorkoutExerciseID) =>
+    setsByExercise.get(workoutExerciseId) ?? [];
   const withInstructions = useMemo(
     () => new Set(allExercises.filter((e) => e.instructions.length > 0).map((e) => e.id)),
     [allExercises],
   );
   const addedIds = useMemo(() => new Set(exercises?.map((e) => e.exerciseId)), [exercises]);
-  const edit = useSheetSelection((id) => exercises?.find((e) => e.id === id));
+  const edit = useSheetSelection((id: WorkoutExerciseID) => exercises?.find((e) => e.id === id));
   // Keyed by catalog id
-  const info = useSheetSelection((id) => allExercises.find((e) => e.id === id));
+  const info = useSheetSelection((id: ExerciseID) => allExercises.find((e) => e.id === id));
 
   async function confirmDelete() {
     const confirmed = await confirm("This action cannot be reverted. Are you sure?", {
@@ -118,12 +104,8 @@ export function WorkoutPage({
     });
 
     if (confirmed) {
-      setDeleting(true);
+      leave();
       await deleteWorkout(space, workoutId);
-      // On desktop the entry behind may be another workout opened from the timeline,
-      // not the timeline itself, so return to Home directly
-      if (isDesktop) void navigate({ to: "/", replace: true });
-      else goBack();
     }
   }
 
@@ -138,21 +120,19 @@ export function WorkoutPage({
       okLabel: "Remove",
     });
 
-    if (confirmed) await removeWorkoutExercise(space, exercise.id);
+    if (confirmed) await removeWorkoutExercise(space, exercise);
   }
 
   async function addSet(exercise: WorkoutExercise) {
     const sets = setsOf(exercise.id);
     // A new set copies the exercise's first set, so a lifter only adjusts what changed
-    const template: Pick<WorkoutSet, "count" | "weight" | "weightUnit" | "countUnit"> = sets[0] ?? {
-      count: 10,
-      weight: 40,
+    const template: TrackExercise = sets[0] ?? {
+      ...DEFAULT_SET,
       weightUnit: getDefaultWeightUnit(),
-      countUnit: "reps",
     };
 
     await space.insert("workoutSets", {
-      id: crypto.randomUUID(),
+      id: newWorkoutSetID(),
       workoutId,
       workoutExerciseId: exercise.id,
       exerciseId: exercise.exerciseId,
@@ -167,18 +147,21 @@ export function WorkoutPage({
 
   function toggleComplete(set: WorkoutSet, isComplete: boolean) {
     // Back to folding by completion, so finishing the last set folds the exercise away
-    setToggled((current) => withoutKey(current, set.workoutExerciseId));
-    void space.update("workoutSets", set.id, { isComplete });
+    setToggled((current) => {
+      const next = new Map(current);
+      next.delete(set.workoutExerciseId);
+      return next;
+    });
+    save(space.update("workoutSets", set.id, { isComplete }));
   }
 
-  if (workout === null && !deleting) return <NotFound />;
+  if (workout === null && !leaving) return <NotFound />;
 
   return (
     <Page>
       <PageHeader
         title={workout?.name}
-        // On desktop the timeline is beside it, so there's nothing to go back to
-        leading={isDesktop ? undefined : <BackButton fallbackHref="/" />}
+        leading={backButton}
         actions={
           <Menu>
             <MenuTrigger
@@ -187,7 +170,7 @@ export function WorkoutPage({
               <DotsThreeVerticalIcon />
             </MenuTrigger>
             <MenuPopup align="end">
-              <MenuItem intent="danger" onClick={confirmDelete}>
+              <MenuItem intent="danger" onClick={() => save(confirmDelete())}>
                 <TrashIcon />
                 Delete
               </MenuItem>
@@ -229,9 +212,9 @@ export function WorkoutPage({
               exerciseName={exercise.name}
               setCount={sets.length}
               completeSets={completeSets}
-              collapsed={toggled[exercise.id] ?? isComplete}
+              collapsed={toggled.get(exercise.id) ?? isComplete}
               onCollapsedChange={(collapsed) =>
-                setToggled((current) => ({ ...current, [exercise.id]: collapsed }))
+                setToggled((current) => new Map(current).set(exercise.id, collapsed))
               }
               actions={
                 <Menu>
@@ -253,7 +236,7 @@ export function WorkoutPage({
                         Instructions
                       </MenuItem>
                     )}
-                    <MenuItem intent="danger" onClick={() => void confirmRemove(exercise)}>
+                    <MenuItem intent="danger" onClick={() => save(confirmRemove(exercise))}>
                       <TrashIcon />
                       Remove
                     </MenuItem>
@@ -267,14 +250,13 @@ export function WorkoutPage({
                   {sets.map((set, idx) => (
                     <SetRow
                       key={set.id}
+                      setId={set.id}
                       setIndex={idx}
                       reps={set.count}
                       weight={set.weight}
                       weightUnit={set.weightUnit}
                       isComplete={set.isComplete}
                       onToggleComplete={(isComplete) => toggleComplete(set, isComplete)}
-                      onRepsChange={(count) => space.update("workoutSets", set.id, { count })}
-                      onWeightChange={(weight) => space.update("workoutSets", set.id, { weight })}
                     />
                   ))}
                 </div>
@@ -283,7 +265,7 @@ export function WorkoutPage({
                 intent="ghost"
                 size="sm"
                 className="-ml-4 self-start"
-                onClick={() => addSet(exercise)}
+                onClick={() => save(addSet(exercise))}
               >
                 <PlusIcon />
                 Add set
@@ -334,7 +316,7 @@ export function WorkoutPage({
         addedIds={addedIds}
         onAdd={(exercise) => {
           setAddOpen(false);
-          void addExercise(exercise);
+          save(addExercise(exercise));
         }}
       />
     </Page>
@@ -374,14 +356,16 @@ function EditSetsSheet({
             label={`Set ${idx + 1} unit`}
             labelHidden
             value={set.weightUnit}
-            onValueChange={(weightUnit) => space.update("workoutSets", set.id, { weightUnit })}
+            onValueChange={(weightUnit) =>
+              save(space.update("workoutSets", set.id, { weightUnit }))
+            }
           />
           <Button
             intent="ghost-danger"
             size="icon"
             aria-label={`Remove set ${idx + 1}`}
             disabled={sets.length === 1}
-            onClick={() => space.delete("workoutSets", set.id)}
+            onClick={() => save(space.delete("workoutSets", set.id))}
           >
             <TrashIcon />
           </Button>
@@ -401,7 +385,7 @@ function AddExerciseSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   exercises: Exercise[];
-  addedIds: Set<string>;
+  addedIds: Set<ExerciseID>;
   onAdd: (exercise: Exercise) => void;
 }) {
   const search = useExerciseSearch(exercises);

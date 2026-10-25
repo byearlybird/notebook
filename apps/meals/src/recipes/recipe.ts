@@ -1,6 +1,6 @@
 import { isFileRef } from "@byearlybird/starling-client";
 import type { FileRef } from "@byearlybird/starling-client";
-import { Err, Ok } from "@studio/utils";
+import { parseID } from "@studio/utils";
 import type { Branded, ParseError, Result } from "@studio/utils";
 
 /** A recipe's ID, made by the device that created the recipe. */
@@ -53,9 +53,7 @@ export type RecipeContent = Pick<
 export const displayTitle = (recipe: Recipe): string => recipe.title || "Untitled recipe";
 
 export function parseRecipeID(value: unknown): Result<RecipeID, ParseError> {
-  return typeof value === "string" && value.length > 0 && value.length <= 128
-    ? Ok(value as RecipeID)
-    : Err({ kind: "invalid", label: "recipe ID" });
+  return parseID<RecipeID>(value, "recipe ID");
 }
 
 export function newRecipe(title: string): Recipe {

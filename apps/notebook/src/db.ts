@@ -1,5 +1,5 @@
 import { collection, openClient, type } from "@byearlybird/starling-client";
-import type { QueryResult, Space, Client } from "@byearlybird/starling-client";
+import type { Space, Client } from "@byearlybird/starling-client";
 import type { AppIdentity } from "@studio/app";
 import type { Entry } from "./entries/entry-schema";
 import type { Habit, HabitCompletion } from "./habits/habit-schema";
@@ -32,8 +32,15 @@ export const collections = {
     // Starling applies this to every read, never to writes or sync, so old
     // records are read in today's shape without being rewritten. Entries stored
     // before folding or pinning existed have no flag; they read as unfolded and
-    // unpinned.
-    upgrade: (stored) => ({ collapsed: false, pinned: false, ...stored }) as StoredEntry,
+    // unpinned. Entries stored before the union moved to `kind` carry `type`
+    // instead; a `kind` written since wins.
+    upgrade: (stored) =>
+      ({
+        collapsed: false,
+        pinned: false,
+        ...stored,
+        kind: stored.kind ?? stored.type,
+      }) as StoredEntry,
   }),
   habits: collection({ schema: type<Habit>(), key: "id" }),
   habitCompletions: collection({
@@ -47,15 +54,6 @@ export const collections = {
     indexes: ["weekStart"],
   }),
 };
-
-/**
- * A query's rows as whole entries. Starling types query rows as a Pick of the
- * record type, which merges Entry's note and task variants; a query without
- * `fields` returns whole records, so the variants still hold.
- */
-export function wholeEntries({ data }: QueryResult<Pick<StoredEntry, keyof StoredEntry>>): Entry[] {
-  return data as Entry[];
-}
 
 export type NotebookSpace = Space<typeof collections>;
 export type NotebookClient = Client<typeof collections>;

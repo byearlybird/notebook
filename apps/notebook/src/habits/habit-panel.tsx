@@ -1,3 +1,4 @@
+import { save } from "@studio/app";
 import { ArchiveIcon } from "@phosphor-icons/react";
 import { Button, Input, ToggleGroup, ToggleGroupItem } from "@studio/ui";
 import { useState } from "react";
@@ -32,11 +33,7 @@ export function HabitPanel() {
                 intent="ghost"
                 size="icon-sm"
                 aria-label={`Archive ${habit.name}`}
-                onClick={() => {
-                  actions.archiveHabit(habit.id).catch((error: unknown) => {
-                    console.error("Failed to archive habit", error);
-                  });
-                }}
+                onClick={() => save(actions.archiveHabit(habit.id))}
               >
                 <ArchiveIcon />
               </Button>
@@ -60,10 +57,7 @@ export function HabitPanel() {
             event.preventDefault();
             if (!trimmedName) return;
             // Cleared only once saved, so a failed write keeps what was typed.
-            actions.addHabit({ name: trimmedName, icon }).then(
-              () => setName(""),
-              (error: unknown) => console.error("Failed to add habit", error),
-            );
+            save(actions.addHabit({ name: trimmedName, icon }).then(() => setName("")));
           }}
         >
           <Input

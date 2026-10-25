@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, test, vi } from "vite-plus/test";
-import { createAccountKey, openSpace, unlockAccountKey, WrongPassphraseError } from "./db/space";
-import type { BlobStoreDescriptor } from "./db/space";
+import { createAccountKey, unlockAccountKey, WrongPassphraseError } from "./db/encryption";
+import { openSpace } from "./db/space";
+import type { BlobStoreDescriptor } from "./db/files";
 import { createMemoryBlobs } from "./db/blobs-memory";
 import { memorySessionCache } from "./accounts";
 import type { SavedSession } from "./accounts";

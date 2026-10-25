@@ -1,6 +1,7 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { XIcon } from "@phosphor-icons/react";
 import { cx } from "class-variance-authority";
+import type { ReactNode } from "react";
 
 import { Button } from "./button";
 
@@ -62,6 +63,16 @@ export function DialogDescription({ className, ...props }: DialogDescriptionProp
       className={cx("mb-6 text-body text-text-muted", className)}
     />
   );
+}
+
+/** The row of buttons that answers the dialog, at its foot and aligned to the end. */
+export function DialogActions({ children }: { children: ReactNode }) {
+  return <div className="flex justify-end gap-3">{children}</div>;
+}
+
+/** The secondary button in `DialogActions` that closes the dialog without acting: "Cancel" unless told otherwise. */
+export function DialogCancel({ children = "Cancel" }: { children?: ReactNode }) {
+  return <BaseDialog.Close render={<Button intent="secondary" />}>{children}</BaseDialog.Close>;
 }
 
 export type DialogCloseButtonProps = Omit<BaseDialog.Close.Props, "className" | "render">;

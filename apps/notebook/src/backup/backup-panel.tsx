@@ -1,6 +1,6 @@
 import { DownloadSimpleIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import { Button } from "@studio/ui";
-import { describeParseError, localDayKey } from "@studio/utils";
+import { describeParseError, localDayKey, parseJSON } from "@studio/utils";
 import { useRef, useState } from "react";
 import { useNotebookSpace } from "../entries/use-notebook";
 import { exportNotebook, importNotebook } from "./backup-actions";
@@ -43,14 +43,12 @@ export function BackupPanel() {
 
   async function importFile(file: File) {
     setStatus({ kind: "busy" });
-    let json: unknown;
-    try {
-      json = JSON.parse(await file.text());
-    } catch {
+    const json = parseJSON(await file.text(), "backup file");
+    if (!json.ok) {
       setStatus({ kind: "failed", message: `${file.name} isn't a JSON file.` });
       return;
     }
-    const backup = parseNotebookBackup(json);
+    const backup = parseNotebookBackup(json.value);
     if (!backup.ok) {
       setStatus({
         kind: "failed",

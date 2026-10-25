@@ -1,3 +1,4 @@
+import { NotFound, Page, PageHeader, save, useLeaveDetail } from "@studio/app";
 import {
   CookingPotIcon,
   DotsThreeVerticalIcon,
@@ -9,7 +10,8 @@ import {
   Badge,
   Button,
   Dialog,
-  DialogClose,
+  DialogActions,
+  DialogCancel,
   DialogDescription,
   DialogPopup,
   DialogTitle,
@@ -18,20 +20,16 @@ import {
   MenuItem,
   MenuPopup,
   MenuTrigger,
-  useIsDesktop,
 } from "@studio/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import type { ReactNode } from "react";
 import {
   clearCookingProgress,
   countChecked,
   useCookingProgress,
 } from "../cooking/cooking-progress";
-import { NotFound } from "../page/not-found";
-import { BackButton, PageHeader } from "../page/page-header";
-import { Page } from "../page/page";
 import { SectionHeader } from "../page/section-header";
-import { useGoBack } from "../page/use-go-back";
 import { RecipePhoto } from "./recipe-photo";
 import { useMealsSpace, useRecipe } from "./recipe-queries";
 import { displayTitle } from "./recipe";
@@ -39,35 +37,31 @@ import type { Recipe, RecipeID } from "./recipe";
 
 export function RecipePage({ recipeId }: { recipeId: RecipeID }) {
   const space = useMealsSpace();
-  const navigate = useNavigate();
-  const goBack = useGoBack("/");
-  const isDesktop = useIsDesktop();
+  const { leave, leaving, backButton } = useLeaveDetail("/");
   const recipe = useRecipe(recipeId);
-  // Deleting leaves for the list; until it gets there, the emptied screen isn't "not found"
-  const [deleting, setDeleting] = useState(false);
 
   async function deleteRecipe() {
-    setDeleting(true);
-    // On desktop the entry behind may be another recipe opened from the list,
-    // not the list itself, so return to it directly
-    if (isDesktop) void navigate({ to: "/", replace: true });
-    else goBack();
+    leave();
     clearCookingProgress(recipeId);
     await space.delete("recipes", recipeId);
   }
 
-  if (deleting || recipe === undefined) return null;
+  if (leaving || recipe === undefined) return null;
   if (recipe === null) return <NotFound />;
-  return <RecipeView recipe={recipe} isDesktop={isDesktop} onDelete={() => void deleteRecipe()} />;
+  return (
+    <RecipeView recipe={recipe} backButton={backButton} onDelete={() => save(deleteRecipe())} />
+  );
 }
 
-type RecipeViewProps = {
+function RecipeView({
+  recipe,
+  backButton,
+  onDelete,
+}: {
   recipe: Recipe;
-  isDesktop: boolean;
+  backButton: ReactNode;
   onDelete: () => void;
-};
-
-function RecipeView({ recipe, isDesktop, onDelete }: RecipeViewProps) {
+}) {
   const navigate = useNavigate();
   const progress = useCookingProgress(recipe.id);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -85,11 +79,10 @@ function RecipeView({ recipe, isDesktop, onDelete }: RecipeViewProps) {
 
   return (
     // The bottom padding clears the phone's cooking bar
-    <Page className="max-lg:pb-[calc(var(--safe-bottom)+5rem)]">
+    <Page>
       <PageHeader
         title={displayTitle(recipe)}
-        // On desktop the list is beside it, so there's nothing to go back to
-        leading={isDesktop ? undefined : <BackButton fallbackHref="/" />}
+        leading={backButton}
         actions={
           // Phones keep cooking in the bottom bar, desktop in the header
           <>
@@ -205,8 +198,8 @@ function RecipeView({ recipe, isDesktop, onDelete }: RecipeViewProps) {
           <DialogDescription>
             {displayTitle(recipe)} will be deleted. This can't be undone.
           </DialogDescription>
-          <div className="flex justify-end gap-3">
-            <DialogClose render={<Button intent="secondary" />}>Cancel</DialogClose>
+          <DialogActions>
+            <DialogCancel />
             <Button
               intent="danger"
               onClick={() => {
@@ -216,7 +209,7 @@ function RecipeView({ recipe, isDesktop, onDelete }: RecipeViewProps) {
             >
               Delete
             </Button>
-          </div>
+          </DialogActions>
         </DialogPopup>
       </Dialog>
     </Page>

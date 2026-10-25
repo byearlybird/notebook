@@ -18,9 +18,10 @@ import type { IndexSet } from "./indexes";
 import { readEntities, readEntity, readEntityState } from "./query";
 import type {
   FieldOfType,
+  PageOptions,
   QueryOptions,
+  QueryPage,
   QueryScalar,
-  QueryResult,
   RecordState,
   Upgrade,
 } from "./query";
@@ -59,9 +60,9 @@ export interface CollectionDefinition<T extends object = object, Key extends str
   /** The string field that identifies a record. Records cannot change it. */
   readonly key: Key;
   /**
-   * Indexes to keep. A query uses an index when its filter has an equality
-   * condition on every one of the index's fields, joined by `and`. Indexes are
-   * local to each device; they change what a query costs, never what it returns.
+   * Indexes to keep. A query uses an index when its `where` requires every one
+   * of the index's fields to equal a value. Indexes are local to each device;
+   * they change what a query costs, never what it returns.
    */
   readonly indexes?: readonly IndexDeclaration<T>[];
   /**
@@ -115,10 +116,25 @@ export interface ReadTransaction<S extends Definitions> {
    */
   state<C extends Name<S>>(collection: C, id: string): Promise<RecordState<RecordOf<S[C]>>>;
   /** Reads matching records. Without a limit, it allocates every match. */
-  query<C extends Name<S>, Field extends FieldOf<S, C> = FieldOf<S, C>>(
+  query<C extends Name<S>>(
     collection: C,
-    options?: QueryOptions<RecordOf<S[C]>, Field>,
-  ): Promise<QueryResult<Pick<RecordOf<S[C]>, Field>>>;
+    options?: Omit<QueryOptions<RecordOf<S[C]>>, "fields">,
+  ): Promise<RecordOf<S[C]>[]>;
+  /** Reads the given fields of matching records. */
+  query<C extends Name<S>, Field extends FieldOf<S, C>>(
+    collection: C,
+    options: QueryOptions<RecordOf<S[C]>, Field> & { fields: readonly Field[] },
+  ): Promise<Pick<RecordOf<S[C]>, Field>[]>;
+  /** Reads one page of matching records, continuing from `cursor`; see `QueryCursor`. */
+  queryPage<C extends Name<S>>(
+    collection: C,
+    options: Omit<PageOptions<RecordOf<S[C]>>, "fields">,
+  ): Promise<QueryPage<RecordOf<S[C]>>>;
+  /** Reads one page of the given fields of matching records. */
+  queryPage<C extends Name<S>, Field extends FieldOf<S, C>>(
+    collection: C,
+    options: PageOptions<RecordOf<S[C]>, Field> & { fields: readonly Field[] },
+  ): Promise<QueryPage<Pick<RecordOf<S[C]>, Field>>>;
 }
 
 /** Reads and writes inside a transaction. */
@@ -188,12 +204,14 @@ export function createDB<const S extends Definitions>({
     readPendingTransactions: engine.readPendingTransactions,
     applyPull: engine.applyPull,
   };
-  const read = <Result>(run: (tx: EngineReader) => Result | Promise<Result>) =>
-    engine.read((tx) => run(readHandle(tx)));
+  const { read } = engine;
   // Values are copied at the call, so the caller can change them while the write waits.
   const write = (run: (tx: UntypedTransaction) => Promise<void>) => engine.transaction(run);
   const db: UntypedDB = {
-    ...readHandle(engine),
+    get: engine.get,
+    state: engine.state,
+    query: engine.query,
+    queryPage: engine.queryPage,
     insert: async (collection, record) => {
       const copy = validateDocument(record as JsonObject);
       return write((tx) => tx.insert(collection, copy));
@@ -234,15 +252,11 @@ function checkPatch(collection: string, keyField: string, patch: object): void {
     throw new TypeError(`Records cannot change their key: ${collection}.${keyField}`);
 }
 
-function readHandle(tx: EngineReader): EngineReader {
-  return {
-    get: (collection, id) => tx.get(collection, id),
-    state: (collection, id) => tx.state(collection, id),
-    query: (collection, options) => tx.query(collection, options),
-  };
-}
-
-/** Reads a declared collection's records: through its upgrade, with the key field holding the entity ID. */
+/**
+ * Reads a declared collection's records: through its upgrade, with the key
+ * field holding the entity ID. Every read makes this one fresh object per
+ * record, so callers may keep or change what they get.
+ */
 function readerFor({ key, upgrade }: CollectionDefinition): Upgrade {
   return (stored, entityID) => {
     // A copy, so an upgrade that mutates its input cannot change what is stored.
@@ -252,11 +266,12 @@ function readerFor({ key, upgrade }: CollectionDefinition): Upgrade {
   };
 }
 
-/** The string-keyed reads a transaction runs, on records as JSON; `readHandle` wraps them. */
+/** The string-keyed reads a transaction runs, on records as JSON. */
 interface EngineReader {
   get(collection: string, key: string): Promise<JsonObject | undefined>;
   state(collection: string, key: string): Promise<RecordState<JsonObject>>;
-  query(collection: string, options?: QueryOptions<JsonObject>): Promise<QueryResult<JsonObject>>;
+  query(collection: string, options?: QueryOptions<JsonObject>): Promise<JsonObject[]>;
+  queryPage(collection: string, options: PageOptions<JsonObject>): Promise<QueryPage<JsonObject>>;
 }
 
 /** A `Transaction`, before `DB<S>` types its records per collection. */
@@ -373,7 +388,9 @@ function createEngine({
         callback({
           get: (collection, key) => readEntity(state, collection, key, readerOf(collection)),
           state: (collection, key) => readEntityState(state, collection, key, readerOf(collection)),
-          query: (collection, options) =>
+          query: async (collection, options) =>
+            (await readEntities(state, collection, options, readerOf(collection), indexes)).data,
+          queryPage: (collection, options) =>
             readEntities(state, collection, options, readerOf(collection), indexes),
         }),
       ),
@@ -386,10 +403,12 @@ function createEngine({
       read((tx) => tx.get(collection, key)),
     state: (collection: string, key: string): Promise<RecordState<JsonObject>> =>
       read((tx) => tx.state(collection, key)),
-    query: (
+    query: (collection: string, options?: QueryOptions<JsonObject>): Promise<JsonObject[]> =>
+      read((tx) => tx.query(collection, options)),
+    queryPage: (
       collection: string,
-      options?: QueryOptions<JsonObject>,
-    ): Promise<QueryResult<JsonObject>> => read((tx) => tx.query(collection, options)),
+      options: PageOptions<JsonObject>,
+    ): Promise<QueryPage<JsonObject>> => read((tx) => tx.queryPage(collection, options)),
     transaction<Result>(
       callback: (tx: UntypedTransaction) => Result | Promise<Result>,
     ): Promise<Result> {
@@ -436,28 +455,11 @@ function createEngine({
   };
 }
 
-/** A write as the app called it, and as captured then, before it runs. */
-type WriteInput =
-  | { readonly kind: "insert"; readonly value: object }
-  | { readonly kind: "update"; readonly value: object }
-  | { readonly kind: "delete" };
+/** A write as captured when the app called it, before it runs. */
 type LocalWrite =
   | { readonly kind: "insert"; readonly document: JsonObject }
   | { readonly kind: "update"; readonly document: JsonObject }
   | { readonly kind: "delete" };
-
-/** Copies a write's values, so later changes by the caller cannot reach it. Throws for values that are not JSON documents. */
-function captureWrite(input: WriteInput): LocalWrite {
-  switch (input.kind) {
-    case "insert":
-    case "update":
-      return { kind: input.kind, document: validateDocument(input.value as JsonObject) };
-    case "delete":
-      return input;
-    default:
-      return absurd(input);
-  }
-}
 
 /**
  * The mutation a local write records against the entity's current value, or
@@ -520,14 +522,15 @@ async function runDBTransaction<Result>(
     // The transaction's mutations travel to the server as one outbox entry.
     const mutations: Mutation[] = [];
 
-    // `check` runs at the call, as validation and capturing values do, so the caller cannot
-    // change them while the write waits; its errors also enter the queue and poison the transaction.
-    const write = (collection: string, check: () => { entityID: string; input: WriteInput }) =>
+    // `check` runs at the call, validating the write and copying its values with `validateDocument`,
+    // so the caller cannot change them while the write waits; its errors also enter the queue and
+    // poison the transaction.
+    const write = (collection: string, check: () => { entityID: string; request: LocalWrite }) =>
       queue.enqueuePrepared(
         () => {
-          const { entityID, input } = check();
-          validateEntityID(entityID);
-          return { entityID, request: captureWrite(input) };
+          const prepared = check();
+          validateEntityID(prepared.entityID);
+          return prepared;
         },
         async ({ entityID, request }) => {
           const { value: current, confirmed } = await getEntity(state, collection, entityID);
@@ -550,24 +553,32 @@ async function runDBTransaction<Result>(
       insert: (collection, record) =>
         write(collection, () => ({
           entityID: recordID(collection, keyOf(collection), record),
-          input: { kind: "insert", value: record },
+          request: { kind: "insert", document: validateDocument(record as JsonObject) },
         })),
       update: (collection, id, patch) =>
         write(collection, () => {
           checkPatch(collection, keyOf(collection), patch);
-          return { entityID: id, input: { kind: "update", value: patch } };
+          return {
+            entityID: id,
+            request: { kind: "update", document: validateDocument(patch as JsonObject) },
+          };
         }),
       delete: (collection, id) =>
         write(collection, () => {
           // Throws for an undeclared collection.
           keyOf(collection);
-          return { entityID: id, input: { kind: "delete" } };
+          return { entityID: id, request: { kind: "delete" } };
         }),
       get: (collection, key) =>
         queue.enqueue(() => readEntity(state, collection, key, upgradeFor(collection))),
       state: (collection, key) =>
         queue.enqueue(() => readEntityState(state, collection, key, upgradeFor(collection))),
       query: (collection, options) =>
+        queue.enqueue(
+          async () =>
+            (await readEntities(state, collection, options, upgradeFor(collection), indexes)).data,
+        ),
+      queryPage: (collection, options) =>
         queue.enqueue(() =>
           readEntities(state, collection, options, upgradeFor(collection), indexes),
         ),
@@ -597,8 +608,15 @@ async function runDBTransaction<Result>(
   }
 }
 
-export type { QueryResult, QueryOptions, QueryCursor, OrderBy, RecordState } from "./query";
-export type { QueryBuilder, QueryFilter, QueryCondition } from "./query";
+export type {
+  QueryPage,
+  QueryOptions,
+  PageOptions,
+  QueryCursor,
+  OrderBy,
+  RecordState,
+} from "./query";
+export type { Where } from "./query";
 export type { Watchable } from "./watch";
 export { type, type RecordType } from "./schema";
 export { SpaceMismatchError, SyncUpdateRequiredError } from "./sync";

@@ -19,9 +19,10 @@ import { CSS } from "@dnd-kit/utilities";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react";
 import { cx } from "class-variance-authority";
 import { ExerciseItem } from "./exercise-item";
+import type { RoutineExerciseID } from "./routine-schema";
 
 type Exercise = {
-  id: string;
+  id: RoutineExerciseID;
   name: string;
   sets: number;
   count: number;
@@ -32,7 +33,7 @@ type Exercise = {
 type Props = {
   exercises: Exercise[];
   onMove: (from: number, to: number) => void;
-  onSelect: (id: string) => void;
+  onSelect: (id: RoutineExerciseID) => void;
 };
 
 /** A routine's exercises: tap one to edit it, or drag its handle to reorder. */

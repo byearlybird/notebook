@@ -1,7 +1,9 @@
+import type { DayKey } from "@studio/utils";
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import type { RecapActions } from "./recap-actions";
-import { RecapRequestError, requestRecap } from "./recap-client";
+import { AiRequestError, requestFromAi } from "../ai-service";
+import { parseRecapResponse } from "./recap-schema";
 
 /** A recap under way or failed, for the week it was asked of; settled ones are dropped. */
 export type Recapping =
@@ -10,17 +12,17 @@ export type Recapping =
 
 // Module state, as extraction's is: the week's slot can scroll out of the
 // window and unmount while the request is out, and the recap still lands.
-const $recappings = atom<ReadonlyMap<string, Recapping>>(new Map());
+const $recappings = atom<ReadonlyMap<DayKey, Recapping>>(new Map());
 
-function setRecapping(weekStart: string, recapping: Recapping | null): void {
+function setRecapping(weekStart: DayKey, recapping: Recapping | null): void {
   const next = new Map($recappings.get());
   if (recapping) next.set(weekStart, recapping);
   else next.delete(weekStart);
   $recappings.set(next);
 }
 
-/** The request for the week beginning weekStart, a `localDayKey`, if one is out or failed. */
-export function useRecapping(weekStart: string): Recapping | undefined {
+/** The request for the week beginning weekStart, if one is out or failed. */
+export function useRecapping(weekStart: DayKey): Recapping | undefined {
   return useStore($recappings).get(weekStart);
 }
 
@@ -30,7 +32,7 @@ export function useRecapping(weekStart: string): Recapping | undefined {
  * second request for the same week while one is under way is ignored.
  */
 export async function recapWeek(
-  weekStart: string,
+  weekStart: DayKey,
   outline: string,
   saveRecap: RecapActions["saveRecap"],
 ): Promise<void> {
@@ -41,16 +43,17 @@ export async function recapWeek(
   }
   setRecapping(weekStart, { kind: "working" });
   try {
-    const summary = await requestRecap(outline);
+    const summary = await requestFromAi("recap", outline, parseRecapResponse, {
+      refused: "That week has too much written to recap in one go.",
+      failed: "The ai service couldn't recap that week. Try again in a moment.",
+    });
     await saveRecap(weekStart, summary, new Date());
     setRecapping(weekStart, null);
   } catch (failure) {
     console.error("Failed to recap the week", failure);
     // A reply of the wrong shape, or a failed write, is a bug; the user can still try again.
     const message =
-      failure instanceof RecapRequestError
-        ? failure.message
-        : "Couldn't recap that week. Try again.";
+      failure instanceof AiRequestError ? failure.message : "Couldn't recap that week. Try again.";
     setRecapping(weekStart, { kind: "failed", message });
   }
 }

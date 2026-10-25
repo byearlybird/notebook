@@ -5,7 +5,7 @@ import {
 } from "@byearlybird/starling-protocol/sync";
 import type { FeedMessage, SegmentProgress } from "@byearlybird/starling-protocol/sync";
 import type { DeviceID, Epoch, MutationID, Seq, SpaceID } from "@byearlybird/starling-protocol/ids";
-import { absurd, orThrow } from "@studio/utils";
+import { absurd, isCount, listeners, orThrow } from "@studio/utils";
 import { decodePull, encodePending, sendablePending, SyncUpdateRequiredError } from "./sync";
 import type { MutationEnvelope, PullResponse, SyncPort } from "./sync";
 import type { AccountKey } from "./encryption";
@@ -297,7 +297,7 @@ export interface SyncClient {
   subscribe(callback: () => void): () => void;
 }
 
-export type SyncClientOptions = {
+type SyncClientOptions = {
   /**
    * The server space to sync with. The first attempt binds the database to it;
    * attempts fail if the database already syncs with another space.
@@ -329,12 +329,7 @@ export type SyncClientOptions = {
 type Role =
   | { readonly kind: "stopped" }
   | {
-      readonly kind: "following";
-      readonly resign: () => void;
-      readonly share?: (status: SyncStatus) => void;
-    }
-  | {
-      readonly kind: "leading";
+      readonly kind: "following" | "leading";
       readonly resign: () => void;
       readonly share?: (status: SyncStatus) => void;
     };
@@ -351,14 +346,11 @@ export function createSyncClient(
     compaction = {},
   }: SyncClientOptions,
 ): SyncClient {
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 0x7fffffff) {
+  if (!isCount(timeoutMs, 1) || timeoutMs > 0x7fffffff) {
     throw new RangeError("Sync timeout must be a positive integer within the timer range");
   }
   let status: SyncStatus = { kind: "stopped" };
-  const listeners = new Set<() => void>();
-  const notify = () => {
-    for (const listener of Array.from(listeners)) listener();
-  };
+  const { notify, subscribe } = listeners();
   let role: Role = { kind: "stopped" };
   const resign = () => {
     if (role.kind !== "stopped") role.resign();
@@ -575,11 +567,6 @@ export function createSyncClient(
     get leader() {
       return role.kind === "leading";
     },
-    subscribe(callback) {
-      listeners.add(callback);
-      return () => {
-        listeners.delete(callback);
-      };
-    },
+    subscribe,
   };
 }

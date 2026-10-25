@@ -1,3 +1,4 @@
+import { isCount } from "@studio/utils";
 export type Key = readonly (string | number)[];
 export type Entry = { key: Key; value: JsonValue };
 /** A scan bound. It covers, or leaves out, every key that starts with `key`. */
@@ -5,7 +6,7 @@ export type Bound = { key: Key; inclusive: boolean };
 /** Keys starting with `prefix`, optionally narrowed to those from `start` up to `end`. */
 export type Range = { prefix: Key; start?: Bound; end?: Bound };
 /** `after` continues an earlier scan in the same direction; `reverse` scans from the last key down. */
-export type ScanOptions = { limit: number; after?: Key; reverse?: boolean };
+type ScanOptions = { limit: number; after?: Key; reverse?: boolean };
 export type Page<T> = { items: T[]; hasMore: boolean };
 
 export interface StorageReader {
@@ -43,7 +44,7 @@ export interface NativeTransaction {
   putMany(entries: EncodedEntry[]): Promise<void>;
   removeMany(keys: Uint8Array[]): Promise<void>;
 }
-export interface Driver {
+interface Driver {
   run<T>(writable: boolean, callback: (tx: NativeTransaction) => Promise<T>): Promise<T>;
   close(): void | Promise<void>;
 }
@@ -210,11 +211,11 @@ export function createStorageAdapter(driver: Driver, sharedName?: string): Stora
   };
 }
 
-export type JsonPrimitive = string | number | boolean | null;
+type JsonPrimitive = string | number | boolean | null;
 
 export type JsonObject = { [key: string]: JsonValue };
 
-export type JsonArray = JsonValue[];
+type JsonArray = JsonValue[];
 
 export type JsonValue = JsonPrimitive | JsonObject | JsonArray;
 
@@ -365,7 +366,7 @@ export type EncodedScan = {
   empty: boolean;
 };
 function encodeScan(range: Range, options: ScanOptions): EncodedScan {
-  if (!Number.isSafeInteger(options.limit) || options.limit < 1)
+  if (!isCount(options.limit, 1))
     throw new RangeError("Scan limit must be a positive safe integer");
   let lower = encodeKey(range.prefix);
   let upper = successor(lower);

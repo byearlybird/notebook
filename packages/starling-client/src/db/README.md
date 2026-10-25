@@ -75,11 +75,17 @@ const space = await openSpace({
 
 ## Reads and bounded pages
 
-`space.query("todos", options)` returns `{ data, cursor }`: matches in **entity-ID order**. Without a `limit` it reads every match and `cursor` is null. Filters support `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `and` and `or`; `has(field, value)` matches an array field holding the value, and `contains(field, text)` matches a string field containing the text, ignoring case:
+`space.query("todos", options)` returns the matching records in **entity-ID order**: every match, or the first `limit` of them. `where` is plain data: each field maps to the value it must equal, or to operators it must meet: `ne`, `lt`, `lte`, `gt`, `gte`, `has` for an array field holding a value, and `contains` for a string field containing some text, ignoring case. Every condition in one object must hold; an array of objects matches records meeting any one of them:
 
 ```ts
-const { data: completed } = await space.query("todos", { filter: (q) => q.eq("completed", true) });
+const completed = await space.query("todos", { where: { completed: true } });
+await space.query("todos", { where: { listID, dueDate: { gte: today, lt: nextWeek } } });
+await space.query("todos", {
+  where: [{ tags: { has: "urgent" } }, { title: { contains: "asap" } }],
+});
 ```
+
+A condition the database does not know, such as a misspelled operator, an empty `where`, or a field set to `undefined`, rejects with a `TypeError` rather than matching more than asked.
 
 `space.get("todos", id)` reads one record by its key, and returns `undefined` for a missing or deleted one. `tx.get("todos", id)` sees earlier writes in its transaction, so read-modify-write needs no scan:
 
@@ -108,26 +114,31 @@ switch (state.kind) {
 
 Missing fields never match, including `ne`. Equality distinguishes null from missing. Range comparisons require values of the same type, string or number. Records hold their key field and nothing else from the database.
 
-Add a `limit` to read a page, and pass the returned cursor to continue:
+To read in pages, `space.queryPage` takes the same options plus a required `limit`, and returns `{ data, cursor }`. Pass the returned cursor to continue:
 
 ```ts
 let cursor: QueryCursor | null = null;
 do {
-  const page = await space.query("todos", { limit: 25, filter, fields: ["id", "title"], cursor });
+  const page = await space.queryPage("todos", {
+    limit: 25,
+    where,
+    fields: ["id", "title"],
+    cursor,
+  });
   renderPage(page.data);
   cursor = page.cursor;
 } while (cursor);
 ```
 
-A cursor means at least one more match follows, and a null cursor means there are none. Keep the same filter, order and fields when resuming; the limit can change. Omit `fields` to read whole records. Each page is its own read, so later pages see current data rather than a snapshot.
+A cursor means at least one more match follows, and a null cursor means there are none. Keep the same `where`, order and fields when resuming; the limit can change. Omit `fields` to read whole records. Each page is its own read, so later pages see current data rather than a snapshot.
 
 ### Ordering
 
 Pass `orderBy` to sort by one field, ascending by default:
 
 ```ts
-const page = await space.query("todos", {
-  filter: (q) => q.eq("listID", listID),
+const page = await space.queryPage("todos", {
+  where: { listID },
   orderBy: { field: "createdAt", direction: "desc" },
   limit: 25,
   cursor,
@@ -141,18 +152,18 @@ const page = await space.query("todos", {
 
 ## Indexes
 
-Declare indexes for fields your filters test for equality, when a value matches a small share of a collection. Each entry is a field, or a list of fields for a compound index:
+Declare indexes for fields your queries test for equality, when a value matches a small share of a collection. Each entry is a field, or a list of fields for a compound index:
 
 ```ts
 collection({ schema: type<Todo>(), key: "id", indexes: ["listID", ["listID", "completed"]] });
 
-await space.query("todos", { filter: (q) => q.eq("listID", id) }); // uses "listID"
-await space.query("todos", { filter: (q) => q.and(q.eq("listID", id), q.eq("completed", false)) }); // uses the compound index
-await space.query("todos", { filter: (q) => q.eq("completed", false) }); // no matching index: scans
+await space.query("todos", { where: { listID: id } }); // uses "listID"
+await space.query("todos", { where: { listID: id, completed: false } }); // uses the compound index
+await space.query("todos", { where: { completed: false } }); // no matching index: scans
 ```
 
 - **Index selective fields only.** An index reads each matching record with its own lookup, while a scan reads records in bulk, so an index matching half a collection is slower than a scan. A flag like `completed` alone is usually better scanned; combine it with a selective field instead. Each index also adds writes.
-- **Indexes change what a query costs, never what it returns.** An unsorted query uses an index when its filter has an `eq` condition on every indexed field, joined by `and` at the top level; with several candidates, the one with the most fields wins. Every candidate still passes through the whole filter, and results stay in entity-ID order with the same cursors.
+- **Indexes change what a query costs, never what it returns.** An unsorted query uses an index when its `where` is one object that gives every indexed field a value to equal; an array of objects always scans. With several candidates, the one with the most fields wins. Every candidate still passes through the whole `where`, and results stay in entity-ID order with the same cursors.
 - **Indexes also serve sorting:** see [Ordering](#ordering).
 - **Only fields that hold one string, number, boolean or null are indexed.** A record is in an index when every indexed field holds such a value. Index keys contain the whole value, so index short values, not long text.
 - **Indexes hold upgraded records,** so filters on fields an `upgrade` derives can use them. A record whose upgrade throws is left out of indexes rather than blocking writes or sync.
@@ -165,7 +176,7 @@ await space.query("todos", { filter: (q) => q.eq("completed", false) }); // no m
 
 ```ts
 await space.transaction(async (tx) => {
-  for (const todo of (await tx.query("todos", { filter: (q) => q.eq("completed", true) })).data) {
+  for (const todo of await tx.query("todos", { where: { completed: true } })) {
     await tx.delete("todos", todo.id);
   }
 });
@@ -266,7 +277,7 @@ await space.hasPendingChanges(); // whether local changes or files still wait fo
 | `schema.ts`      | `type()`, which names a collection's record type                                                                                       |
 | `state.ts`       | Mutations and the merge rule, validation, persisted entities, the outbox, and sync metadata                                            |
 | `compaction.ts`  | Folding a record's mutations, splitting and packing them into segment parts, and running a compaction job against the relay            |
-| `query.ts`       | Typed filters, matching, bounded pagination, and document assembly                                                                     |
+| `query.ts`       | Parsing `where`, matching, bounded pagination, and document assembly                                                                   |
 | `indexes.ts`     | Declared indexes: entry keys, upkeep on writes, rebuilds, and choosing an index for a query                                            |
 | `storage.ts`     | Storage types, canonical serialization, ordered keys, and shared transaction behavior                                                  |
 | `storage-*.ts`   | The IndexedDB and memory adapters                                                                                                      |
@@ -278,6 +289,7 @@ await space.hasPendingChanges(); // whether local changes or files still wait fo
 | `leader.ts`      | Electing one syncing client per shared storage with Web Locks, and sharing its status over a `BroadcastChannel`                        |
 | `abortable.ts`   | `abortable`: settling a promise early once its signal aborts                                                                           |
 | `retry.ts`       | `retryDelayMs`: the jittered exponential delay sync and file uploads wait before retrying                                              |
+| `http.ts`        | Requests to the server's routes below `relay/`, which sign-in and keys share, and the `RelayError` their refusals reject with          |
 | `relay-http.ts`  | `httpRelay` and `httpTransport`: sync, change feed and file calls over HTTP and WebSocket                                              |
 | `files.ts`       | `space.files`: keeping files on the device, uploading and downloading them, their status, and collecting unnamed blobs                 |
 | `blobs-*.ts`     | The IndexedDB and memory blob stores                                                                                                   |
@@ -387,6 +399,7 @@ await storage.close();
 
 - Records can be filtered using combined equality and range conditions
 - Records can be filtered by whether an array field holds a value, and by whether a text field contains some text regardless of case
+- Filters are plain data, and one the database cannot read rejects rather than matching more records than asked
 - Queries return application data in a predictable order
 - Callers can retrieve a record by its entity key without searching unrelated records
 - Keyed lookups return no record for missing or deleted entities
@@ -474,8 +487,8 @@ await storage.close();
 
 ### Spaces (`space.ts`, `relay-http.ts`)
 
-- Opening a space with a relay binds its storage to that space and syncs it in the background until it closes; storage bound to another space is refused
-- A space opened without a relay works on this device only, and syncs what it holds once opened with one
+- A space works on this device alone until `startSync` names the space it syncs with, which binds its storage to that space and syncs in the background until `stopSync` or close; storage bound to another space is refused
+- What a space holds before its first sync joins the space it first syncs with
 - Apps can tell whether a space holds changes the relay has not confirmed, or files it has not received
 - A space syncs only once given the account's key
 - Collections are named by string, and unknown names do not compile

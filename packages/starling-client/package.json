@@ -13,12 +13,12 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@byearlybird/starling-protocol": "workspace:*",
+    "@studio/utils": "workspace:*",
     "idb": "^8.0.3"
   },
   "devDependencies": {
-    "@byearlybird/starling-protocol": "workspace:*",
     "@byearlybird/starling-server": "workspace:*",
-    "@studio/utils": "workspace:*",
     "dexie": "4.4.6",
     "dexie-cloud-addon": "4.4.15",
     "fake-indexeddb": "^6.2.5",

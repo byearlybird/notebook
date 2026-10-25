@@ -1,4 +1,4 @@
-import { UpdatePrompt, WelcomeDialog } from "@studio/app";
+import { SaveFailedDialog, UpdatePrompt, WelcomeDialog } from "@studio/app";
 import { createRootRoute, Outlet } from "@tanstack/react-router";
 import { NOTEBOOK_APP } from "../db";
 import { NavSidebar } from "../layout/nav-sidebar";
@@ -15,7 +15,8 @@ function RootLayout() {
       <Outlet />
       <TabNav />
       <WelcomeDialog app={NOTEBOOK_APP} />
-      <UpdatePrompt appName={NOTEBOOK_APP.name} />
+      <UpdatePrompt app={NOTEBOOK_APP} />
+      <SaveFailedDialog />
     </div>
   );
 }

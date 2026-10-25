@@ -1,14 +1,14 @@
 import type { RoutineInfo } from "./routine-queries";
-import { Button, EmptyState } from "@studio/ui";
+import type { RoutineID } from "./routine-schema";
+import { Button, EmptyState, Sheet } from "@studio/ui";
 import { ArrowRightIcon, StackIcon } from "@phosphor-icons/react";
-import { Sheet } from "../page/sheet";
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** undefined while loading */
   routines?: RoutineInfo[];
-  onStart: (routineId: string) => void;
+  onStart: (routineId: RoutineID) => void;
   /** With nothing to start, where to go to make a routine */
   onOpenLibrary: () => void;
 };
@@ -47,7 +47,7 @@ export function StartWorkoutSheet({ open, onOpenChange, routines, onStart, onOpe
               className="flex w-full cursor-pointer flex-col gap-1 py-3 text-left transition-opacity active:opacity-60"
               onClick={() => onStart(routine.id)}
             >
-              <span className="font-display text-subhead capitalize">{routine.name}</span>
+              <span className="font-display text-subhead">{routine.name}</span>
               <span className="truncate text-text-muted">
                 {routine.exercises.length > 0 ? routine.exercises.join(", ") : "No exercises yet"}
               </span>

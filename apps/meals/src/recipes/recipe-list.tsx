@@ -8,23 +8,19 @@ import {
 } from "@phosphor-icons/react";
 import {
   Button,
-  Drawer,
-  DrawerPopup,
-  DrawerTitle,
   EmptyState,
   Input,
+  InputDialog,
   InputGroup,
   InputIcon,
   ListRow,
+  Sheet,
 } from "@studio/ui";
-import { AccountPanel } from "@studio/app";
+import { AccountPanel, Page, PageHeader, save } from "@studio/app";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { MEALS_APP } from "../db";
-import { PageHeader } from "../page/page-header";
-import { Page } from "../page/page";
 import { ImportRecipeDialog } from "./import-recipe-dialog";
-import { NewRecipeDialog } from "./new-recipe-dialog";
 import { RecipePhoto } from "./recipe-photo";
 import { useMealsSpace, useRecipes } from "./recipe-queries";
 import { displayTitle, matchesSearch, newRecipe } from "./recipe";
@@ -42,6 +38,9 @@ export function RecipeList() {
   const recipes = useRecipes();
   const [search, setSearch] = useState("");
   const [openDialog, setOpenDialog] = useState<OpenDialog>("none");
+  const closeDialog = (open: boolean) => {
+    if (!open) setOpenDialog("none");
+  };
 
   async function create(title: string) {
     const recipe = newRecipe(title);
@@ -117,28 +116,24 @@ export function RecipeList() {
         <AccountPanel app={MEALS_APP} />
       </div>
 
-      <Drawer
-        side="bottom"
-        open={openDialog === "settings"}
-        onOpenChange={(open) => setOpenDialog(open ? "settings" : "none")}
-      >
-        <DrawerPopup className="pb-[calc(var(--safe-bottom)+2rem)]">
-          <DrawerTitle>Settings</DrawerTitle>
-          <div className="flex flex-col gap-2">
-            <h3 className="text-caption font-medium text-text-muted">Account</h3>
-            <AccountPanel app={MEALS_APP} />
-          </div>
-        </DrawerPopup>
-      </Drawer>
-      <NewRecipeDialog
+      <Sheet open={openDialog === "settings"} onOpenChange={closeDialog} title="Settings">
+        <div className="flex flex-col gap-2">
+          <h3 className="text-caption font-medium text-text-muted">Account</h3>
+          <AccountPanel app={MEALS_APP} />
+        </div>
+      </Sheet>
+      <InputDialog
         open={openDialog === "new-recipe"}
-        onOpenChange={(open) => setOpenDialog(open ? "new-recipe" : "none")}
-        onCreate={(title) => void create(title)}
+        onOpenChange={closeDialog}
+        title="New recipe"
+        submitText="Create"
+        placeholder="e.g. Weeknight tomato pasta"
+        onSubmit={(title) => save(create(title))}
       />
       <ImportRecipeDialog
         open={openDialog === "import-recipe"}
-        onOpenChange={(open) => setOpenDialog(open ? "import-recipe" : "none")}
-        onImport={(content) => void importRecipe(content)}
+        onOpenChange={closeDialog}
+        onImport={(content) => save(importRecipe(content))}
       />
     </div>
   );

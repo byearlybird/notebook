@@ -1,7 +1,7 @@
 import { describeParseError, isRecord, orThrow } from "@studio/utils";
 import { parseUser } from "@byearlybird/starling-protocol/account";
 import type { User } from "@byearlybird/starling-protocol/account";
-import { getJSON, postJSON, send } from "./http";
+import { getJSON, postJSON, send } from "./db/http";
 
 /** The server's sign-in routes. Every method rejects with a RelayError carrying the server's message when it refuses a request. */
 export interface AccountClient {

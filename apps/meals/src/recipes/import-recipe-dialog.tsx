@@ -1,7 +1,8 @@
 import {
   Button,
   Dialog,
-  DialogClose,
+  DialogActions,
+  DialogCancel,
   DialogCloseButton,
   DialogPopup,
   DialogTitle,
@@ -142,12 +143,12 @@ function LinkForm({
         />
         {status.kind === "failed" && <FieldError match>{status.message}</FieldError>}
       </Field>
-      <div className="flex justify-end gap-3">
-        <DialogClose render={<Button intent="secondary" />}>Cancel</DialogClose>
+      <DialogActions>
+        <DialogCancel />
         <Button type="submit" disabled={status.kind === "importing"}>
           {status.kind === "importing" ? "Importing…" : "Import"}
         </Button>
-      </div>
+      </DialogActions>
     </form>
   );
 }
@@ -181,10 +182,10 @@ function JsonForm({ onImport }: { onImport: (content: RecipeContent) => void }) 
         />
         {error !== null && <FieldError match>{error}</FieldError>}
       </Field>
-      <div className="flex justify-end gap-3">
-        <DialogClose render={<Button intent="secondary" />}>Cancel</DialogClose>
+      <DialogActions>
+        <DialogCancel />
         <Button type="submit">Import</Button>
-      </div>
+      </DialogActions>
     </form>
   );
 }

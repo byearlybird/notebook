@@ -1,3 +1,4 @@
+import { save } from "@studio/app";
 import { ImageIcon } from "@phosphor-icons/react";
 import { Button } from "@studio/ui";
 import { useRef, useState } from "react";
@@ -37,10 +38,7 @@ export function PhotoField({ recipe }: { recipe: Recipe }) {
   }
 
   function removePhoto() {
-    space.update("recipes", recipe.id, { photo: null }).catch((error: unknown) => {
-      console.error("Could not remove the photo", error);
-      setAttach("failed");
-    });
+    save(space.update("recipes", recipe.id, { photo: null }));
   }
 
   const busy = attach === "busy";

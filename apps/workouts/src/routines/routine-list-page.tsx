@@ -1,11 +1,9 @@
-import { InputDialog } from "../page/input-dialog";
-import { Page } from "../page/page";
-import { PageHeader } from "../page/page-header";
 import { RoutineRow } from "./routine-row";
 import { useWorkoutsSpace } from "../db";
 import { readRoutinesInfo } from "./routine-queries";
-import { useLiveQuery } from "@studio/app";
-import { Button, EmptyState } from "@studio/ui";
+import { newRoutineID } from "./routine-schema";
+import { Page, PageHeader, save, useLiveQuery } from "@studio/app";
+import { Button, EmptyState, InputDialog } from "@studio/ui";
 import { PlusIcon, StackIcon } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -19,8 +17,7 @@ export function RoutineListPage() {
   const routines = useLiveQuery(space, readRoutinesInfo, []);
 
   async function createRoutine(name: string) {
-    if (!name) return;
-    const newId = crypto.randomUUID();
+    const newId = newRoutineID();
     await space.insert("routines", { id: newId, name, createdAt: new Date().toISOString() });
     void navigate({
       to: "/routines/$routineId",
@@ -70,7 +67,7 @@ export function RoutineListPage() {
         title="Create a routine"
         submitText="Create"
         placeholder="e.g. Upper body"
-        onSubmit={createRoutine}
+        onSubmit={(name) => save(createRoutine(name))}
       />
     </Page>
   );

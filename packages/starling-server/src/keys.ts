@@ -14,9 +14,7 @@ import type { User } from "@byearlybird/starling-protocol/account";
 /** The largest bundle the server stores, in UTF-8 bytes; real ones are a few hundred. */
 const MAX_BUNDLE_BYTES = 4096;
 
-export type SavedKey =
-  | { readonly kind: "saved"; readonly account: User }
-  | { readonly kind: "conflict" };
+type SavedKey = { readonly kind: "saved"; readonly account: User } | { readonly kind: "conflict" };
 
 export type Keys = {
   /** The account's key bundle as the client saved it, or null before the account has one. */

@@ -1,6 +1,7 @@
 import { PlusIcon } from "@phosphor-icons/react";
 import { Button, ScrollArea, ScrollAreaViewport } from "@studio/ui";
-import { formatCalendarDate, localDayKey } from "@studio/utils";
+import { formatCalendarDate, localDayKey, parseDayKey } from "@studio/utils";
+import type { DayKey } from "@studio/utils";
 import { cx } from "class-variance-authority";
 import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
 import type { Ref } from "react";
@@ -35,12 +36,12 @@ export function WeekView({
 }: {
   days: EntryDay[];
   today: Date;
-  habitsByDay: Map<string, DayHabit[]>;
-  /** Each week's recap, keyed by the `localDayKey` of its Monday. */
-  recapsByWeek: Map<string, Recap>;
+  habitsByDay: Map<DayKey, DayHabit[]>;
+  /** Each week's recap, keyed by its Monday. */
+  recapsByWeek: Map<DayKey, Recap>;
   editing: Editing | null;
   actions: EntryAreaActions;
-  onToggleHabit: (id: HabitID, dayKey: string) => void;
+  onToggleHabit: (id: HabitID, dayKey: DayKey) => void;
   scrollRequest: number;
   scrollTarget: Date;
   onVisibleDateChange: (date: Date) => void;
@@ -58,7 +59,6 @@ export function WeekView({
   const todayKey = localDayKey(today);
   const firstKey = days.at(0)?.key;
   const lastKey = days.at(-1)?.key;
-  const dayByKey = new Map(days.map((day) => [day.key, day.date]));
 
   // Position a calendar target before paint so navigation never flashes the
   // start of its three-week window first.
@@ -113,7 +113,10 @@ export function WeekView({
         }
       }
 
-      const visibleDate = dayByKey.get(closest?.dataset.dayKey ?? "");
+      const dayKey = parseDayKey(closest?.dataset.dayKey, "day key");
+      const visibleDate = dayKey.ok
+        ? days.find((day) => day.key === dayKey.value)?.date
+        : undefined;
       if (visibleDate) onVisibleDateChange(visibleDate);
       extendNearEdges(scroller);
     });
@@ -186,7 +189,7 @@ function WeekRecap({
   today,
 }: {
   days: EntryDay[];
-  recapsByWeek: Map<string, Recap>;
+  recapsByWeek: Map<DayKey, Recap>;
   today: Date;
 }) {
   const weekStart = days[0]?.date;
@@ -217,7 +220,7 @@ function DayPane({
   habits: DayHabit[];
   editing: Editing | null;
   actions: EntryAreaActions;
-  onToggleHabit: (id: HabitID, dayKey: string) => void;
+  onToggleHabit: (id: HabitID, dayKey: DayKey) => void;
 }) {
   return (
     <section

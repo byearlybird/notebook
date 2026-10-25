@@ -7,19 +7,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@studio/ui";
-import { cva } from "class-variance-authority";
+import { cx } from "class-variance-authority";
 
 type Option = { label: string; value: string };
 
-const labelVariants = cva("", {
-  variants: {
-    // Kept for assistive tech where the row around the select already says what it is
-    hidden: { true: "sr-only" },
-  },
-});
-
 type Props = {
   label: string;
+  /** Kept for assistive tech where the row around the select already says what it is */
   labelHidden?: boolean;
   items: Option[];
   value?: string;
@@ -40,7 +34,7 @@ export function SelectField({
 }: Props) {
   return (
     <Field className={className}>
-      <FieldLabel className={labelVariants({ hidden: labelHidden })}>{label}</FieldLabel>
+      <FieldLabel className={cx(labelHidden && "sr-only")}>{label}</FieldLabel>
       <Select
         items={items}
         value={value}

@@ -23,19 +23,15 @@ function keyRange(range: EncodedScan): IDBKeyRange {
 }
 async function scan(store: Store, range: EncodedScan): Promise<Page<EncodedEntry>> {
   if (range.reverse) return scanReverse(store, range);
-  const limit = Math.min(range.limit, 0xffffffff);
+  // One key past the page tells whether more follow, without a second round trip.
+  const limit = Math.min(range.limit, 0xfffffffe);
   const query = keyRange(range);
   const [keys, values] = await Promise.all([
-    store.getAllKeys(query, limit),
+    store.getAllKeys(query, limit + 1),
     store.getAll(query, limit),
   ]);
-  const items = keys.map((key, index) => ({ key: new Uint8Array(key), value: values[index]! }));
-  const lastKey = items.at(-1)?.key;
-  const next =
-    keys.length === limit && lastKey
-      ? await store.openKeyCursor(keyRange({ ...range, lower: lastKey, exclusive: true }))
-      : null;
-  return { items, hasMore: Boolean(next) };
+  const items = values.map((value, index) => ({ key: new Uint8Array(keys[index]!), value }));
+  return { items, hasMore: keys.length > limit };
 }
 
 /** Walks keys down with a key cursor, then loads their values with one forward read of that span. */

@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
+import type { DayKey } from "@studio/utils";
 import type { NotebookSpace } from "../src/db";
 import type { Entry, EntryID } from "../src/entries/entry-schema";
 import { readListedTasks, taskSections } from "../src/tasks/task-queries";
 import type { ListedTask, TaskEntry } from "../src/tasks/task-queries";
-import { entryID, openTestNotebook } from "./test-utils";
+import { dayKey, entryID, insertAll, nextEntryID, openTestNotebook } from "./test-utils";
 
 let space: NotebookSpace;
 
@@ -13,15 +14,12 @@ beforeEach(async () => {
 
 afterEach(() => space.close());
 
-let nextId = 0;
-
 function filed(text: string) {
-  nextId += 1;
   return {
-    id: entryID(`00000000-0000-4000-8000-${String(nextId).padStart(12, "0")}`),
+    id: nextEntryID(),
     text,
     createdAt: "2026-10-01T10:00:00.000Z",
-    date: "2026-10-22",
+    date: dayKey("2026-10-22"),
     sortKey: "a0",
     parentId: null,
     pinned: false,
@@ -37,14 +35,8 @@ function note(text: string, overrides: Partial<Extract<Entry, { kind: "note" }>>
   return { ...filed(text), kind: "note", status: null, ...overrides };
 }
 
-function listed(text: string, date: string): ListedTask {
+function listed(text: string, date: DayKey): ListedTask {
   return { task: task(text, { date }), parentText: null, hasChildren: false };
-}
-
-async function insertAll(entries: Entry[]): Promise<void> {
-  await space.transaction(async (tx) => {
-    for (const row of entries) await tx.insert("entries", row);
-  });
 }
 
 async function listedTexts(keptIds: EntryID[] = []): Promise<string[]> {
@@ -58,12 +50,12 @@ const today = new Date(2026, 9, 22);
 test("tasks split into today, past and upcoming by their day", () => {
   const sections = taskSections(
     [
-      listed("today", "2026-10-22"),
-      listed("yesterday", "2026-10-21"),
-      listed("last week", "2026-10-11"),
-      listed("earlier this week", "2026-10-19"),
-      listed("tomorrow", "2026-10-23"),
-      listed("next month", "2026-11-02"),
+      listed("today", dayKey("2026-10-22")),
+      listed("yesterday", dayKey("2026-10-21")),
+      listed("last week", dayKey("2026-10-11")),
+      listed("earlier this week", dayKey("2026-10-19")),
+      listed("tomorrow", dayKey("2026-10-23")),
+      listed("next month", dayKey("2026-11-02")),
     ],
     today,
   );
@@ -76,7 +68,11 @@ test("tasks split into today, past and upcoming by their day", () => {
 
 test("tasks filed on the same day keep their order within a section", () => {
   const sections = taskSections(
-    [listed("first", "2026-10-20"), listed("second", "2026-10-20"), listed("newer", "2026-10-21")],
+    [
+      listed("first", dayKey("2026-10-20")),
+      listed("second", dayKey("2026-10-20")),
+      listed("newer", dayKey("2026-10-21")),
+    ],
     today,
   );
 
@@ -84,7 +80,7 @@ test("tasks filed on the same day keep their order within a section", () => {
 });
 
 test("only incomplete tasks are listed, in the order their day shows them", async () => {
-  await insertAll([
+  await insertAll(space, [
     task("second", { sortKey: "a1" }),
     task("first", { sortKey: "a0" }),
     task("done", { sortKey: "a2", status: "complete" }),
@@ -97,7 +93,7 @@ test("only incomplete tasks are listed, in the order their day shows them", asyn
 test("a nested task is listed under the text of the entry it sits in", async () => {
   const trip = note("Plan trip");
   const flights = task("Book flights", { parentId: trip.id });
-  await insertAll([trip, flights]);
+  await insertAll(space, [trip, flights]);
 
   expect(await listedTexts()).toEqual(["Plan trip > Book flights"]);
 });
@@ -105,7 +101,7 @@ test("a nested task is listed under the text of the entry it sits in", async () 
 test("a task with entries under it says so, since those keep it from being deleted", async () => {
   const flights = task("Book flights");
   const seat = note("Window seat", { parentId: flights.id });
-  await insertAll([flights, seat, task("Pack", { sortKey: "a1" })]);
+  await insertAll(space, [flights, seat, task("Pack", { sortKey: "a1" })]);
 
   const tasks = await readListedTasks(space, []);
   expect(tasks.map(({ task, hasChildren }) => [task.text, hasChildren])).toEqual([
@@ -116,13 +112,15 @@ test("a task with entries under it says so, since those keep it from being delet
 
 test("a task completed on screen stays listed while it's kept", async () => {
   const done = task("done", { status: "complete" });
-  await insertAll([done, task("open", { sortKey: "a1" })]);
+  await insertAll(space, [done, task("open", { sortKey: "a1" })]);
 
   expect(await listedTexts([done.id])).toEqual(["done", "open"]);
 });
 
 test("a task whose parent was deleted on another device is still listed", async () => {
-  await insertAll([task("orphan", { parentId: entryID("00000000-0000-4000-8000-999999999999") })]);
+  await insertAll(space, [
+    task("orphan", { parentId: entryID("00000000-0000-4000-8000-999999999999") }),
+  ]);
 
   expect(await listedTexts()).toEqual(["orphan"]);
 });

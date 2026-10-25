@@ -26,6 +26,9 @@ export function MobileTopBar({
   onSelectDate: (date: Date) => void;
 }) {
   const [openSheet, setOpenSheet] = useState<OpenSheet>("none");
+  const closeSheet = (open: boolean) => {
+    if (!open) setOpenSheet("none");
+  };
 
   return (
     <PageTopBar
@@ -56,11 +59,7 @@ export function MobileTopBar({
             )}
           </Button>
 
-          <Drawer
-            side="bottom"
-            open={openSheet === "calendar"}
-            onOpenChange={(open) => setOpenSheet(open ? "calendar" : "none")}
-          >
+          <Drawer side="bottom" open={openSheet === "calendar"} onOpenChange={closeSheet}>
             <DrawerPopup>
               <DrawerTitle className="sr-only">Choose a date</DrawerTitle>
               <MonthCalendar
@@ -73,11 +72,7 @@ export function MobileTopBar({
               />
             </DrawerPopup>
           </Drawer>
-          <Drawer
-            side="bottom"
-            open={openSheet === "pinned"}
-            onOpenChange={(open) => setOpenSheet(open ? "pinned" : "none")}
-          >
+          <Drawer side="bottom" open={openSheet === "pinned"} onOpenChange={closeSheet}>
             {/* The bottom padding keeps the last row clear of the touch entry toolbar. */}
             <DrawerPopup className="pb-24">
               <DrawerTitle className="sr-only">Pinned</DrawerTitle>

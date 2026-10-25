@@ -1,4 +1,5 @@
 import { useWorkoutsSpace } from "../db";
+import type { RoutineID } from "../routines/routine-schema";
 import { startWorkout } from "./workout-mutations";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef } from "react";
@@ -10,7 +11,7 @@ function useStartWorkout() {
   // A second tap before navigation lands would start a duplicate workout
   const starting = useRef(false);
 
-  return async (routineId: string) => {
+  return async (routineId: RoutineID) => {
     if (starting.current) return;
     starting.current = true;
     try {

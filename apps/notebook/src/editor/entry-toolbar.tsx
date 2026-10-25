@@ -14,7 +14,7 @@ import {
   TrashIcon,
   XCircleIcon,
 } from "@phosphor-icons/react";
-import { ToggleGroup, ToggleGroupItem, TooltipProvider } from "@studio/ui";
+import { isCoarsePointer, ToggleGroup, ToggleGroupItem, TooltipProvider } from "@studio/ui";
 import { cva } from "class-variance-authority";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
@@ -55,9 +55,6 @@ const toolbar = cva(
     },
   },
 );
-
-/** Read once, like Sortable's setup: a device doesn't swap its primary pointer mid-session. */
-const IS_COARSE_POINTER = window.matchMedia("(pointer: coarse)").matches;
 
 /**
  * Leaving the textarea commits the row, so a press on the toolbar must not take
@@ -108,13 +105,14 @@ export function EntryToolbar({
     onToggleStatus,
   } = tools;
 
+  const aboveKeyboard = isCoarsePointer();
   return (
     <TooltipProvider>
       <div
         role="toolbar"
         aria-label="Entry tools"
-        className={toolbar({ placement: IS_COARSE_POINTER ? "aboveKeyboard" : "floating" })}
-        style={IS_COARSE_POINTER ? { bottom: keyboardInsetPx + FLOAT_GAP_PX } : undefined}
+        className={toolbar({ placement: aboveKeyboard ? "aboveKeyboard" : "floating" })}
+        style={aboveKeyboard ? { bottom: keyboardInsetPx + FLOAT_GAP_PX } : undefined}
         onMouseDown={keepFocus}
       >
         <ToggleGroup<EntryKind>

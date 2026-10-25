@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, test } from "vite-plus/test";
 import { createAuth } from "./auth";
-import type { CodeCheck } from "./auth";
+import type { CodeCheck, CodeRequestLimits } from "./auth";
 import type { Email } from "./email";
 import type { ParseError, Result } from "@studio/utils";
 
@@ -22,7 +22,7 @@ function signedIn(check: Result<CodeCheck, ParseError>) {
   return check.value;
 }
 
-function testAuth() {
+function testAuth(codeRequestLimits: CodeRequestLimits = "enforced") {
   const sent: Email[] = [];
   let nowMs = Date.UTC(2026, 0, 1);
   const auth = createAuth({
@@ -30,6 +30,7 @@ function testAuth() {
     sendEmail: async (email) => {
       sent.push(email);
     },
+    codeRequestLimits,
     nowMs: () => nowMs,
   });
   return {
@@ -146,6 +147,16 @@ test("code requests are limited per email and per IP within an hour", async () =
     value: { kind: "rate-limited", retryAfterMs: HOUR_MS - 1000 },
   });
   expect(sent).toHaveLength(26);
+});
+
+test("with code request limits off, every well-formed request is sent a code", async () => {
+  const { auth, sent } = testAuth("off");
+  for (let i = 0; i < 6; i++)
+    expect(await auth.requestCode("ada@example.com", "shared-ip")).toEqual({
+      ok: true,
+      value: { kind: "sent" },
+    });
+  expect(sent).toHaveLength(6);
 });
 
 test("sessions end when signed out or after ninety days", async () => {

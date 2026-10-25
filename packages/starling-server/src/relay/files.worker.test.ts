@@ -4,7 +4,8 @@ import { parseSpaceID } from "@byearlybird/starling-protocol/ids";
 import { valid } from "@byearlybird/starling-protocol/test-utils";
 import { expect, test } from "vite-plus/test";
 import type { User } from "@byearlybird/starling-protocol/account";
-import { relayRoute, routeName, serveRoute } from "./http";
+import { relayRoute } from "./routes";
+import { routeName, serveRoute } from "../routes/serve";
 import { deleteSpaceBlobs, filesContext } from "./files";
 
 // The blob routes over the test Worker's bucket and real space objects, with

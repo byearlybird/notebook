@@ -1,9 +1,13 @@
 import type { ReadTransaction } from "@byearlybird/starling-client";
 import { useLastRead, useLiveQuery } from "@studio/app";
 import { localDayKey } from "@studio/utils";
-import { wholeEntries } from "../db";
 import type { collections } from "../db";
-import { compareEntries, nestEntries, topLevelEntries } from "../entries/entry-model";
+import {
+  compareEntries,
+  compareStrings,
+  nestEntries,
+  topLevelEntries,
+} from "../entries/entry-model";
 import type { EntryNode } from "../entries/entry-model";
 import { compareRoots } from "../entries/entry-queries";
 import type { Entry, EntryID } from "../entries/entry-schema";
@@ -17,7 +21,7 @@ export type TaskEntry = Extract<Entry, { kind: "task" }>;
  */
 export type ListedTask = { task: TaskEntry; parentText: string | null; hasChildren: boolean };
 
-export type TaskSections = { today: ListedTask[]; past: ListedTask[]; upcoming: ListedTask[] };
+type TaskSections = { today: ListedTask[]; past: ListedTask[]; upcoming: ListedTask[] };
 
 /** The tasks in the trees with one of listedIds, depth first, so they read in the notebook's order. */
 function collectTasks(nodes: EntryNode[], listedIds: ReadonlySet<EntryID>): ListedTask[] {
@@ -51,7 +55,7 @@ export function taskSections(tasks: ListedTask[], today: Date): TaskSections {
   }
   // toSorted is stable, so ties keep their incoming order.
   const byDate = (left: ListedTask, right: ListedTask) =>
-    left.task.date < right.task.date ? -1 : left.task.date > right.task.date ? 1 : 0;
+    compareStrings(left.task.date, right.task.date);
   return {
     today: todays,
     past: past.toSorted((left, right) => byDate(right, left)),
@@ -69,7 +73,7 @@ export async function readListedTasks(
 ): Promise<ListedTask[]> {
   // No index covers kind or status, so this reads every entry once and picks
   // from them here; a notebook's worth is small enough that it hasn't mattered.
-  const entries = wholeEntries(await tx.query("entries"));
+  const entries = await tx.query("entries");
   const kept = new Set(keptIds);
   const tasks: TaskEntry[] = [];
   for (const entry of entries) {

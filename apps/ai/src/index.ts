@@ -1,9 +1,10 @@
 import { describeParseError, Err, Ok } from "@studio/utils";
-import type { Result } from "@studio/utils";
+import type { ParseError, Result } from "@studio/utils";
 import { allowedOrigin } from "./origin";
-import { kindsFor, outputSchema, parseExtractRequest, systemPrompt } from "./extract";
+import { kindsFor, MAX_TEXT_CHARS, outputSchema, systemPrompt } from "./extract";
 import { jsonLdBlocks, parseImportRequest } from "./import";
-import { parseRecapRequest, RECAP_PROMPT, RECAP_SCHEMA } from "./recap";
+import { MAX_RECAP_CHARS, RECAP_PROMPT, RECAP_SCHEMA } from "./recap";
+import { parseTextRequest } from "./text-request";
 
 /**
  * Supports JSON mode, which holds the reply to the output schema. Chosen over
@@ -23,32 +24,15 @@ function corsHeaders(origin: string): HeadersInit {
   };
 }
 
+type ChatReply = {
+  choices: { finish_reason?: string | null; message: { content?: unknown } }[];
+};
+
 /**
- * Asks the model for the text's tasks and moods, and its key points when it's
- * long. The reply comes back in the OpenAI
- * chat format, with the JSON as a string in the first choice's message. The
- * client parses its shape, so this only unwraps it.
+ * The JSON a reply in the OpenAI chat format holds, as a string in the first
+ * choice's message. The client parses its shape, so this only unwraps it.
  */
-async function extractEntries(ai: Ai, text: string): Promise<unknown> {
-  const kinds = kindsFor(text);
-  const result = await ai.run(MODEL, {
-    messages: [
-      { role: "system", content: systemPrompt(kinds) },
-      { role: "user", content: text },
-    ],
-    response_format: {
-      type: "json_schema",
-      json_schema: { name: "extract", schema: outputSchema(kinds) },
-    },
-    // Thinking is on by default and bills its tokens as output; sorting doesn't need it
-    chat_template_kwargs: { enable_thinking: false },
-    // At the default temperature the same note came back whole, cut short, with a topic
-    // repeated, or looping until max_tokens. Sorting wants the likeliest reading, not variety.
-    temperature: 0.2,
-    // A long note's reply, key points included, runs to well over a thousand tokens, and a
-    // cut-off reply is useless. Only the tokens used are billed.
-    max_tokens: 3072,
-  });
+function replyJSON(result: ChatReply): unknown {
   const choice = result.choices[0];
   if (choice?.finish_reason === "length") throw new Error("The reply ran past max_tokens");
   const content = choice?.message.content;
@@ -56,27 +40,66 @@ async function extractEntries(ai: Ai, text: string): Promise<unknown> {
   return JSON.parse(content);
 }
 
-async function recapWeek(ai: Ai, text: string): Promise<unknown> {
+type ModelAsk = {
+  system: string;
+  text: string;
+  /** JSON mode holds the reply to this schema, named for the model. */
+  schemaName: string;
+  schema: Record<string, unknown>;
+  temperature: number;
+  /** A cut-off reply is useless, so this must fit the longest reply wanted. Only the tokens used are billed. */
+  maxTokens: number;
+};
+
+/** The one call to the model (docs/decisions/ai-worker.md), so the provider can change here. */
+async function askModel(
+  ai: Ai,
+  { system, text, schemaName, schema, temperature, maxTokens }: ModelAsk,
+): Promise<unknown> {
   const result = await ai.run(MODEL, {
     messages: [
-      { role: "system", content: RECAP_PROMPT },
+      { role: "system", content: system },
       { role: "user", content: text },
     ],
-    response_format: {
-      type: "json_schema",
-      json_schema: { name: "recap", schema: RECAP_SCHEMA },
-    },
+    response_format: { type: "json_schema", json_schema: { name: schemaName, schema } },
+    // Thinking is on by default and bills its tokens as output; sorting and recapping don't need it
     chat_template_kwargs: { enable_thinking: false },
+    temperature,
+    max_tokens: maxTokens,
+  });
+  return replyJSON(result);
+}
+
+/**
+ * Asks the model for the text's tasks and moods, and its key points when it's
+ * long.
+ */
+function extractEntries(ai: Ai, text: string): Promise<unknown> {
+  const kinds = kindsFor(text);
+  return askModel(ai, {
+    system: systemPrompt(kinds),
+    text,
+    schemaName: "extract",
+    schema: outputSchema(kinds),
+    // At the default temperature the same note came back whole, cut short, with a topic
+    // repeated, or looping until max_tokens. Sorting wants the likeliest reading, not variety.
+    temperature: 0.2,
+    // A long note's reply, key points included, runs to well over a thousand tokens.
+    maxTokens: 3072,
+  });
+}
+
+function recapWeek(ai: Ai, text: string): Promise<unknown> {
+  return askModel(ai, {
+    system: RECAP_PROMPT,
+    text,
+    schemaName: "recap",
+    schema: RECAP_SCHEMA,
     // Low for the same reason as extraction: a recap should say what the week held, not riff on it.
     temperature: 0.3,
     // A 70-word paragraph is about a hundred tokens; this leaves room without letting a loop run long.
-    max_tokens: 512,
+    maxTokens: 512,
   });
-  const choice = result.choices[0];
-  if (choice?.finish_reason === "length") throw new Error("The reply ran past max_tokens");
-  const content = choice?.message.content;
-  if (typeof content !== "string") throw new Error("The reply had no content");
-  return JSON.parse(content);
 }
 
 const PAGE_TIMEOUT_MS = 10_000;
@@ -157,47 +180,32 @@ async function handleImport(body: unknown, headers: HeadersInit): Promise<Respon
   return Response.json(blocks.value, { headers });
 }
 
-/** Sorts the body's text into tasks and moods, and key points when it's long. */
-async function handleExtract(ai: Ai, body: unknown, headers: HeadersInit): Promise<Response> {
-  const text = parseExtractRequest(body);
+/**
+ * Answers with what `ask` gets from the model for the text the body carries.
+ * The text is never logged: a model failure goes back to the sender, and
+ * nowhere else. Workers AI rejects a reply it can't fit to the schema with an
+ * error, which lands here too.
+ */
+async function handleModel(
+  text: Result<string, ParseError>,
+  ask: (text: string) => Promise<unknown>,
+  failure: string,
+  headers: HeadersInit,
+): Promise<Response> {
   if (!text.ok) {
     return Response.json({ error: describeParseError(text.error) }, { status: 400, headers });
   }
-
-  // The text is never logged: a model failure goes back to the sender, and nowhere else.
-  // Workers AI rejects a reply it can't fit to the schema with an error, which lands here too.
-  let entries: unknown;
+  let reply: unknown;
   try {
-    entries = await extractEntries(ai, text.value);
-  } catch (failure) {
-    const detail = failure instanceof Error ? failure.message : String(failure);
+    reply = await ask(text.value);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
     return Response.json(
-      { error: "Couldn't pull anything out of the text", detail: detail.slice(0, 500) },
+      { error: failure, detail: detail.slice(0, 500) },
       { status: 502, headers },
     );
   }
-  return Response.json(entries, { headers });
-}
-
-/** Writes a recap of the week the body's outline holds. */
-async function handleRecap(ai: Ai, body: unknown, headers: HeadersInit): Promise<Response> {
-  const text = parseRecapRequest(body);
-  if (!text.ok) {
-    return Response.json({ error: describeParseError(text.error) }, { status: 400, headers });
-  }
-
-  // As with extraction, the text is never logged.
-  let recap: unknown;
-  try {
-    recap = await recapWeek(ai, text.value);
-  } catch (failure) {
-    const detail = failure instanceof Error ? failure.message : String(failure);
-    return Response.json(
-      { error: "Couldn't write a recap of that week", detail: detail.slice(0, 500) },
-      { status: 502, headers },
-    );
-  }
-  return Response.json(recap, { headers });
+  return Response.json(reply, { headers });
 }
 
 export default {
@@ -219,8 +227,24 @@ export default {
     const path = new URL(request.url).pathname;
     const body: unknown = await request.json().catch(() => null);
     if (path === "/import") return handleImport(body, headers);
-    if (path === "/extract") return handleExtract(env.AI, body, headers);
-    if (path === "/recap") return handleRecap(env.AI, body, headers);
+    // Sorts the text into tasks and moods, and key points when it's long.
+    if (path === "/extract") {
+      return handleModel(
+        parseTextRequest(body, MAX_TEXT_CHARS),
+        (text) => extractEntries(env.AI, text),
+        "Couldn't pull anything out of the text",
+        headers,
+      );
+    }
+    // Writes a recap of the week the outline holds.
+    if (path === "/recap") {
+      return handleModel(
+        parseTextRequest(body, MAX_RECAP_CHARS),
+        (text) => recapWeek(env.AI, text),
+        "Couldn't write a recap of that week",
+        headers,
+      );
+    }
     return Response.json({ error: "Not found" }, { status: 404, headers });
   },
 } satisfies ExportedHandler<Env>;

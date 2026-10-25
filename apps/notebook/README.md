@@ -213,9 +213,9 @@ pnpm exec vp run --filter notebook preview
 ```
 
 - The app installs as a PWA: `vite-plugin-pwa` generates the manifest and a
-  Workbox service worker that precaches the shell. `registerServiceWorker`
-  from `@studio/app/pwa` registers it and `UpdatePrompt` asks before reloading
-  into a new version. The dev server doesn't run the service worker, so test
+  Workbox service worker that precaches the shell. `mountApp` from
+  `@studio/app/mount` registers it as it starts the app, and `UpdatePrompt`
+  asks before reloading into a new version. The dev server doesn't run the service worker, so test
   offline and install behaviour with `build` and `preview`.
 - The Worker (`worker/index.ts`) serves Starling's routes under `/relay/`:
   sign-in, key bundles and sync. Each account's log lives in a SQLite-backed

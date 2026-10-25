@@ -19,14 +19,13 @@ function Todos() {
   const { space } = useClient<typeof client>();
   const todos = useQuery(
     space,
-    (tx) =>
-      tx.query("todos", { filter: (q) => q.eq("done", false), orderBy: { field: "createdAt" } }),
+    (tx) => tx.query("todos", { where: { done: false }, orderBy: { field: "createdAt" } }),
     [],
   );
   if (todos.kind !== "ready") return <p>Loading…</p>;
   return (
     <ul>
-      {todos.data.data.map((todo) => (
+      {todos.data.map((todo) => (
         <li key={todo.id}>{todo.title}</li>
       ))}
     </ul>

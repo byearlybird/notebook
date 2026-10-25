@@ -4,10 +4,11 @@ import {
   Ok,
   parseArray,
   parseNullable,
+  parseID,
   parseOneOf,
   parseString,
 } from "@studio/utils";
-import type { ParseError, Result } from "@studio/utils";
+import type { Branded, ParseError, Result } from "@studio/utils";
 
 const FORCES = ["pull", "push", "static"] as const;
 const LEVELS = ["beginner", "intermediate", "expert"] as const;
@@ -64,8 +65,11 @@ type Equipment = (typeof EQUIPMENT)[number];
 type Muscle = (typeof MUSCLES)[number];
 type Category = (typeof CATEGORIES)[number];
 
+/** A catalog exercise's ID, from the app's static data. */
+type ExerciseID = Branded<string, "ExerciseID">;
+
 type Exercise = {
-  readonly id: string;
+  readonly id: ExerciseID;
   readonly name: string;
   readonly force: Force | null;
   readonly level: Level;
@@ -87,7 +91,7 @@ const parseMuscles = (value: unknown, label: string) =>
 
 function parseExercise(value: unknown): Result<Exercise, ParseError> {
   if (!isRecord(value)) return Err({ kind: "invalid", label: "exercise" });
-  const id = parseString(value.id, "exercise ID");
+  const id = parseID<ExerciseID>(value.id, "exercise ID");
   if (!id.ok) return id;
   const name = parseString(value.name, "exercise name");
   if (!name.ok) return name;
@@ -144,4 +148,4 @@ const parseDiscreteEquipment = discreteParser(EQUIPMENT, "equipment");
 const parseDiscreteMuscle = discreteParser(MUSCLES, "muscle");
 
 export { parseDiscreteEquipment, parseDiscreteMuscle, parseExercise };
-export type { DiscreteEquipment, DiscreteMuscle, Equipment, Exercise, Muscle };
+export type { DiscreteEquipment, DiscreteMuscle, Equipment, Exercise, ExerciseID, Muscle };

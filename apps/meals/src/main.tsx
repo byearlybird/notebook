@@ -1,30 +1,14 @@
-import { ClientProvider } from "@byearlybird/starling-react";
-import { registerServiceWorker } from "@studio/app/pwa";
-import { createRouter, RouterProvider } from "@tanstack/react-router";
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+import { NotFound, ReadFailed } from "@studio/app";
+import { mountApp } from "@studio/app/mount";
+import { createRouter } from "@tanstack/react-router";
 import "./index.css";
-import { openMeals } from "./db";
-import { NotFound } from "./page/not-found";
-import { BackButton, PageHeader } from "./page/page-header";
-import { Page } from "./page/page";
+import { MEALS_APP, openMeals } from "./db";
 import { routeTree } from "./routeTree.gen";
-
-registerServiceWorker();
 
 const router = createRouter({
   routeTree,
   defaultNotFoundComponent: NotFound,
-  // Mostly a failed read from this device's storage, thrown by useLiveQuery. React logs
-  // every error a boundary catches, so this only shows it.
-  defaultErrorComponent: () => (
-    <Page>
-      <PageHeader title="Something went wrong" leading={<BackButton fallbackHref="/" />} />
-      <p role="alert" className="text-danger">
-        Couldn't read your recipes. Reload to try again.
-      </p>
-    </Page>
-  ),
+  defaultErrorComponent: () => <ReadFailed app={MEALS_APP} />,
 });
 
 declare module "@tanstack/react-router" {
@@ -33,23 +17,4 @@ declare module "@tanstack/react-router" {
   }
 }
 
-const element = document.getElementById("root");
-if (!element) throw new Error("Missing #root element");
-const root = createRoot(element);
-
-// The recipes stay open for the page's life; the session decides when they sync.
-openMeals().then(
-  (client) => {
-    root.render(
-      <StrictMode>
-        <ClientProvider client={client}>
-          <RouterProvider router={router} />
-        </ClientProvider>
-      </StrictMode>,
-    );
-  },
-  (error: unknown) => {
-    console.error("Could not open the recipes", error);
-    root.render(<p className="p-6 text-body">Could not open your recipes. Reload to try again.</p>);
-  },
-);
+mountApp({ app: MEALS_APP, open: openMeals, router });

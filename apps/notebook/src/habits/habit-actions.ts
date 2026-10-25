@@ -1,4 +1,5 @@
 import { localDayKey } from "@studio/utils";
+import type { DayKey } from "@studio/utils";
 import type { NotebookSpace } from "../db";
 import { MAX_ACTIVE_HABITS, newHabitID } from "./habit-schema";
 import type { HabitIcon, HabitID } from "./habit-schema";
@@ -11,8 +12,8 @@ export type HabitActions = {
    * has no history to keep, so it is deleted instead.
    */
   archiveHabit: (id: HabitID) => Promise<void>;
-  /** Marks the habit done on date, a `localDayKey`, or undoes it. */
-  toggleHabit: (id: HabitID, date: string) => Promise<void>;
+  /** Marks the habit done on date, or undoes it. */
+  toggleHabit: (id: HabitID, date: DayKey) => Promise<void>;
 };
 
 export function createHabitActions(space: NotebookSpace): HabitActions {
@@ -21,8 +22,8 @@ export function createHabitActions(space: NotebookSpace): HabitActions {
       space.transaction(async (tx) => {
         // Two devices can each add one before syncing, so more can still end up
         // active; the day header shows them all rather than hiding any.
-        const { data: active } = await tx.query("habits", {
-          filter: (q) => q.eq("archived", false),
+        const active = await tx.query("habits", {
+          where: { archived: false },
         });
         if (active.length >= MAX_ACTIVE_HABITS) {
           throw new Error(`Only ${MAX_ACTIVE_HABITS} habits can be active at once`);
@@ -40,11 +41,11 @@ export function createHabitActions(space: NotebookSpace): HabitActions {
 
     archiveHabit: (id) =>
       space.transaction(async (tx) => {
-        const { data } = await tx.query("habitCompletions", {
-          filter: (q) => q.eq("habitId", id),
+        const completions = await tx.query("habitCompletions", {
+          where: { habitId: id },
           limit: 1,
         });
-        if (data.length === 0) {
+        if (completions.length === 0) {
           await tx.delete("habits", id);
           return;
         }
@@ -53,14 +54,14 @@ export function createHabitActions(space: NotebookSpace): HabitActions {
 
     toggleHabit: (id, date) =>
       space.transaction(async (tx) => {
-        const { data } = await tx.query("habitCompletions", {
-          filter: (q) => q.and(q.eq("habitId", id), q.eq("date", date)),
+        const completions = await tx.query("habitCompletions", {
+          where: { habitId: id, date },
         });
-        if (data.length === 0) {
+        if (completions.length === 0) {
           await tx.insert("habitCompletions", { id: crypto.randomUUID(), habitId: id, date });
           return;
         }
-        for (const completion of data) await tx.delete("habitCompletions", completion.id);
+        for (const completion of completions) await tx.delete("habitCompletions", completion.id);
       }),
   };
 }

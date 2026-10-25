@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet, useMatch } from "@tanstack/react-router";
-import { SplitView } from "../../page/split-view";
 import { RecipeList } from "../../recipes/recipe-list";
+import { SplitView } from "@studio/app";
 
 export const Route = createFileRoute("/_list")({
   component: ListLayout,

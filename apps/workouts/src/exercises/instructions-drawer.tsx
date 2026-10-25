@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Sheet } from "../page/sheet";
+import { Sheet } from "@studio/ui";
 import { InstructionsList } from "./instructions-list";
 
 type Props = {

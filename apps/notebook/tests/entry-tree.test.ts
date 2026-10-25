@@ -2,9 +2,9 @@ import { expect, test } from "vite-plus/test";
 import { nestEntries, topLevelEntries } from "../src/entries/entry-model";
 import type { EntryNode } from "../src/entries/entry-model";
 import type { Entry } from "../src/entries/entry-schema";
-import { entryID } from "./test-utils";
+import { dayKey, entryID } from "./test-utils";
 
-function entry(id: string, parentId: string | null, date = "2026-09-01"): Entry {
+function entry(id: string, parentId: string | null, date = dayKey("2026-09-01")): Entry {
   return {
     id: entryID(id),
     text: id,
@@ -55,7 +55,7 @@ test("two entries indented under each other on two devices both still show", () 
 
 test("a child left on its root's old date shows at the top level of that date", () => {
   // The root moved to another day on one device while the child was added on another.
-  const entries = [entry("child", "moved-root", "2026-09-01")];
+  const entries = [entry("child", "moved-root", dayKey("2026-09-01"))];
 
   expect(tree(entries)).toEqual(["child"]);
 });

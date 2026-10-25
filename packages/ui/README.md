@@ -78,6 +78,8 @@ The rest of the set, each a flat family of parts:
 | Field            | `Field`, `FieldLabel`, `FieldDescription`, `FieldError`                                                                                        |
 | Dialog           | `Dialog`, `DialogTrigger`, `DialogPopup`, `DialogTitle`, `DialogDescription`, `DialogClose`, `DialogCloseButton`                               |
 | Drawer           | `Drawer` (`side`: left, right, bottom), `DrawerTrigger`, `DrawerPopup`, `DrawerTitle`, `DrawerDescription`, `DrawerClose`, `DrawerCloseButton` |
+| Sheet            | `Sheet` (`title`, `description`, `footer`): a `Drawer` from the bottom, or from the right on desktop, padded clear of `--safe-bottom`          |
+| InputDialog      | `InputDialog` (`title`, `submitText`, `onSubmit` the trimmed line, `defaultValue`, `placeholder`): a dialog asking for one line of text        |
 | Menu             | `Menu`, `MenuTrigger`, `MenuPopup`, `MenuItem` (`intent`: default, danger), `MenuLinkItem`, `MenuSeparator`                                    |
 | Select           | `Select`, `SelectLabel`, `SelectTrigger`, `SelectValue`, `SelectPopup`, `SelectItem`                                                           |
 | Combobox         | `Combobox`, `ComboboxInput`, `ComboboxPopup`, `ComboboxEmpty`, `ComboboxList`, `ComboboxItem`                                                  |

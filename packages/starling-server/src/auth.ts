@@ -22,7 +22,7 @@ const CODES_PER_EMAIL = 5;
 const CODES_PER_IP = 20;
 const SESSION_LIFETIME_MS = 90 * 24 * 60 * 60_000;
 
-export type CodeRequest =
+type CodeRequest =
   | { readonly kind: "sent" }
   | { readonly kind: "rate-limited"; readonly retryAfterMs: number };
 export type CodeCheck =
@@ -33,6 +33,8 @@ export type CodeCheck =
       readonly expiresAtMs: number;
     }
   | { readonly kind: "invalid" };
+
+export type CodeRequestLimits = "enforced" | "off";
 
 export type Auth = {
   /**
@@ -57,6 +59,8 @@ type AuthOptions = {
   sendEmail: EmailSender;
   /** Names the app in sign-in emails, as in "123456 is your Notes sign-in code". */
   appName?: string;
+  /** "off" sends a code to every well-formed request; for development only. */
+  codeRequestLimits?: CodeRequestLimits;
   /** The current time; tests pass their own clock. */
   nowMs?: () => number;
 };
@@ -128,7 +132,13 @@ const toAccount = (row: UserRow): User => ({
 });
 
 /** The account store on a D1 database. */
-export function createAuth({ db, sendEmail, appName, nowMs = Date.now }: AuthOptions): Auth {
+export function createAuth({
+  db,
+  sendEmail,
+  appName,
+  codeRequestLimits = "enforced",
+  nowMs = Date.now,
+}: AuthOptions): Auth {
   /** Records a request and stores its code in one batch, unless this email or IP has reached its limit. */
   async function admitRequest(
     email: string,
@@ -139,12 +149,16 @@ export function createAuth({ db, sendEmail, appName, nowMs = Date.now }: AuthOpt
     const requested = await db.batch([
       db.prepare("DELETE FROM code_requests WHERE requested_at_ms <= ?").bind(now - RATE_WINDOW_MS),
       // Every remaining request is inside the window, so the limits only count rows.
-      db
-        .prepare(`
+      codeRequestLimits === "off"
+        ? db
+            .prepare("INSERT INTO code_requests (email, ip, requested_at_ms) VALUES (?1, ?2, ?3)")
+            .bind(email, ip, now)
+        : db
+            .prepare(`
         INSERT INTO code_requests (email, ip, requested_at_ms) SELECT ?1, ?2, ?3
         WHERE (SELECT count(*) FROM code_requests WHERE email = ?1) < ?4 AND (SELECT count(*) FROM code_requests WHERE ip = ?2) < ?5
       `)
-        .bind(email, ip, now, CODES_PER_EMAIL, CODES_PER_IP),
+            .bind(email, ip, now, CODES_PER_EMAIL, CODES_PER_IP),
       // changes() is the request insert's, the previous statement in this batch.
       db
         .prepare(`
