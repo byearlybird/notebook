@@ -4,6 +4,9 @@ import { localDayKey, orThrow } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { withContent } from "../src/entries/entry-model";
 import type { Content, EntryDay, EntryNode } from "../src/entries/entry-model";
+import type { HabitLane } from "../src/habits/habit-lanes";
+import { parseHabitID } from "../src/habits/habit-schema";
+import type { Habit } from "../src/habits/habit-schema";
 import { createRecapActions } from "../src/recaps/recap-actions";
 import { parseRecapID, parseRecapResponse } from "../src/recaps/recap-schema";
 import type { Recap } from "../src/recaps/recap-schema";
@@ -32,6 +35,19 @@ function node(content: Content, children: EntryNode[] = []): EntryNode {
   return { ...withContent(placement, content), children };
 }
 
+/** A habit's lane for the week, done and due on as many days as given. */
+function lane(name: string, doneCount: number, dueCount: number, archived = false): HabitLane {
+  const habit: Habit = {
+    id: orThrow(parseHabitID(name), "Test habit ID"),
+    name,
+    icon: "run",
+    createdAt: "2026-10-01T00:00:00.000Z",
+    createdOn: dayKey("2026-10-01"),
+    archived,
+  };
+  return { habit, days: [], doneCount, dueCount };
+}
+
 const recapID = (value: string) => orThrow(parseRecapID(value), "Test recap ID");
 
 test("weekOutline writes a heading per day written in, with tasks and moods marked", () => {
@@ -49,6 +65,7 @@ test("weekOutline writes a heading per day written in, with tasks and moods mark
         node({ kind: "task", text: "Call Sam", status: "cancelled" }),
       ],
     }),
+    [lane("Run", 4, 7), lane("Read", 1, 7), lane("Floss", 1, 1, true)],
   );
 
   expect(outline).toBe(
@@ -63,19 +80,32 @@ test("weekOutline writes a heading per day written in, with tasks and moods mark
       "- [x] Send the plan",
       "- [ ] Book flights",
       "- [-] Call Sam",
+      "",
+      "## Habits",
+      "- Run: done 4 of 7 days",
+      "- Read: done 1 of 7 days",
+      "- Floss: done 1 day",
     ].join("\n"),
   );
-  expect(weekOutline(week())).toBe("");
+  expect(weekOutline(week(), [lane("Run", 2, 7)])).toBe(
+    ["## Habits", "- Run: done 2 of 7 days"].join("\n"),
+  );
+  expect(weekOutline(week(), [])).toBe("");
+  expect(weekOutline(week(), [lane("Run", 0, 7)])).toBe("");
 });
 
-test("canRecap offers a week once its Sunday comes, and only if something was written", () => {
+test("canRecap offers a week once its Sunday comes, and only if something was written or a habit done", () => {
   const monday = new Date(2026, 9, 12);
   const written = week({ 2: [node({ kind: "note", text: "x", status: null })] });
 
-  expect(canRecap(monday, new Date(2026, 9, 17, 23), written)).toBe(false);
-  expect(canRecap(monday, new Date(2026, 9, 18), written)).toBe(true);
-  expect(canRecap(monday, new Date(2026, 9, 23), written)).toBe(true);
-  expect(canRecap(monday, new Date(2026, 9, 23), week())).toBe(false);
+  const sunday = new Date(2026, 9, 18);
+
+  expect(canRecap(monday, new Date(2026, 9, 17, 23), written, [])).toBe(false);
+  expect(canRecap(monday, sunday, written, [])).toBe(true);
+  expect(canRecap(monday, new Date(2026, 9, 23), written, [])).toBe(true);
+  expect(canRecap(monday, sunday, week(), [])).toBe(false);
+  expect(canRecap(monday, sunday, week(), [lane("Run", 1, 7)])).toBe(true);
+  expect(canRecap(monday, sunday, week(), [lane("Run", 0, 7)])).toBe(false);
 });
 
 test("newestByWeek keeps each week's newest recap", () => {

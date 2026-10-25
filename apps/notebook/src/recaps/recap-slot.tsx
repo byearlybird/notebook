@@ -13,34 +13,36 @@ import { formatCalendarDate, localDayKey } from "@studio/utils";
 import { useId } from "react";
 import type { ReactNode } from "react";
 import type { EntryDay } from "../entries/entry-model";
+import type { HabitLane } from "../habits/habit-lanes";
 import { useRecapActions } from "../entries/use-notebook";
 import type { Recap } from "./recap-schema";
-import { formatWeek, weekOutline } from "./recap-week";
-import { recapWeek, useRecapping } from "./recapping";
+import { formatWeek } from "./recap-week";
+import { useRecapRequest } from "./recapping";
 
 /**
  * The space between a week's Sunday and the Monday after it: a quiet button
  * that asks for the week's recap, and the recap once there is one. The week's
  * days are the ones on screen, so the outline sent is exactly what the reader
- * sees, unsaved rows included.
+ * sees, unsaved rows included, with the week's habits.
  */
 export function RecapSlot({
   weekStart,
   days,
+  lanes,
   recap,
   today,
 }: {
   weekStart: Date;
   days: EntryDay[];
+  lanes: HabitLane[];
   recap: Recap | undefined;
   today: Date;
 }) {
   const weekKey = localDayKey(weekStart);
-  const recapping = useRecapping(weekKey);
-  const { saveRecap, deleteRecap, setCollapsed } = useRecapActions();
+  const { recapping, request } = useRecapRequest(weekStart, days, lanes);
+  const { deleteRecap, setCollapsed } = useRecapActions();
   const summaryId = useId();
   const week = formatWeek(weekStart, today);
-  const request = () => void recapWeek(weekKey, weekOutline(days), saveRecap);
 
   if (recapping?.kind === "working") {
     return (
@@ -51,12 +53,7 @@ export function RecapSlot({
   }
 
   const failure =
-    recapping?.kind === "failed" ? (
-      <p role="alert" className="flex items-center gap-1.5 text-caption text-text-muted">
-        <WarningCircleIcon aria-hidden="true" className="size-4 shrink-0 text-danger" />
-        {recapping.message}
-      </p>
-    ) : null;
+    recapping?.kind === "failed" ? <RecapFailure message={recapping.message} /> : null;
   const retry = (
     <Button intent="ghost" size="sm" onClick={request}>
       Try again
@@ -155,6 +152,16 @@ export function RecapSlot({
         </div>
       ) : null}
     </article>
+  );
+}
+
+/** Why a recap request failed, beside the button to try again. */
+export function RecapFailure({ message }: { message: string }) {
+  return (
+    <p role="alert" className="flex items-center gap-1.5 text-caption text-text-muted">
+      <WarningCircleIcon aria-hidden="true" className="size-4 shrink-0 text-danger" />
+      {message}
+    </p>
   );
 }
 

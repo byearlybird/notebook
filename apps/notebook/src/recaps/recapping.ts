@@ -1,7 +1,12 @@
 import type { DayKey } from "@studio/utils";
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
+import { localDayKey } from "@studio/utils";
+import type { EntryDay } from "../entries/entry-model";
+import { useRecapActions } from "../entries/use-notebook";
+import type { HabitLane } from "../habits/habit-lanes";
 import type { RecapActions } from "./recap-actions";
+import { weekOutline } from "./recap-week";
 import { AiRequestError, requestFromAi } from "../ai-service";
 import { parseRecapResponse } from "./recap-schema";
 
@@ -21,9 +26,22 @@ function setRecapping(weekStart: DayKey, recapping: Recapping | null): void {
   $recappings.set(next);
 }
 
-/** The request for the week beginning weekStart, if one is out or failed. */
-export function useRecapping(weekStart: DayKey): Recapping | undefined {
-  return useStore($recappings).get(weekStart);
+/**
+ * A week's recap request: whether one is out or failed, and how to send one,
+ * with the week as given, so what is sent is what the reader sees.
+ */
+export function useRecapRequest(
+  weekStart: Date,
+  days: readonly EntryDay[],
+  lanes: readonly HabitLane[],
+): { recapping: Recapping | undefined; request: () => void } {
+  const weekKey = localDayKey(weekStart);
+  const recapping = useStore($recappings).get(weekKey);
+  const { saveRecap } = useRecapActions();
+  return {
+    recapping,
+    request: () => void recapWeek(weekKey, weekOutline(days, lanes), saveRecap),
+  };
 }
 
 /**
@@ -31,7 +49,7 @@ export function useRecapping(weekStart: DayKey): Recapping | undefined {
  * week's recap. Only the outline leaves the device, and only on request. A
  * second request for the same week while one is under way is ignored.
  */
-export async function recapWeek(
+async function recapWeek(
   weekStart: DayKey,
   outline: string,
   saveRecap: RecapActions["saveRecap"],

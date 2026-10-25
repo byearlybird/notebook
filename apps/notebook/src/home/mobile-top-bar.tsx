@@ -3,6 +3,8 @@ import { Button, Drawer, DrawerPopup, DrawerTitle } from "@studio/ui";
 import { formatMonthYear } from "@studio/utils";
 import { useState } from "react";
 import type { EntryNode } from "../entries/entry-model";
+import { HomeModeToggle } from "./home-mode-switch";
+import type { HomeMode } from "./home-mode-switch";
 import { MonthCalendar } from "./month-calendar";
 import { PageTopBar } from "../layout/page-top-bar";
 import { PinnedEntries } from "./pinned-entries";
@@ -18,11 +20,15 @@ export function MobileTopBar({
   selectedDate,
   today,
   pinnedNodes,
+  mode,
+  onModeChange,
   onSelectDate,
 }: {
   selectedDate: Date;
   today: Date;
   pinnedNodes: EntryNode[];
+  mode: HomeMode;
+  onModeChange: (mode: HomeMode) => void;
   onSelectDate: (date: Date) => void;
 }) {
   const [openSheet, setOpenSheet] = useState<OpenSheet>("none");
@@ -45,6 +51,7 @@ export function MobileTopBar({
       }
       actions={
         <>
+          <HomeModeToggle mode={mode} onChange={onModeChange} />
           <Button
             intent="ghost"
             size={pinnedNodes.length > 0 ? "sm" : "icon"}

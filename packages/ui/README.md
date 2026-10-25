@@ -84,8 +84,8 @@ The rest of the set, each a flat family of parts:
 | Select           | `Select`, `SelectLabel`, `SelectTrigger`, `SelectValue`, `SelectPopup`, `SelectItem`                                                           |
 | Combobox         | `Combobox`, `ComboboxInput`, `ComboboxPopup`, `ComboboxEmpty`, `ComboboxList`, `ComboboxItem`                                                  |
 | Choices          | `Checkbox`, `RadioGroup`, `Radio`, `Switch`                                                                                                    |
-| SegmentedControl | `SegmentedControl`, `SegmentedControlItem`                                                                                                     |
-| ToggleButton     | `ToggleButton` (`intent`: neutral, primary, accent)                                                                                            |
+| SegmentedControl | `SegmentedControl`, `SegmentedControlItem` (`intent`: primary, secondary)                                                                      |
+| ToggleButton     | `ToggleButton` (`intent`: neutral, primary, accent, ghost)                                                                                     |
 | ToggleGroup      | `ToggleGroup`, `ToggleGroupItem`                                                                                                               |
 | Badge            | `Badge`                                                                                                                                        |
 | Card             | `Card` (`elevation`: flat, raised; `interaction`: static, pressable), `CardImage`, `CardHeader`, `CardTitle`, `CardContent`                    |

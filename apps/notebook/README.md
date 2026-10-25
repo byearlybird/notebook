@@ -116,12 +116,20 @@ why in `docs/decisions/notebook-records.md`).
 
 Between each Sunday and the Monday after it sits the week's recap slot
 (`src/recaps/`; why in `docs/decisions/notebook-records.md`). Once a week's
-Sunday has come, and if anything was written that week, the slot offers
-"Recap Oct 12 - 18": the week's days, as Home shows them, go to the ai service
-as an outline, and the summary that comes back is saved as the week's recap,
+Sunday has come, and if anything was written or a habit done that week, the
+slot offers "Recap Oct 12 - 18": the week's days, as Home shows them, and how
+many days each habit was done go to the ai service as an outline, and the summary that comes back is saved as the week's recap,
 shown as a card in the slot. Its menu regenerates, copies or deletes it. Recaps
 are their own records, not entries, so they never show in Tasks or Pinned and
 never go into a later recap of the same week.
+
+A Days / Weeks switch atop the sidebar, or the rows toggle in the top bar, folds Home to one
+card per week, newest first, eight weeks at a time (`src/home/weeks-view.tsx`):
+the week's recap, or the offer of one, its tasks done and open, and each
+habit's days done. Only weeks with entries get a card; a run of empty weeks
+between two is a short dotted rule. Open, or any
+date picked in the calendar, returns to the days at that date. The mode isn't
+remembered; Home opens on the days.
 
 ### Tasks
 

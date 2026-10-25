@@ -18,7 +18,7 @@ import { useHabitActions } from "../entries/use-notebook";
 import { TabPage } from "../layout/tab-page";
 import { useToday } from "../use-today";
 import { HabitIcon } from "./habit-icon";
-import { habitWeeks } from "./habit-lanes";
+import { habitWeeks, laneCount } from "./habit-lanes";
 import type { HabitLane, HabitWeek } from "./habit-lanes";
 import { HabitPanel } from "./habit-panel";
 import { useDayHabits } from "./habit-queries";
@@ -231,8 +231,7 @@ function Lane({
         );
       })}
       <span className="text-right text-caption text-text-muted tabular-nums">
-        {/* An archived habit shows only the days it was done, so there's no "of" to count. */}
-        {habit.archived ? lane.doneCount : `${lane.doneCount}/${lane.dueCount}`}
+        {laneCount(lane)}
       </span>
     </>
   );

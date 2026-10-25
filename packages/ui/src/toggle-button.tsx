@@ -3,13 +3,17 @@ import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 
 const toggleButtonVariants = cva(
-  "inline-flex size-10 shrink-0 items-center justify-center rounded-control border border-border-strong text-text transition-colors duration-150 outline-none select-none hover:not-data-pressed:not-data-disabled:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:bg-fill-disabled data-disabled:text-text-disabled motion-reduce:transition-none [&>svg]:size-4.5",
+  "inline-flex size-10 shrink-0 items-center justify-center rounded-control border text-text transition-colors duration-150 outline-none select-none hover:not-data-pressed:not-data-disabled:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:bg-fill-disabled data-disabled:text-text-disabled motion-reduce:transition-none [&>svg]:size-4.5",
   {
     variants: {
       intent: {
-        neutral: "data-pressed:border-text data-pressed:bg-surface-hover",
-        primary: "data-pressed:border-action data-pressed:bg-action data-pressed:text-on-fill",
-        accent: "data-pressed:border-accent data-pressed:bg-accent data-pressed:text-on-fill",
+        neutral: "border-border-strong data-pressed:border-text data-pressed:bg-surface-hover",
+        primary:
+          "border-border-strong data-pressed:border-action data-pressed:bg-action data-pressed:text-on-fill",
+        accent:
+          "border-border-strong data-pressed:border-accent data-pressed:bg-accent data-pressed:text-on-fill",
+        // Borderless until pressed, for a toggle among ghost buttons.
+        ghost: "border-transparent data-pressed:border-border-strong data-pressed:bg-surface-hover",
       },
     },
     defaultVariants: {

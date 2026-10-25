@@ -14,6 +14,11 @@ type LaneDay = { date: Date; dayKey: DayKey; state: "done" | "missed" | "none" }
 /** One habit across one week, with how many of its days so far were done. */
 export type HabitLane = { habit: Habit; days: LaneDay[]; doneCount: number; dueCount: number };
 
+/** "4/7", or for an archived habit, which shows only the days it was done, "4". */
+export function laneCount({ habit, doneCount, dueCount }: HabitLane): string {
+  return habit.archived ? `${doneCount}` : `${doneCount}/${dueCount}`;
+}
+
 /** A week from its Monday, with a lane for each habit any of its days shows. */
 export type HabitWeek = { start: Date; lanes: HabitLane[] };
 

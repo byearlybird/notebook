@@ -11,6 +11,7 @@ import type { EntryAreaActions } from "../editor/entry-area";
 import type { EntryDay } from "../entries/entry-model";
 import type { Editing } from "../editor/use-entry-editor";
 import { HabitIcon } from "../habits/habit-icon";
+import type { HabitLane } from "../habits/habit-lanes";
 import type { DayHabit } from "../habits/habit-queries";
 import type { HabitID } from "../habits/habit-schema";
 import { RecapSlot } from "../recaps/recap-slot";
@@ -24,6 +25,7 @@ export function WeekView({
   days,
   today,
   habitsByDay,
+  lanesByWeek,
   recapsByWeek,
   editing,
   actions,
@@ -38,6 +40,8 @@ export function WeekView({
   today: Date;
   habitsByDay: Map<DayKey, DayHabit[]>;
   /** Each week's recap, keyed by its Monday. */
+  /** Each week's habit lanes, keyed by its Monday. */
+  lanesByWeek: Map<DayKey, HabitLane[]>;
   recapsByWeek: Map<DayKey, Recap>;
   editing: Editing | null;
   actions: EntryAreaActions;
@@ -170,6 +174,7 @@ export function WeekView({
                 <WeekRecap
                   // The window holds whole weeks from a Monday, so a Sunday ends seven days.
                   days={days.slice(Math.max(0, index - 6), index + 1)}
+                  lanesByWeek={lanesByWeek}
                   recapsByWeek={recapsByWeek}
                   today={today}
                 />
@@ -185,22 +190,26 @@ export function WeekView({
 /** The recap slot after a week's Sunday, while the week has or can have a recap. */
 function WeekRecap({
   days,
+  lanesByWeek,
   recapsByWeek,
   today,
 }: {
   days: EntryDay[];
+  lanesByWeek: Map<DayKey, HabitLane[]>;
   recapsByWeek: Map<DayKey, Recap>;
   today: Date;
 }) {
   const weekStart = days[0]?.date;
   if (!weekStart) return null;
-  const recap = recapsByWeek.get(localDayKey(weekStart));
-  if (!recap && !canRecap(weekStart, today, days)) return null;
+  const weekKey = localDayKey(weekStart);
+  const recap = recapsByWeek.get(weekKey);
+  const lanes = lanesByWeek.get(weekKey) ?? [];
+  if (!recap && !canRecap(weekStart, today, days, lanes)) return null;
   // Last in the scroller after the final Sunday, it takes over the room that
   // lets the last day scroll to the top.
   return (
     <div className="mx-auto w-full max-w-3xl px-3 pb-10 last:min-h-full max-sm:pointer-coarse:px-5 sm:px-6">
-      <RecapSlot weekStart={weekStart} days={days} recap={recap} today={today} />
+      <RecapSlot weekStart={weekStart} days={days} lanes={lanes} recap={recap} today={today} />
     </div>
   );
 }

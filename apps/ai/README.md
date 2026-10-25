@@ -9,7 +9,7 @@ nothing and know nothing about who asked.
   short, using Workers AI (Gemma 4 26B). A note over 600 characters also
   gets its key points, as notes.
 - `POST /recap`, behind the recap slot between weeks in the notebook. It takes
-  a week of notes as an outline and returns `{ summary }`: a short paragraph,
+  a week of notes, with how often each habit was done, as an outline and returns `{ summary }`: a short paragraph,
   under 70 words, on what the week held, written by the same model.
 - `POST /import`, behind Meals' Import from a link. It takes `{ url }`, fetches
   that page, and returns only the page's JSON-LD blocks, which Meals searches

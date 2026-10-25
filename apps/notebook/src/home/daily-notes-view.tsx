@@ -1,22 +1,29 @@
 import { save } from "@studio/app";
-import { addDays, dateRange, isSameDay, startOfWeek } from "@studio/utils";
+import { addDays, dateRange, isSameDay, localDayKey, startOfWeek } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { useMemo, useState } from "react";
 import { useHomeEntries } from "../entries/entry-queries";
 import { useHabitActions } from "../entries/use-notebook";
+import { habitWeeks } from "../habits/habit-lanes";
+import type { HabitLane } from "../habits/habit-lanes";
 import { useDayHabits } from "../habits/habit-queries";
 import type { DayHabit } from "../habits/habit-queries";
 import { useWeekRecaps } from "../recaps/recap-queries";
+import type { HomeMode } from "./home-mode-switch";
 import { HomeSidebar } from "./home-sidebar";
 import { MobileTopBar } from "./mobile-top-bar";
 import { MoveToDatePicker } from "../editor/move-to-date-picker";
 import { useEntryEditor } from "../editor/use-entry-editor";
 import { useToday } from "../use-today";
 import { WeekView } from "./week-view";
+import { WeeksView } from "./weeks-view";
 
 const DAYS_PER_PAGE = 7 * 3;
 
 const NO_DAY_HABITS = new Map<DayKey, DayHabit[]>();
+
+// Weeks mode reads its own weeks, so the days' queries read none meanwhile.
+const NO_DATES: Date[] = [];
 
 /** The rendered span of days: a start date plus however many days follow it. */
 type DateWindow = { start: Date; days: number };
@@ -34,18 +41,25 @@ export function DailyNotesView({ initialDate }: { initialDate: Date }) {
   const [scrollTargetDate, setScrollTargetDate] = useState(initialDate);
   const [dateWindow, setDateWindow] = useState(() => windowAround(initialDate));
   const [scrollRequest, setScrollRequest] = useState(0);
+  const [mode, setMode] = useState<HomeMode>("days");
 
   const dates = useMemo(
-    () => dateRange(dateWindow.start, dateWindow.days),
-    [dateWindow.days, dateWindow.start],
+    () => (mode === "days" ? dateRange(dateWindow.start, dateWindow.days) : NO_DATES),
+    [mode, dateWindow.days, dateWindow.start],
   );
   const { days, pinned: pinnedNodes } = useHomeEntries(dates);
   const habitsByDay = useDayHabits(dates) ?? NO_DAY_HABITS;
   const habitActions = useHabitActions();
   const recapsByWeek = useWeekRecaps(dates);
+  const lanesByWeek = useMemo(() => {
+    const mondays = dates.filter((date) => date.getDay() === 1);
+    const weeks = habitWeeks(habitsByDay, mondays, today);
+    return new Map<DayKey, HabitLane[]>(weeks.map((week) => [localDayKey(week.start), week.lanes]));
+  }, [dates, habitsByDay, today]);
 
   const selectDate = (date: Date) => {
     actions.commitEntry();
+    setMode("days");
     setSelectedDate(date);
     setScrollTargetDate(date);
     // A jump to a distant month starts over rather than filling in every day
@@ -58,37 +72,51 @@ export function DailyNotesView({ initialDate }: { initialDate: Date }) {
     setSelectedDate((current) => (isSameDay(current, date) ? current : date));
   };
 
+  const changeMode = (next: HomeMode) => {
+    actions.commitEntry();
+    setMode(next);
+  };
+
   return (
     <>
       <MobileTopBar
         selectedDate={selectedDate}
         today={today}
         pinnedNodes={pinnedNodes}
+        mode={mode}
+        onModeChange={changeMode}
         onSelectDate={selectDate}
       />
-      <WeekView
-        days={days}
-        today={today}
-        habitsByDay={habitsByDay}
-        recapsByWeek={recapsByWeek}
-        editing={editing}
-        actions={actions}
-        onToggleHabit={(id, dayKey) => save(habitActions.toggleHabit(id, dayKey))}
-        scrollRequest={scrollRequest}
-        scrollTarget={scrollTargetDate}
-        onVisibleDateChange={followVisibleDate}
-        onExtendPast={() =>
-          setDateWindow((current) => ({
-            start: addDays(current.start, -DAYS_PER_PAGE),
-            days: current.days + DAYS_PER_PAGE,
-          }))
-        }
-        onExtendFuture={() =>
-          setDateWindow((current) => ({ ...current, days: current.days + DAYS_PER_PAGE }))
-        }
-      />
+      {mode === "weeks" ? (
+        <WeeksView today={today} onOpenWeek={selectDate} />
+      ) : (
+        <WeekView
+          days={days}
+          today={today}
+          habitsByDay={habitsByDay}
+          lanesByWeek={lanesByWeek}
+          recapsByWeek={recapsByWeek}
+          editing={editing}
+          actions={actions}
+          onToggleHabit={(id, dayKey) => save(habitActions.toggleHabit(id, dayKey))}
+          scrollRequest={scrollRequest}
+          scrollTarget={scrollTargetDate}
+          onVisibleDateChange={followVisibleDate}
+          onExtendPast={() =>
+            setDateWindow((current) => ({
+              start: addDays(current.start, -DAYS_PER_PAGE),
+              days: current.days + DAYS_PER_PAGE,
+            }))
+          }
+          onExtendFuture={() =>
+            setDateWindow((current) => ({ ...current, days: current.days + DAYS_PER_PAGE }))
+          }
+        />
+      )}
       <HomeSidebar
         selectedDate={selectedDate}
+        mode={mode}
+        onModeChange={changeMode}
         today={today}
         onSelectDate={selectDate}
         pinnedNodes={pinnedNodes}
