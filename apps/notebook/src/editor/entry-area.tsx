@@ -45,7 +45,7 @@ export type EntryAreaActions = Pick<
   editText: (text: string) => void;
   editNow: (entry: Entry, transform: (content: Content) => Content) => void;
   /** Converts the edited entry; `text` replaces its text in the same edit, for a conversion typed as a prefix. */
-  setKind: (kind: EntryKind, text?: string) => void;
+  setKind: (entry: Entry, kind: EntryKind, text?: string) => void;
   commitEntry: () => void;
   deleteEdited: () => void;
   startEdit: (entry: Entry, caretOffset: number) => void;
@@ -317,7 +317,8 @@ function rowState(
   depth: number,
 ): RowState {
   const edit = editing?.id === node.id ? editing : null;
-  const content = edit ? edit.content : node;
+  // The row's kind and status stay as stored, so a change made elsewhere shows while it's open.
+  const content: Content = edit ? { ...node, text: edit.text } : node;
   const hasChildren = node.children.length > 0;
   const collapsed = hasChildren && node.collapsed;
   return {
@@ -409,7 +410,7 @@ export function EntryArea({
     const row = rowState(node, editing, previousSibling, depth);
     const current = row.content;
     const tools: EntryTools = {
-      onSetKind: actions.setKind,
+      onSetKind: (kind, text) => actions.setKind(node, kind, text),
       onIndent: row.canIndent ? () => actions.indentEntry(node.id) : undefined,
       onOutdent: row.canOutdent ? () => actions.outdentEntry(node.id) : undefined,
       onSetCollapsed:

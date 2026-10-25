@@ -20,5 +20,5 @@ export const MEALS_APP: AppIdentity = { name: "Meals", data: "recipes" };
 
 /** Opens the recipes on this device, which sync once the user signs in and unlocks them. */
 export function openMeals(): Promise<MealsClient> {
-  return openClient({ name: "meals", collections });
+  return openClient({ name: "meals", collections, syncFiles: true });
 }

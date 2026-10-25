@@ -1,5 +1,6 @@
 import { save } from "@studio/app";
 import { useStore } from "@nanostores/react";
+import { absurd } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { atom } from "nanostores";
 import { compareEntries, pinnedAt, withContent } from "./entry-model";
@@ -11,18 +12,21 @@ import type { Entry, EntryID } from "./entry-schema";
  * for a row already shown. Live queries re-read only after the write commits,
  * so views lay these over what is stored, and a new row or a committed edit
  * never blinks out or back to its stored state.
+ *
+ * Typing changes only a row's text, so it is laid over as text alone: a task
+ * ticked elsewhere while its row is open keeps showing ticked.
  */
-type UnsavedEntry = {
-  id: EntryID;
-  content: Content;
-  /** Where a new row is filed; absent when the row is already stored. */
-  filing?: {
-    date: DayKey;
-    parentId: EntryID | null;
-    /** Whether a new root is pinned; a child never is. */
-    pinned: boolean;
-    position: SiblingPosition;
-  };
+type UnsavedEntry =
+  | { kind: "content"; id: EntryID; content: Content; filing?: Filing }
+  | { kind: "text"; id: EntryID; text: string };
+
+/** Where a new row is filed; absent when the row is already stored. */
+type Filing = {
+  date: DayKey;
+  parentId: EntryID | null;
+  /** Whether a new root is pinned; a child never is. */
+  pinned: boolean;
+  position: SiblingPosition;
 };
 
 // Shared by the day and Pinned editors and every view, so each view finds the
@@ -46,12 +50,15 @@ function dropUnsaved(isDone: (entry: UnsavedEntry) => boolean): void {
 /**
  * Shows entry until a live query delivers it; a failed write drops it at once.
  * New content for a row still on its way to storage keeps that row's filing,
- * so an edit made before the row reads back doesn't hide it meanwhile.
+ * and new text keeps its content, so an edit made before the row reads back
+ * doesn't hide it meanwhile.
  */
 export function showUntilSaved(entry: UnsavedEntry, write: Promise<void>): void {
   const unsaved = $unsavedEntries.get();
-  const filing = entry.filing ?? unsaved.find((candidate) => candidate.id === entry.id)?.filing;
-  const shown = filing ? { ...entry, filing } : entry;
+  const shown = laidOver(
+    entry,
+    unsaved.find((candidate) => candidate.id === entry.id),
+  );
   $unsavedEntries.set([...unsaved.filter((candidate) => candidate.id !== entry.id), shown]);
   save(
     write.then(
@@ -64,13 +71,35 @@ export function showUntilSaved(entry: UnsavedEntry, write: Promise<void>): void 
   );
 }
 
+function laidOver(entry: UnsavedEntry, earlier: UnsavedEntry | undefined): UnsavedEntry {
+  if (earlier?.kind !== "content") return entry;
+  switch (entry.kind) {
+    case "content":
+      return { ...entry, filing: entry.filing ?? earlier.filing };
+    case "text":
+      return { ...earlier, content: { ...earlier.content, text: entry.text } };
+    default:
+      return absurd(entry);
+  }
+}
+
 /** Stops showing id's unsaved row, for an entry deleted before it may have read back as stored. */
 export function discardUnsaved(id: EntryID): void {
   dropUnsaved((entry) => entry.id === id);
 }
 
-function sameContent(left: Content, right: Content): boolean {
-  return left.kind === right.kind && left.text === right.text && left.status === right.status;
+/** Whether row already shows what entry lays over it. */
+function shows(row: Entry, entry: UnsavedEntry): boolean {
+  switch (entry.kind) {
+    case "content": {
+      const { kind, text, status } = entry.content;
+      return row.kind === kind && row.text === text && row.status === status;
+    }
+    case "text":
+      return row.text === entry.text;
+    default:
+      return absurd(entry);
+  }
 }
 
 /** Drops whatever a query's rows now show as stored, or have read since its write committed. */
@@ -79,7 +108,7 @@ export function confirmUnsaved(stored: Entry[]): void {
   const byId = new Map(stored.map((row) => [row.id, row]));
   dropUnsaved((entry) => {
     const row = byId.get(entry.id);
-    return row !== undefined && (committed.has(entry) || sameContent(row, entry.content));
+    return row !== undefined && (committed.has(entry) || shows(row, entry));
   });
 }
 
@@ -93,12 +122,14 @@ export function withUnsaved(stored: Entry[], unsaved: UnsavedEntry[]): Entry[] {
   const byId = new Map(unsaved.map((entry) => [entry.id, entry]));
   const rows = stored.map((row) => {
     const shown = byId.get(row.id);
-    return shown ? withContent(row, shown.content) : row;
+    if (!shown) return row;
+    return shown.kind === "text" ? { ...row, text: shown.text } : withContent(row, shown.content);
   });
   const storedIds = new Set(stored.map((row) => row.id));
   const rowsById = new Map(rows.map((row) => [row.id, row]));
-  unsaved.forEach(({ id, content, filing }, index) => {
-    if (!filing || storedIds.has(id)) return;
+  unsaved.forEach((entry, index) => {
+    if (entry.kind !== "content" || !entry.filing || storedIds.has(entry.id)) return;
+    const { id, content, filing } = entry;
     const { position, pinned, ...placement } = filing;
     // Its real rank is picked when the write lands. Until then a row placed
     // after a sibling sorts just behind it: appending the lowest character

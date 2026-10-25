@@ -108,7 +108,7 @@ afterEach(async () => {
 
 /** The real relay over HTTP; `files` can wrap its file transport. */
 function relayFor(wrap: (files: FileTransport) => FileTransport = (files) => files): Relay {
-  const http = httpRelay({ url: testRelayURL() });
+  const http = httpRelay({ url: testRelayURL(), syncFiles: true });
   return { ...http, files: wrap(http.files!) };
 }
 
@@ -377,6 +377,20 @@ test("a file waiting to upload counts as a pending change until the relay has it
   // With every record synced, a file still on its way keeps local data from looking safe to delete.
   writer.stopSync();
   await writer.files.put(new Blob([bytes(5)]));
+  expect(await writer.hasPendingChanges()).toBe(true);
+});
+
+test("without file sync, a file stays on this device and nothing tries to upload it", async () => {
+  const spaceID = ids.spaceID(crypto.randomUUID());
+  const warn = vi.spyOn(console, "warn");
+  const writer = await device(httpRelay({ url: testRelayURL() }));
+  const ref = await writer.files.put(new Blob([bytes(10)]));
+  await writer.insert("docs", { id: "a", file: ref });
+  await writer.startSync(accountKey, spaceID);
+  await eventually(() => writer.status.kind === "idle");
+  expect(await writer.files.status(ref)).toEqual({ kind: "ready" });
+  expect(warn).not.toHaveBeenCalled();
+  // It exists nowhere else, so local data still doesn't look safe to delete.
   expect(await writer.hasPendingChanges()).toBe(true);
 });
 

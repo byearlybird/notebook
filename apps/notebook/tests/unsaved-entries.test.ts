@@ -28,16 +28,18 @@ test("unsaved rows placed after a sibling come right behind it, in the order wri
     [stored("one", "a0"), stored("two", "a0V"), stored("three", "a1")],
     [
       {
+        kind: "content",
         id: entryID("new-1"),
         content: note("new-1"),
         filing: { ...filing, position: { kind: "after", entryId: entryID("one") } },
       },
       {
+        kind: "content",
         id: entryID("new-2"),
         content: note("new-2"),
         filing: { ...filing, position: { kind: "after", entryId: entryID("new-1") } },
       },
-      { id: entryID("added"), content: note("added"), filing: atEnd },
+      { kind: "content", id: entryID("added"), content: note("added"), filing: atEnd },
     ],
   );
 
@@ -49,6 +51,7 @@ test("an unsaved row placed first comes before every stored sibling", () => {
     [stored("one", "a0"), stored("two", "a1")],
     [
       {
+        kind: "content",
         id: entryID("first"),
         content: note("first"),
         filing: { ...filing, position: { kind: "start" } },
@@ -64,6 +67,7 @@ test("an unsaved row filed under a parent isn't pinned, though the list it was a
     [stored("parent", "a0")],
     [
       {
+        kind: "content",
         id: entryID("child"),
         content: note("child"),
         filing: { ...atEnd, parentId: entryID("parent"), pinned: true },
@@ -72,4 +76,12 @@ test("an unsaved row filed under a parent isn't pinned, though the list it was a
   );
 
   expect(child).toMatchObject({ parentId: "parent", pinned: false });
+});
+
+test("text typed into a stored row keeps the kind and status stored for it", () => {
+  // The task was ticked elsewhere while its row was open here.
+  const task: Entry = { ...stored("task", "a0"), kind: "task", status: "complete" };
+  const [row] = withUnsaved([task], [{ kind: "text", id: entryID("task"), text: "typed" }]);
+
+  expect(row).toMatchObject({ text: "typed", kind: "task", status: "complete" });
 });

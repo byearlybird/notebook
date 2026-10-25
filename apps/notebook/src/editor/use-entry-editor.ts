@@ -13,11 +13,12 @@ import { useEntryActions, useNotebookSpace } from "../entries/use-notebook";
 const SAVE_DELAY_MS = 300;
 
 /**
- * The entry being edited: what it says as typed, and where its caret goes when
- * the row opens. Its placement stays with the stored row, which may still be
- * on its way to storage.
+ * The entry being edited: its text as typed, and where its caret goes when the
+ * row opens. Its kind, status and placement stay with the stored row, which may
+ * still be on its way to storage, so a change made to them elsewhere shows
+ * while the row is open and isn't written back over.
  */
-export type Editing = { id: EntryID; content: Content; caretOffset: number };
+export type Editing = { id: EntryID; text: string; caretOffset: number };
 
 /** An entry waiting on the date picker. */
 export type DatePick = {
@@ -62,51 +63,58 @@ export function useEntryEditor(list: EntryList): EntryEditor {
   const [lastKind, setLastKind] = useState<EntryKind>("note");
   const [pickingDateFor, setPickingDateFor] = useState<Entry | null>(null);
   const saveSoon = useDebouncedSave(
-    (id: EntryID, content: Content) => save(updateEntry(id, () => content)),
+    (id: EntryID, text: string) => save(updateEntry(id, (content) => ({ ...content, text }))),
     SAVE_DELAY_MS,
   );
 
   const editText = (text: string) => {
     if (!editing) return;
-    const content = { ...editing.content, text };
-    setEditing({ ...editing, content });
-    saveSoon.call(editing.id, content);
+    setEditing({ ...editing, text });
+    saveSoon.call(editing.id, text);
   };
 
-  /** Stores the edited entry's content at once, rather than after a pause in typing. */
-  const saveEditedNow = (content: Content) => {
-    if (!editing) return;
-    saveSoon.cancel();
-    setEditing({ ...editing, content });
-    save(updateEntry(editing.id, () => content));
-  };
-
+  /**
+   * Changes entry's content at once. The edited entry's text as typed rides
+   * along, so the transform can't undo what was typed since the last save.
+   */
   const editNow = (entry: Entry, transform: (content: Content) => Content) => {
-    if (editing?.id === entry.id) {
-      saveEditedNow(transform(editing.content));
+    if (editing?.id !== entry.id) {
+      showUntilSaved(
+        { kind: "content", id: entry.id, content: transform(entry) },
+        updateEntry(entry.id, transform),
+      );
       return;
     }
-    showUntilSaved({ id: entry.id, content: transform(entry) }, updateEntry(entry.id, transform));
+    saveSoon.cancel();
+    const { text } = editing;
+    showUntilSaved(
+      { kind: "content", id: entry.id, content: transform({ ...entry, text }) },
+      updateEntry(entry.id, (content) => transform({ ...content, text })),
+    );
   };
 
   /** A new entry opens as the kind last chosen, so a run of tasks stays tasks. */
-  const setKind = (kind: EntryKind, text?: string) => {
-    if (!editing) return;
+  const setKind = (entry: Entry, kind: EntryKind, text?: string) => {
+    if (editing?.id !== entry.id) return;
     setLastKind(kind);
-    const content = text === undefined ? editing.content : { ...editing.content, text };
-    saveEditedNow(withKind(content, kind));
+    if (text !== undefined) setEditing({ ...editing, text });
+    const typed = text ?? editing.text;
+    saveSoon.cancel();
+    showUntilSaved(
+      { kind: "content", id: entry.id, content: withKind({ ...entry, text: typed }, kind) },
+      updateEntry(entry.id, (content) => withKind({ ...content, text: typed }, kind)),
+    );
   };
 
   const commitEntry = () => {
     if (!editing) return;
     saveSoon.cancel();
-    const { id, content } = editing;
-    const text = content.text.trim();
+    const { id } = editing;
+    const text = editing.text.trim();
     if (text) {
-      const committed = { ...content, text };
       showUntilSaved(
-        { id, content: committed },
-        updateEntry(id, () => committed),
+        { kind: "text", id, text },
+        updateEntry(id, (content) => ({ ...content, text })),
       );
     } else {
       // A row opened and left empty goes again, possibly before it ever reads
@@ -128,7 +136,7 @@ export function useEntryEditor(list: EntryList): EntryEditor {
 
   const startEdit = (entry: Entry, caretOffset: number) => {
     commitEntry();
-    setEditing({ id: entry.id, content: entry, caretOffset });
+    setEditing({ id: entry.id, text: entry.text, caretOffset });
   };
 
   /**
@@ -146,6 +154,7 @@ export function useEntryEditor(list: EntryList): EntryEditor {
     const content = emptyContent(kind);
     showUntilSaved(
       {
+        kind: "content",
         id,
         content,
         filing: {
@@ -157,7 +166,7 @@ export function useEntryEditor(list: EntryList): EntryEditor {
       },
       createEntry({ date, content, parentId, position, pinned: pinsNewRoots, id }),
     );
-    setEditing({ id, content, caretOffset: 0 });
+    setEditing({ id, text: "", caretOffset: 0 });
   };
 
   /**
@@ -172,7 +181,7 @@ export function useEntryEditor(list: EntryList): EntryEditor {
     caretOffset: number,
   ) => {
     if (editing?.id !== entry.id) return;
-    const { kind } = editing.content;
+    const { kind } = entry;
     const filed = partTexts.map((text) => ({
       id: newEntryID(),
       content: contentOfKind(kind, text),
@@ -182,34 +191,34 @@ export function useEntryEditor(list: EntryList): EntryEditor {
     // A pending save still holds the whole text, which would undo the cut.
     saveSoon.cancel();
     const write = splitEntry(entry.id, keepText, filed, pinsNewRoots);
-    showUntilSaved({ id: entry.id, content: { ...editing.content, text: keepText } }, write);
+    showUntilSaved({ kind: "text", id: entry.id, text: keepText }, write);
     const { date, parentId } = entry;
     let previousId = entry.id;
     for (const part of filed) {
       const position = { kind: "after", entryId: previousId } as const;
       showUntilSaved(
-        { ...part, filing: { date, parentId, pinned: pinsNewRoots, position } },
+        { kind: "content", ...part, filing: { date, parentId, pinned: pinsNewRoots, position } },
         write,
       );
       previousId = part.id;
     }
-    setEditing({ ...last, caretOffset });
+    setEditing({ id: last.id, text: last.content.text, caretOffset });
   };
 
   /** Joins the edited entry onto the end of intoId, the row above it, the caret where the two meet. */
   const mergeEdited = (intoId: EntryID) => {
     if (!editing) return;
-    const { id, content } = editing;
+    const { id, text } = editing;
     // The merge is handed the text as typed, which a pending save would only repeat.
     saveSoon.cancel();
     space.get("entries", intoId).then(
       (into) => {
         if (!into) return;
-        const joined = { ...into, text: into.text + content.text };
+        const joined = into.text + text;
         // The merged row may not read back as stored yet, so the row standing in for it goes now.
         discardUnsaved(id);
-        showUntilSaved({ id: into.id, content: joined }, mergeEntry(id, into.id, content.text));
-        setEditing({ id: into.id, content: joined, caretOffset: into.text.length });
+        showUntilSaved({ kind: "text", id: into.id, text: joined }, mergeEntry(id, into.id, text));
+        setEditing({ id: into.id, text: joined, caretOffset: into.text.length });
       },
       (error: unknown) => console.error("Failed to read entry", error),
     );

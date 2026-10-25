@@ -109,6 +109,8 @@ export type ClientOptions<S extends Definitions, E extends Encryption = Passphra
    * the page's origin. Its path must be the `basePath` `createServer` was given.
    */
   basePath?: string | URL;
+  /** Syncs files through the server, which needs its `createServer` to be given `files`; otherwise files stay on this device. Off by default. */
+  syncFiles?: boolean;
   /** Downloaded files stay on this device until they total this many bytes; see `openSpace`. */
   fileCacheBytes?: number;
   /** Other names for what the app keeps on the device, such as names an app used before. */
@@ -223,7 +225,7 @@ export async function openClient<
     session: `${name}:session`,
     ...options.names,
   };
-  const relay = options.relay ?? httpRelay({ url: routes });
+  const relay = options.relay ?? httpRelay({ url: routes, syncFiles: options.syncFiles });
   const accounts = options.accounts ?? httpAccountClient(routes);
   const sessionCache = options.session ?? localSessionCache(localStorage, names.session);
   // Asked while the space opens, so starting waits for one of them, not both. Handled once the space is open.

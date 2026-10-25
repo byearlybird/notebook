@@ -20,20 +20,22 @@ export type Relay = SyncTransport & { files?: FileTransport };
 type HttpRelayOptions = {
   /** Where the relay's routes are, such as `relayBase(basePath)`; relative URLs resolve against the page. Defaults to `relayBase()`, /relay/ on the page's origin. */
   url?: string | URL;
+  /** Whether files sync through the relay, which needs the server's `createServer` to be given `files`; otherwise they stay on this device. Off by default. */
+  syncFiles?: boolean;
 };
 
 /**
  * The relay's routes, which the server's `createServer` serves. Requests carry the
  * page's cookies, so the server can read the session.
  */
-export function httpRelay({ url: relayURL }: HttpRelayOptions = {}): Relay {
+export function httpRelay({ url: relayURL, syncFiles = false }: HttpRelayOptions = {}): Relay {
   const base =
     relayURL === undefined ? relayBase() : new URL(relayURL, globalThis.location?.origin);
   if (!base.pathname.endsWith("/")) base.pathname += "/";
-  return {
-    ...httpTransport({ url: new URL("sync/", base) }),
-    files: httpFiles(base),
-  };
+  const transport = httpTransport({ url: new URL("sync/", base) });
+  // A server without `files` refuses every file route, so a relay that has none is never asked.
+  if (!syncFiles) return transport;
+  return { ...transport, files: httpFiles(base) };
 }
 
 /** How long a closed change feed waits before reconnecting. */

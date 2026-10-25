@@ -460,7 +460,8 @@ export function createFiles({
 
   async function status(ref: FileRef): Promise<FileStatus> {
     const local = await store.get(ref.blobID);
-    if (local?.upload) {
+    // Without a transport, files stay on this device, so none is uploading.
+    if (local?.upload && transport) {
       const total = encryptedSize(ref);
       const partsSent = local.upload.kind === "multipart" ? local.upload.parts.length : 0;
       const uploaded = Math.min(total, partsSent * PART_BYTES);
@@ -905,6 +906,8 @@ export function createFiles({
   /** Uploads and collects while `sync` leads, starting now and whenever its status changes. */
   function attach(spaceID: SpaceID, sync: FileSync): void {
     detach();
+    // A relay that stores no files would refuse every run, retrying forever.
+    if (!transport) return;
     refused.clear();
     const unsubscribe = sync.subscribe(() => {
       if (!sync.leader) halt();
