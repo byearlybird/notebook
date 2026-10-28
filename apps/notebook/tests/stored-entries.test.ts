@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import type { NotebookSpace, StoredEntry } from "../src/db";
 import { dayKey, entryID, openTestNotebook } from "./test-utils";
+import type { TestNotebook } from "./test-utils";
 
-let space: NotebookSpace;
+let space: TestNotebook;
 
 beforeEach(async () => {
   space = await openTestNotebook();
@@ -24,7 +24,13 @@ test("entries stored with `type` read with `kind`, and a `kind` written since wi
     text: "DIST-398",
     status: null,
   };
-  await space.insert("entries", legacy as unknown as StoredEntry);
+  // As another device wrote it: writes here are checked against today's shape, pulled changes are not.
+  await space.receive({
+    kind: "create",
+    collection: "entries",
+    entityID: legacy.id,
+    value: legacy,
+  });
 
   expect((await space.get("entries", entryID("legacy")))?.kind).toBe("note");
 

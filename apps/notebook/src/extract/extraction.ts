@@ -1,5 +1,5 @@
-import { useStore } from "@nanostores/react";
-import { atom } from "nanostores";
+import { useAtom } from "@studio/app";
+import { atom } from "@studio/utils";
 import { contentOfKind } from "../entries/entry-model";
 import type { Content } from "../entries/entry-model";
 import type { EntryID } from "../entries/entry-schema";
@@ -23,7 +23,7 @@ function setExtraction(entryId: EntryID, extraction: Extraction | null): void {
 }
 
 export function useExtraction(entryId: EntryID): Extraction | undefined {
-  return useStore($extractions).get(entryId);
+  return useAtom($extractions).get(entryId);
 }
 
 /**

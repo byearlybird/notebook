@@ -6,7 +6,6 @@ import { WorkoutExerciseCard } from "./workout-exercise-card";
 import { addWorkoutExercise, deleteWorkout, removeWorkoutExercise } from "./workout-mutations";
 import { useWorkoutsSpace } from "../db";
 import type { Exercise, ExerciseID } from "../exercises/exercise-schema";
-import { newWorkoutSetID } from "./workout-schema";
 import type { WorkoutExercise, WorkoutExerciseID, WorkoutID, WorkoutSet } from "./workout-schema";
 import { NotFound, Page, PageHeader, save, useLeaveDetail, useLiveQuery } from "@studio/app";
 import {
@@ -20,8 +19,6 @@ import {
   Sheet,
 } from "@studio/ui";
 import { formatFullDate } from "@studio/utils";
-import { DEFAULT_SET } from "../set-units";
-import type { TrackExercise } from "../set-units";
 import { confirm } from "../page/confirm";
 import { useExerciseSearch } from "../exercises/use-exercise-search";
 import { useSheetSelection } from "../page/use-sheet-selection";
@@ -125,22 +122,23 @@ export function WorkoutPage({
 
   async function addSet(exercise: WorkoutExercise) {
     const sets = setsOf(exercise.id);
-    // A new set copies the exercise's first set, so a lifter only adjusts what changed
-    const template: TrackExercise = sets[0] ?? {
-      ...DEFAULT_SET,
-      weightUnit: getDefaultWeightUnit(),
-    };
+    const first = sets[0];
+    // A new set copies the exercise's first set, so a lifter only adjusts what
+    // changed; the first set starts from the schema's defaults
+    const track = first
+      ? {
+          count: first.count,
+          weight: first.weight,
+          weightUnit: first.weightUnit,
+          countUnit: first.countUnit,
+        }
+      : { weightUnit: getDefaultWeightUnit() };
 
     await space.insert("workoutSets", {
-      id: newWorkoutSetID(),
       workoutId,
       workoutExerciseId: exercise.id,
       exerciseId: exercise.exerciseId,
-      count: template.count,
-      weight: template.weight,
-      weightUnit: template.weightUnit,
-      countUnit: template.countUnit,
-      isComplete: false,
+      ...track,
       order: (sets.at(-1)?.order ?? -1) + 1,
     });
   }

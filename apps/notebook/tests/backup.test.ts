@@ -9,9 +9,10 @@ import { createEntryActions } from "../src/entries/entry-actions";
 import { toggleTaskStatus } from "../src/entries/entry-model";
 import { createHabitActions } from "../src/habits/habit-actions";
 import { createRecapActions } from "../src/recaps/recap-actions";
-import { dayKey, openTestNotebook } from "./test-utils";
+import { dayKey, entryID, openTestNotebook } from "./test-utils";
+import type { TestNotebook } from "./test-utils";
 
-let space: NotebookSpace;
+let space: TestNotebook;
 
 beforeEach(async () => {
   space = await openTestNotebook();
@@ -222,18 +223,33 @@ test("an export doesn't carry the period a week entry was converted from", async
 
 test("an entry stored without a valid kind is left out of the export, which still imports", async () => {
   await writeSample();
-  // The top-level entry, since IDs are random and an unfiltered query could return "milk" first.
-  const [groceries] = await space.query("entries", { where: { parentId: null } });
-  // Storage doesn't check records, so this writes what a damaged row looks like.
-  await space.update("entries", groceries!.id, { kind: "idea" } as unknown as { kind: "note" });
+  // Pulled changes aren't checked, so this stores what a damaged row looks like.
+  const damaged = entryID("damaged");
+  await space.receive({
+    kind: "create",
+    collection: "entries",
+    entityID: damaged,
+    value: {
+      id: damaged,
+      createdAt: new Date(2026, 8, 1, 10).toISOString(),
+      date: dayKey("2026-09-01"),
+      sortKey: "a1",
+      parentId: null,
+      pinned: false,
+      collapsed: false,
+      kind: "idea",
+      text: "an idea",
+      status: null,
+    },
+  });
 
   const { backup, skipped } = await exportNotebook(space);
   const json: unknown = JSON.parse(JSON.stringify(backup));
 
   expect(skipped).toEqual([
-    { collection: "entries", id: groceries!.id, error: { kind: "invalid", label: "entry kind" } },
+    { collection: "entries", id: damaged, error: { kind: "invalid", label: "entry kind" } },
   ]);
-  expect(backup.entries.map((entry) => entry.text)).toEqual(["milk"]);
+  expect(backup.entries.map((entry) => entry.text).sort()).toEqual(["groceries", "milk"]);
   expect(parseNotebookBackup(json).ok).toBe(true);
 });
 

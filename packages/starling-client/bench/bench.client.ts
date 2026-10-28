@@ -44,7 +44,14 @@ async function ours(
   indexed = false,
 ): Promise<Subject> {
   const todos = database.collection({
-    schema: database.type<Todo>(),
+    schema: database.s.object({
+      id: database.s.string(),
+      title: database.s.string(),
+      done: database.s.boolean(),
+      priority: database.s.number(),
+      createdAt: database.s.string(),
+      tags: database.s.array(database.s.string()),
+    }),
     key: "id",
     indexes: indexed ? ["done"] : [],
   });

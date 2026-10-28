@@ -1,3 +1,5 @@
+export { atom } from "./atom";
+export type { Atom } from "./atom";
 export type { Branded } from "./brand";
 export {
   addDays,

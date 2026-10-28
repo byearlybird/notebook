@@ -1,35 +1,39 @@
-import { isFileRef } from "@byearlybird/starling-client";
-import type { FileRef } from "@byearlybird/starling-client";
+import { isFileRef, s } from "@byearlybird/starling-client";
+import type { Infer } from "@byearlybird/starling-client";
 import { parseID } from "@studio/utils";
 import type { Branded, ParseError, Result } from "@studio/utils";
 
 /** A recipe's ID, made by the device that created the recipe. */
 export type RecipeID = Branded<string, "RecipeID">;
 
+const newRecipeID = (): RecipeID => crypto.randomUUID() as RecipeID;
+
 /**
- * The one recipe shape shared by the app and its stored collection. The
- * description is free text, line breaks and all. Ingredients and steps are free
- * text, one item per line as typed, in order: nothing about quantities or units
- * is enforced. Tags are flat labels, such as a cuisine, a diet or a meal, with no
- * kind attached. The photo is a Starling file, synced and encrypted like the
- * record that names it.
+ * The one recipe shape shared by the app and its stored collection; Starling
+ * checks every local write against it. The description is free text, line
+ * breaks and all. Ingredients and steps are free text, one item per line as
+ * typed, in order: nothing about quantities or units is enforced. Tags are flat
+ * labels, such as a cuisine, a diet or a meal, with no kind attached. The photo
+ * is a Starling file, synced and encrypted like the record that names it.
  */
-export type Recipe = {
-  readonly id: RecipeID;
-  readonly createdAt: string;
-  readonly title: string;
-  readonly description: string;
-  readonly ingredients: readonly string[];
-  readonly steps: readonly string[];
-  readonly tags: readonly string[];
-  readonly photo: FileRef | null;
-};
+export const recipeSchema = s.object({
+  id: s.default(s.string<RecipeID>(), newRecipeID),
+  createdAt: s.default(s.string(), () => new Date().toISOString()),
+  title: s.string(),
+  description: s.default(s.string(), () => ""),
+  ingredients: s.default(s.array(s.string()), () => []),
+  steps: s.default(s.array(s.string()), () => []),
+  tags: s.default(s.array(s.string()), () => []),
+  photo: s.default(s.nullable(s.file()), () => null),
+});
+export type Recipe = Infer<typeof recipeSchema>;
 
 /**
  * A stored recipe in the current shape. Recipes saved before descriptions,
- * photos or tags lack those fields. Starling runs this on every read, on every
- * device, so it must stay pure and idempotent; like `type<Recipe>()`, it
- * trusts the rest of the record, which only this app writes.
+ * photos or tags lack those fields, and a damaged one may hold the wrong type
+ * in them. Starling runs this on every read, on every device, so it must stay
+ * pure and idempotent. It trusts the rest of the record: Starling checks writes
+ * against `recipeSchema`, never stored data.
  */
 export function upgradeRecipe(stored: Record<string, unknown>): Recipe {
   const tags: readonly string[] = Array.isArray(stored.tags)
@@ -54,19 +58,6 @@ export const displayTitle = (recipe: Recipe): string => recipe.title || "Untitle
 
 export function parseRecipeID(value: unknown): Result<RecipeID, ParseError> {
   return parseID<RecipeID>(value, "recipe ID");
-}
-
-export function newRecipe(title: string): Recipe {
-  return {
-    id: crypto.randomUUID() as RecipeID,
-    createdAt: new Date().toISOString(),
-    title,
-    description: "",
-    ingredients: [],
-    steps: [],
-    tags: [],
-    photo: null,
-  };
 }
 
 /** Text typed one item per line, as its items: each line trimmed, blank lines left out. */

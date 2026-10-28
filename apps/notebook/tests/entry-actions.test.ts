@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import type { NotebookSpace } from "../src/db";
 import { createEntryActions } from "../src/entries/entry-actions";
 import type { EntryActions } from "../src/entries/entry-actions";
 import { compareEntries } from "../src/entries/entry-model";
 import { newEntryID } from "../src/entries/entry-schema";
 import type { Entry } from "../src/entries/entry-schema";
 import { dayKey, insertAll, nextEntryID, openTestNotebook } from "./test-utils";
+import type { TestNotebook } from "./test-utils";
 
-let space: NotebookSpace;
+let space: TestNotebook;
 let entryActions: EntryActions;
 
 beforeEach(async () => {
@@ -237,8 +237,14 @@ test("an entry with children is never deleted: clearing it keeps it empty, delet
 
 test("setCollapsed folds and unfolds an entry, even one stored before folding existed, leaving its content alone", async () => {
   const { collapsed: _, ...legacy } = entry();
-  // Written as an older version of the app would have, with no flag at all.
-  await space.insert("entries", legacy as Entry);
+  // Written as an older version of the app would have, with no flag at all, and
+  // received through sync, since a write here is checked against today's shape.
+  await space.receive({
+    kind: "create",
+    collection: "entries",
+    entityID: legacy.id,
+    value: legacy,
+  });
   expect(await stored(legacy.id)).toMatchObject({ collapsed: false });
 
   await entryActions.setCollapsed(legacy.id, true);

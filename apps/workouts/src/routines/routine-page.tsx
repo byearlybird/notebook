@@ -5,7 +5,6 @@ import { SortableExerciseList } from "./sortable-exercise-list";
 import { Toolbar } from "../page/toolbar";
 import { useWorkoutsSpace } from "../db";
 import { deleteRoutine, removeRoutineExercise, reorderRoutineExercises } from "./routine-mutations";
-import { newRoutineExerciseID } from "./routine-schema";
 import type { RoutineExercise, RoutineExerciseID, RoutineID } from "./routine-schema";
 import type { ExerciseData } from "../exercises/exercise-data";
 import type { ExerciseID } from "../exercises/exercise-schema";
@@ -25,7 +24,6 @@ import { useSheetSelection } from "../page/use-sheet-selection";
 import { useStartWorkout } from "../workouts/use-start-workout";
 import { arrayMove } from "@dnd-kit/sortable";
 import { getDefaultWeightUnit } from "../settings/default-weight-unit";
-import { DEFAULT_SET } from "../set-units";
 import {
   ArrowRightIcon,
   BarbellIcon,
@@ -130,12 +128,9 @@ export function RoutinePage({
 
     save(
       space.insert("routineExercises", {
-        id: newRoutineExerciseID(),
         name: exercise.name,
         routineId,
         exerciseId: exercise.id,
-        ...DEFAULT_SET,
-        sets: 3,
         order: lastOrder + 1,
         weightUnit: getDefaultWeightUnit(),
       }),

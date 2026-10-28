@@ -11,5 +11,6 @@ export { useLeaveDetail } from "./page/use-leave-detail";
 export { save } from "./save";
 export { SaveFailedDialog } from "./save-failed-dialog";
 export { UpdatePrompt } from "./update-prompt";
+export { useAtom } from "./use-atom";
 export { useDebouncedSave } from "./use-debounced-save";
 export { useLastRead, useLiveQuery } from "./use-live-query";

@@ -6,7 +6,7 @@ import { httpKeyClient, KeyConflictError } from "./keys";
 import { accountKeys, ada, fakeDevice, waitForEncryption } from "./test-utils";
 import { passphraseEncryption } from "./passphrase";
 import { openClient } from "./client";
-import { collection, type } from "./db/database";
+import { collection, s } from "./db/database";
 import { memoryBlobs, memoryDeviceKeys, memorySessionCache, memoryStorage } from "./testing";
 
 /** Answers each request with `respond`, recording what was asked. */
@@ -102,7 +102,7 @@ test.each([
     const client = await openClient({
       name: "based",
       basePath,
-      collections: { notes: collection({ schema: type<{ id: string }>(), key: "id" }) },
+      collections: { notes: collection({ schema: s.object({ id: s.string() }), key: "id" }) },
       storage: memoryStorage(),
       blobs: memoryBlobs(),
       encryption: passphraseEncryption({ deviceKeys: memoryDeviceKeys() }),

@@ -1,4 +1,4 @@
-import { useStore } from "@nanostores/react";
+import { useAtom } from "@studio/app";
 import {
   Button,
   Dialog,
@@ -12,7 +12,7 @@ import { $confirm, answerConfirm } from "./confirm";
 
 /** Renders requests from confirm(); mount once at the app root. */
 export function ConfirmHost() {
-  const snapshot = useStore($confirm);
+  const snapshot = useAtom($confirm);
   const request = snapshot.kind === "open" ? snapshot.request : snapshot.last;
 
   return (

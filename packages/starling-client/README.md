@@ -31,23 +31,28 @@ export default {
 
 The [server README](../starling-server/README.md) has the full Worker and `wrangler.jsonc`.
 
-| Export                                    | File                | Contents                                                                                                                                                                                                                                                                                                                                         |
-| ----------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@byearlybird/starling-client`            | `src/index.ts`      | `openClient` and its `Session` and `ClientActions`; the encryption provider `passphraseEncryption`, with its states and actions, and the `Encryption` interface for others; the types of the parts it can be given in place of its browser and server defaults; `deleteDatabase`; and the database's API: `collection`, `type`, errors and types |
-| `@byearlybird/starling-client/testing`    | `src/testing.ts`    | In-memory storage, blobs, session cache and device keys, `createAccountKey`, and `openSpace`, which opens a space with no session for tests of an app's data and views                                                                                                                                                                           |
-| `@byearlybird/starling-client/test-utils` | `src/test-utils.ts` | Not published: fakes of the server's accounts, keys and relay, and fixtures, shared by this package's tests and `@byearlybird/starling-react`'s                                                                                                                                                                                                  |
+| Export                                    | File                | Contents                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@byearlybird/starling-client`            | `src/index.ts`      | `openClient` and its `Session` and `ClientActions`; the encryption provider `passphraseEncryption`, with its states and actions, and the `Encryption` interface for others; the types of the parts it can be given in place of its browser and server defaults; `deleteDatabase`; and the database's API: `collection`, the schema constructors `s`, errors and types |
+| `@byearlybird/starling-client/testing`    | `src/testing.ts`    | In-memory storage, blobs, session cache and device keys, `createAccountKey`, `openSpace`, which opens a space with no session for tests of an app's data and views, whose `receive` stores changes as sync would deliver them, unchecked, after which it never syncs                                                                                                  |
+| `@byearlybird/starling-client/test-utils` | `src/test-utils.ts` | Not published: fakes of the server's accounts, keys and relay, and fixtures, shared by this package's tests and `@byearlybird/starling-react`'s                                                                                                                                                                                                                       |
 
 ## Opening it
 
 ```ts
-import { collection, openClient, type } from "@byearlybird/starling-client";
+import { collection, openClient, s } from "@byearlybird/starling-client";
 
-type Todo = { id: string; title: string; done: boolean; createdAt: number };
+const todo = s.object({
+  id: s.string(),
+  title: s.string(),
+  done: s.boolean(),
+  createdAt: s.number(),
+});
 
 export const client = await openClient({
   name: "my-app", // IndexedDB "my-app:data", "my-app:files" and "my-app:keys"; localStorage "my-app:session"
   collections: {
-    todos: collection({ schema: type<Todo>(), key: "id", indexes: [["done", "createdAt"]] }),
+    todos: collection({ schema: todo, key: "id", indexes: [["done", "createdAt"]] }),
   },
 });
 

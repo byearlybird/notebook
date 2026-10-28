@@ -1,8 +1,12 @@
-import { parseID } from "@studio/utils";
+import { s } from "@byearlybird/starling-client";
+import type { Infer } from "@byearlybird/starling-client";
+import { localDayKey, parseID } from "@studio/utils";
 import type { Branded, DayKey, ParseError, Result } from "@studio/utils";
 
 /** A habit's ID, made by the device that created the habit. */
 export type HabitID = Branded<string, "HabitID">;
+
+export const newHabitID = (): HabitID => crypto.randomUUID() as HabitID;
 
 /** The icons a habit can wear, stored by name so the set can be drawn without loading every icon. */
 export const HABIT_ICONS = [
@@ -42,17 +46,18 @@ export const HABIT_ICON_LABEL = {
 export const MAX_ACTIVE_HABITS = 3;
 
 /** Something to do every day from the day it was created, until it is archived. */
-export type Habit = {
-  readonly id: HabitID;
-  readonly name: string;
-  readonly icon: HabitIcon;
+export const habitSchema = s.object({
+  id: s.default(s.string<HabitID>(), newHabitID),
+  name: s.string(),
+  icon: s.enum(HABIT_ICONS),
   /** Orders habits in the day header and the list. */
-  readonly createdAt: string;
+  createdAt: s.default(s.string(), () => new Date().toISOString()),
   /** The first day the habit shows. */
-  readonly createdOn: DayKey;
+  createdOn: s.default(s.string<DayKey>(), () => localDayKey(new Date())),
   /** An archived habit shows only on the days it was done. */
-  readonly archived: boolean;
-};
+  archived: s.default(s.boolean(), () => false),
+});
+export type Habit = Infer<typeof habitSchema>;
 
 /**
  * A habit done on a day. A day is done while any row for it exists: two devices
@@ -60,14 +65,13 @@ export type Habit = {
  * fresh IDs rather than a habit-and-day key because Starling never lets a
  * deleted ID be inserted again.
  */
-export type HabitCompletion = {
-  readonly id: string;
-  readonly habitId: HabitID;
+export const habitCompletionSchema = s.object({
+  id: s.default(s.string(), () => crypto.randomUUID()),
+  habitId: s.string<HabitID>(),
   /** The day it was done. */
-  readonly date: DayKey;
-};
-
-export const newHabitID = (): HabitID => crypto.randomUUID() as HabitID;
+  date: s.string<DayKey>(),
+});
+export type HabitCompletion = Infer<typeof habitCompletionSchema>;
 
 export function parseHabitID(value: unknown): Result<HabitID, ParseError> {
   return parseID<HabitID>(value, "habit ID");

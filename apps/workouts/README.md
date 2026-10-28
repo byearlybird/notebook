@@ -99,7 +99,7 @@ test offline behaviour with `build` and `preview`.
   shared with the other apps) covers sign-in,
   the passphrase and sign-out, which removes the data from that device. Nobody
   can recover a forgotten passphrase: starting over deletes everything synced.
-- **State**: confirm prompts are a nanostores atom in `src/page/confirm.ts`,
+- **State**: confirm prompts are an atom (from `@studio/utils`) in `src/page/confirm.ts`,
   rendered by `ConfirmHost`.
 - **PWA**: `vite-plugin-pwa` generates the manifest and a Workbox service
   worker that precaches the shell and exercise data; `@studio/app/pwa`

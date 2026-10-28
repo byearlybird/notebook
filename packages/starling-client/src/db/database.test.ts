@@ -17,8 +17,9 @@ import {
   remove,
 } from "./test-utils";
 import type { Note, Task, TestDB } from "./test-utils";
-import { collection, createDB, type } from "./database";
-import type { DB } from "./database";
+import { noteSchema } from "./test-utils";
+import { collection, createDB, s, SchemaError } from "./database";
+import type { DB, Infer } from "./database";
 import type { QueryCursor, QueryOptions } from "./query";
 import type { Key, Range, StorageAdapter, StorageReader } from "./storage";
 
@@ -451,19 +452,16 @@ describe("collections", () => {
     const { db, storage } = await testDB("memory");
     await db.insert("notes", { id: "a", title: "A" });
     expect(await db.get("notes", "a")).toEqual({ id: "a", title: "A" });
-    for (const record of [
-      { title: "No key" },
-      { id: "", title: "Empty" },
-      { id: 1, title: "Number" },
-      null,
-    ]) {
-      await expect(db.insert("notes", record as never)).rejects.toThrow(TypeError);
+    // A key the schema refuses is a schema error; an empty one passes the schema and is refused as a key.
+    for (const record of [{ title: "No key" }, { id: 1, title: "Number" }, null]) {
+      await expect(db.insert("notes", record as never)).rejects.toThrow(SchemaError);
     }
-    // Inside a transaction, a missing key poisons the whole transaction.
+    await expect(db.insert("notes", { id: "", title: "Empty" })).rejects.toThrow(TypeError);
+    // Inside a transaction, a bad key poisons the whole transaction.
     await expect(
       db.transaction(async (tx) => {
         await tx.insert("notes", { id: "b", title: "Rolled back" });
-        await tx.insert("notes", { title: "No key" } as never).catch(() => {});
+        await tx.insert("notes", { id: "", title: "Empty" }).catch(() => {});
       }),
     ).rejects.toThrow("Record key must be a non-empty string: notes.id");
     expect((await db.query("notes")).map(({ id }) => id)).toEqual(["a"]);
@@ -537,7 +535,7 @@ describe("collections", () => {
 
   test("schemas reject reserved names and definitions not made by collection()", async () => {
     const storage = await openStorage("memory", "");
-    const notes = collection({ schema: type<Note>(), key: "id" });
+    const notes = collection({ schema: noteSchema, key: "id" });
     // @ts-expect-error Names beginning with ~ belong to the database.
     expect(() => createDB({ storage, collections: { "~meta": notes } })).toThrow(
       "Collection names beginning with ~ are reserved: ~meta",
@@ -551,12 +549,12 @@ describe("collections", () => {
       "Collections must be definitions keyed by name",
     );
     expect(() => collection({ schema: {} as never, key: "id" })).toThrow(
-      "Collection schema must come from type()",
+      "Collection schema must come from s",
     );
-    expect(() => collection({ schema: type<Note>(), key: "" as never })).toThrow(
+    expect(() => collection({ schema: noteSchema, key: "" as never })).toThrow(
       "Collection key must name a field",
     );
-    expect(() => collection({ schema: type<Note>(), key: "id", upgrade: "no" as never })).toThrow(
+    expect(() => collection({ schema: noteSchema, key: "id", upgrade: "no" as never })).toThrow(
       "Upgrade must be a function",
     );
     await storage.close();
@@ -625,9 +623,9 @@ describe("collections", () => {
     const { db } = await testDB("memory");
     const typeChecks = () => {
       // @ts-expect-error The key must name a string field.
-      collection({ schema: type<Note>(), key: "done" });
+      collection({ schema: noteSchema, key: "done" });
       // @ts-expect-error The key must name a field of the record.
-      collection({ schema: type<Note>(), key: "missing" });
+      collection({ schema: noteSchema, key: "missing" });
       // @ts-expect-error Records need their key.
       void db.insert("notes", { title: "No key" });
       // @ts-expect-error Patches cannot hold the key.
@@ -648,6 +646,251 @@ describe("collections", () => {
       });
     };
     void typeChecks;
+  });
+});
+
+describe("schema validation", () => {
+  const entries = {
+    entries: collection({
+      schema: s.union("kind", {
+        note: s.object({ id: s.string(), text: s.string(), status: s.null() }),
+        task: s.object({
+          id: s.string(),
+          text: s.string(),
+          status: s.enum(["open", "done"]),
+          due: s.optional(s.string()),
+        }),
+      }),
+      key: "id",
+    }),
+  };
+  const openEntries = async () =>
+    createDB({ storage: await openStorage("memory", ""), collections: entries });
+
+  test("an insert must fit the schema, or stores nothing", async () => {
+    const { db, storage } = await testDB("memory");
+    await db.insert("notes", { id: "a", title: "A", tags: ["x"], object: { any: [1] } });
+    const before = await inspectStorage(storage).dump();
+    const insert = db.insert("notes", { id: "b", title: 1, tags: ["x", 2] } as never);
+    await expect(insert).rejects.toThrow(SchemaError);
+    await expect(insert).rejects.toThrow(
+      "Invalid notes record: title: Expected a string; tags.1: Expected a string",
+    );
+    await expect(insert).rejects.toMatchObject({
+      collection: "notes",
+      issues: [
+        { message: "Expected a string", path: ["title"] },
+        { message: "Expected a string", path: ["tags", 1] },
+      ],
+    });
+    expect(await inspectStorage(storage).dump()).toEqual(before);
+    // Inside a transaction, it poisons the whole transaction.
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.insert("notes", { id: "c", title: "Rolled back" });
+        await tx.insert("notes", { id: "d", title: null } as never).catch(() => {});
+      }),
+    ).rejects.toThrow(SchemaError);
+    expect((await db.query("notes")).map(({ id }) => id)).toEqual(["a"]);
+  });
+
+  test("an insert fills its schema's defaults before storing, a patch never does", async () => {
+    let nextID = 0;
+    const todos = {
+      todos: collection({
+        schema: s.object({
+          id: s.default(s.string(), () => `todo-${++nextID}`),
+          title: s.string(),
+          done: s.default(s.boolean(), () => false),
+          tags: s.default(s.array(s.string()), () => []),
+          due: s.optional(s.string()),
+        }),
+        key: "id",
+      }),
+    };
+    const db = createDB({ storage: await openStorage("memory", ""), collections: todos });
+    // An insert resolves to the record as stored, so a defaulted ID can be used next.
+    const inserted = await db.insert("todos", { title: "Default ID" });
+    expect(inserted).toEqual({ id: "todo-1", title: "Default ID", done: false, tags: [] });
+    // A field passed as undefined is absent, and defaulted like one.
+    expect(
+      await db.insert("todos", { id: undefined, title: "Undefined ID", due: undefined }),
+    ).toEqual({ id: "todo-2", title: "Undefined ID", done: false, tags: [] });
+    inserted.tags.push("changed");
+    await db.transaction(async (tx) => {
+      const named = await tx.insert("todos", { id: "named", title: "Named", done: true });
+      await tx.update("todos", named.id, { tags: ["x"] });
+    });
+    expect(await db.query("todos", { orderBy: { field: "title", direction: "asc" } })).toEqual([
+      { id: "todo-1", title: "Default ID", done: false, tags: [] },
+      { id: "named", title: "Named", done: true, tags: ["x"] },
+      { id: "todo-2", title: "Undefined ID", done: false, tags: [] },
+    ]);
+    // Defaulting is not coercing: a present field must fit.
+    await expect(db.insert("todos", { title: "Bad", done: "no" } as never)).rejects.toThrow(
+      "Invalid todos record: done: Expected a boolean",
+    );
+    // A patch leaving a field out leaves it as it is; one setting it to undefined is refused,
+    // since it could mean either that or clearing it.
+    await db.update("todos", "named", { title: "Renamed" });
+    const unset = "Invalid todos record: due: Expected a value; leave the field out to keep it";
+    await expect(db.update("todos", "named", { due: undefined })).rejects.toThrow(unset);
+    await expect(
+      db.transaction((tx) => tx.update("todos", "named", { due: undefined })),
+    ).rejects.toThrow(unset);
+    expect(await db.get("todos", "named")).toMatchObject({ done: true, tags: ["x"] });
+    // The caller's record is not changed by filling.
+    const input = { title: "Untouched" };
+    await db.insert("todos", input);
+    expect(input).toEqual({ title: "Untouched" });
+    await db.close();
+  });
+
+  test("an insert leaves out fields set to undefined at any depth, and refuses what JSON cannot hold", async () => {
+    let missing: string | undefined;
+    const db = createDB({
+      storage: await openStorage("memory", ""),
+      collections: {
+        notes: collection({
+          schema: s.object({
+            id: s.string(),
+            meta: s.object({ note: s.optional(s.string()) }),
+            ref: s.default(s.string(), () => missing as string),
+            items: s.optional(s.array(s.object({ id: s.default(s.string(), () => "i") }))),
+          }),
+          key: "id",
+        }),
+      },
+    });
+    missing = "r";
+    expect(await db.insert("notes", { id: "a", meta: { note: undefined } })).toEqual({
+      id: "a",
+      meta: {},
+      ref: "r",
+    });
+    // A defaulted field that create leaves undefined is still required.
+    missing = undefined;
+    await expect(db.insert("notes", { id: "b", meta: {} })).rejects.toThrow(
+      "Invalid notes record: ref: Required",
+    );
+    // A class instance would lose its prototype in storage, so it is refused, not flattened.
+    class Meta {
+      note = "n";
+    }
+    await expect(
+      db.insert("notes", { id: "c", meta: new Meta(), ref: "r" } as never),
+    ).rejects.toThrow("Invalid notes record: meta: Expected an object");
+    // A patch never fills, so defaulted fields within it must be present.
+    await expect(db.update("notes", "a", { items: [{}] } as never)).rejects.toThrow(
+      "Invalid notes record: items.0.id: Required",
+    );
+    await db.close();
+  });
+
+  test("a patch names declared fields and leaves a record that fits the schema", async () => {
+    const db = await openEntries();
+    await db.insert("entries", { id: "a", kind: "note", text: "A", status: null });
+    await expect(db.update("entries", "a", { title: "typo" } as never)).rejects.toThrow(
+      "Invalid entries record: title: Not a field of the schema",
+    );
+    // Field by field the patch is fine; the record it makes is not.
+    await expect(db.update("entries", "a", { kind: "task" })).rejects.toThrow(
+      "Invalid entries record: status: Expected one of open, done",
+    );
+    await db.update("entries", "a", { kind: "task", status: "open" });
+    expect(await db.get("entries", "a")).toEqual({
+      id: "a",
+      kind: "task",
+      text: "A",
+      status: "open",
+    });
+    await db.close();
+  });
+
+  test("pulled changes are applied unchecked, and a record carrying undeclared fields still updates", async () => {
+    const { db } = await testDB("memory");
+    // Another device, perhaps on a newer app version, wrote shapes this schema does not know.
+    await receive(
+      db["~sync"],
+      create("a", { id: "a", title: "A", priority: "high" }),
+      create("b", { id: "b", title: 7 }),
+    );
+    expect(await db.get("notes", "b")).toEqual({ id: "b", title: 7 });
+    await db.update("notes", "a", { done: true });
+    expect(await db.get("notes", "a")).toEqual({
+      id: "a",
+      title: "A",
+      priority: "high",
+      done: true,
+    });
+    // A patch naming the undeclared field is refused, even with the value already stored.
+    await expect(db.update("notes", "a", { priority: "high" } as never)).rejects.toThrow(
+      "Invalid notes record: priority: Not a field of the schema",
+    );
+  });
+
+  test("a patch is checked in the fields it names, on the record as the app reads it", async () => {
+    const db = await openEntries();
+    // Records this schema rejects in other fields: a variant from a newer app version, and a
+    // damaged value. A patch to them is checked only where it writes, so they stay editable.
+    await receive(
+      db["~sync"],
+      create("idea", { id: "idea", kind: "idea", text: "Newer" }, "entries"),
+      create("damaged", { id: "damaged", kind: "task", text: 7, status: "open" }, "entries"),
+    );
+    await db.transaction(async (tx) => {
+      await tx.update("entries", "idea", { text: "Edited" });
+      await tx.update("entries", "damaged", { status: "done" });
+    });
+    expect(await db.get("entries", "damaged")).toMatchObject({ text: 7, status: "done" });
+    await expect(db.update("entries", "damaged", { status: "lost" } as never)).rejects.toThrow(
+      "Invalid entries record: status: Expected one of open, done",
+    );
+    // Naming the tag changes the variant, so the whole record must fit it.
+    await expect(db.update("entries", "damaged", { kind: "note", status: null })).rejects.toThrow(
+      "Invalid entries record: text: Expected a string",
+    );
+    await expect(db.update("entries", "idea", { kind: "note" })).rejects.toThrow(
+      "Invalid entries record: status: Required",
+    );
+    // A field is checked as the record's variant declares it, or, for a variant this client
+    // does not know, as some variant does.
+    await db.insert("entries", { id: "note", kind: "note", text: "", status: null });
+    await expect(db.update("entries", "note", { due: "today" } as never)).rejects.toThrow(
+      "Invalid entries record: due: Not a field of kind note",
+    );
+    await expect(db.update("entries", "idea", { text: 42 } as never)).rejects.toThrow(
+      "Invalid entries record: text: Expected a string",
+    );
+    await db.update("entries", "idea", { due: "today" } as never);
+    await expect(db.update("entries", "note", { constructor: "x" } as never)).rejects.toThrow(
+      "Invalid entries record: constructor: Not a field of the schema",
+    );
+    await db.close();
+
+    // The record is read through the upgrade first, so a field it fills counts.
+    const upgraded = createDB({
+      storage: await openStorage("memory", ""),
+      collections: {
+        entries: collection({
+          ...entries.entries,
+          upgrade: (stored) =>
+            ({
+              status: "open",
+              ...stored,
+              text: typeof stored.text === "string" ? stored.text : "",
+            }) as Infer<typeof entries.entries.schema>,
+        }),
+      },
+    });
+    await receive(upgraded["~sync"], create("a", { id: "a", kind: "note", text: "A" }, "entries"));
+    await upgraded.update("entries", "a", { kind: "task" });
+    expect(await upgraded.get("entries", "a")).toMatchObject({ kind: "task", status: "open" });
+    // The patch itself is checked as written, so an upgrade that repairs a value cannot hide it.
+    await expect(upgraded.update("entries", "a", { text: 5 } as never)).rejects.toThrow(
+      "Invalid entries record: text: Expected a string",
+    );
+    await upgraded.close();
   });
 });
 
@@ -1229,8 +1472,8 @@ describe("indexes", () => {
       "Indexes must be lists",
     );
     // @ts-expect-error `object` holds any JSON, which an index cannot match by equality.
-    void collection({ schema: type<Note>(), key: "id", indexes: ["object"] });
+    void collection({ schema: noteSchema, key: "id", indexes: ["object"] });
     // @ts-expect-error Indexes name fields of the collection's type.
-    void collection({ schema: type<Note>(), key: "id", indexes: [["done", "missing"]] });
+    void collection({ schema: noteSchema, key: "id", indexes: [["done", "missing"]] });
   });
 });

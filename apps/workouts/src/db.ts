@@ -1,28 +1,28 @@
-import { collection, openClient, type } from "@byearlybird/starling-client";
+import { collection, openClient } from "@byearlybird/starling-client";
 import type { ReadTransaction, Space, Client } from "@byearlybird/starling-client";
 import { useClient } from "@byearlybird/starling-react";
 import type { AppIdentity } from "@studio/app";
-import type { Routine, RoutineExercise } from "./routines/routine-schema";
-import type { Workout, WorkoutExercise, WorkoutSet } from "./workouts/workout-schema";
+import { routineExerciseSchema, routineSchema } from "./routines/routine-schema";
+import { workoutExerciseSchema, workoutSchema, workoutSetSchema } from "./workouts/workout-schema";
 
 /**
  * Routines are the plans kept in the library; workouts are dated instances started from them.
  * Records are keyed by client-generated ids, and indexed by the parent each screen reads them by.
  */
 const collections = {
-  routines: collection({ schema: type<Routine>(), key: "id" }),
+  routines: collection({ schema: routineSchema, key: "id" }),
   routineExercises: collection({
-    schema: type<RoutineExercise>(),
+    schema: routineExerciseSchema,
     key: "id",
     indexes: ["routineId"],
   }),
-  workouts: collection({ schema: type<Workout>(), key: "id", indexes: ["routineId"] }),
+  workouts: collection({ schema: workoutSchema, key: "id", indexes: ["routineId"] }),
   workoutExercises: collection({
-    schema: type<WorkoutExercise>(),
+    schema: workoutExerciseSchema,
     key: "id",
     indexes: ["workoutId"],
   }),
-  workoutSets: collection({ schema: type<WorkoutSet>(), key: "id", indexes: ["workoutId"] }),
+  workoutSets: collection({ schema: workoutSetSchema, key: "id", indexes: ["workoutId"] }),
 };
 
 type WorkoutsSpace = Space<typeof collections>;

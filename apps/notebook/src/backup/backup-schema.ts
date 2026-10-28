@@ -10,8 +10,8 @@ import {
   parseString,
 } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
-import { ENTRY_KINDS, parseEntryID } from "../entries/entry-schema";
-import type { Entry, TaskStatus } from "../entries/entry-schema";
+import { ENTRY_KINDS, parseEntryID, TASK_STATUSES } from "../entries/entry-schema";
+import type { Entry } from "../entries/entry-schema";
 import type { StoredEntry } from "../db";
 import { withContent } from "../entries/entry-model";
 import { pinnedWeekPlacements } from "../entries/pin-week-entries";
@@ -38,11 +38,6 @@ export type NotebookBackup = {
 
 /** Where a version 1 file filed an entry, before pins replaced weeks. */
 const ENTRY_PERIODS = ["day", "week"] as const;
-const TASK_STATUSES = [
-  "incomplete",
-  "complete",
-  "cancelled",
-] as const satisfies readonly TaskStatus[];
 
 function parseBoolean(value: unknown, label: string): Result<boolean, ParseError> {
   return typeof value === "boolean" ? Ok(value) : Err({ kind: "invalid", label });

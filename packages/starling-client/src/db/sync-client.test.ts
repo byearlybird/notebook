@@ -1,6 +1,6 @@
 import * as ids from "@byearlybird/starling-protocol/test-utils";
 import { expect, test, vi } from "vite-plus/test";
-import { collection, createDB, SyncUpdateRequiredError, type } from "./database";
+import { collection, createDB, s, SyncUpdateRequiredError } from "./database";
 import "fake-indexeddb/auto";
 import { createIndexedDBStorage } from "./storage-indexeddb";
 import { createMemoryStorage } from "./storage-memory";
@@ -15,14 +15,14 @@ import { sealed, testAccountKey } from "./test-utils";
 // The client's scheduling against a relay in this process. HTTP itself is
 // covered by http-transport.test.ts, and merge rules by sync.test.ts.
 
-type Todo = { id: string; title: string; completed: boolean };
-type Label = { id: string; name: string };
+const todoSchema = s.object({ id: s.string(), title: s.string(), completed: s.boolean() });
+const labelSchema = s.object({ id: s.string(), name: s.string() });
 const unboundDB = async () =>
   createDB({
     storage: await createMemoryStorage(),
     collections: {
-      todos: collection({ schema: type<Todo>(), key: "id" }),
-      labels: collection({ schema: type<Label>(), key: "id" }),
+      todos: collection({ schema: todoSchema, key: "id" }),
+      labels: collection({ schema: labelSchema, key: "id" }),
     },
   });
 /** A database already bound to "space", so a first sync changes nothing beyond what it exchanges. */
@@ -317,8 +317,8 @@ test("a client sends nothing from a newer epoch's tab, and reports that it must 
   const link = connector(relay)();
   const storage = await createMemoryStorage();
   const collections = {
-    todos: collection({ schema: type<Todo>(), key: "id" }),
-    labels: collection({ schema: type<Label>(), key: "id" }),
+    todos: collection({ schema: todoSchema, key: "id" }),
+    labels: collection({ schema: labelSchema, key: "id" }),
   };
   const old = createDB({ storage, collections });
   const updated = createDB({ storage, collections, epoch: 2 });
@@ -487,8 +487,8 @@ function fakeLocks(): LockManagerLike {
 async function tabs(count: number, epochs: number[] = []) {
   const name = `tabs-${crypto.randomUUID()}`;
   const collections = {
-    todos: collection({ schema: type<Todo>(), key: "id" }),
-    labels: collection({ schema: type<Label>(), key: "id" }),
+    todos: collection({ schema: todoSchema, key: "id" }),
+    labels: collection({ schema: labelSchema, key: "id" }),
   };
   return Promise.all(
     Array.from({ length: count }, async (_, index) =>

@@ -91,6 +91,8 @@ export type {
 } from "./select";
 export { Sheet } from "./sheet";
 export type { SheetProps } from "./sheet";
+export { SidebarNav, SidebarNavItem } from "./sidebar-nav";
+export type { SidebarNavItemProps, SidebarNavProps } from "./sidebar-nav";
 export { Switch } from "./switch";
 export type { SwitchProps } from "./switch";
 export { ListRow } from "./list-row";

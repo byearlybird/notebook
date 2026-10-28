@@ -1,16 +1,23 @@
-import { collection, openClient, type } from "@byearlybird/starling-client";
-import type { Space, Client } from "@byearlybird/starling-client";
+import { collection, openClient, s } from "@byearlybird/starling-client";
+import type { Infer, Space, Client } from "@byearlybird/starling-client";
 import type { AppIdentity } from "@studio/app";
-import type { Entry } from "./entries/entry-schema";
-import type { Habit, HabitCompletion } from "./habits/habit-schema";
-import type { Recap } from "./recaps/recap-schema";
+import { entrySchema } from "./entries/entry-schema";
+import { habitCompletionSchema, habitSchema } from "./habits/habit-schema";
+import { recapSchema } from "./recaps/recap-schema";
 
 /**
  * An entry as stored. Versions before pinning filed entries under a day or a
  * week in `period`; only `pinWeekEntries` reads it, to turn week entries into
  * pinned ones, and newer rows don't have it.
  */
-export type StoredEntry = Entry & { readonly period?: "day" | "week" };
+const stored = { period: s.optional(s.enum(["day", "week"])) };
+const { variants } = entrySchema;
+const storedEntrySchema = s.union("kind", {
+  note: s.object({ ...variants.note.fields, ...stored }),
+  task: s.object({ ...variants.task.fields, ...stored }),
+  mood: s.object({ ...variants.mood.fields, ...stored }),
+});
+export type StoredEntry = Infer<typeof storedEntrySchema>;
 
 /**
  * The notebook's collections. Entries are stored whole, keyed by their
@@ -26,7 +33,7 @@ export type StoredEntry = Entry & { readonly period?: "day" | "week" };
  */
 export const collections = {
   entries: collection({
-    schema: type<StoredEntry>(),
+    schema: storedEntrySchema,
     key: "id",
     indexes: ["parentId", "date", ["date", "parentId"], "pinned", "period"],
     // Starling applies this to every read, never to writes or sync, so old
@@ -42,14 +49,14 @@ export const collections = {
         kind: stored.kind ?? stored.type,
       }) as StoredEntry,
   }),
-  habits: collection({ schema: type<Habit>(), key: "id" }),
+  habits: collection({ schema: habitSchema, key: "id" }),
   habitCompletions: collection({
-    schema: type<HabitCompletion>(),
+    schema: habitCompletionSchema,
     key: "id",
     indexes: ["date", "habitId"],
   }),
   recaps: collection({
-    schema: type<Recap>(),
+    schema: recapSchema,
     key: "id",
     indexes: ["weekStart"],
   }),

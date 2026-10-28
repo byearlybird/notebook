@@ -1,34 +1,39 @@
+import { s } from "@byearlybird/starling-client";
+import type { Infer } from "@byearlybird/starling-client";
 import { parseID } from "@studio/utils";
 import type { Branded, ParseError, Result } from "@studio/utils";
 import type { ExerciseID } from "../exercises/exercise-schema";
-import type { TrackExercise } from "../set-units";
+import { trackExerciseSchema } from "../set-units";
 
 /** A routine's ID, made by the device that created the routine. */
 type RoutineID = Branded<string, "RoutineID">;
 type RoutineExerciseID = Branded<string, "RoutineExerciseID">;
 
-type Routine = {
-  readonly id: RoutineID;
-  readonly name: string;
-  /** ISO timestamp; the library lists routines in the order they were made */
-  readonly createdAt: string;
-};
+const newRoutineID = (): RoutineID => crypto.randomUUID() as RoutineID;
+const newRoutineExerciseID = (): RoutineExerciseID => crypto.randomUUID() as RoutineExerciseID;
 
-type RoutineExercise = TrackExercise & {
-  readonly id: RoutineExerciseID;
-  readonly routineId: RoutineID;
-  readonly exerciseId: ExerciseID;
-  readonly name: string;
-  readonly sets: number;
-  readonly order: number;
-};
+const routineSchema = s.object({
+  id: s.default(s.string<RoutineID>(), newRoutineID),
+  name: s.string(),
+  /** ISO timestamp; the library lists routines in the order they were made */
+  createdAt: s.default(s.string(), () => new Date().toISOString()),
+});
+type Routine = Infer<typeof routineSchema>;
+
+const routineExerciseSchema = s.object({
+  ...trackExerciseSchema.fields,
+  id: s.default(s.string<RoutineExerciseID>(), newRoutineExerciseID),
+  routineId: s.string<RoutineID>(),
+  exerciseId: s.string<ExerciseID>(),
+  name: s.string(),
+  sets: s.default(s.number(), () => 3),
+  order: s.number(),
+});
+type RoutineExercise = Infer<typeof routineExerciseSchema>;
 
 function parseRoutineID(value: unknown): Result<RoutineID, ParseError> {
   return parseID<RoutineID>(value, "routine ID");
 }
 
-const newRoutineID = (): RoutineID => crypto.randomUUID() as RoutineID;
-const newRoutineExerciseID = (): RoutineExerciseID => crypto.randomUUID() as RoutineExerciseID;
-
-export { newRoutineExerciseID, newRoutineID, parseRoutineID };
+export { parseRoutineID, routineExerciseSchema, routineSchema };
 export type { Routine, RoutineExercise, RoutineExerciseID, RoutineID };

@@ -1,8 +1,8 @@
 import { expect, test } from "vite-plus/test";
 import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { collection, type } from "@byearlybird/starling-client";
-import type { Watchable } from "@byearlybird/starling-client";
+import { collection, s } from "@byearlybird/starling-client";
+import type { Infer, Watchable } from "@byearlybird/starling-client";
 import { memoryStorage, openSpace } from "@byearlybird/starling-client/testing";
 import { unusedRelay } from "@byearlybird/starling-client/test-utils";
 import { useQuery } from "./use-query";
@@ -11,16 +11,17 @@ import type { QueryState } from "./use-query";
 // The DOM is Vitest's happy-dom environment (vite.config.ts); this tells React that tests wrap updates in act().
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-type Note = { id: string; title: string; done: boolean };
-type Task = { id: string; title: string };
+const noteSchema = s.object({ id: s.string(), title: s.string(), done: s.boolean() });
+const taskSchema = s.object({ id: s.string(), title: s.string() });
+type Note = Infer<typeof noteSchema>;
 
 async function openDB() {
   return openSpace({
     storage: memoryStorage(),
     relay: unusedRelay,
     collections: {
-      notes: collection({ schema: type<Note>(), key: "id" }),
-      tasks: collection({ schema: type<Task>(), key: "id" }),
+      notes: collection({ schema: noteSchema, key: "id" }),
+      tasks: collection({ schema: taskSchema, key: "id" }),
     },
   });
 }

@@ -6,6 +6,8 @@ import type { JsonValue, StorageAdapter, StorageDescriptor } from "./storage";
 import { scanAll } from "./state";
 import { createSyncClient } from "./sync-client";
 import type { SyncClient, SyncStatus } from "./sync-client";
+import type { Mutation } from "./state";
+import { newSpaceID, nextSeq } from "@byearlybird/starling-protocol/ids";
 import { isFileRef } from "./encryption";
 import type { AccountKey } from "./encryption";
 import { createFiles } from "./files";
@@ -67,15 +69,48 @@ export type Space<S extends Definitions = Definitions> = Omit<DB<S>, "~sync" | "
 // One object, so `status` reads the same value until it changes, as React's useSyncExternalStore requires.
 const stoppedStatus: SyncStatus = { kind: "stopped" };
 
+/**
+ * A space for tests of an app's data and views, from `openSpace` in the
+ * testing module, which can also store records as other app versions wrote
+ * them.
+ */
+export type TestSpace<S extends Definitions = Definitions> = Space<S> & {
+  /**
+   * Applies changes as the relay would deliver them from another device, one
+   * transaction each. Nothing checks them against the collections' schemas, as
+   * nothing checks pulled changes, so a test can store a record as an older
+   * app version wrote it, or a damaged one, and see what the app makes of it.
+   * The changes take log positions no relay holds, so it rejects for a space
+   * that has started sync, and binds the data to a space no relay holds, so it
+   * never syncs afterwards: `startSync` rejects with a SpaceMismatchError.
+   */
+  receive(...changes: readonly Mutation[]): Promise<void>;
+};
+
 /** Opens a space's storage. Sync waits for `startSync`. Rejects if the storage cannot open. */
-export async function openSpace<const S extends Definitions>({
+export async function openSpace<const S extends Definitions>(
+  options: SpaceOptions<S>,
+): Promise<Space<S>> {
+  return (await open(options)).space;
+}
+
+/** Opens a space as `openSpace` does, with `receive` for tests. */
+export async function openTestSpace<const S extends Definitions>(
+  options: SpaceOptions<S>,
+): Promise<TestSpace<S>> {
+  const { space, receive } = await open(options);
+  // Assigned rather than spread, so `status` stays a getter.
+  return Object.assign(space, { receive });
+}
+
+async function open<const S extends Definitions>({
   storage,
   relay,
   epoch,
   collections,
   blobs,
   fileCacheBytes,
-}: SpaceOptions<S>): Promise<Space<S>> {
+}: SpaceOptions<S>): Promise<Opened<S>> {
   const adapter = await storage.open();
   let db: DB<S>;
   try {
@@ -127,13 +162,18 @@ export async function referencedBlobs(adapter: StorageAdapter): Promise<Set<Blob
   return found;
 }
 
+type Opened<S extends Definitions> = {
+  space: Space<S>;
+  receive: TestSpace<S>["receive"];
+};
+
 type Running = { sync: SyncClient; stop: () => void; unsubscribe: () => void };
 
 function spaceOf<S extends Definitions>(
   db: DB<S>,
   relay: Relay,
   files: ReturnType<typeof createFiles>,
-): Space<S> {
+): Opened<S> {
   const { "~sync": port, close, ...data } = db;
   const { notify, subscribe } = listeners();
 
@@ -142,6 +182,8 @@ function spaceOf<S extends Definitions>(
   // `stopSync` and `close` move this on, so a start they overtake does not begin.
   let generation = 0;
   let closed = false;
+  // The space `receive` bound this data to, which no relay holds.
+  let receivedInto: SpaceID | undefined;
 
   async function start(startedAt: number, accountKey: AccountKey, spaceID: SpaceID): Promise<void> {
     // Does nothing for the space the data already synced with, and rejects for another.
@@ -200,5 +242,26 @@ function spaceOf<S extends Definitions>(
       await close();
     },
   };
-  return space;
+  async function receive(...changes: readonly Mutation[]): Promise<void> {
+    if (closed) throw new Error("The space is closed");
+    if (running || starting) throw new Error("receive only works on a space that never syncs");
+    if (!changes.length) return;
+    const { spaceID, cursor } = await port.getSyncPosition();
+    if (spaceID !== null && spaceID !== receivedInto)
+      throw new Error("receive only works on a space that never synced");
+    // The changes take made-up log positions, so the data is bound to a space no relay
+    // holds: startSync then rejects with a SpaceMismatchError, even once storage reopens.
+    receivedInto ??= newSpaceID();
+    await port.bindSpace(receivedInto);
+    let end = cursor;
+    for (let i = 0; i < changes.length; i++) end = nextSeq(end);
+    const applied = await port.applyPull({
+      from: cursor,
+      cursor: end,
+      transactions: changes.map((mutation) => ({ kind: "mutations", mutations: [mutation] })),
+    });
+    if (!applied) throw new Error("receive overlapped another; await each call in turn");
+  }
+
+  return { space, receive };
 }

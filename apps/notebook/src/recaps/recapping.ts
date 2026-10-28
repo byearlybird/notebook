@@ -1,7 +1,6 @@
 import type { DayKey } from "@studio/utils";
-import { useStore } from "@nanostores/react";
-import { atom } from "nanostores";
-import { localDayKey } from "@studio/utils";
+import { useAtom } from "@studio/app";
+import { atom, localDayKey } from "@studio/utils";
 import type { EntryDay } from "../entries/entry-model";
 import { useRecapActions } from "../entries/use-notebook";
 import type { HabitLane } from "../habits/habit-lanes";
@@ -36,7 +35,7 @@ export function useRecapRequest(
   lanes: readonly HabitLane[],
 ): { recapping: Recapping | undefined; request: () => void } {
   const weekKey = localDayKey(weekStart);
-  const recapping = useStore($recappings).get(weekKey);
+  const recapping = useAtom($recappings).get(weekKey);
   const { saveRecap } = useRecapActions();
   return {
     recapping,

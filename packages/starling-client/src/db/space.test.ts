@@ -3,9 +3,9 @@ import { expect, test } from "vite-plus/test";
 import { testRelay } from "@byearlybird/starling-server/test-utils";
 import type { TestRelay } from "@byearlybird/starling-server/test-utils";
 import type { FeedMessage } from "@byearlybird/starling-protocol/sync";
-import { collection, type } from "./database";
+import { collection, s } from "./database";
 import type { Relay } from "./relay-http";
-import { openSpace, referencedBlobs } from "./space";
+import { openSpace, openTestSpace, referencedBlobs } from "./space";
 import { SpaceMismatchError } from "./sync";
 import { createFileRef } from "./encryption";
 import { testAccountKey } from "./test-utils";
@@ -14,8 +14,9 @@ const accountKey = await testAccountKey();
 import type { StorageAdapter, StorageDescriptor } from "./storage";
 import { createMemoryStorage } from "./storage-memory";
 
-type Todo = { id: string; title: string };
-const collections = { todos: collection({ schema: type<Todo>(), key: "id" }) };
+const collections = {
+  todos: collection({ schema: s.object({ id: s.string(), title: s.string() }), key: "id" }),
+};
 
 /** Storage that reopens the same adapter, as IndexedDB reopens the same database; closing it is a no-op until `dispose`. */
 async function reopenableStorage(): Promise<StorageDescriptor & { dispose(): Promise<void> }> {
@@ -106,6 +107,40 @@ test("a space keeps data before sync starts, then syncs until it stops", async (
     await a.close();
     await b.close();
     await storage.dispose();
+  }
+});
+
+test("a test space's received changes skip the schema, and keep it from ever syncing", async () => {
+  const change = {
+    kind: "create",
+    collection: "todos",
+    entityID: "t1",
+    value: { id: "t1", title: 7 },
+  } as const;
+  const { relay } = await fakeRelay();
+  const storage = await reopenableStorage();
+  const space = await openTestSpace({ relay, storage, collections });
+  try {
+    await space.receive(change);
+    expect(await space.get("todos", "t1")).toEqual(change.value);
+    await expect(space.startSync(accountKey, s1)).rejects.toThrow(SpaceMismatchError);
+    await space.close();
+    const reopened = await openSpace({ relay, storage, collections });
+    await expect(reopened.startSync(accountKey, s1)).rejects.toThrow(SpaceMismatchError);
+    await reopened.close();
+  } finally {
+    await space.close();
+    await storage.dispose();
+  }
+  const fresh = await reopenableStorage();
+  const syncing = await openTestSpace({ relay, storage: fresh, collections });
+  try {
+    const started = syncing.startSync(accountKey, s1);
+    await expect(syncing.receive(change)).rejects.toThrow("never syncs");
+    await started;
+  } finally {
+    await syncing.close();
+    await fresh.dispose();
   }
 });
 

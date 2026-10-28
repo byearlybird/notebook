@@ -2,7 +2,7 @@
 // Not published: `@byearlybird/starling-client/testing` is the public part.
 import "fake-indexeddb/auto";
 import { vi } from "vite-plus/test";
-import { collection, type } from "./db/database";
+import { collection, s } from "./db/database";
 import { createAccountKey } from "./db/encryption";
 import type { KeyBundle } from "./db/encryption";
 import type { BlobStoreDescriptor } from "./db/files";
@@ -33,7 +33,9 @@ export { createMemoryBlobs } from "./db/blobs-memory";
 export type { StorageAdapter, StorageReader } from "./db/storage";
 
 export type Note = { id: string; body: string };
-export const collections = { notes: collection({ schema: type<Note>(), key: "id" }) };
+export const collections = {
+  notes: collection({ schema: s.object({ id: s.string(), body: s.string() }), key: "id" }),
+};
 export type TestClient = Client<typeof collections, PassphraseEncryption>;
 
 export const ada: User = {

@@ -1,9 +1,7 @@
 import type { WorkoutsSpace } from "../db";
-import { DEFAULT_SET } from "../set-units";
 import type { WeightUnit } from "../set-units";
 import type { ExerciseID } from "../exercises/exercise-schema";
 import type { RoutineID } from "../routines/routine-schema";
-import { newWorkoutExerciseID, newWorkoutID, newWorkoutSetID } from "./workout-schema";
 import type { WorkoutExercise, WorkoutID } from "./workout-schema";
 
 /** Starts a workout from a routine, copying its planned sets in as incomplete. */
@@ -18,18 +16,13 @@ function startWorkout(space: WorkoutsSpace, routineId: RoutineID): Promise<Worko
       orderBy: { field: "order" },
     });
 
-    const workoutId = newWorkoutID();
-    await tx.insert("workouts", {
-      id: workoutId,
+    const { id: workoutId } = await tx.insert("workouts", {
       routineId: routine.id,
       name: routine.name,
-      startTime: new Date().toISOString(),
     });
 
     for (const [exerciseOrder, exercise] of exercises.entries()) {
-      const workoutExerciseId = newWorkoutExerciseID();
-      await tx.insert("workoutExercises", {
-        id: workoutExerciseId,
+      const { id: workoutExerciseId } = await tx.insert("workoutExercises", {
         workoutId,
         exerciseId: exercise.exerciseId,
         name: exercise.name,
@@ -38,7 +31,6 @@ function startWorkout(space: WorkoutsSpace, routineId: RoutineID): Promise<Worko
 
       for (let setOrder = 0; setOrder < exercise.sets; setOrder++) {
         await tx.insert("workoutSets", {
-          id: newWorkoutSetID(),
           workoutId,
           workoutExerciseId,
           exerciseId: exercise.exerciseId,
@@ -46,7 +38,6 @@ function startWorkout(space: WorkoutsSpace, routineId: RoutineID): Promise<Worko
           count: exercise.count,
           weightUnit: exercise.weightUnit,
           countUnit: exercise.countUnit,
-          isComplete: false,
           order: setOrder,
         });
       }
@@ -67,9 +58,7 @@ function addWorkoutExercise(
     const added = await tx.query("workoutExercises", {
       where: { workoutId },
     });
-    const workoutExerciseId = newWorkoutExerciseID();
-    await tx.insert("workoutExercises", {
-      id: workoutExerciseId,
+    const { id: workoutExerciseId } = await tx.insert("workoutExercises", {
       workoutId,
       exerciseId: exercise.id,
       name: exercise.name,
@@ -77,13 +66,10 @@ function addWorkoutExercise(
     });
 
     await tx.insert("workoutSets", {
-      id: newWorkoutSetID(),
       workoutId,
       workoutExerciseId,
       exerciseId: exercise.id,
-      ...DEFAULT_SET,
       weightUnit,
-      isComplete: false,
       order: 0,
     });
   });

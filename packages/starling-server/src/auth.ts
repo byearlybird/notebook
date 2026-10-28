@@ -20,6 +20,12 @@ const CODE_ATTEMPTS = 5;
 const RATE_WINDOW_MS = 60 * 60_000;
 const CODES_PER_EMAIL = 5;
 const CODES_PER_IP = 20;
+// Each new code brings fresh attempts, so without this an attacker rotating
+// IPs gets CODES_PER_EMAIL * CODE_ATTEMPTS guesses every hour, without end:
+// about one account in five within a year. Past this, a day's guesses at an
+// email are refused until the oldest leaves the window.
+const ATTEMPT_WINDOW_MS = 24 * 60 * 60_000;
+const ATTEMPTS_PER_EMAIL = 20;
 const SESSION_LIFETIME_MS = 90 * 24 * 60 * 60_000;
 
 type CodeRequest =
@@ -217,16 +223,27 @@ export function createAuth({
     if (!parsedCode.ok) return parsedCode;
     const [email, code] = [parsedEmail.value, parsedCode.value];
     const now = nowMs();
-    // One batch spends an attempt and checks the code, so concurrent guesses share CODE_ATTEMPTS.
+    // One batch spends an attempt and checks the code, so concurrent guesses share CODE_ATTEMPTS
+    // and ATTEMPTS_PER_EMAIL. Recording the attempt comes first, so its insert is what admits the guess.
     // Deleting the matching code is what spends it, so two requests cannot both use it.
     // Comparing hashes, not codes: timing can reveal at most how much of a hash matches, which says nothing about the code.
     const attempt = await db.batch<{ email: string }>([
       db
+        .prepare("DELETE FROM sign_in_attempts WHERE attempted_at_ms <= ?")
+        .bind(now - ATTEMPT_WINDOW_MS),
+      db
+        .prepare(`
+        INSERT INTO sign_in_attempts (email, attempted_at_ms) SELECT ?1, ?2
+        WHERE (SELECT count(*) FROM sign_in_attempts WHERE email = ?1) < ?3
+          AND EXISTS (SELECT 1 FROM sign_in_codes WHERE email = ?1 AND attempts_left > 0 AND expires_at_ms > ?2)
+      `)
+        .bind(email, now, ATTEMPTS_PER_EMAIL),
+      // changes() is the previous statement's in this batch: the attempt's insert, then its update.
+      db
         .prepare(
-          "UPDATE sign_in_codes SET attempts_left = attempts_left - 1 WHERE email = ? AND attempts_left > 0 AND expires_at_ms > ?",
+          "UPDATE sign_in_codes SET attempts_left = attempts_left - 1 WHERE email = ? AND changes() = 1",
         )
-        .bind(email, now),
-      // changes() is the attempt's, the previous statement in this batch.
+        .bind(email),
       db
         .prepare(
           "DELETE FROM sign_in_codes WHERE email = ? AND code_hash = ? AND changes() = 1 RETURNING email",
@@ -238,7 +255,7 @@ export function createAuth({
         )
         .bind(email, now),
     ]);
-    const spent = batchResult(attempt, 1, "the code check");
+    const spent = batchResult(attempt, 3, "the code check");
     if (spent.results.length === 0) return Ok({ kind: "invalid" });
 
     const sessionToken = crypto

@@ -19,7 +19,7 @@ const dayCellVariants = cva(
   {
     variants: {
       selected: {
-        true: "bg-accent text-on-fill",
+        true: "bg-accent-fill text-on-fill",
         false: "text-text hover:bg-surface-hover",
       },
       today: {

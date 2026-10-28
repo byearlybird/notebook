@@ -327,7 +327,8 @@ describe("filters", () => {
         (await db.query("notes", { where: { done: { ne: false } } })).map((note) => note.title),
       ).toEqual(["Beta"]);
       expect(await db.query("notes", { where: { score: { lt: "4" as never } } })).toEqual([]);
-      await db.update("notes", "a", { score: { number: 2 } as never });
+      // A value the schema refuses, as another device may have written it.
+      await receive(db["~sync"], update("a", { score: { number: 2 } }));
       expect(
         (await db.query("notes", { where: { score: { ne: 2 } } })).map((note) => note.title),
       ).toEqual(["Beta", "Gamma"]);
@@ -628,7 +629,7 @@ describe("ordering", () => {
     "mixed types sort null, false, true, numbers, then strings; strings by code unit",
     async () => {
       const { db } = await createTestDB("memory");
-      const values: [string, Note["status"] | boolean | number][] = [
+      const values: [string, string | number | boolean | null][] = [
         ["a", "b"],
         ["b", "B"],
         ["c", 10],
@@ -638,8 +639,11 @@ describe("ordering", () => {
         ["g", -3],
         ["h", "a"],
       ];
-      for (const [id, status] of values)
-        await db.insert("notes", { id, title: id, status: status as Note["status"] });
+      // Types the schema refuses, as records from other app versions may hold.
+      await receive(
+        db["~sync"],
+        ...values.map(([id, status]) => create(id, { id, title: id, status })),
+      );
       expect(titles(await db.query("notes", { orderBy: { field: "status" } }))).toEqual([
         "d",
         "f",

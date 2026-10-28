@@ -1,8 +1,7 @@
-import { collection, openClient, type } from "@byearlybird/starling-client";
+import { collection, openClient } from "@byearlybird/starling-client";
 import type { Space, Client } from "@byearlybird/starling-client";
 import type { AppIdentity } from "@studio/app";
-import { upgradeRecipe } from "./recipes/recipe";
-import type { Recipe } from "./recipes/recipe";
+import { recipeSchema, upgradeRecipe } from "./recipes/recipe";
 
 /**
  * The app's collections. Recipes are stored whole, keyed by their
@@ -10,7 +9,7 @@ import type { Recipe } from "./recipes/recipe";
  * indexes to keep.
  */
 export const collections = {
-  recipes: collection({ schema: type<Recipe>(), key: "id", upgrade: upgradeRecipe }),
+  recipes: collection({ schema: recipeSchema, key: "id", upgrade: upgradeRecipe }),
 };
 
 export type MealsSpace = Space<typeof collections>;

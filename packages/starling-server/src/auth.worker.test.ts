@@ -10,7 +10,7 @@ const HOUR_MS = 60 * 60_000;
 // The database lasts for the whole file, so each test starts from empty tables.
 beforeEach(async () => {
   await env.ACCOUNTS.batch(
-    ["sessions", "users", "sign_in_codes", "code_requests"].map((table) =>
+    ["sessions", "users", "sign_in_codes", "code_requests", "sign_in_attempts"].map((table) =>
       env.ACCOUNTS.prepare(`DELETE FROM ${table}`),
     ),
   );
@@ -121,6 +121,28 @@ test("guesses sent at once still get five tries at a code between them", async (
     auth.verifyCode(email, code),
   ]);
   expect(checks.filter((check) => check.ok && check.value.kind === "signed-in")).toHaveLength(0);
+});
+
+test("an email gets twenty guesses a day, however many codes it is sent", async () => {
+  const { auth, codeFor, advance } = testAuth();
+  const email = "ada@example.com";
+  const wrong = (code: string) => (code === "000000" ? "000001" : "000000");
+  for (let i = 0; i < 4; i++) {
+    await auth.requestCode(email, `ip-${i}`);
+    for (let j = 0; j < 5; j++) await auth.verifyCode(email, wrong(codeFor(email)));
+  }
+  await auth.requestCode(email, "ip-4");
+  expect(await auth.verifyCode(email, codeFor(email))).toEqual({
+    ok: true,
+    value: { kind: "invalid" },
+  });
+
+  advance(24 * HOUR_MS);
+  await auth.requestCode(email, "ip-5");
+  expect(await auth.verifyCode(email, codeFor(email))).toMatchObject({
+    ok: true,
+    value: { kind: "signed-in" },
+  });
 });
 
 test("code requests are limited per email and per IP within an hour", async () => {

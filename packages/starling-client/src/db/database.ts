@@ -33,8 +33,8 @@ import {
   readSyncPosition,
 } from "./sync";
 import type { DecodedPull, SyncPort, SyncPosition } from "./sync";
-import { isRecordType } from "./schema";
-import type { RecordType } from "./schema";
+import { checkPatch, isSchema, SchemaError } from "./schema";
+import type { Infer, Input, Schema } from "./schema";
 import { watch } from "./watch";
 import type { Watchable } from "./watch";
 import { MAX_PAYLOAD_BYTES } from "@byearlybird/starling-protocol/sync";
@@ -51,12 +51,20 @@ type IndexField<T extends object> = FieldOfType<T, QueryScalar>;
 export type IndexDeclaration<T extends object> =
   | IndexField<T>
   | readonly [IndexField<T>, ...IndexField<T>[]];
-type TypeOf<S> = S extends RecordType<infer T> ? T : never;
 
 /** What a collection holds and how its records are identified, read and indexed. */
-export interface CollectionDefinition<T extends object = object, Key extends string = string> {
-  /** The record type, from `type<T>()`. Records are not validated. */
-  readonly schema: RecordType<T>;
+export interface CollectionDefinition<
+  T extends object = object,
+  Key extends string = string,
+  In extends object = T,
+> {
+  /**
+   * The record schema, an object or union from `s`. Local writes are checked
+   * against it, and inserts filled with its defaults first; pulled
+   * changes and reads are not (docs/decisions/schema-validation.md). `In` is
+   * what an insert takes.
+   */
+  readonly schema: Schema<T, In>;
   /** The string field that identifies a record. Records cannot change it. */
   readonly key: Key;
   /**
@@ -74,36 +82,39 @@ export interface CollectionDefinition<T extends object = object, Key extends str
   readonly upgrade?: (stored: JsonObject) => T;
 }
 
-/** Declares a collection; its record type comes from `schema`, such as `type<Note>()`. */
+/** Declares a collection; its record type comes from `schema`, such as `s.object({ id: s.string() })`. */
 export function collection<
-  S extends RecordType<object>,
-  Key extends FieldOfType<TypeOf<S>, string>,
+  S extends Schema<object, object>,
+  Key extends FieldOfType<Infer<S>, string>,
 >(definition: {
   schema: S;
   key: Key;
-  indexes?: readonly IndexDeclaration<TypeOf<S>>[];
-  upgrade?: (stored: JsonObject) => TypeOf<S>;
-}): CollectionDefinition<TypeOf<S>, Key> {
+  indexes?: readonly IndexDeclaration<Infer<S>>[];
+  upgrade?: (stored: JsonObject) => Infer<S>;
+}): CollectionDefinition<Infer<S>, Key, Input<S>> {
   if (!isRecord(definition)) throw new TypeError("Collection definition must be an object");
   const { schema, key, indexes, upgrade } = definition;
-  if (!isRecordType(schema)) throw new TypeError("Collection schema must come from type()");
+  if (!isSchema(schema)) throw new TypeError("Collection schema must come from s");
+  if (schema.node.kind !== "object" && schema.node.kind !== "union")
+    throw new TypeError("Collection schema must be an object or a union of objects");
   if (typeof key !== "string" || !key) throw new TypeError("Collection key must name a field");
   if (indexes !== undefined && !Array.isArray(indexes))
     throw new TypeError("Indexes must be lists of fields");
   if (upgrade !== undefined && typeof upgrade !== "function")
     throw new TypeError("Upgrade must be a function");
   return Object.freeze({
-    // S is RecordType<TypeOf<S>> by TypeOf's definition, but TypeScript cannot resolve TypeOf for a generic S.
-    schema: schema as unknown as RecordType<TypeOf<S>>,
+    // S is Schema<Infer<S>, Input<S>> by their definitions, which TypeScript cannot resolve for a generic S.
+    schema: schema as unknown as Schema<Infer<S>, Input<S>>,
     key,
     indexes,
     upgrade,
   });
 }
 
-export type Definitions = { readonly [name: string]: CollectionDefinition<any, any> };
-type RecordOf<D> = D extends CollectionDefinition<infer T, any> ? T : never;
-type KeyOf<D> = D extends CollectionDefinition<any, infer Key> ? Key : never;
+export type Definitions = { readonly [name: string]: CollectionDefinition<any, any, any> };
+type RecordOf<D> = D extends CollectionDefinition<infer T, any, any> ? T : never;
+type KeyOf<D> = D extends CollectionDefinition<any, infer Key, any> ? Key : never;
+type InputOf<D> = D extends CollectionDefinition<any, any, infer In> ? In : never;
 type Name<S> = keyof S & string;
 type FieldOf<S, C extends Name<S>> = keyof RecordOf<S[C]> & string;
 
@@ -139,9 +150,13 @@ export interface ReadTransaction<S extends Definitions> {
 
 /** Reads and writes inside a transaction. */
 export interface Transaction<S extends Definitions> extends ReadTransaction<S> {
-  /** Adds a record under the ID in its key field. The ID must be new: deleted IDs cannot be reused. */
-  insert<C extends Name<S>>(collection: C, record: RecordOf<S[C]>): Promise<void>;
-  /** Changes the given fields of an existing record. */
+  /**
+   * Adds a record under the ID in its key field, filling its absent defaulted
+   * fields before checking and storing it, and resolves to the record as
+   * stored, so a defaulted ID can be used next. The ID must be new: deleted IDs cannot be reused.
+   */
+  insert<C extends Name<S>>(collection: C, record: InputOf<S[C]>): Promise<RecordOf<S[C]>>;
+  /** Changes the given fields of an existing record. A field set to undefined is refused, not cleared. */
   update<C extends Name<S>>(
     collection: C,
     id: string,
@@ -204,20 +219,21 @@ export function createDB<const S extends Definitions>({
     readPendingTransactions: engine.readPendingTransactions,
     applyPull: engine.applyPull,
   };
-  const { read } = engine;
-  // Values are copied at the call, so the caller can change them while the write waits.
-  const write = (run: (tx: UntypedTransaction) => Promise<void>) => engine.transaction(run);
+  const { read, definitionOf } = engine;
+  const write = <Out>(run: (tx: UntypedTransaction) => Promise<Out>) => engine.transaction(run);
   const db: UntypedDB = {
     get: engine.get,
     state: engine.state,
     query: engine.query,
     queryPage: engine.queryPage,
+    // Filled, checked and copied at the call, so the caller can change its values while the
+    // write waits; the transaction checks the copy again, which fills nothing more.
     insert: async (collection, record) => {
-      const copy = validateDocument(record as JsonObject);
-      return write((tx) => tx.insert(collection, copy));
+      const { document } = insertDocument(collection, definitionOf(collection), record);
+      return write((tx) => tx.insert(collection, document));
     },
     update: async (collection, id, patch) => {
-      const copy = validateDocument(patch as JsonObject);
+      const copy = patchDocument(collection, definitionOf(collection), patch);
       return write((tx) => tx.update(collection, id, copy));
     },
     delete: (collection, id) => write((tx) => tx.delete(collection, id)),
@@ -235,7 +251,51 @@ export function createDB<const S extends Definitions>({
 
 /** Whether a value came from `collection()`; callers without types can pass anything. */
 function isCollectionDefinition(value: unknown): value is CollectionDefinition {
-  return isRecord(value) && isRecordType(value.schema) && typeof value.key === "string";
+  return isRecord(value) && isSchema(value.schema) && typeof value.key === "string";
+}
+
+/**
+ * A record to insert, as it will be stored: validated with the schema's
+ * `~standard`, which fills its defaulted fields and leaves out fields set to
+ * undefined, at any depth, then copied into `document`, so the caller can change what it passed
+ * while the write waits. `filled` is the record before that copy, which shares
+ * no values with what is stored.
+ */
+function insertDocument(
+  collection: string,
+  { schema }: CollectionDefinition,
+  record: unknown,
+): { filled: JsonObject; document: JsonObject } {
+  const result = schema["~standard"].validate(record);
+  if (result.issues) throw new SchemaError(collection, result.issues);
+  // Checked by validateDocument, which accepts only JSON objects.
+  const filled = result.value as JsonObject;
+  return { document: validateDocument(filled), filled };
+}
+
+/**
+ * A patch to apply, checked and copied. A field set to undefined is refused:
+ * it could mean unchanged or cleared, and a patch cannot clear a field, so
+ * either reading would surprise someone.
+ */
+function patchDocument(
+  collection: string,
+  definition: CollectionDefinition,
+  patch: object,
+): JsonObject {
+  checkKeyUnchanged(collection, definition.key, patch);
+  const unset = Object.entries(patch).flatMap(([field, value]) =>
+    value === undefined ? [field] : [],
+  );
+  if (unset.length)
+    throw new SchemaError(
+      collection,
+      unset.map((field) => ({
+        message: "Expected a value; leave the field out to keep it",
+        path: [field],
+      })),
+    );
+  return validateDocument(patch as JsonObject);
 }
 
 /** The ID of a record about to be inserted, from its key field. */
@@ -247,7 +307,7 @@ function recordID(collection: string, keyField: string, record: object): string 
   return id;
 }
 
-function checkPatch(collection: string, keyField: string, patch: object): void {
+function checkKeyUnchanged(collection: string, keyField: string, patch: object): void {
   if (patch && typeof patch === "object" && Object.hasOwn(patch, keyField))
     throw new TypeError(`Records cannot change their key: ${collection}.${keyField}`);
 }
@@ -276,7 +336,7 @@ interface EngineReader {
 
 /** A `Transaction`, before `DB<S>` types its records per collection. */
 interface UntypedTransaction extends EngineReader {
-  insert(collection: string, record: object): Promise<void>;
+  insert(collection: string, record: object): Promise<JsonObject>;
   update(collection: string, id: string, patch: object): Promise<void>;
   delete(collection: string, id: string): Promise<void>;
 }
@@ -304,10 +364,10 @@ function createEngine({
   const parsedEpoch = parseEpoch(epochOption);
   if (!parsedEpoch.ok) throw new RangeError("Epoch must be a positive safe integer");
   const epoch = parsedEpoch.value;
-  const keyOf = (collection: string): string => {
+  const definitionOf = (collection: string): CollectionDefinition => {
     const definition = definitions.get(collection);
     if (!definition) throw new TypeError(`Unknown collection: ${collection}`);
-    return definition.key;
+    return definition;
   };
   const readers = new Map(
     [...definitions].map(([name, definition]) => [name, readerFor(definition)]),
@@ -399,6 +459,7 @@ function createEngine({
 
   return {
     read,
+    definitionOf,
     get: (collection: string, key: string): Promise<JsonObject | undefined> =>
       read((tx) => tx.get(collection, key)),
     state: (collection: string, key: string): Promise<RecordState<JsonObject>> =>
@@ -414,7 +475,7 @@ function createEngine({
     ): Promise<Result> {
       return run(async () => {
         const { result, changedCollections } = await storage.write((tx) =>
-          runDBTransaction(tx, callback, { indexes, keyOf, epoch }),
+          runDBTransaction(tx, callback, { indexes, definitionOf, epoch }),
         );
         notify(changedCollections);
         return result;
@@ -503,12 +564,12 @@ async function runDBTransaction<Result>(
   run: (tx: UntypedTransaction) => Result | Promise<Result>,
   {
     indexes,
-    keyOf,
+    definitionOf,
     epoch,
   }: {
     indexes: IndexSet;
-    /** The key field of a declared collection; throws for any other. */
-    keyOf: (collection: string) => string;
+    /** A declared collection's definition; throws for any other. */
+    definitionOf: (collection: string) => CollectionDefinition;
     /** This client's schema epoch, recorded with the transaction's outbox entry. */
     epoch: Epoch;
   },
@@ -525,18 +586,31 @@ async function runDBTransaction<Result>(
     // `check` runs at the call, validating the write and copying its values with `validateDocument`,
     // so the caller cannot change them while the write waits; its errors also enter the queue and
     // poison the transaction.
-    const write = (collection: string, check: () => { entityID: string; request: LocalWrite }) =>
+    // What `check` returns as `result` is what the write resolves to.
+    const write = <Out>(
+      collection: string,
+      check: () => { entityID: string; request: LocalWrite; result: Out },
+    ) =>
       queue.enqueuePrepared(
         () => {
           const prepared = check();
           validateEntityID(prepared.entityID);
           return prepared;
         },
-        async ({ entityID, request }) => {
+        async ({ entityID, request, result }) => {
           const { value: current, confirmed } = await getEntity(state, collection, entityID);
           const mutation = localMutation(collection, entityID, current, request);
-          if (!mutation) return;
-          const next = applyMutation(current, mutation);
+          const next = mutation ? applyMutation(current, mutation) : current;
+          // Checked against the record it makes, as the app reads it, since a field alone cannot
+          // tell which variant it belongs to. The whole patch is checked, changed or not, so
+          // whether a call fits does not depend on what another device stored.
+          if (request.kind === "update" && next) {
+            const issues = checkPatch(definitionOf(collection).schema, request.document, () =>
+              upgradeFor(collection)(next, entityID),
+            );
+            if (issues.length) throw new SchemaError(collection, issues);
+          }
+          if (!mutation) return result;
           const { puts, removes } = entityChanges(collection, entityID, current, next);
           const indexed = indexChanges(indexes, collection, entityID, current, next);
           puts.push(...indexed.puts);
@@ -547,27 +621,28 @@ async function runDBTransaction<Result>(
           if (removes.length) await state.removeMany(removes);
           await state.putMany(puts);
           changedCollections.add(collection);
+          return result;
         },
       );
     const transactionalDB: UntypedTransaction = {
       insert: (collection, record) =>
-        write(collection, () => ({
-          entityID: recordID(collection, keyOf(collection), record),
-          request: { kind: "insert", document: validateDocument(record as JsonObject) },
-        })),
+        write(collection, () => {
+          const definition = definitionOf(collection);
+          // Filled before the key is read, since the key may have a default.
+          const { document, filled } = insertDocument(collection, definition, record);
+          const entityID = recordID(collection, definition.key, document);
+          return { entityID, request: { kind: "insert", document }, result: filled };
+        }),
       update: (collection, id, patch) =>
         write(collection, () => {
-          checkPatch(collection, keyOf(collection), patch);
-          return {
-            entityID: id,
-            request: { kind: "update", document: validateDocument(patch as JsonObject) },
-          };
+          const document = patchDocument(collection, definitionOf(collection), patch);
+          return { entityID: id, request: { kind: "update", document }, result: undefined };
         }),
       delete: (collection, id) =>
         write(collection, () => {
           // Throws for an undeclared collection.
-          keyOf(collection);
-          return { entityID: id, request: { kind: "delete" } };
+          definitionOf(collection);
+          return { entityID: id, request: { kind: "delete" }, result: undefined };
         }),
       get: (collection, key) =>
         queue.enqueue(() => readEntity(state, collection, key, upgradeFor(collection))),
@@ -618,5 +693,16 @@ export type {
 } from "./query";
 export type { Where } from "./query";
 export type { Watchable } from "./watch";
-export { type, type RecordType } from "./schema";
+export {
+  s,
+  SchemaError,
+  type DefaultSchema,
+  type Infer,
+  type Input,
+  type ObjectSchema,
+  type OptionalSchema,
+  type Schema,
+  type SchemaIssue,
+  type UnionSchema,
+} from "./schema";
 export { SpaceMismatchError, SyncUpdateRequiredError } from "./sync";

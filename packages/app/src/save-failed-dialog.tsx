@@ -1,4 +1,4 @@
-import { useStore } from "@nanostores/react";
+import { useAtom } from "./use-atom";
 import {
   Button,
   Dialog,
@@ -12,7 +12,7 @@ import { $saveFailed } from "./save";
 
 /** Says a local write failed, offering a reload; mount once at the app root, as `UpdatePrompt` is. */
 export function SaveFailedDialog() {
-  const failed = useStore($saveFailed);
+  const failed = useAtom($saveFailed);
 
   return (
     <Dialog open={failed} onOpenChange={(open) => $saveFailed.set(open)}>

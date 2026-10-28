@@ -1,7 +1,6 @@
-import { localDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import type { NotebookSpace } from "../db";
-import { MAX_ACTIVE_HABITS, newHabitID } from "./habit-schema";
+import { MAX_ACTIVE_HABITS } from "./habit-schema";
 import type { HabitIcon, HabitID } from "./habit-schema";
 
 export type HabitActions = {
@@ -28,15 +27,7 @@ export function createHabitActions(space: NotebookSpace): HabitActions {
         if (active.length >= MAX_ACTIVE_HABITS) {
           throw new Error(`Only ${MAX_ACTIVE_HABITS} habits can be active at once`);
         }
-        const now = new Date();
-        await tx.insert("habits", {
-          id: newHabitID(),
-          name,
-          icon,
-          createdAt: now.toISOString(),
-          createdOn: localDayKey(now),
-          archived: false,
-        });
+        await tx.insert("habits", { name, icon });
       }),
 
     archiveHabit: (id) =>
@@ -58,7 +49,7 @@ export function createHabitActions(space: NotebookSpace): HabitActions {
           where: { habitId: id, date },
         });
         if (completions.length === 0) {
-          await tx.insert("habitCompletions", { id: crypto.randomUUID(), habitId: id, date });
+          await tx.insert("habitCompletions", { habitId: id, date });
           return;
         }
         for (const completion of completions) await tx.delete("habitCompletions", completion.id);

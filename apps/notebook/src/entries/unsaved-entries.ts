@@ -1,8 +1,6 @@
-import { save } from "@studio/app";
-import { useStore } from "@nanostores/react";
-import { absurd } from "@studio/utils";
+import { save, useAtom } from "@studio/app";
+import { absurd, atom } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import { atom } from "nanostores";
 import { compareEntries, pinnedAt, withContent } from "./entry-model";
 import type { Content, SiblingPosition } from "./entry-model";
 import type { Entry, EntryID } from "./entry-schema";
@@ -39,7 +37,7 @@ const $unsavedEntries = atom<UnsavedEntry[]>([]);
 const committed = new WeakSet<UnsavedEntry>();
 
 export function useUnsavedEntries(): UnsavedEntry[] {
-  return useStore($unsavedEntries);
+  return useAtom($unsavedEntries);
 }
 
 function dropUnsaved(isDone: (entry: UnsavedEntry) => boolean): void {

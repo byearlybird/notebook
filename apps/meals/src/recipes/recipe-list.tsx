@@ -23,7 +23,7 @@ import { MEALS_APP } from "../db";
 import { ImportRecipeDialog } from "./import-recipe-dialog";
 import { RecipePhoto } from "./recipe-photo";
 import { useMealsSpace, useRecipes } from "./recipe-queries";
-import { displayTitle, matchesSearch, newRecipe } from "./recipe";
+import { displayTitle, matchesSearch } from "./recipe";
 import type { Recipe, RecipeContent } from "./recipe";
 
 type OpenDialog = "none" | "new-recipe" | "import-recipe" | "settings";
@@ -43,16 +43,14 @@ export function RecipeList() {
   };
 
   async function create(title: string) {
-    const recipe = newRecipe(title);
-    await space.insert("recipes", recipe);
+    const recipe = await space.insert("recipes", { title });
     // Through the recipe, so Done on the edit screen lands on it
     await navigate({ to: "/recipes/$recipeId", params: { recipeId: recipe.id } });
     await navigate({ to: "/recipes/$recipeId/edit", params: { recipeId: recipe.id } });
   }
 
   async function importRecipe(content: RecipeContent) {
-    const recipe = { ...newRecipe(content.title), ...content };
-    await space.insert("recipes", recipe);
+    const recipe = await space.insert("recipes", content);
     await navigate({ to: "/recipes/$recipeId", params: { recipeId: recipe.id } });
   }
 

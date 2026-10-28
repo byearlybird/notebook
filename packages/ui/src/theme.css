@@ -1,4 +1,3 @@
-@import "@fontsource-variable/inter";
 @import "@fontsource-variable/karla";
 @import "tailwindcss";
 
@@ -26,6 +25,9 @@
   --color-accent: #f5bb77;
   --color-accent-hover: #f7c78f;
   --color-accent-border: #644828;
+  /* Accent as a fill, carrying `on-fill`. It matches `accent` in the dark
+     palette; the light one needs a brighter fill than accent text can be. */
+  --color-accent-fill: #f5bb77;
 
   --color-info: #69b5e5;
   --color-info-hover: #7fbfe8;
@@ -43,7 +45,7 @@
   --color-focus-ring: #f5bb77;
   --color-fill-disabled: #201e1b;
 
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Karla Variable", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Karla Variable", ui-sans-serif, system-ui, sans-serif;
 
   --text-display: 3rem;
@@ -62,8 +64,10 @@
   --text-subhead--line-height: 1.4;
   --text-subhead--letter-spacing: -0.005em;
   --text-subhead--font-weight: 600;
-  --text-body: 0.9375rem;
-  --text-body--line-height: 1.55;
+  /* Not below 1rem: iOS zooms the page into any focused field set under 16px. */
+  --text-body: 1rem;
+  /* Whole pixels at 1rem, so a row keeps its height when it becomes a textarea sized by scrollHeight. */
+  --text-body--line-height: 1.5;
   --text-label: 0.8125rem;
   --text-label--line-height: 1.4;
   --text-label--letter-spacing: 0.01em;
@@ -114,12 +118,47 @@
     --safe-bottom: max(env(safe-area-inset-bottom, 0px), 1.5rem);
   }
 
-  /* iOS zooms the page into any focused field set under 16px. Body text is
-     raised for touch as a whole, not just the fields, so text doesn't change
-     size when it turns into a field to edit. */
-  @media (pointer: coarse) {
+  /* Light mode follows the system setting; there is no in-app switch. The
+     roles invert: `action` turns ink-dark and `on-fill` paper-light, so the
+     fills `on-fill` sits on (action, danger) are dark enough to carry light
+     text. Accent splits: deep amber for text, and a brighter `accent-fill`
+     that clears only 3:1 under `on-fill`, enough for icons and large text. */
+  @media (prefers-color-scheme: light) {
     :root {
-      --text-body: 1rem;
+      color-scheme: light;
+      --color-bg: #f6f4f1;
+      --color-scrim: #4a4540;
+      --color-surface: #ffffff;
+      --color-surface-hover: #eeebe7;
+      --color-border: #e2ded9;
+      --color-border-strong: #c7c1ba;
+      --color-text-disabled: #aaa39b;
+      --color-text-muted: #69635c;
+      --color-text: #1f1d1b;
+
+      --color-action: #1f1d1b;
+      --color-action-hover: #3a3632;
+
+      --color-accent: #a85a0a;
+      --color-accent-hover: #8f4c08;
+      --color-accent-border: #f0d2a8;
+      --color-accent-fill: #d8780b;
+
+      --color-info: #1d6a9c;
+      --color-info-hover: #175a85;
+      --color-info-border: #b7d5e9;
+
+      --color-danger: #bd3538;
+      --color-danger-hover: #a52d30;
+      --color-danger-border: #efbfc0;
+
+      --color-success: #1d7d36;
+      --color-success-hover: #186a2d;
+      --color-success-border: #bde2c6;
+
+      --color-on-fill: #fbfaf8;
+      --color-focus-ring: #a85a0a;
+      --color-fill-disabled: #eeebe7;
     }
   }
 
@@ -150,7 +189,7 @@
   }
 
   ::selection {
-    background: var(--color-accent);
+    background: var(--color-accent-fill);
     color: var(--color-on-fill);
   }
 }

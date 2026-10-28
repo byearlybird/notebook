@@ -2,7 +2,7 @@ import type { SpaceID } from "@byearlybird/starling-protocol/ids";
 import * as ids from "@byearlybird/starling-protocol/test-utils";
 import { expect, test, vi } from "vite-plus/test";
 import { testSyncURL } from "@byearlybird/starling-server/test-utils";
-import { collection, createDB, type } from "./database";
+import { collection, createDB, s } from "./database";
 import { createMemoryStorage } from "./storage-memory";
 import { createSyncClient } from "./sync-client";
 import { RelayError, relayBase } from "./http";
@@ -32,11 +32,11 @@ function interceptRequests(
   });
 }
 
-type Todo = { id: string; title: string; completed: boolean };
+const todoSchema = s.object({ id: s.string(), title: s.string(), completed: s.boolean() });
 async function client() {
   return createDB({
     storage: await createMemoryStorage(),
-    collections: { todos: collection({ schema: type<Todo>(), key: "id" }) },
+    collections: { todos: collection({ schema: todoSchema, key: "id" }) },
   });
 }
 const todo = (id: string, title = id) => ({ id, title, completed: false });

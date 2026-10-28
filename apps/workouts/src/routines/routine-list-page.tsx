@@ -1,7 +1,6 @@
 import { RoutineRow } from "./routine-row";
 import { useWorkoutsSpace } from "../db";
 import { readRoutinesInfo } from "./routine-queries";
-import { newRoutineID } from "./routine-schema";
 import { Page, PageHeader, save, useLiveQuery } from "@studio/app";
 import { Button, EmptyState, InputDialog } from "@studio/ui";
 import { PlusIcon, StackIcon } from "@phosphor-icons/react";
@@ -17,11 +16,10 @@ export function RoutineListPage() {
   const routines = useLiveQuery(space, readRoutinesInfo, []);
 
   async function createRoutine(name: string) {
-    const newId = newRoutineID();
-    await space.insert("routines", { id: newId, name, createdAt: new Date().toISOString() });
+    const routine = await space.insert("routines", { name });
     void navigate({
       to: "/routines/$routineId",
-      params: { routineId: newId },
+      params: { routineId: routine.id },
       search: { add: true },
     });
   }

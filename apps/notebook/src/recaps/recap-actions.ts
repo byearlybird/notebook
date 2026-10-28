@@ -1,6 +1,5 @@
 import type { DayKey } from "@studio/utils";
 import type { NotebookSpace } from "../db";
-import { newRecapID } from "./recap-schema";
 import type { RecapID } from "./recap-schema";
 import { newestByWeek } from "./recap-week";
 
@@ -27,7 +26,7 @@ export function createRecapActions(space: NotebookSpace): RecapActions {
           await tx.update("recaps", shown.id, fields);
           return;
         }
-        await tx.insert("recaps", { id: newRecapID(), weekStart, ...fields });
+        await tx.insert("recaps", { weekStart, ...fields });
       }),
 
     deleteRecap: (weekStart) =>

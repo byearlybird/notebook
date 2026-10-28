@@ -5,4 +5,5 @@ export { memoryDeviceKeys } from "./keys";
 export { memoryStorage } from "./db/storage-memory";
 export { memoryBlobs } from "./db/blobs-memory";
 export { createAccountKey } from "./db/encryption";
-export { openSpace } from "./db/space";
+export { openTestSpace as openSpace, type TestSpace } from "./db/space";
+export type { Mutation } from "./db/state";

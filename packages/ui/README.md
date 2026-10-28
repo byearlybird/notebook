@@ -27,16 +27,22 @@ here rather than reaching for a raw value at a usage site.
 | Text   | `text`, `text-muted`, `text-disabled`, `on-fill`                         |
 | Action | `action`, `action-hover`, `fill-disabled`, `focus-ring`                  |
 | Status | `accent`, `info`, `danger`, `success` — each with `-hover` and `-border` |
+| Fill   | `accent-fill`                                                            |
+
+Every token also has a light value. No light amber reads both as text on the
+page and as a fill under `on-fill`, so fill with `accent-fill`, never `accent`.
+In light mode that fill reaches only 3:1 under `on-fill`, enough for icons and
+large text but not small text.
 
 The type scale (`text-display`, `text-title`, `text-heading`, `text-subhead`,
 `text-body`, `text-label`, `text-control`, `text-caption`, `text-micro`) carries
 its own line-height, letter-spacing, and weight, so it needs no companion
 utilities.
-Two families: `font-sans` (Inter) for prose, `font-display` (Karla) for labels
+Two families, both Karla for now: `font-sans` for prose, `font-display` for labels
 and headings. Two radii: `rounded-content` and `rounded-control`.
 
-The theme is dark-only by design — `color-scheme: dark` is fixed, and there is
-no light variant to fall back to.
+The theme follows the system: dark by default, and a light palette when the
+system prefers light. There is no in-app switch.
 
 ## Primitives
 
@@ -90,6 +96,7 @@ The rest of the set, each a flat family of parts:
 | Badge            | `Badge`                                                                                                                                        |
 | Card             | `Card` (`elevation`: flat, raised; `interaction`: static, pressable), `CardImage`, `CardHeader`, `CardTitle`, `CardContent`                    |
 | TabBar           | `TabBar`, `TabBarItem` (`active`; `render` a router link)                                                                                      |
+| SidebarNav       | `SidebarNav`, `SidebarNavItem` (`active`; `render` a router link)                                                                              |
 | ListRow          | `ListRow` (`title`, `meta`, `detail`, `detailLines`, `leading`, `ground`: bg, surface; `render` a router link)                                 |
 | Activity         | `Thinking`, `Working`                                                                                                                          |
 | Tooltip          | `Tooltip` (`label`, `shortcut`; wraps its trigger), `TooltipProvider`                                                                          |
@@ -112,6 +119,13 @@ look by rendering a `Button` through it rather than restyling it:
 Each `*Popup` bundles the portal, backdrop or positioner, and panel, since those
 always travel together. `Checkbox`, `Radio`, and `Switch` are the control alone:
 label one by wrapping it in a `<label>` or placing it in a `Field`.
+
+`TabBar` (phones) and `SidebarNav` (wide screens) mark the current page with
+one fill that springs between items, read from `aria-current` after each
+render, so a route change is all it takes. On `TabBar` a press also picks the
+fill up onto the pressed tab, and sliding sideways has it follow the pointer;
+on release it settles on the nearest tab and clicks it, so a router link
+navigates as on a tap. With reduced motion the fill jumps instead.
 
 `Thinking` and `Working` are the in-progress states, each a hand-drawn pen mark
 in `accent` that draws, rests, and lifts, one line of text tall. `Thinking`, a

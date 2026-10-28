@@ -62,7 +62,7 @@ test("search matches titles, descriptions, ingredients and tags, ignoring case a
   expect(matchesSearch(pasta, "")).toBe(true);
 });
 
-test("recipes saved before descriptions, photos and tags read back without them; later ones unchanged", () => {
+test("recipes saved before descriptions, photos and tags read back without them, damaged ones without the damage; later ones unchanged", () => {
   const { description: _d, photo: _p, tags: _t, ...stored } = pasta;
   expect(upgradeRecipe(stored)).toEqual({ ...pasta, description: "", tags: [] });
 
@@ -77,6 +77,9 @@ test("recipes saved before descriptions, photos and tags read back without them;
   const upgraded = upgradeRecipe({ ...pasta, photo });
   expect(upgraded.photo).toEqual(photo);
   expect(upgradeRecipe(upgraded)).toEqual(upgraded);
+
+  const damaged = { ...pasta, description: null, tags: ["Italian", 7], photo: "pasta.jpg" };
+  expect(upgradeRecipe(damaged)).toMatchObject({ description: "", tags: ["Italian"], photo: null });
 });
 
 test("tags are typed comma-separated, trimmed, without blanks or repeats that differ only in case", () => {

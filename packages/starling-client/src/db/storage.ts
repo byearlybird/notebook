@@ -219,6 +219,20 @@ type JsonArray = JsonValue[];
 
 export type JsonValue = JsonPrimitive | JsonObject | JsonArray;
 
+/**
+ * Whether a value is JSON storage can hold. It encodes the value, so there is
+ * one set of rules for what JSON is, `canonicalJSON`'s.
+ */
+export function isJsonValue(value: unknown): value is JsonValue {
+  try {
+    canonicalJSON(value as JsonValue);
+    return true;
+  } catch (error) {
+    if (error instanceof TypeError) return false;
+    throw error;
+  }
+}
+
 // Canonical JSON: object keys in UTF-16 order, array order preserved, -0 normalized.
 // Validate before encoding so unsupported JS values cannot disappear in serialization.
 export function canonicalJSON(value: JsonValue): string {

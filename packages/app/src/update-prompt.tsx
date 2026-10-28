@@ -1,4 +1,4 @@
-import { useStore } from "@nanostores/react";
+import { useAtom } from "./use-atom";
 import {
   Button,
   Dialog,
@@ -17,7 +17,7 @@ import { $pendingUpdate } from "./pending-update";
  * cancels, or is cancelled by, a question the app is asking.
  */
 export function UpdatePrompt({ app }: { app: AppIdentity }) {
-  const update = useStore($pendingUpdate);
+  const update = useAtom($pendingUpdate);
 
   return (
     <Dialog

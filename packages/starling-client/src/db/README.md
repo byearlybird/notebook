@@ -16,12 +16,13 @@ Each client records local edits as small **mutations**: create a record, update 
 ## Getting started
 
 ```ts
-import { collection, openSpace, type } from "./space";
+import { collection, openSpace, s } from "./space";
 import { httpRelay } from "./relay-http";
 import { indexedDBStorage } from "./storage-indexeddb";
 
-type Note = { id: string; title: string };
-const collections = { notes: collection({ schema: type<Note>(), key: "id" }) };
+const collections = {
+  notes: collection({ schema: s.object({ id: s.string(), title: s.string() }), key: "id" }),
+};
 
 const relay = httpRelay(); // /relay/ on the page's origin unless given a URL
 const space = await openSpace({ relay, storage: indexedDBStorage({ name: "notes" }), collections });
@@ -38,8 +39,10 @@ Storage descriptors are synchronous and do no I/O; import each from its own modu
 
 `openSpace` takes one `collection(...)` per collection, keyed by name. The space's `insert`, `update`, `delete`, `get` and `query` name their collection first, as in `space.insert("notes", …)` above, and the types follow from it: only declared names compile, and records and patches have that collection's type. Names beginning with `~` are reserved for the database's own data.
 
-- **`schema` names the record type with `type<Note>()`.** Records are not validated: the type checks your code, and nothing checks synced data against it. Validators such as Zod are not accepted, because a schema that changes values does not fit per-field merging.
-- **`key` names the string field that identifies a record.** `insert(collection, record)` stores the record under the ID in that field, which must be a non-empty string; `update`, `delete` and `get` take the ID after the collection. Patches cannot hold the key field, so a record's ID never changes. Reads always return the key field holding the record's ID, even for records synced without it.
+- **`schema` describes the record with `s`:** `s.object({ id: s.string(), done: s.boolean() })`, or `s.union("kind", { … })` of such objects, told apart by a tag field. The record type is `Infer<typeof schema>`, so the schema is the one place a record's shape is written, field comments included; `Input<typeof schema>` is what an insert takes, with defaulted fields optional. The constructors: `s.string()` (with a type parameter for a branded string, which only the brand's own parser checks), `s.number()` (finite), `s.boolean()`, `s.null()`, `s.enum([...])` of strings, `s.nullable(x)`, `s.optional(x)` for a field that may be absent, `s.default(x, create)` for a field an insert may leave out, filled with what `create()` returns before the record is checked and stored, and required once filled, as in `s.default(s.string(), () => new Date().toISOString())` or `s.default(s.boolean(), () => false)`, `s.array(x)`, `s.record(x)` for any string keys, `s.json()` for any JSON value, `s.file()` for a `FileRef`, `s.object({ … })`, whose `fields` can be spread into another, and `s.union(tag, variants)`, whose `variants` can too. `s.optional` and `s.default` are only for an object's fields: `s.nullable`, `s.array` and `s.record` refuse them. Objects are plain objects, as JSON holds them; a class instance is refused rather than stored without its prototype.
+- **Local writes are checked against the schema; nothing else is** ([schema-validation](../../../../docs/decisions/schema-validation.md)). An insert's absent defaulted fields are filled first, then it must fit whole; the key field may be one of them. A field set to `undefined` is absent in an insert, at any depth the schema declares, as JSON has none (inside an `s.json()` value it is refused, as any value JSON cannot hold); a patch refuses one with a `SchemaError` naming it, since it could mean unchanged or cleared, and a patch cannot clear a field. A patch may name only declared fields. Each field a patch names is checked as written against that field as the record's variant declares it, or, for a variant this client does not know, as some variant does: not through `upgrade`, which could hide a bad value by repairing it, and with nested defaulted fields required, since a patch never fills. Fields it does not name are not checked, so a record that fails elsewhere, such as a newer version's variant or a damaged value, stays editable and cannot poison a transaction that touches it. The record it makes, read through `upgrade`, decides the variant, and a patch naming a union's tag must leave a whole record that fits the new variant: a field alone cannot tell whether it fits the other fields it joins, as `{ kind: "task" }` on a note whose `status` is null. A write that does not fit rejects with a `SchemaError`, whose `issues` say which fields fail and why, and writes nothing. `SchemaError` is thrown, not returned as a `Result`: a form checks user input with `~standard` first, which returns its issues, so a write that does not fit is a bug in the app. Pulled changes are applied unchecked, since a client on a newer app version writes shapes an older one's schema does not know, and every client must apply the same log; reads are unchecked too, and see records as stored, through `upgrade`. So a record may hold fields the schema does not declare, which writes leave alone. A schema never changes a value, and an insert fills only absent defaulted fields, so what is stored is what was written and per-field merging holds. That is why validators from outside, such as Zod, are not accepted as a collection's schema: their `validate` may change a present value, and the database cannot read their fields to check a patch or fill an insert.
+- **Every schema is a [Standard Schema](https://standardschema.dev)**, through its `~standard` property, so a form library or router validates input with the schema the collection was declared with, before the write. Validating fills absent defaulted fields, as an insert does and as Zod's `.default()` does, so its output is the record type and its input `Input<typeof schema>`; an insert is this same validation. A form for some of a record's fields builds its schema from the collection's, as in `s.object({ title: todo.fields.title })`, rather than validating with the whole one.
+- **`key` names the string field that identifies a record.** `insert(collection, record)` stores the record under the ID in that field, which must be a non-empty string, and resolves to the record as stored, so an ID the schema defaults, such as `s.default(s.string<TodoID>(), newTodoID)`, can be used next; `update`, `delete` and `get` take the ID after the collection. Patches cannot hold the key field, so a record's ID never changes. Reads always return the key field holding the record's ID, even for records synced without it.
 - **`indexes` and `upgrade`** are covered below. Both are type-checked against the record type.
 
 ## Evolving the schema
@@ -47,14 +50,20 @@ Storage descriptors are synchronous and do no I/O; import each from its own modu
 Values must be JSON. When a type changes, describe how older records become the current shape with an `upgrade` function per collection:
 
 ```ts
-type Todo = { id: string; title: string; done: boolean; priority: "low" | "high" };
+const todo = s.object({
+  id: s.default(s.string<TodoID>(), newTodoID),
+  title: s.string(),
+  done: s.boolean(),
+  priority: s.enum(["low", "high"]),
+});
+type Todo = Infer<typeof todo>;
 
 const space = await openSpace({
   storage,
   epoch: 2, // raised for the rename below
   collections: {
     todos: collection({
-      schema: type<Todo>(),
+      schema: todo,
       key: "id",
       upgrade: (stored) =>
         ({
@@ -68,8 +77,10 @@ const space = await openSpace({
 ```
 
 - **Upgrades run on read, never on stored data.** `get`, `query` (filters and projections included) and reads inside transactions return the upgraded record. Storage keeps exactly what was synchronized, so no device rewrites shared data, and every device computes the same result from the same log.
+- **Defaults fill inserts only.** Reads never call `create`, since every read would make another value, so a field added to a collection later is absent from its older records until the upgrade fills it, as `priority` above.
 - **An upgrade must be pure and idempotent.** A record can hold fields written by several app versions at once, so it must accept any mix of older shapes and its own output.
 - **Writes compare against stored data.** An update sends the fields that differ from what is stored, so writing a value the upgrade only derived stores it.
+- **Writes see the record through the upgrade.** It decides a patched record's variant, and the rest of the record when a patch changes the variant; the patch's own values are checked as written. A record of an older shape stays writable without an upgrade, unless a patch changes its variant; an upgrade that throws fails a write to a union's record, as it fails reads of it.
 - **The epoch protects breaking changes.** Every pushed transaction carries the client's `epoch` (1 by default). Raise it only when clients on an earlier epoch cannot safely keep writing, such as after a rename. Adding a field or a collection needs no new epoch: updates merge per field, so older clients never erase fields they do not know.
 - **Older clients pause sync, not the app.** Epochs never decrease along the log: the relay refuses pushes from an earlier epoch than it has seen, and a pull stops before the first entry from a newer one. The client applies everything it can read, then sync reports `update-required`. Local reads and writes keep working, and pending writes push once the app updates. Pending changes record the epoch that made them, so with two app versions open in tabs of one browser, the older tab never sends the newer tab's changes.
 
@@ -155,7 +166,7 @@ const page = await space.queryPage("todos", {
 Declare indexes for fields your queries test for equality, when a value matches a small share of a collection. Each entry is a field, or a list of fields for a compound index:
 
 ```ts
-collection({ schema: type<Todo>(), key: "id", indexes: ["listID", ["listID", "completed"]] });
+collection({ schema: todo, key: "id", indexes: ["listID", ["listID", "completed"]] });
 
 await space.query("todos", { where: { listID: id } }); // uses "listID"
 await space.query("todos", { where: { listID: id, completed: false } }); // uses the compound index
@@ -274,7 +285,7 @@ await space.hasPendingChanges(); // whether local changes or files still wait fo
 | File             | Responsibility                                                                                                                         |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `database.ts`    | Collection definitions and handles, and the engine under them: initialization, shutdown, transactions, writes, and subscriptions       |
-| `schema.ts`      | `type()`, which names a collection's record type                                                                                       |
+| `schema.ts`      | `s`, the schema constructors; checking a value against a schema, as a Standard Schema; and `SchemaError`                               |
 | `state.ts`       | Mutations and the merge rule, validation, persisted entities, the outbox, and sync metadata                                            |
 | `compaction.ts`  | Folding a record's mutations, splitting and packing them into segment parts, and running a compaction job against the relay            |
 | `query.ts`       | Parsing `where`, matching, bounded pagination, and document assembly                                                                   |
@@ -310,7 +321,7 @@ Live and deleted records use separate prefixes so scans read live documents dire
 
 ### Following an operation
 
-- **Write:** a transaction opens one storage write transaction and runs its operations one at a time. Each operation validates and copies its input, reads the visible entity, writes the next visible value and its index entries, and records a mutation. Updates record only fields that change; an update that changes nothing writes nothing. The first pending mutation of an entity saves its confirmed value. At the end, the transaction's mutations become one outbox entry, and affected collections notify after commit.
+- **Write:** a transaction opens one storage write transaction and runs its operations one at a time. Each operation validates and copies its input, fills an insert's defaults and checks it against the collection's schema, reads the visible entity, checks the fields a patch changes against the variant of the upgraded record it makes, writes the next visible value and its index entries, and records a mutation. Updates record only fields that change; an update that changes nothing writes nothing. The first pending mutation of an entity saves its confirmed value. At the end, the transaction's mutations become one outbox entry, and affected collections notify after commit.
 - **Read:** a read prepares the filter and cursor, then reads candidates in batches of at most 128: from an index prefix when an index answers the filter and the stored index version is current, otherwise from live documents. Each record passes through the collection's `upgrade`, then the filter and projection. With `orderBy`, a matching index is read in the sort's direction, bounded by conditions on the sort field, until the page is full; without one, every candidate is read and only the first `limit + 1` are kept. Both paths return identical pages and cursors.
 - **Sync:** pushing encodes each outbox transaction into one envelope. Decoding a pulled page cuts it before the first entry from a newer epoch. Applying the page is one write transaction: our own transactions in it leave the outbox, each affected entity's confirmed value advances through the incoming mutations, its remaining pending mutations replay on top to give the visible value, and index entries follow.
 - **Indexes:** opening the database and every write transaction compare `["meta", "indexes"]` with the declared version and rebuild every index from live records when they differ. Reads use an index only when the versions match, so a tab on another app version scans instead.
@@ -377,8 +388,14 @@ await storage.close();
 
 ### Schema (`schema.ts`)
 
-- A collection's record type comes from a schema value, so declaring a collection takes one call and needs no separate type list
-- Records are not validated, and the database does not depend on any validation library
+- A collection's record type comes from its schema, so declaring a collection takes one call, and a record's shape is written in one place
+- Local writes are checked against the schema: an insert whole, and a patch in the fields it names, as written, against the variant of the record it leaves as the app reads it, or whole when it changes the variant; a write that does not fit changes nothing and says which fields fail and why
+- Changes pulled from the log are applied unchecked, so clients on different app versions reach the same data
+- Records may hold fields the schema does not declare, which writes leave alone
+- A field set to undefined is absent in an insert, at any depth the schema declares, and refused at the top of a patch, by name, rather than failing as data JSON cannot hold
+- Schemas never change a value, so what is stored is what was written; an insert's absent defaulted fields are filled before it is checked, so IDs, timestamps and starting values need no caller
+- Every schema is a Standard Schema, so forms and routers validate with the one the collection declares, and fill its defaults as an insert does
+- The database does not depend on any validation library
 
 ### State (`state.ts`)
 

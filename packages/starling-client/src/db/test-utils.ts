@@ -1,12 +1,12 @@
-import type { JsonObject, JsonValue, StorageAdapter } from "./storage";
+import type { JsonObject, StorageAdapter } from "./storage";
 import type { MutationEnvelope } from "@byearlybird/starling-protocol/sync";
 import * as ids from "@byearlybird/starling-protocol/test-utils";
 import { encryptPayload } from "./encryption";
 import type { AccountKey } from "./encryption";
 import "fake-indexeddb/auto";
 import { afterEach } from "vite-plus/test";
-import { collection, createDB, type } from "./database";
-import type { DB, IndexDeclaration } from "./database";
+import { collection, createDB, s } from "./database";
+import type { DB, IndexDeclaration, Infer } from "./database";
 import { createIndexedDBStorage } from "./storage-indexeddb";
 import { createMemoryStorage } from "./storage-memory";
 import { getEntity, readSyncMeta, scanAll } from "./state";
@@ -61,16 +61,18 @@ export async function readState(db: TestDB) {
   return { notes: await db.query("notes"), tasks: await db.query("tasks") };
 }
 
-export type Note = {
-  id: string;
-  title: string;
-  done?: boolean;
-  score?: number;
-  status?: string | null;
-  tags?: string[];
-  object?: JsonValue;
-};
-export type Task = { id: string; title: string };
+export const noteSchema = s.object({
+  id: s.string(),
+  title: s.string(),
+  done: s.optional(s.boolean()),
+  score: s.optional(s.number()),
+  status: s.optional(s.nullable(s.string())),
+  tags: s.optional(s.array(s.string())),
+  object: s.optional(s.json()),
+});
+export const taskSchema = s.object({ id: s.string(), title: s.string() });
+export type Note = Infer<typeof noteSchema>;
+export type Task = Infer<typeof taskSchema>;
 export type TestDB = DB<ReturnType<typeof testCollections>>;
 
 /** Per-collection indexes and upgrades, keyed by collection, for the test schema. */
@@ -84,13 +86,13 @@ export type TestDBOptions = {
 };
 export const testCollections = ({ indexes = {}, upgrade = {} }: TestDBOptions = {}) => ({
   notes: collection({
-    schema: type<Note>(),
+    schema: noteSchema,
     key: "id",
     indexes: indexes.notes,
     upgrade: upgrade.notes,
   }),
   tasks: collection({
-    schema: type<Task>(),
+    schema: taskSchema,
     key: "id",
     indexes: indexes.tasks,
     upgrade: upgrade.tasks,

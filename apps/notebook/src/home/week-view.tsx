@@ -55,9 +55,9 @@ export function WeekView({
   const scrollerRef = useRef<HTMLDivElement>(null);
   const targetRef = useRef<HTMLElement>(null);
   const scrollFrameRef = useRef<number | null>(null);
-  // The scroll height measured just before earlier days were requested, and a
-  // latch so one request is not repeated on every frame until it lands.
-  const heightBeforePrependRef = useRef<number | null>(null);
+  const anchorRef = useRef<ScrollAnchor | null>(null);
+  // Latches so one request is not repeated on every frame until it lands.
+  const prependRequestedRef = useRef(false);
   const appendRequestedRef = useRef(false);
   const targetKey = localDayKey(scrollTarget);
   const todayKey = localDayKey(today);
@@ -69,23 +69,31 @@ export function WeekView({
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
     const target = targetRef.current;
-    // A jump replaces the window, so any prepend measured against the old one
-    // is stale. Clearing it here relies on this effect running first.
-    heightBeforePrependRef.current = null;
     if (!scroller || !target) return;
 
     scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    // The target is what the reader asked for, so it is what stays put next.
+    anchorRef.current = anchorAt(scroller);
   }, [scrollRequest, targetKey]);
 
-  // Earlier days push everything below them down by exactly the height they
-  // add, so restoring that much scroll leaves the reader where they were.
+  // The browser's own scroll anchoring is off (Safari has none), so this keeps
+  // the day at the top of the view where it was across every render. Days
+  // render empty until their entries, habits and recaps are read, and each read
+  // lands in a render of its own, so content above the reader grows after the
+  // render that added the days: correcting only that first render, by the
+  // height it added, left later reads to push the reader weeks back.
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
-    const heightBeforePrepend = heightBeforePrependRef.current;
-    heightBeforePrependRef.current = null;
-    if (!scroller || heightBeforePrepend === null) return;
+    const anchor = anchorRef.current;
+    if (!scroller || !anchor) return;
+    const pane = scroller.querySelector<HTMLElement>(`[data-day-key="${anchor.dayKey}"]`);
+    const shiftPx = pane ? paneTop(scroller, pane) - anchor.topPx : 0;
+    if (Math.abs(shiftPx) >= 1) scroller.scrollTop += shiftPx;
+    anchorRef.current = anchorAt(scroller);
+  });
 
-    scroller.scrollTop += scroller.scrollHeight - heightBeforePrepend;
+  useLayoutEffect(() => {
+    prependRequestedRef.current = false;
   }, [firstKey]);
 
   useLayoutEffect(() => {
@@ -122,16 +130,15 @@ export function WeekView({
         ? days.find((day) => day.key === dayKey.value)?.date
         : undefined;
       if (visibleDate) onVisibleDateChange(visibleDate);
+      anchorRef.current = anchorAt(scroller);
       extendNearEdges(scroller);
     });
   };
 
-  // Measured on the way out, before the new days render, because the height
-  // they add is only knowable as a difference against this.
   const extendNearEdges = (scroller: HTMLDivElement) => {
     if (scroller.scrollTop < EXTEND_THRESHOLD_PX) {
-      if (heightBeforePrependRef.current !== null) return;
-      heightBeforePrependRef.current = scroller.scrollHeight;
+      if (prependRequestedRef.current) return;
+      prependRequestedRef.current = true;
       onExtendPast();
       return;
     }
@@ -185,6 +192,26 @@ export function WeekView({
       </ScrollArea>
     </div>
   );
+}
+
+/**
+ * The topmost day in view and where its top sat, retaken after each scroll and
+ * render. A scroll is a frame old at most when a render corrects against it.
+ */
+type ScrollAnchor = { readonly dayKey: string; readonly topPx: number };
+
+/** A pane's top edge below the scroller's, negative once it has scrolled past. */
+function paneTop(scroller: HTMLElement, pane: HTMLElement): number {
+  return pane.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+}
+
+function anchorAt(scroller: HTMLElement): ScrollAnchor | null {
+  for (const pane of scroller.querySelectorAll<HTMLElement>("[data-day-pane]")) {
+    const topPx = paneTop(scroller, pane);
+    if (topPx + pane.offsetHeight <= 0 || pane.dataset.dayKey === undefined) continue;
+    return { dayKey: pane.dataset.dayKey, topPx };
+  }
+  return null;
 }
 
 /** The recap slot after a week's Sunday, while the week has or can have a recap. */

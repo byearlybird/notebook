@@ -11,7 +11,7 @@ import {
   sealedChunkLength,
 } from "./encryption";
 import type { FileRef } from "./encryption";
-import { collection, type } from "./database";
+import { collection, s } from "./database";
 import { httpRelay } from "./relay-http";
 import type { Relay } from "./relay-http";
 import { openSpace } from "./space";
@@ -97,8 +97,9 @@ describe("file encryption", () => {
   });
 });
 
-type Doc = { id: string; file: FileRef | null };
-const collections = { docs: collection({ schema: type<Doc>(), key: "id" }) };
+const collections = {
+  docs: collection({ schema: s.object({ id: s.string(), file: s.nullable(s.file()) }), key: "id" }),
+};
 const spaces: Space<typeof collections>[] = [];
 afterEach(async () => {
   vi.useRealTimers();

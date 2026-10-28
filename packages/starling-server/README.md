@@ -72,7 +72,7 @@ Users sign in with a six-digit code emailed to them; there are no passwords. The
 
 - **Email** goes through the `email` function, picked per request from `env`: `cloudflareEmail(binding, { from })` sends through Cloudflare Email Service, `consoleEmail` prints codes in the server's output for development, and `unconfiguredEmail` refuses. Never print codes in production, which would let anyone who reads the logs sign in as anyone. Any provider is one `EmailSender` function. `appName` names the app in the subject, as in "123456 is your My App sign-in code".
 - **Sessions** are random tokens in an `HttpOnly`, `SameSite=Lax` cookie named `session`, stored only as hashes, for 90 days. The cookie is `Secure` except on `localhost`, `127.0.0.1` and `[::1]`, where browsers may drop secure cookies over plain HTTP.
-- **Limits:** a code lasts 10 minutes and allows 5 guesses; each email may request 5 codes an hour and each IP 20. The IP is Cloudflare's `CF-Connecting-IP`. `codeRequestLimits` answering `"off"` lifts the request limits, for development only: codes are printed there, and every request shares one IP.
+- **Limits:** a code lasts 10 minutes and allows 5 guesses; each email may request 5 codes an hour and each IP 20, and each email gets 20 guesses a day across all its codes, since every new code brings fresh guesses. The IP is Cloudflare's `CF-Connecting-IP`. `codeRequestLimits` answering `"off"` lifts the request limits, for development only: codes are printed there, and every request shares one IP.
 - **Outcomes** are unions told apart by `kind`: `requestCode` gives `sent` or `rate-limited`, `verifyCode` `signed-in` or `invalid`, and saving a key bundle `saved` or `conflict`. A new account's space ID comes from `newSpaceID` in `@byearlybird/starling-protocol/ids`.
 - **Atomicity:** D1 has no interactive transactions, so each step is one statement or one batch with its conditions in SQL. Spending a code is a `DELETE … RETURNING`, so two requests cannot both use it.
 
@@ -101,6 +101,7 @@ Tests named `*.worker.test.ts` run inside workerd through `@cloudflare/vitest-pl
 - Users can sign in with a code emailed to them, without a password; the first sign-in creates their account
 - An email address belongs to one account, whatever its letter case
 - A code works once, for 10 minutes and at most 5 guesses, and a newer code replaces it
+- Guesses at an email's codes are limited per day, however many codes it is sent
 - Requests for codes are limited per email and per IP address
 - Signing in sets a session that lasts 90 days or until the user signs out; scripts cannot read it, and other sites cannot use it
 - Clients can learn which account, if any, their session belongs to

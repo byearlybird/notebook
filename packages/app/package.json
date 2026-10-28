@@ -15,12 +15,10 @@
   "dependencies": {
     "@byearlybird/starling-client": "workspace:*",
     "@byearlybird/starling-react": "workspace:*",
-    "@nanostores/react": "^1.1.0",
     "@phosphor-icons/react": "^2.1.10",
     "@studio/ui": "workspace:*",
     "@studio/utils": "workspace:*",
     "class-variance-authority": "^0.7.1",
-    "nanostores": "^1.5.5",
     "vite-plugin-pwa": "^2.0.0"
   },
   "devDependencies": {

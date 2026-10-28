@@ -28,7 +28,7 @@ export const Err = <E>(error: E): Result<never, E> => ({ ok: false, error });
 
 ## Unions
 
-Every union is told apart by a field named `kind`, with kebab-case values, stored and wire formats included. Types are written by hand, fields are `readonly`, and values are plain object literals. A single case is named with `Extract<T, { kind: "…" }>`.
+Every union is told apart by a field named `kind`, with kebab-case values, stored and wire formats included. Types are written by hand, fields are `readonly`, and values are plain object literals. The one exception is a Starling collection's record type, inferred from its schema with `Infer<typeof schema>` so the shape is written once ([schema-validation](schema-validation.md)). A single case is named with `Extract<T, { kind: "…" }>`.
 
 ```ts
 type AccountDialog =

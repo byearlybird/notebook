@@ -11,7 +11,7 @@ const toggleButtonVariants = cva(
         primary:
           "border-border-strong data-pressed:border-action data-pressed:bg-action data-pressed:text-on-fill",
         accent:
-          "border-border-strong data-pressed:border-accent data-pressed:bg-accent data-pressed:text-on-fill",
+          "border-border-strong data-pressed:border-accent-fill data-pressed:bg-accent-fill data-pressed:text-on-fill",
         // Borderless until pressed, for a toggle among ghost buttons.
         ghost: "border-transparent data-pressed:border-border-strong data-pressed:bg-surface-hover",
       },
