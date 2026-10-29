@@ -4,9 +4,9 @@ import type { TestDB } from "./test-utils";
 import { watch } from "./watch";
 import type { WatchSource } from "./watch";
 
-/** A database on IndexedDB, where commits and reads interleave as they do in a browser. */
+/** A database on SQLite, where commits and reads interleave as they do in a browser. */
 async function openDB(): Promise<TestDB> {
-  return openTestDB(await openStorage("indexeddb", `watch-test-${crypto.randomUUID()}`));
+  return openTestDB(await openStorage());
 }
 type ReadTx = Parameters<Parameters<TestDB["read"]>[0]>[0];
 
@@ -251,18 +251,14 @@ test("watch reruns when a commit lands while a read is learning what it uses", a
 test("watch keeps an ordered, limited list current", async () => {
   const db = await openDB();
   for (const title of ["b", "d", "a"]) await db.insert("notes", { id: title, title, done: false });
-  const titles = record(
-    db,
-    async (tx) =>
-      await tx.query("notes", {
-        orderBy: { field: "title", direction: "desc" },
-        limit: 2,
-        fields: ["title"],
-      }),
+  const titles = record(db, async (tx) =>
+    (await tx.query("notes", { orderBy: { field: "title", direction: "desc" }, limit: 2 })).map(
+      ({ title }) => title,
+    ),
   );
-  expect((await titles.next()).data).toEqual([{ title: "d" }, { title: "b" }]);
+  expect((await titles.next()).data).toEqual(["d", "b"]);
   const inserted = titles.next();
   await db.insert("notes", { id: "c", title: "c", done: true });
-  expect((await inserted).data).toEqual([{ title: "d" }, { title: "c" }]);
+  expect((await inserted).data).toEqual(["d", "c"]);
   titles.stop();
 });

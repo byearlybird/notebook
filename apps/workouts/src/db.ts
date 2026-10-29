@@ -1,4 +1,4 @@
-import { collection, openClient } from "@byearlybird/starling-client";
+import { collection, openClient, sqliteStorage } from "@byearlybird/starling-client";
 import type { ReadTransaction, Space, Client } from "@byearlybird/starling-client";
 import { useClient } from "@byearlybird/starling-react";
 import type { AppIdentity } from "@studio/app";
@@ -7,22 +7,14 @@ import { workoutExerciseSchema, workoutSchema, workoutSetSchema } from "./workou
 
 /**
  * Routines are the plans kept in the library; workouts are dated instances started from them.
- * Records are keyed by client-generated ids, and indexed by the parent each screen reads them by.
+ * Records are keyed by client-generated ids.
  */
 const collections = {
   routines: collection({ schema: routineSchema, key: "id" }),
-  routineExercises: collection({
-    schema: routineExerciseSchema,
-    key: "id",
-    indexes: ["routineId"],
-  }),
-  workouts: collection({ schema: workoutSchema, key: "id", indexes: ["routineId"] }),
-  workoutExercises: collection({
-    schema: workoutExerciseSchema,
-    key: "id",
-    indexes: ["workoutId"],
-  }),
-  workoutSets: collection({ schema: workoutSetSchema, key: "id", indexes: ["workoutId"] }),
+  routineExercises: collection({ schema: routineExerciseSchema, key: "id" }),
+  workouts: collection({ schema: workoutSchema, key: "id" }),
+  workoutExercises: collection({ schema: workoutExerciseSchema, key: "id" }),
+  workoutSets: collection({ schema: workoutSetSchema, key: "id" }),
 };
 
 type WorkoutsSpace = Space<typeof collections>;
@@ -33,7 +25,11 @@ const WORKOUTS_APP: AppIdentity = { name: "Workouts", data: "routines and workou
 
 /** Opens the data on this device; it syncs once the user signs in and unlocks it in Settings. */
 function openWorkouts(): Promise<WorkoutsClient> {
-  return openClient({ name: "workouts", collections });
+  return openClient({
+    name: "workouts",
+    collections,
+    storage: sqliteStorage({ name: "workouts" }),
+  });
 }
 
 /** The data opened in main.tsx */

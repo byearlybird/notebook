@@ -10,8 +10,6 @@ export default defineConfig({
       "apps/*/src/routeTree.gen.ts",
       "apps/*/worker-configuration.d.ts",
       "packages/starling-server/worker-configuration.d.ts",
-      // Rewritten by `pnpm bench`
-      "packages/starling-client/bench/results.md",
     ],
   },
   lint: {

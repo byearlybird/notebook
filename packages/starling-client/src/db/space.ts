@@ -89,12 +89,12 @@ async function open<const S extends Definitions>({
   epoch,
   collections,
 }: SpaceOptions<S>): Promise<Opened<S>> {
-  const adapter = await storage.open();
+  const database = await storage.open();
   let db: DB<S>;
   try {
-    db = createDB({ storage: adapter, epoch, collections });
+    db = createDB({ storage: database, sharedName: storage.sharedName, epoch, collections });
   } catch (error) {
-    await adapter.close();
+    await database.close();
     throw error;
   }
   try {

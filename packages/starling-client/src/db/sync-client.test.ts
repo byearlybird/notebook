@@ -1,9 +1,7 @@
 import * as ids from "@byearlybird/starling-protocol/test-utils";
 import { expect, test, vi } from "vite-plus/test";
 import { collection, createDB, s, SyncUpdateRequiredError } from "./database";
-import "fake-indexeddb/auto";
-import { createIndexedDBStorage } from "./storage-indexeddb";
-import { createMemoryStorage } from "./storage-memory";
+import { openDatabase } from "@byearlybird/sqlite";
 import { testRelay } from "@byearlybird/starling-server/test-utils";
 import type { TestRelay } from "@byearlybird/starling-server/test-utils";
 import type { FeedMessage } from "@byearlybird/starling-protocol/sync";
@@ -19,7 +17,7 @@ const todoSchema = s.object({ id: s.string(), title: s.string(), completed: s.bo
 const labelSchema = s.object({ id: s.string(), name: s.string() });
 const unboundDB = async () =>
   createDB({
-    storage: await createMemoryStorage(),
+    storage: await openDatabase(":memory:"),
     collections: {
       todos: collection({ schema: todoSchema, key: "id" }),
       labels: collection({ schema: labelSchema, key: "id" }),
@@ -245,10 +243,11 @@ test("the deadline applies to each request, so an attempt of several requests ma
       spaceID: ids.spaceID("space"),
       transport: {
         ...link.transport,
-        push: async (request, signal) => (await slow(60), link.transport.push(request, signal)),
-        pull: async (request, signal) => (await slow(60), link.transport.pull(request, signal)),
+        push: async (request, signal) => (await slow(150), link.transport.push(request, signal)),
+        pull: async (request, signal) => (await slow(150), link.transport.pull(request, signal)),
       },
-      timeoutMs: 100,
+      // Each request leaves room for local SQLite work, which a cold wasm engine makes slow.
+      timeoutMs: 250,
     }).sync();
     expect((await db.query("todos")).map(({ id }) => id).sort()).toEqual(["local", "remote"]);
   } finally {
@@ -315,7 +314,7 @@ test("background sync stops once an update is required, even when restarted, and
 test("a client sends nothing from a newer epoch's tab, and reports that it must update", async () => {
   const relay = await testRelay();
   const link = connector(relay)();
-  const storage = await createMemoryStorage();
+  const storage = await openDatabase(":memory:");
   const collections = {
     todos: collection({ schema: todoSchema, key: "id" }),
     labels: collection({ schema: labelSchema, key: "id" }),
@@ -490,14 +489,15 @@ async function tabs(count: number, epochs: number[] = []) {
     todos: collection({ schema: todoSchema, key: "id" }),
     labels: collection({ schema: labelSchema, key: "id" }),
   };
-  return Promise.all(
-    Array.from({ length: count }, async (_, index) =>
-      createDB({
-        storage: await createIndexedDBStorage({ name }),
-        collections,
-        epoch: epochs[index] ?? 1,
-      }),
-    ),
+  // One database for every tab, as tabs share one SQLite file; each handle's close leaves it open.
+  const database = await openDatabase(":memory:");
+  return Array.from({ length: count }, (_, index) =>
+    createDB({
+      storage: { ...database, close: async () => {} },
+      sharedName: name,
+      collections,
+      epoch: epochs[index] ?? 1,
+    }),
   );
 }
 

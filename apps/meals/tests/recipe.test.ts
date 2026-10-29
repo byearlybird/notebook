@@ -9,7 +9,6 @@ import {
   tagsFromText,
   tagsInUse,
   tagSuggestions,
-  upgradeRecipe,
 } from "../src/recipes/recipe";
 import type { Recipe, RecipeContent } from "../src/recipes/recipe";
 
@@ -59,15 +58,6 @@ test("search matches titles, descriptions, ingredients and tags, ignoring case a
   expect(matchesSearch(pasta, "VEGETARIAN")).toBe(true);
   expect(matchesSearch(pasta, "sauce")).toBe(false);
   expect(matchesSearch(pasta, "")).toBe(true);
-});
-
-test("recipes saved before descriptions and tags read back without them, damaged ones without the damage, photos dropped; later ones unchanged", () => {
-  const { description: _d, tags: _t, ...stored } = pasta;
-  expect(upgradeRecipe(stored)).toEqual({ ...pasta, description: "", tags: [] });
-  expect(upgradeRecipe(pasta)).toEqual(pasta);
-
-  const damaged = { ...pasta, description: null, tags: ["Italian", 7], photo: "pasta.jpg" };
-  expect(upgradeRecipe(damaged)).toEqual({ ...pasta, description: "", tags: ["Italian"] });
 });
 
 test("tags are typed comma-separated, trimmed, without blanks or repeats that differ only in case", () => {

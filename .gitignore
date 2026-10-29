@@ -24,10 +24,8 @@ dist-ssr
 # Wrangler's local state (Durable Objects, D1) and build scratch
 .wrangler/
 
-# Starling's test and benchmark output
+# Starling's test output
 .vitest/
-packages/starling-client/bench/.baselines/
-packages/starling-client/bench/.subjects.ts
 
 # Local Worker secrets
 .dev.vars*

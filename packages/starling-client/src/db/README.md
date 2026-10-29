@@ -1,6 +1,6 @@
 # Database
 
-A local-first database: apps read and write locally, even offline, and sync through a server that puts every change in one order. The same engine runs on IndexedDB or in memory.
+A local-first database: apps read and write locally, even offline, and sync through a server that puts every change in one order. Records live in SQLite, through [`@byearlybird/sqlite`](../../../sqlite/README.md): a file in the browser's private file system (OPFS), or memory in tests ([sql-storage](../../../../docs/decisions/sql-storage.md)).
 
 It lives in this folder of [`@byearlybird/starling-client`](../../README.md), which re-exports what apps use from it and adds sign-in and key handling around `openSpace`. This README is the guide to the database itself; its examples import from this folder's modules, such as `./space`.
 
@@ -18,14 +18,14 @@ Each client records local edits as small **mutations**: create a record, update 
 ```ts
 import { collection, openSpace, s } from "./space";
 import { httpRelay } from "./relay-http";
-import { indexedDBStorage } from "./storage-indexeddb";
+import { sqliteStorage } from "./storage-sqlite";
 
 const collections = {
   notes: collection({ schema: s.object({ id: s.string(), title: s.string() }), key: "id" }),
 };
 
 const relay = httpRelay(); // /relay/ on the page's origin unless given a URL
-const space = await openSpace({ relay, storage: indexedDBStorage({ name: "notes" }), collections });
+const space = await openSpace({ relay, storage: sqliteStorage({ name: "notes" }), collections });
 await space.insert("notes", { id: "first", title: "Hello" }); // works offline and signed out
 await space.startSync(accountKey, spaceID); // once the user has signed in
 await space.close();
@@ -33,54 +33,23 @@ await space.close();
 
 A **space** is one log and one local database ([accounts-and-spaces](../../../../docs/decisions/accounts-and-spaces.md)). `openSpace` opens the storage and rejects if it cannot open or holds other data. Sync waits for `startSync()`, so the app decides when, such as once the user signs in; what the space already holds, such as notes made before signing in, syncs then. `stopSync()` stops it again, such as on signing out. The caller names the space: the server gives each account its own, and `openClient` syncs the one the session names.
 
-Storage descriptors are synchronous and do no I/O; import each from its own module. `indexedDBStorage({ name })` persists, and `memoryStorage()` gives an isolated store each time it opens. A custom adapter is any `{ open(): Promise<StorageAdapter> }`. A space owns the adapter it opened. Closing stops sync, drains accepted work and rejects new calls.
+A `StorageDescriptor` says where records live, and making one does no I/O: `open()` gives a `Database` from `@byearlybird/sqlite`, `delete()` removes the records for every tab, as signing out does, and `sharedName`, when tabs share the storage, names the channel they announce changes on. `sqliteStorage({ name })` (`storage-sqlite.ts`) is the file `<name>.sqlite3` in OPFS, shared by every tab of the origin; `memoryStorage()` is SQLite in memory, empty each time it opens. A space owns the database it opened. Closing stops sync, drains accepted work and rejects new calls. `testStorage` from `@byearlybird/starling-client/storage-conformance` checks a descriptor of your own.
 
 ## Declaring collections
 
 `openSpace` takes one `collection(...)` per collection, keyed by name. The space's `insert`, `update`, `delete`, `get` and `query` name their collection first, as in `space.insert("notes", …)` above, and the types follow from it: only declared names compile, and records and patches have that collection's type. Names beginning with `~` are reserved for the database's own data.
 
 - **`schema` describes the record with `s`:** `s.object({ id: s.string(), done: s.boolean() })`, or `s.union("kind", { … })` of such objects, told apart by a tag field. The record type is `Infer<typeof schema>`, so the schema is the one place a record's shape is written, field comments included; `Input<typeof schema>` is what an insert takes, with defaulted fields optional. The constructors: `s.string()` (with a type parameter for a branded string, which only the brand's own parser checks), `s.number()` (finite), `s.boolean()`, `s.null()`, `s.enum([...])` of strings, `s.nullable(x)`, `s.optional(x)` for a field that may be absent, `s.default(x, create)` for a field an insert may leave out, filled with what `create()` returns before the record is checked and stored, and required once filled, as in `s.default(s.string(), () => new Date().toISOString())` or `s.default(s.boolean(), () => false)`, `s.array(x)`, `s.record(x)` for any string keys, `s.json()` for any JSON value, `s.object({ … })`, whose `fields` can be spread into another, and `s.union(tag, variants)`, whose `variants` can too. `s.optional` and `s.default` are only for an object's fields: `s.nullable`, `s.array` and `s.record` refuse them. Objects are plain objects, as JSON holds them; a class instance is refused rather than stored without its prototype.
-- **Local writes are checked against the schema; nothing else is** ([schema-validation](../../../../docs/decisions/schema-validation.md)). An insert's absent defaulted fields are filled first, then it must fit whole; the key field may be one of them. A field set to `undefined` is absent in an insert, at any depth the schema declares, as JSON has none (inside an `s.json()` value it is refused, as any value JSON cannot hold); a patch refuses one with a `SchemaError` naming it, since it could mean unchanged or cleared, and a patch cannot clear a field. A patch may name only declared fields. Each field a patch names is checked as written against that field as the record's variant declares it, or, for a variant this client does not know, as some variant does: not through `upgrade`, which could hide a bad value by repairing it, and with nested defaulted fields required, since a patch never fills. Fields it does not name are not checked, so a record that fails elsewhere, such as a newer version's variant or a damaged value, stays editable and cannot poison a transaction that touches it. The record it makes, read through `upgrade`, decides the variant, and a patch naming a union's tag must leave a whole record that fits the new variant: a field alone cannot tell whether it fits the other fields it joins, as `{ kind: "task" }` on a note whose `status` is null. A write that does not fit rejects with a `SchemaError`, whose `issues` say which fields fail and why, and writes nothing. `SchemaError` is thrown, not returned as a `Result`: a form checks user input with `~standard` first, which returns its issues, so a write that does not fit is a bug in the app. Pulled changes are applied unchecked, since a client on a newer app version writes shapes an older one's schema does not know, and every client must apply the same log; reads are unchecked too, and see records as stored, through `upgrade`. So a record may hold fields the schema does not declare, which writes leave alone. A schema never changes a value, and an insert fills only absent defaulted fields, so what is stored is what was written and per-field merging holds. That is why validators from outside, such as Zod, are not accepted as a collection's schema: their `validate` may change a present value, and the database cannot read their fields to check a patch or fill an insert.
+- **Local writes are checked against the schema; nothing else is** ([schema-validation](../../../../docs/decisions/schema-validation.md)). An insert's absent defaulted fields are filled first, then it must fit whole; the key field may be one of them. A field set to `undefined` is absent in an insert, at any depth the schema declares, as JSON has none (inside an `s.json()` value it is refused, as any value JSON cannot hold); a patch refuses one with a `SchemaError` naming it, since it could mean unchanged or cleared, and a patch cannot clear a field. A patch may name only declared fields. Each field a patch names is checked as written against that field as the record's variant declares it, or, for a variant this client does not know, as some variant does: with nested defaulted fields required, since a patch never fills. Fields it does not name are not checked, so a record that fails elsewhere, such as a newer version's variant or a damaged value, stays editable and cannot poison a transaction that touches it. The record it makes, as reads return it, decides the variant, and a patch naming a union's tag must leave a whole record that fits the new variant: a field alone cannot tell whether it fits the other fields it joins, as `{ kind: "task" }` on a note whose `status` is null. A write that does not fit rejects with a `SchemaError`, whose `issues` say which fields fail and why, and writes nothing. `SchemaError` is thrown, not returned as a `Result`: a form checks user input with `~standard` first, which returns its issues, so a write that does not fit is a bug in the app. Pulled changes are applied unchecked, since a client on a newer app version writes shapes an older one's schema does not know, and every client must apply the same log; reads are unchecked too, and see records as stored. So a record may hold fields the schema does not declare, which writes leave alone. A schema never changes a value, and an insert fills only absent defaulted fields, so what is stored is what was written and per-field merging holds. That is why validators from outside, such as Zod, are not accepted as a collection's schema: their `validate` may change a present value, and the database cannot read their fields to check a patch or fill an insert.
 - **Every schema is a [Standard Schema](https://standardschema.dev)**, through its `~standard` property, so a form library or router validates input with the schema the collection was declared with, before the write. Validating fills absent defaulted fields, as an insert does and as Zod's `.default()` does, so its output is the record type and its input `Input<typeof schema>`; an insert is this same validation. A form for some of a record's fields builds its schema from the collection's, as in `s.object({ title: todo.fields.title })`, rather than validating with the whole one.
 - **`key` names the string field that identifies a record.** `insert(collection, record)` stores the record under the ID in that field, which must be a non-empty string, and resolves to the record as stored, so an ID the schema defaults, such as `s.default(s.string<TodoID>(), newTodoID)`, can be used next; `update`, `delete` and `get` take the ID after the collection. Patches cannot hold the key field, so a record's ID never changes. Reads always return the key field holding the record's ID, even for records synced without it.
-- **`indexes` and `upgrade`** are covered below. Both are type-checked against the record type.
 
 ## Evolving the schema
 
-Values must be JSON. When a type changes, describe how older records become the current shape with an `upgrade` function per collection:
+Values must be JSON, and records are read exactly as stored: there is no migration step and no function on read, since filters and sorts run in SQL on the stored records ([sql-storage](../../../../docs/decisions/sql-storage.md)).
 
-```ts
-const todo = s.object({
-  id: s.default(s.string<TodoID>(), newTodoID),
-  title: s.string(),
-  done: s.boolean(),
-  priority: s.enum(["low", "high"]),
-});
-type Todo = Infer<typeof todo>;
-
-const space = await openSpace({
-  storage,
-  epoch: 2, // raised for the rename below
-  collections: {
-    todos: collection({
-      schema: todo,
-      key: "id",
-      upgrade: (stored) =>
-        ({
-          priority: "low", // added in a later release; older records have none
-          ...stored,
-          title: (stored.title ?? stored.name) as string, // renamed from `name`
-        }) as Todo,
-    }),
-  },
-});
-```
-
-- **Upgrades run on read, never on stored data.** `get`, `query` (filters and projections included) and reads inside transactions return the upgraded record. Storage keeps exactly what was synchronized, so no device rewrites shared data, and every device computes the same result from the same log.
-- **Defaults fill inserts only.** Reads never call `create`, since every read would make another value, so a field added to a collection later is absent from its older records until the upgrade fills it, as `priority` above.
-- **An upgrade must be pure and idempotent.** A record can hold fields written by several app versions at once, so it must accept any mix of older shapes and its own output.
-- **Writes compare against stored data.** An update sends the fields that differ from what is stored, so writing a value the upgrade only derived stores it.
-- **Writes see the record through the upgrade.** It decides a patched record's variant, and the rest of the record when a patch changes the variant; the patch's own values are checked as written. A record of an older shape stays writable without an upgrade, unless a patch changes its variant; an upgrade that throws fails a write to a union's record, as it fails reads of it.
+- **Prefer adding fields to renaming them.** A field added later is absent from older records, so declare it with `s.optional`, or write it in. `s.default` fills inserts only: reads never call `create`, since every read would make another value, so older records stay without the field until a write sets it.
+- **A change that must rewrite records is an ordinary write,** run by the app, such as on opening; it syncs like any other edit.
 - **The epoch protects breaking changes.** Every pushed transaction carries the client's `epoch` (1 by default). Raise it only when clients on an earlier epoch cannot safely keep writing, such as after a rename. Adding a field or a collection needs no new epoch: updates merge per field, so older clients never erase fields they do not know.
 - **Older clients pause sync, not the app.** Epochs never decrease along the log: the relay refuses pushes from an earlier epoch than it has seen, and a pull stops before the first entry from a newer one. The client applies everything it can read, then sync reports `update-required`. Local reads and writes keep working, and pending writes push once the app updates. Pending changes record the epoch that made them, so with two app versions open in tabs of one browser, the older tab never sends the newer tab's changes.
 
@@ -123,7 +92,7 @@ switch (state.kind) {
 }
 ```
 
-Missing fields never match, including `ne`. Equality distinguishes null from missing. Range comparisons require values of the same type, string or number. Records hold their key field and nothing else from the database.
+Missing fields never match, including `ne`. Equality distinguishes null from missing. Range comparisons require values of the same type, string or number. Records hold their key field and nothing else from the database, and conditions and sorts on the key field see the record's ID, as reads do.
 
 To read in pages, `space.queryPage` takes the same options plus a required `limit`, and returns `{ data, cursor }`. Pass the returned cursor to continue:
 
@@ -133,7 +102,6 @@ do {
   const page = await space.queryPage("todos", {
     limit: 25,
     where,
-    fields: ["id", "title"],
     cursor,
   });
   renderPage(page.data);
@@ -141,7 +109,7 @@ do {
 } while (cursor);
 ```
 
-A cursor means at least one more match follows, and a null cursor means there are none. Keep the same `where`, order and fields when resuming; the limit can change. Omit `fields` to read whole records. Each page is its own read, so later pages see current data rather than a snapshot.
+A cursor means at least one more match follows, and a null cursor means there are none. Keep the same `where` and order when resuming; the limit can change. Each page is its own read, so later pages see current data rather than a snapshot.
 
 ### Ordering
 
@@ -156,34 +124,14 @@ const page = await space.queryPage("todos", {
 });
 ```
 
-- **Order:** by the field's value, then by entity ID, both in the chosen direction. Values of different types sort null, false, true, numbers, then strings; strings compare by UTF-16 code unit, not by locale.
+- **Order:** by the field's value, then by entity ID, both in the chosen direction. Values of different types sort null, false, true, numbers, then strings; strings and entity IDs compare as UTF-8 bytes, not by locale, which orders characters from U+E000 to U+FFFF after those beyond U+FFFF.
 - **Records without a single value in the field are left out**, including ones holding an object or array.
-- **Cursors are positions, not offsets,** so inserts and deletes between pages never cause skips or duplicates. A record whose own sort value changes while you page may be skipped or seen twice.
-- **Cost depends on indexes; results never do.** When an index's fields are the query's equality fields followed by the sort field, such as `["listID", "createdAt"]` above, pages come straight from the index. Otherwise each page reads every match while keeping only `limit` of them in memory, through an equality index when one applies. An index on the sort field alone serves a query only when no equality index matches more of its conditions, since walking it could read most of the collection to fill a page. See [bench/results.md](../../bench/results.md) for measurements.
-
-## Indexes
-
-Declare indexes for fields your queries test for equality, when a value matches a small share of a collection. Each entry is a field, or a list of fields for a compound index:
-
-```ts
-collection({ schema: todo, key: "id", indexes: ["listID", ["listID", "completed"]] });
-
-await space.query("todos", { where: { listID: id } }); // uses "listID"
-await space.query("todos", { where: { listID: id, completed: false } }); // uses the compound index
-await space.query("todos", { where: { completed: false } }); // no matching index: scans
-```
-
-- **Index selective fields only.** An index reads each matching record with its own lookup, while a scan reads records in bulk, so an index matching half a collection is slower than a scan. A flag like `completed` alone is usually better scanned; combine it with a selective field instead. Each index also adds writes.
-- **Indexes change what a query costs, never what it returns.** An unsorted query uses an index when its `where` is one object that gives every indexed field a value to equal; an array of objects always scans. With several candidates, the one with the most fields wins. Every candidate still passes through the whole `where`, and results stay in entity-ID order with the same cursors.
-- **Indexes also serve sorting:** see [Ordering](#ordering).
-- **Only fields that hold one string, number, boolean or null are indexed.** A record is in an index when every indexed field holds such a value. Index keys contain the whole value, so index short values, not long text.
-- **Indexes hold upgraded records,** so filters on fields an `upgrade` derives can use them. A record whose upgrade throws is left out of indexes rather than blocking writes or sync.
-- **Each device keeps its own.** Index entries are local, kept current in the same transaction as every write and pulled change. They never travel, so adding or dropping one needs no epoch.
-- **Changes rebuild automatically.** Opening a database with different index declarations, or a different `upgrade` source or key field for an indexed collection, rebuilds every index. If two tabs run different declarations, each write rebuilds for the writer's version, and the other version scans until its own next write. An upgrade that reads values from outside its own source text must change for its indexes to rebuild.
+- **Cursors are positions, not offsets:** a cursor holds the last record's sort value and ID, and the next page starts after them, so inserts and deletes between pages never cause skips or duplicates. A record whose own sort value changes while you page may be skipped or seen twice.
+- **Cost:** a query is one SQL statement that reads the collection's records, so it costs about the same whatever the `where`, and a page asks SQLite for `limit + 1` rows. There are no indexes: at app scale a scan is cheap.
 
 ## Transactions and reactive reads
 
-`space.transaction` commits several writes together. Calls are serialized; reads see earlier writes; a failure rolls everything back. A transaction whose changes would encode to more than 1 MiB, the most the relay accepts, rejects with a `RangeError` and changes nothing; keep large content, such as files, out of records. Inside the callback, await only `tx` operations: IndexedDB may close the transaction while waiting for a network request or timer.
+`space.transaction` commits several writes together. Calls are serialized; reads see earlier writes; a failure rolls everything back. A transaction whose changes would encode to more than 1 MiB, the most the relay accepts, rejects with a `RangeError` and changes nothing; keep large content, such as files, out of records. Inside the callback, await only `tx` operations: transactions run one at a time for every tab, so waiting on a network request or timer holds up all of them.
 
 ```ts
 await space.transaction(async (tx) => {
@@ -193,9 +141,9 @@ await space.transaction(async (tx) => {
 });
 ```
 
-`space.read` reads several collections from one consistent snapshot, with only `get` and `query`, and does not wait behind writes.
+`space.read` reads several collections from one consistent snapshot, with only `get` and `query`. It is a transaction too, so it waits its turn behind writes.
 
-`space.subscribe(callback)` calls back once per commit with the set of collections it changed. Pulls that change nothing visible, read-only transactions and rollbacks do not notify. Each commit is also announced on a `BroadcastChannel` named after the storage, so other handles on the same storage, such as other browser tabs, notify too. In-memory stores are independent.
+`space.subscribe(callback)` calls back once per commit with the set of collections it changed. Pulls that change nothing visible, read-only transactions and rollbacks do not notify. Each commit is also announced on a `BroadcastChannel` named after the storage, so other handles on the same storage, such as other browser tabs, notify too. In-memory databases are independent.
 
 `space.watch(read, onData, onError?)` keeps a `space.read` callback live: it delivers the result, then reruns after each commit to a collection the latest read used. Only the latest read delivers. It returns a function that stops watching. The React hook over it, `useQuery`, lives in [`@byearlybird/starling-react`](../../../starling-react/README.md) so the database has no React dependency.
 
@@ -252,72 +200,47 @@ await space.hasPendingChanges(); // whether local changes still wait for the rel
 
 ## Internals
 
-| File             | Responsibility                                                                                                                   |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `database.ts`    | Collection definitions and handles, and the engine under them: initialization, shutdown, transactions, writes, and subscriptions |
-| `schema.ts`      | `s`, the schema constructors; checking a value against a schema, as a Standard Schema; and `SchemaError`                         |
-| `state.ts`       | Mutations and the merge rule, validation, persisted entities, the outbox, and sync metadata                                      |
-| `query.ts`       | Parsing `where`, matching, bounded pagination, and document assembly                                                             |
-| `indexes.ts`     | Declared indexes: entry keys, upkeep on writes, rebuilds, and choosing an index for a query                                      |
-| `storage.ts`     | Storage types, canonical serialization, ordered keys, and shared transaction behavior                                            |
-| `storage-*.ts`   | The IndexedDB and memory adapters                                                                                                |
-| `sync.ts`        | Envelopes, and decoding and rebasing pulled entries                                                                              |
-| `encryption.ts`  | Account keys wrapped with a passphrase, encrypting and decrypting payloads                                                       |
-| `watch.ts`       | `db.watch`: rerunning reads after commits                                                                                        |
-| `space.ts`       | `openSpace`: storage, database and sync client for one space                                                                     |
-| `sync-client.ts` | The sync loop: attempts, pushing and pulling, retries, background triggers                                                       |
-| `leader.ts`      | Electing one syncing client per shared storage with Web Locks, and sharing its status over a `BroadcastChannel`                  |
-| `abortable.ts`   | `abortable`: settling a promise early once its signal aborts                                                                     |
-| `retry.ts`       | `retryDelayMs`: the jittered exponential delay sync waits before retrying                                                        |
-| `http.ts`        | Requests to the server's routes below `relay/`, which sign-in and keys share, and the `RelayError` their refusals reject with    |
-| `relay-http.ts`  | `httpRelay` and `httpTransport`: sync and change feed calls over HTTP and WebSocket                                              |
+| File                     | Responsibility                                                                                                                   |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `database.ts`            | Collection definitions and handles, and the engine under them: initialization, shutdown, transactions, writes, and subscriptions |
+| `schema.ts`              | `s`, the schema constructors; checking a value against a schema, as a Standard Schema; and `SchemaError`                         |
+| `state.ts`               | Mutations and the merge rule, validation, persisted entities, the outbox, and sync metadata                                      |
+| `query.ts`               | Parsing `where` and cursors, running a query's SQL, and document assembly                                                        |
+| `sql.ts`                 | The engine's tables, and compiling a query to SQL with its keyset continuation                                                   |
+| `storage.ts`             | `StorageDescriptor`, canonical serialization, and the transaction queue                                                          |
+| `storage-sqlite.ts`      | `sqliteStorage` and `memoryStorage`                                                                                              |
+| `storage-conformance.ts` | `testStorage`: tests of what the engine needs from a descriptor                                                                  |
+| `sync.ts`                | Envelopes, and decoding and rebasing pulled entries                                                                              |
+| `encryption.ts`          | Account keys wrapped with a passphrase, encrypting and decrypting payloads                                                       |
+| `watch.ts`               | `db.watch`: rerunning reads after commits                                                                                        |
+| `space.ts`               | `openSpace`: storage, database and sync client for one space                                                                     |
+| `sync-client.ts`         | The sync loop: attempts, pushing and pulling, retries, background triggers                                                       |
+| `leader.ts`              | Electing one syncing client per shared storage with Web Locks, and sharing its status over a `BroadcastChannel`                  |
+| `abortable.ts`           | `abortable`: settling a promise early once its signal aborts                                                                     |
+| `retry.ts`               | `retryDelayMs`: the jittered exponential delay sync waits before retrying                                                        |
+| `http.ts`                | Requests to the server's routes below `relay/`, which sign-in and keys share, and the `RelayError` their refusals reject with    |
+| `relay-http.ts`          | `httpRelay` and `httpTransport`: sync and change feed calls over HTTP and WebSocket                                              |
 
-### Stored keys
+### Tables
 
-| Key                                                | Value                                                                                                                                                                                                             |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `["meta", "sync"]`                                 | `{ spaceID, deviceID, nextMutationID, cursor }`: the server space this client syncs with (null before its first sync), its identity there, its next mutation ID, and the last log position applied                |
-| `["live", collection, entityID]`                   | The visible document of a live entity                                                                                                                                                                             |
-| `["deleted", collection, entityID]`                | `true`; the entity ID is permanently retired                                                                                                                                                                      |
-| `["outbox", mutationID]`                           | `{ epoch, mutations }`: one local transaction the server has not acknowledged, and the epoch of the handle that made it                                                                                           |
-| `["confirmed", collection, entityID]`              | `{ value? }`: the server-confirmed value of an entity with pending mutations; `value` is absent when the server does not know the entity yet                                                                      |
-| `["meta", "indexes"]`                              | The version of the index declarations and upgrades the stored index entries were built with; absent with no indexes                                                                                               |
-| `["index", collection, name, ...values, entityID]` | `true`; one entry per declared index for each live record whose indexed fields all hold a single value. `name` is the field list as JSON, and each value is encoded as a string that sorts by type, then by value |
+| Table       | Columns                             | Holds                                                                                                                                                                                                              |
+| ----------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `records`   | `collection`, `id`, `value`         | The visible document of each live entity, as canonical JSON                                                                                                                                                        |
+| `deleted`   | `collection`, `id`                  | Each permanently retired entity ID                                                                                                                                                                                 |
+| `confirmed` | `collection`, `id`, `value`         | The server-confirmed value of an entity with pending mutations: SQL NULL while the server does not know the entity yet, `'null'` once deleted, otherwise its JSON                                                  |
+| `outbox`    | `mutation_id`, `epoch`, `mutations` | One local transaction the server has not acknowledged, and the epoch of the handle that made it                                                                                                                    |
+| `meta`      | `key`, `value`                      | The row `sync`: `{ spaceID, deviceID, nextMutationID, cursor }`, the server space this client syncs with (null before its first sync), its identity there, its next mutation ID, and the last log position applied |
 
-Live and deleted records use separate prefixes so scans read live documents directly. Visible state is confirmed state with pending local mutations applied on top; entities without pending mutations need no separate confirmed copy.
+Live and deleted records are separate tables, so queries read live documents directly. Visible state is confirmed state with pending local mutations applied on top; entities without pending mutations need no separate confirmed copy. The tables are `STRICT` and have no indexes beyond their primary keys.
 
 ### Following an operation
 
-- **Write:** a transaction opens one storage write transaction and runs its operations one at a time. Each operation validates and copies its input, fills an insert's defaults and checks it against the collection's schema, reads the visible entity, checks the fields a patch changes against the variant of the upgraded record it makes, writes the next visible value and its index entries, and records a mutation. Updates record only fields that change; an update that changes nothing writes nothing. The first pending mutation of an entity saves its confirmed value. At the end, the transaction's mutations become one outbox entry, and affected collections notify after commit.
-- **Read:** a read prepares the filter and cursor, then reads candidates in batches of at most 128: from an index prefix when an index answers the filter and the stored index version is current, otherwise from live documents. Each record passes through the collection's `upgrade`, then the filter and projection. With `orderBy`, a matching index is read in the sort's direction, bounded by conditions on the sort field, until the page is full; without one, every candidate is read and only the first `limit + 1` are kept. Both paths return identical pages and cursors.
-- **Sync:** pushing encodes each outbox transaction into one envelope. Decoding a pulled page cuts it before the first entry from a newer epoch. Applying the page is one write transaction: our own transactions in it leave the outbox, each affected entity's confirmed value advances through the incoming mutations, its remaining pending mutations replay on top to give the visible value, and index entries follow.
-- **Indexes:** opening the database and every write transaction compare `["meta", "indexes"]` with the declared version and rebuild every index from live records when they differ. Reads use an index only when the versions match, so a tab on another app version scans instead.
-- **Open:** empty storage gets sync metadata with a new device ID; later opens reuse it.
+- **Write:** a transaction opens one storage write transaction and runs its operations one at a time. Each operation validates and copies its input, fills an insert's defaults and checks it against the collection's schema, reads the visible entity, checks the fields a patch changes against the variant of the record it makes, writes the next visible value, and records a mutation. Updates record only fields that change; an update that changes nothing writes nothing. The first pending mutation of an entity saves its confirmed value. At the end, the transaction's mutations become one outbox entry, and affected collections notify after commit.
+- **Read:** a read parses the filter and cursor and compiles them to one `SELECT` over `records` (`sql.ts`): conditions read fields with `json_extract` and `json_type`, a sort orders by the field's type rank, value and ID, and a cursor adds a keyset condition after its position. It asks for `limit + 1` rows, so a cursor comes back only when another match follows.
+- **Sync:** pushing encodes each outbox transaction into one envelope. Decoding a pulled page cuts it before the first entry from a newer epoch. Applying the page is one write transaction: our own transactions in it leave the outbox, each affected entity's confirmed value advances through the incoming mutations, its remaining pending mutations replay on top to give the visible value. The affected entities are read in one statement, over a JSON list of them.
+- **Open:** opening creates the tables if absent; empty storage gets sync metadata with a new device ID, and later opens reuse it.
 
-Tests run each backend through the same behavior checks. `test-utils.ts` shares backend setup, inspection and mutation fixtures across the tests. Sync tests use a real relay: `@byearlybird/starling-server/test-utils` runs the relay's test Worker in local workerd with `createTestHarness()`; `sync.test.ts` calls its relay objects directly, and `http-transport.test.ts` syncs over HTTP with `testSyncURL()`.
-
-### Storage adapters
-
-The storage layer knows ordered keys, JSON values and transactions; everything else lives in the database. Import public types from `storage.ts` and factories from each `storage-*.ts` directly. The adapters are verified together in `storage.test.ts`.
-
-```ts
-const storage = await createMemoryStorage();
-await storage.write((tx) => tx.putMany([{ key: ["notes", "first"], value: { title: "Hello" } }]));
-const page = await storage.read((tx) => tx.scan({ prefix: ["notes"] }, { limit: 25 }));
-await storage.close();
-```
-
-- `Key` is a readonly array of strings or safe integers. Numbers precede strings; numbers compare numerically, strings by UTF-16 code units, and shorter matching tuples precede longer ones. One binary key codec is shared by every adapter.
-- Values are finite, acyclic JSON with plain objects and dense arrays; invalid values reject rather than disappearing. `null` is a value; `undefined` means a missing entry. Inputs are captured when a method is called, and returned values are detached.
-- `getMany(keys)` returns one value or `undefined` per key, in order. `putMany` and `removeMany` apply in input order.
-- `scan({ prefix, start?, end? }, { limit, after?, reverse? })` returns `{ items, hasMore }` in key order, at most `limit` items. `start` and `end` are `{ key, inclusive }` and cover or leave out `key` together with every key extending it. `after` continues an earlier scan in the same direction.
-- `read` gives a consistent snapshot; `write` adds read-your-writes and atomic commit. Calls on a handle are serialized. Any operation failure poisons the transaction, even if caught; callback failures roll back. Handles expire when callbacks finish.
-- Inside callbacks, await only transaction methods: IndexedDB can auto-commit while waiting for anything else. Callbacks are never retried.
-- `close()` rejects new transactions, drains accepted work and releases resources.
-
-**IndexedDB** uses one `entries` object store with binary keys and JSON text values. Scans use bounded `getAllKeys` and `getAll` requests, and reverse scans walk keys with a key cursor, so scans never open a value cursor. Writes are issued without waiting for each request, since IndexedDB runs a transaction's requests in order; a failed write aborts the transaction and is reported at commit.
-
-**Memory** keeps serialized entries in a sorted array. Transactions are serialized, and a touched-key journal rolls back without cloning the store.
+Tests run on SQLite in memory. `test-utils.ts` shares setup, inspection and mutation fixtures across the tests; `sql.test.ts` checks the compiled SQL against the same rules written out in JavaScript, for values of every type. Sync tests use a real relay: `@byearlybird/starling-server/test-utils` runs the relay's test Worker in local workerd with `createTestHarness()`; `sync.test.ts` calls its relay objects directly, and `http-transport.test.ts` syncs over HTTP with `testSyncURL()`.
 
 ## Requirements
 
@@ -331,11 +254,11 @@ await storage.close();
 - Creating an existing record or updating a missing one is rejected; deleting an absent one is safe
 - Data can be queried in a way that is memory efficient
 - Callers can retrieve a record by its collection and entity key without searching unrelated records
-- Apps declare their collections in one schema: each collection's record type, the field that identifies its records, its indexes and how its older records upgrade
+- Apps declare their collections in one schema: each collection's record type and the field that identifies its records
 - Collections are named by string in every read and write, and the types follow the name: undeclared names do not compile and reject at runtime, and records are typed by their collection
 - A record is written whole with its key, and the key cannot change afterwards; reads return records with their key, even when synced without it
 - Record lookups inside a transaction reflect its earlier writes, and a transaction cannot be used after it completes
-- Reads across several collections can see one consistent snapshot, without waiting behind writes
+- Reads across several collections can see one consistent snapshot
 - Subscribers hear once per committed change, with the collections it changed, made through any handle on the same stored data, including other browser tabs; failed operations and operations that change nothing do not notify
 - A failing subscriber does not block other subscribers or fail the write that notified it
 - Conflict resolution does not require synchronized clocks
@@ -344,14 +267,9 @@ await storage.close();
 - Contents of deleted records are removed while their deletion is retained
 - Local transactions and incoming changes are applied atomically, and other clients receive each local transaction whole
 - A transaction too large for the relay to accept is rejected when it is made, so it never blocks sync
-- The same database behavior works across storage backends
+- Records are stored in SQLite: a file shared by every tab in the browser, or memory in tests; apps choose which with a storage descriptor
 - Persistent storage retains data, pending edits and synchronization progress across restarts
 - Storage holding other data is rejected without changing it
-- Apps can describe how stored records of earlier shapes become the current shape; reads return the current shape while stored data stays as it was synchronized
-- Upgrading how records are read never rewrites or resynchronizes stored data, so every client sees the same result from the same data
-- Apps can declare indexes on fields their filters test for equality, the key field included; queries use them automatically and return the same results in the same order as without them
-- Indexes are local to each device and kept current with every local write and pulled change, so they never affect what is synchronized
-- Changing index declarations or the upgrades they read through rebuilds indexes without app code, and handles running different declarations never return wrong results
 
 ### Schema (`schema.ts`)
 
@@ -377,7 +295,6 @@ await storage.close();
 - Deleted records retain only the information that they were deleted
 - Missing fields remain distinct from fields containing null
 - Invalid changes are recognized so every client can skip them the same way: `parseMutation` returns a `Result`, and a transaction with any change that fails to parse is skipped whole
-- State behavior is independent of the storage backend
 
 ### Queries (`query.ts`)
 
@@ -391,45 +308,23 @@ await storage.close();
 - Deleted records are excluded from results
 - Enumerating visible records does not examine deleted entities
 - Missing fields remain distinct from fields containing null when filtering
-- Callers can choose which fields appear in results independently of the fields used for filtering
 - Queries can limit result size while using memory efficiently
 - Paged queries can be continued without skips or duplicates when the data is unchanged, and return a continuation only when another match follows
 - Each read returns consistent data, while later pages can reflect subsequent changes
 - Invalid queries and incompatible continuations are rejected
 - Results can be sorted by one field, ascending or descending, with ties in entity-key order; records without a single value in that field are excluded
 - Sorted results can be paged by position, so changes between pages never cause skips or duplicates of unchanged records
-- Sorting keeps memory proportional to the requested result size
-- Queries whose equality conditions cover a declared index examine only the records the index lists, with the same results, order and continuations as a full scan
+- Filters and sorts run in SQLite, so a query reads at most one row past its page; filters and sorts on the key field see the entity ID
 
-### Indexes (`indexes.ts`)
+### Storage (`storage*.ts`, `sql.ts`)
 
-- Apps declare indexes per collection as single fields or ordered lists of fields
-- An index lists every live record whose indexed fields all hold a single string, number, boolean or null, as reads see the record after upgrades
-- Values of different types never collide, and values sort by type, then by value, as JavaScript compares values of one type
-- A query uses an index only when its top-level equality conditions cover every indexed field, and prefers the index covering the most fields
-- Records found through an index come back in entity-ID order, as a full scan returns them
-- A sorted query uses an index whose last field is the sort field when its equality conditions cover the earlier fields, reads it in the sort's direction, and bounds the read by its conditions on the sort field
-- Sorted pages read through an index are identical to sorted pages read without one
-- Index entries change in the same transaction as the record they describe
-- A record whose upgrade fails is left out of indexes instead of failing the write or pull
-- Stored index entries record the declarations and upgrades they were built with, and are rebuilt when those differ
-- Invalid declarations are rejected
-
-### Storage (`storage*.ts`)
-
-- Data can be stored, retrieved, replaced, and removed by key
-- Data can be read in a consistent order and in bounded pages, in either direction, and narrowed to a range of keys
-- Missing entries remain distinct from stored null values
-- Changes to caller-owned inputs or returned values do not unexpectedly change stored data
-- Reads observe consistent data
-- Writes within a transaction either all succeed or leave stored data unchanged
-- Transaction reads include earlier writes in the same transaction
-- Invalid data and invalid operations are rejected
-- Storage behavior is consistent across supported browser, server, and in-memory environments
-- Persistent storage retains data across restarts, while independent in-memory stores remain isolated
-- Access conflicts are reported so callers can decide how to recover
-- Closing storage completes accepted work, rejects new work, and releases resources
-- Storage that other handles can open identifies its data, so handles can tell each other about changes
+- Records live in SQLite, opened through a storage descriptor that does no I/O until opened, so it can open again
+- Writes within a transaction either all succeed or leave stored data unchanged, and transactions run one at a time
+- Text, numbers, bigints, null and binary values round-trip, and `unicode_lower` lowers text beyond ASCII
+- Persistent storage retains data across restarts and is shared by every tab, while in-memory databases stay isolated
+- Storage that other handles can open names itself, so handles can tell each other about changes
+- Deleting storage empties it for every handle, so signing out removes the records from every tab
+- Record IDs and collection names are well-formed Unicode, since SQLite's text is UTF-8
 
 ### Sync (`sync.ts`)
 

@@ -1,16 +1,15 @@
 import {
   applyMutation,
   confirmedEntry,
-  confirmedKey,
   entityChanges,
+  execAll,
   getEntities,
-  outboxKey,
   parseMutation,
   readOutbox,
   readSyncMeta,
+  removeConfirmed,
   sameValue,
-  scanAll,
-  SYNC_META_KEY,
+  writeSyncMeta,
 } from "./state";
 import type {
   EntityValue,
@@ -25,9 +24,8 @@ import { absurd, Err, isRecord, parseArray } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import { FIRST_MUTATION_ID, LOG_START, newDeviceID } from "@byearlybird/starling-protocol/ids";
 import type { DeviceID, Epoch, MutationID, Seq, SpaceID } from "@byearlybird/starling-protocol/ids";
-import type { Entry, Key, StorageAdapter, StorageWriter } from "./storage";
-import { ensureIndexes, indexChanges } from "./indexes";
-import type { IndexSet } from "./indexes";
+import type { Database, Transaction } from "@byearlybird/sqlite";
+import type { Sql } from "./sql";
 import { decryptPayload, encryptPayload } from "./encryption";
 import type { AccountKey } from "./encryption";
 
@@ -91,7 +89,7 @@ const pulled = (mutations: Result<Mutation[], ParseError>): PulledTransaction =>
  * The pending transactions a client on `epoch` may send: everything before the
  * first one made on a newer epoch, by another handle on the same storage. Like
  * a pull, it then names that epoch in `requiredEpoch`. Transactions from earlier
- * epochs travel on this client's epoch, which reads them through its upgrades.
+ * epochs travel on this client's epoch.
  */
 export function sendablePending(
   pending: readonly PendingTransaction[],
@@ -176,21 +174,20 @@ export async function decodePull(
   return decoded;
 }
 
-export async function initializeSyncState(store: StorageWriter): Promise<void> {
-  if ((await store.get(SYNC_META_KEY)) !== undefined) return;
-  if ((await store.scan({ prefix: [] }, { limit: 1 })).items.length)
-    throw new Error("Expected empty storage for a new database");
-  await store.putMany([
-    {
-      key: SYNC_META_KEY,
-      value: {
-        spaceID: null,
-        deviceID: newDeviceID(),
-        nextMutationID: FIRST_MUTATION_ID,
-        cursor: LOG_START,
-      } satisfies SyncMeta,
-    },
-  ]);
+/** Gives new storage its sync state. Storage that holds data but no sync state was not this database's. */
+export async function initializeSyncState(tx: Transaction): Promise<void> {
+  if ((await tx.exec("SELECT 1 FROM meta WHERE key = 'sync'")).length) return;
+  const [held] = await tx.exec(
+    "SELECT EXISTS (SELECT 1 FROM records) OR EXISTS (SELECT 1 FROM deleted) OR EXISTS (SELECT 1 FROM outbox) AS held",
+  );
+  if (held!.held) throw new Error("Expected empty storage for a new database");
+  const meta: SyncMeta = {
+    spaceID: null,
+    deviceID: newDeviceID(),
+    nextMutationID: FIRST_MUTATION_ID,
+    cursor: LOG_START,
+  };
+  await execAll(tx, [writeSyncMeta(meta)]);
 }
 
 /**
@@ -235,16 +232,16 @@ export type DecodedPull = {
   requiredEpoch?: Epoch;
 };
 
-export function readPendingTransactions(
-  storage: StorageAdapter,
+export async function readPendingTransactions(
+  storage: Database,
   after: MutationID | 0,
   limit: number,
 ): Promise<PendingTransaction[]> {
-  return storage.read(async (store) =>
-    (await store.scan({ prefix: ["outbox"] }, { limit, after: outboxKey(after) })).items.map(
-      readOutbox,
-    ),
+  const rows = await storage.exec(
+    "SELECT mutation_id, epoch, mutations FROM outbox WHERE mutation_id > ? ORDER BY mutation_id LIMIT ?",
+    [after, limit],
   );
+  return rows.map(readOutbox);
 }
 
 /** Groups mutations by entity, keeping their order. */
@@ -311,13 +308,12 @@ function planPull(
   return { confirmedOutbox, records: [...records.values()] };
 }
 
-/** The storage changes that move each record to its rebased value, and the collections whose visible records change. */
-function rebase(
-  records: readonly (StoredEntity & { target: RecordRebase })[],
-  indexes: IndexSet,
-): { puts: Entry[]; removes: Key[]; changedCollections: Set<string> } {
-  const puts: Entry[] = [];
-  const removes: Key[] = [];
+/** The statements that move each record to its rebased value, and the collections whose visible records change. */
+function rebase(records: readonly (StoredEntity & { target: RecordRebase })[]): {
+  statements: Sql[];
+  changedCollections: Set<string>;
+} {
+  const statements: Sql[] = [];
   const changedCollections = new Set<string>();
   for (const { target, value: current, confirmed: storedConfirmed } of records) {
     const { collection, entityID } = target;
@@ -326,19 +322,13 @@ function rebase(
     for (const mutation of target.incoming) confirmed = applyMutation(confirmed, mutation);
     let next: EntityValue = confirmed;
     for (const mutation of target.pending) next = applyMutation(next, mutation);
-    if (target.pending.length) puts.push(confirmedEntry(collection, entityID, confirmed));
-    else if (storedConfirmed !== false) removes.push(confirmedKey(collection, entityID));
+    if (target.pending.length) statements.push(confirmedEntry(collection, entityID, confirmed));
+    else if (storedConfirmed !== false) statements.push(removeConfirmed(collection, entityID));
     if (sameValue(current, next)) continue;
-    for (const changes of [
-      entityChanges(collection, entityID, current, next),
-      indexChanges(indexes, collection, entityID, current, next),
-    ]) {
-      puts.push(...changes.puts);
-      removes.push(...changes.removes);
-    }
+    statements.push(...entityChanges(collection, entityID, current, next));
     changedCollections.add(collection);
   }
-  return { puts, removes, changedCollections };
+  return { statements, changedCollections };
 }
 
 /**
@@ -349,48 +339,46 @@ function rebase(
  * pull never shows part of one.
  */
 export function applyPull(
-  storage: StorageAdapter,
+  storage: Database,
   pull: DecodedPull,
-  indexes: IndexSet,
 ): Promise<{ applied: boolean; changedCollections: Set<string> }> {
-  return storage.write(async (store) => {
-    const meta = await readSyncMeta(store);
+  return storage.transaction(async (tx) => {
+    const meta = await readSyncMeta(tx);
     if (meta.cursor !== pull.from) return { applied: false, changedCollections: new Set<string>() };
-    await ensureIndexes(store, indexes);
 
     const outbox = new Map<MutationID, Mutation[]>();
-    for await (const entry of scanAll(store, ["outbox"])) {
-      const { mutationID, mutations } = readOutbox(entry);
+    for (const row of await tx.exec(
+      "SELECT mutation_id, epoch, mutations FROM outbox ORDER BY mutation_id",
+    )) {
+      const { mutationID, mutations } = readOutbox(row);
       outbox.set(mutationID, mutations);
     }
     const plan = planPull(outbox, pull.transactions);
-    const { puts, removes, changedCollections } = rebase(
-      await getEntities(store, plan.records),
-      indexes,
-    );
-    puts.push({
-      key: SYNC_META_KEY,
-      value: { ...meta, cursor: pull.cursor } satisfies SyncMeta,
-    });
-    removes.unshift(...plan.confirmedOutbox.map(outboxKey));
-    if (removes.length) await store.removeMany(removes);
-    await store.putMany(puts);
+    const { statements, changedCollections } = rebase(await getEntities(tx, plan.records));
+    await execAll(tx, [
+      ...plan.confirmedOutbox.map((mutationID) => ({
+        sql: "DELETE FROM outbox WHERE mutation_id = ?",
+        params: [mutationID],
+      })),
+      ...statements,
+      writeSyncMeta({ ...meta, cursor: pull.cursor }),
+    ]);
     return { applied: true, changedCollections };
   });
 }
 
-export function readSyncPosition(storage: StorageAdapter): Promise<Omit<SyncPosition, "epoch">> {
-  return storage.read(async (store) => {
-    const { spaceID, deviceID, cursor } = await readSyncMeta(store);
+export function readSyncPosition(storage: Database): Promise<Omit<SyncPosition, "epoch">> {
+  return storage.transaction(async (tx) => {
+    const { spaceID, deviceID, cursor } = await readSyncMeta(tx);
     return { spaceID, deviceID, cursor };
   });
 }
 
-export function bindSpace(storage: StorageAdapter, spaceID: SpaceID): Promise<void> {
-  return storage.write(async (store) => {
-    const meta = await readSyncMeta(store);
+export function bindSpace(storage: Database, spaceID: SpaceID): Promise<void> {
+  return storage.transaction(async (tx) => {
+    const meta = await readSyncMeta(tx);
     if (meta.spaceID === spaceID) return;
     if (meta.spaceID !== null) throw new SpaceMismatchError(meta.spaceID, spaceID);
-    await store.putMany([{ key: SYNC_META_KEY, value: { ...meta, spaceID } satisfies SyncMeta }]);
+    await execAll(tx, [writeSyncMeta({ ...meta, spaceID })]);
   });
 }

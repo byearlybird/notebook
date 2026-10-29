@@ -235,24 +235,16 @@ test("an entry with children is never deleted: clearing it keeps it empty, delet
   expect(await stored(child.id)).toMatchObject({ parentId: parent.id });
 });
 
-test("setCollapsed folds and unfolds an entry, even one stored before folding existed, leaving its content alone", async () => {
-  const { collapsed: _, ...legacy } = entry();
-  // Written as an older version of the app would have, with no flag at all, and
-  // received through sync, since a write here is checked against today's shape.
-  await space.receive({
-    kind: "create",
-    collection: "entries",
-    entityID: legacy.id,
-    value: legacy,
-  });
-  expect(await stored(legacy.id)).toMatchObject({ collapsed: false });
+test("setCollapsed folds and unfolds an entry, leaving its content alone", async () => {
+  const folded = entry();
+  await insertAll(space, [folded]);
 
-  await entryActions.setCollapsed(legacy.id, true);
-  await entryActions.updateEntry(legacy.id, (content) => ({ ...content, text: "edited" }));
-  expect(await stored(legacy.id)).toMatchObject({ collapsed: true, text: "edited" });
+  await entryActions.setCollapsed(folded.id, true);
+  await entryActions.updateEntry(folded.id, (content) => ({ ...content, text: "edited" }));
+  expect(await stored(folded.id)).toMatchObject({ collapsed: true, text: "edited" });
 
-  await entryActions.setCollapsed(legacy.id, false);
-  expect(await stored(legacy.id)).toMatchObject({ collapsed: false });
+  await entryActions.setCollapsed(folded.id, false);
+  expect(await stored(folded.id)).toMatchObject({ collapsed: false });
 });
 
 test("setPinned pins and unpins a root but leaves a child alone", async () => {

@@ -1,14 +1,14 @@
 // Fakes of the server and fixtures for tests of sessions, here and in apps and packages built on this one.
 // Not published: `@byearlybird/starling-client/testing` is the public part.
-import "fake-indexeddb/auto";
 import { vi } from "vite-plus/test";
+import { openDatabase } from "@byearlybird/sqlite";
+import type { Database } from "@byearlybird/sqlite";
 import { collection, s } from "./db/database";
 import { createAccountKey } from "./db/encryption";
 import type { KeyBundle } from "./db/encryption";
 import type { Relay } from "./db/relay-http";
 import { openSpace } from "./db/space";
-import type { StorageAdapter, StorageDescriptor } from "./db/storage";
-import { createMemoryStorage } from "./db/storage-memory";
+import type { StorageDescriptor } from "./db/storage";
 import type { FeedMessage } from "@byearlybird/starling-protocol/sync";
 import { spaceID } from "@byearlybird/starling-protocol/test-utils";
 import type { User } from "@byearlybird/starling-protocol/account";
@@ -26,8 +26,6 @@ import type { PassphraseEncryption, PassphraseState } from "./passphrase";
 
 // The database's own parts that apps' tests reach for beyond the published `testing` entry.
 export { unlockAccountKey } from "./db/encryption";
-export { createMemoryStorage } from "./db/storage-memory";
-export type { StorageAdapter, StorageReader } from "./db/storage";
 
 export type Note = { id: string; body: string };
 export const collections = {
@@ -175,12 +173,18 @@ export const unusedRelay: Relay = {
   pull: () => Promise.reject(new Error("This test does not sync")),
 };
 
-/** Memory storage that reopens the same data, as IndexedDB reopens a database by name. */
+/** Memory storage that reopens the same data, as a SQLite file reopens by name, until it is deleted. */
 export function reopenableStorage(): StorageDescriptor {
-  let kept: Promise<StorageAdapter> | undefined;
+  let kept: Promise<Database> | undefined;
   return {
     open: () =>
-      (kept ??= createMemoryStorage().then((adapter) => ({ ...adapter, close: async () => {} }))),
+      (kept ??= openDatabase(":memory:").then((database) => ({
+        ...database,
+        close: async () => {},
+      }))),
+    delete: async () => {
+      kept = undefined;
+    },
   };
 }
 

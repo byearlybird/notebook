@@ -78,7 +78,7 @@ test offline behaviour with `build` and `preview`.
   (`@byearlybird/starling-client`, with `@byearlybird/starling-react`'s
   `useQuery`), on the device (see **Sync**). `src/db.ts` declares the
   collections (`routines`, `routineExercises`, `workouts`, `workoutExercises`
-  and `workoutSets`, each indexed by its parent's id); screens read them with
+  and `workoutSets`, in SQLite through `sqliteStorage`); screens read them with
   `@studio/app`'s `useLiveQuery`, which reruns after every write and throws a
   failed read to the route's error boundary. Records are plain JSON with client-made
   UUIDs, so dates are ISO strings and order is stored explicitly: routines by

@@ -26,25 +26,6 @@ export const recipeSchema = s.object({
 });
 export type Recipe = Infer<typeof recipeSchema>;
 
-/**
- * A stored recipe in the current shape. Recipes saved before descriptions or
- * tags lack those fields, and a damaged one may hold the wrong type in them.
- * Recipes saved while Meals had photos hold a `photo` file reference, which is
- * dropped, since Starling no longer stores files. Starling runs this on every read, on every device, so it must stay
- * pure and idempotent. It trusts the rest of the record: Starling checks writes
- * against `recipeSchema`, never stored data.
- */
-export function upgradeRecipe({ photo: _photo, ...stored }: Record<string, unknown>): Recipe {
-  const tags: readonly string[] = Array.isArray(stored.tags)
-    ? stored.tags.filter((tag): tag is string => typeof tag === "string")
-    : [];
-  return {
-    ...stored,
-    description: typeof stored.description === "string" ? stored.description : "",
-    tags,
-  } as Recipe;
-}
-
 /** What a person writes in a recipe, apart from its identity. */
 export type RecipeContent = Pick<
   Recipe,

@@ -1,6 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "lib": ["ES2023", "ESNext.Array", "DOM", "DOM.Iterable"] },
-  "include": ["src", "bench", "vite.config.ts"],
-  "exclude": ["bench/.baselines"]
+  "include": ["src", "vite.config.ts"]
 }

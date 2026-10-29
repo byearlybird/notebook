@@ -177,11 +177,10 @@ out; signing in with an emailed code and choosing a passphrase starts sync,
 and notes written before sign-in join the account. Nobody can recover a
 forgotten passphrase: starting over deletes the synced notes.
 
-- **Collections** (`src/db.ts`): `entries`, keyed by id and indexed by
-  `parentId`, `date`, `[date, parentId]`, `pinned` and the `period` left on
-  entries from before pins; `habits`; `habitCompletions`; and `recaps`, indexed
-  by `weekStart`. Each record is
-  stored whole, in the shape the app uses.
+- **Collections** (`src/db.ts`): `entries`, `habits`, `habitCompletions` and
+  `recaps`, each keyed by id, in a SQLite file in the browser's private file
+  system (`sqliteStorage`). Each record is stored whole, in the shape the app
+  uses.
 - **Schema** (`src/entries/entry-schema.ts`): written by hand. Notes, tasks
   and moods are a union on `kind`, which keeps `kind` and `status` a valid
   pair; entry IDs are a branded `EntryID`, made only by `newEntryID` and

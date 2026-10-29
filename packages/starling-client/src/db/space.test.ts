@@ -10,18 +10,18 @@ import { SpaceMismatchError } from "./sync";
 import { testAccountKey } from "./test-utils";
 
 const accountKey = await testAccountKey();
-import type { StorageAdapter, StorageDescriptor } from "./storage";
-import { createMemoryStorage } from "./storage-memory";
+import { openDatabase } from "@byearlybird/sqlite";
+import type { StorageDescriptor } from "./storage";
 
 const collections = {
   todos: collection({ schema: s.object({ id: s.string(), title: s.string() }), key: "id" }),
 };
 
-/** Storage that reopens the same adapter, as IndexedDB reopens the same database; closing it is a no-op until `dispose`. */
+/** Storage that reopens the same database, as a SQLite file reopens by name; closing it is a no-op until `dispose`. */
 async function reopenableStorage(): Promise<StorageDescriptor & { dispose(): Promise<void> }> {
-  const adapter = await createMemoryStorage();
-  const kept: StorageAdapter = { ...adapter, close: async () => {} };
-  return { open: async () => kept, dispose: () => adapter.close() };
+  const database = await openDatabase(":memory:");
+  const kept = { ...database, close: async () => {} };
+  return { open: async () => kept, delete: async () => {}, dispose: () => database.close() };
 }
 
 // One harness call at a time across the file: with calls from several spaces

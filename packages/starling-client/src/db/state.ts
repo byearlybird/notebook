@@ -2,8 +2,10 @@ import { absurd, Err, isRecord, Ok } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import { parseMutationID } from "@byearlybird/starling-protocol/ids";
 import type { DeviceID, Epoch, MutationID, Seq, SpaceID } from "@byearlybird/starling-protocol/ids";
+import type { Row, SqlValue, Transaction } from "@byearlybird/sqlite";
+import type { Sql } from "./sql";
 import { canonicalJSON } from "./storage";
-import type { Entry, JsonObject, JsonValue, Key, StorageReader, StorageWriter } from "./storage";
+import type { JsonObject } from "./storage";
 
 /** An entity's state: a live document, null once deleted, undefined when unknown. */
 export type EntityValue = JsonObject | null | undefined;
@@ -35,9 +37,17 @@ export type MutationGroup = [Mutation, ...Mutation[]];
  */
 export type PendingTransaction = { mutationID: MutationID; mutations: Mutation[]; epoch: Epoch };
 
+/**
+ * Whether text is well-formed Unicode, with no lone surrogate. SQLite holds text as UTF-8, which
+ * cannot hold a lone surrogate, so IDs and collection names that have one could not be kept as given.
+ */
+const isWellFormed = (text: string) => !/\p{Cs}/u.test(text);
+
 /** Record IDs come from callers, so they are checked where they enter the engine. */
 export function validateEntityID(entityID: string): void {
   if (typeof entityID !== "string") throw new TypeError("Record ID must be a string");
+  if (!isWellFormed(entityID))
+    throw new TypeError("Record ID must be well-formed Unicode, without a lone surrogate");
 }
 
 /** Returns a canonical copy, so later caller mutations cannot reach storage. */
@@ -62,7 +72,12 @@ function parseDocument(value: unknown): Result<JsonObject, ParseError> {
 export function parseMutation(input: unknown): Result<Mutation, ParseError> {
   if (!isRecord(input)) return Err({ kind: "invalid", label: "mutation" });
   const { kind, collection, entityID, value } = input;
-  if (typeof collection !== "string" || typeof entityID !== "string")
+  if (
+    typeof collection !== "string" ||
+    typeof entityID !== "string" ||
+    !isWellFormed(collection) ||
+    !isWellFormed(entityID)
+  )
     return Err({ kind: "invalid", label: "mutation" });
   if (kind === "delete") return Ok({ kind, collection, entityID });
   if (kind !== "create" && kind !== "update") return Err({ kind: "invalid", label: "mutation" });
@@ -103,110 +118,112 @@ export function applyMutation(current: EntityValue, mutation: Mutation): EntityV
   }
 }
 
-export const READ_BATCH_SIZE = 128;
-
-// Live and deleted records use separate prefixes so collection scans read live
-// documents directly, and retained deletions never cost visible reads.
-export const liveKey = (collection: string, entityID: string): Key => [
-  "live",
-  collection,
-  entityID,
-];
-const deletedKey = (collection: string, entityID: string): Key => ["deleted", collection, entityID];
-// Storage hands back plain JSON. Only this database writes its keys, so these
-// read them as written; a value of another shape is corruption, not input.
-/** A live key's value, which is always a document. */
-export const liveDocument = (value: JsonValue | undefined) => value as JsonObject | undefined;
-/** The entity ID that ends a live key. */
-export const entityIDOfLiveKey = (key: Key) => key[2] as string;
-/** The server-confirmed value of an entity with pending local mutations. */
-export const confirmedKey = (collection: string, entityID: string): Key => [
-  "confirmed",
-  collection,
-  entityID,
-];
-/** One entry per local transaction, holding its mutations in order and the epoch that made them. */
-export const outboxKey = (mutationID: MutationID | 0): Key => ["outbox", mutationID];
-/** An outbox entry's value. */
-export type OutboxEntry = { epoch: Epoch; mutations: Mutation[] };
-/** The transaction an outbox entry holds. Its key's mutation ID always parses, so one that does not is a bug. */
-export function readOutbox({ key, value }: Entry): PendingTransaction {
-  const mutationID = parseMutationID(key[1]);
-  if (!mutationID.ok) throw new Error(`Invalid outbox key: ${JSON.stringify(key)}`);
-  const { epoch, mutations } = value as OutboxEntry;
-  return { mutationID: mutationID.value, mutations, epoch };
-}
-type Confirmed = { value?: JsonObject | null };
+/** What one target's row holds: whether it was deleted, its live JSON, and its confirmed JSON if it has one. */
+type EntityRow = {
+  deleted: SqlValue;
+  live: SqlValue;
+  hasConfirmed: SqlValue;
+  confirmed: SqlValue;
+};
 
 /** An entity's visible value, and its confirmed one while pending mutations hold a copy. */
 export type StoredEntity = { value: EntityValue; confirmed: EntityValue | false };
 
+// Only this database writes its tables, so these read their JSON as written; a value of another
+// shape is corruption, not input.
+const document = (json: SqlValue) => JSON.parse(json as string) as JsonObject;
+
 /** Reads the visible value and whether pending mutations hold a confirmed copy. */
 export async function getEntity(
-  store: StorageReader,
+  tx: Transaction,
   collection: string,
   entityID: string,
 ): Promise<StoredEntity> {
-  const { value, confirmed } = (await getEntities(store, [{ collection, entityID }]))[0]!;
+  const { value, confirmed } = (await getEntities(tx, [{ collection, entityID }]))[0]!;
   return { value, confirmed };
 }
 
-/** Reads several entities in one storage request, each beside the target it was read for. */
+/** Reads several entities in one statement, each beside the target it was read for. */
 export async function getEntities<T extends { collection: string; entityID: string }>(
-  store: StorageReader,
+  tx: Transaction,
   targets: readonly T[],
 ): Promise<(StoredEntity & { target: T })[]> {
-  const values = await store.getMany(
-    targets.flatMap(({ collection, entityID }) => [
-      deletedKey(collection, entityID),
-      liveKey(collection, entityID),
-      confirmedKey(collection, entityID),
-    ]),
+  if (!targets.length) return [];
+  // The targets travel as one JSON parameter, however many there are.
+  const rows = await tx.exec(
+    `SELECT deleted.id IS NOT NULL AS deleted, records.value AS live,
+       confirmed.id IS NOT NULL AS hasConfirmed, confirmed.value AS confirmed
+     FROM json_each(?) AS target
+     LEFT JOIN deleted ON deleted.collection = target.value ->> 0 AND deleted.id = target.value ->> 1
+     LEFT JOIN records ON records.collection = target.value ->> 0 AND records.id = target.value ->> 1
+     LEFT JOIN confirmed ON confirmed.collection = target.value ->> 0 AND confirmed.id = target.value ->> 1
+     ORDER BY target.key`,
+    [JSON.stringify(targets.map(({ collection, entityID }) => [collection, entityID]))],
   );
-  return targets.map((target, i) => {
-    // A deleted key holds `true`, and a confirmed key a Confirmed.
-    const [deleted, live, confirmed] = values.slice(i * 3, i * 3 + 3);
-    return {
-      target,
-      value: deleted === undefined ? liveDocument(live) : null,
-      confirmed: confirmed === undefined ? false : (confirmed as Confirmed).value,
-    };
-  });
+  return (rows as EntityRow[]).map((row, i) => ({
+    target: targets[i]!,
+    value: row.deleted ? null : row.live === null ? undefined : document(row.live),
+    confirmed: row.hasConfirmed ? confirmedValue(row.confirmed) : false,
+  }));
 }
 
+/** `confirmed.value`: SQL NULL while the confirmed value is unknown, `'null'` once deleted. */
+const confirmedValue = (json: SqlValue): EntityValue =>
+  json === null ? undefined : (JSON.parse(json as string) as JsonObject | null);
+
 export async function getLive(
-  store: StorageReader,
+  tx: Transaction,
   collection: string,
   entityID: string,
 ): Promise<JsonObject | undefined> {
-  return liveDocument(await store.get(liveKey(collection, entityID)));
+  const [row] = await tx.exec("SELECT value FROM records WHERE collection = ? AND id = ?", [
+    collection,
+    entityID,
+  ]);
+  return row && document(row.value!);
 }
 
-/** The storage changes that replace the visible value. Deleted entities keep only a marker. */
+/** Runs statements in order. */
+export async function execAll(tx: Transaction, statements: readonly Sql[]): Promise<void> {
+  for (const { sql, params } of statements) await tx.exec(sql, params);
+}
+
+/** The statements that replace the visible value. Deleted entities keep only a marker. */
 export function entityChanges(
   collection: string,
   entityID: string,
   current: EntityValue,
   next: EntityValue,
-): { puts: Entry[]; removes: Key[] } {
+): Sql[] {
   if (current !== undefined && next === undefined)
     throw new Error("Entities cannot become unknown");
+  const params = [collection, entityID];
   if (next === null) {
-    return {
-      puts: current === null ? [] : [{ key: deletedKey(collection, entityID), value: true }],
-      removes: current ? [liveKey(collection, entityID)] : [],
-    };
+    const statements: Sql[] = [];
+    if (current)
+      statements.push({ sql: "DELETE FROM records WHERE collection = ? AND id = ?", params });
+    if (current !== null) statements.push({ sql: "INSERT INTO deleted VALUES (?, ?)", params });
+    return statements;
   }
-  return { puts: next ? [{ key: liveKey(collection, entityID), value: next }] : [], removes: [] };
+  if (!next) return [];
+  return [
+    {
+      sql: "INSERT OR REPLACE INTO records VALUES (?, ?, ?)",
+      params: [...params, canonicalJSON(next)],
+    },
+  ];
 }
 
-export const confirmedEntry = (
-  collection: string,
-  entityID: string,
-  value: EntityValue,
-): Entry => ({
-  key: confirmedKey(collection, entityID),
-  value: value === undefined ? {} : { value },
+/** Keeps an entity's confirmed value while it has pending mutations, for rebasing. */
+export const confirmedEntry = (collection: string, entityID: string, value: EntityValue): Sql => ({
+  sql: "INSERT OR REPLACE INTO confirmed VALUES (?, ?, ?)",
+  params: [collection, entityID, value === undefined ? null : canonicalJSON(value)],
+});
+
+/** Drops an entity's confirmed value once none of its mutations are pending. */
+export const removeConfirmed = (collection: string, entityID: string): Sql => ({
+  sql: "DELETE FROM confirmed WHERE collection = ? AND id = ?",
+  params: [collection, entityID],
 });
 
 export const sameValue = (left: EntityValue, right: EntityValue) =>
@@ -222,22 +239,31 @@ export type SyncMeta = {
   nextMutationID: MutationID;
   cursor: Seq;
 };
-export const SYNC_META_KEY = ["meta", "sync"] as const;
-export async function readSyncMeta(store: StorageReader): Promise<SyncMeta> {
+export async function readSyncMeta(tx: Transaction): Promise<SyncMeta> {
+  const [row] = await tx.exec("SELECT value FROM meta WHERE key = 'sync'");
   // Written once, when storage is initialized, and only ever replaced by another SyncMeta.
-  const meta = (await store.get(SYNC_META_KEY)) as SyncMeta | undefined;
-  if (!meta) throw new Error("Synchronization metadata not found");
-  return meta;
+  if (!row) throw new Error("Synchronization metadata not found");
+  return JSON.parse(row.value as string) as SyncMeta;
 }
-export function writeSyncMeta(store: StorageWriter, meta: SyncMeta): Promise<void> {
-  return store.putMany([{ key: SYNC_META_KEY, value: meta }]);
-}
+export const writeSyncMeta = (meta: SyncMeta): Sql => ({
+  sql: "INSERT OR REPLACE INTO meta VALUES ('sync', ?)",
+  params: [canonicalJSON(meta)],
+});
 
-/** Scans every entry under a prefix in key order, one bounded page at a time. */
-export async function* scanAll(store: StorageReader, prefix: Key, after?: Key) {
-  do {
-    const page = await store.scan({ prefix }, { limit: READ_BATCH_SIZE, after });
-    yield* page.items;
-    after = page.hasMore ? page.items.at(-1)!.key : undefined;
-  } while (after);
+/** An outbox row: one local transaction's mutations and the epoch that made them. */
+export const insertOutbox = (mutationID: MutationID, entry: OutboxEntry): Sql => ({
+  sql: "INSERT INTO outbox VALUES (?, ?, ?)",
+  params: [mutationID, entry.epoch, JSON.stringify(entry.mutations)],
+});
+/** An outbox entry, as a transaction holds it. */
+export type OutboxEntry = { epoch: Epoch; mutations: Mutation[] };
+/** The transaction an outbox row holds. Its mutation ID always parses, so one that does not is a bug. */
+export function readOutbox(row: Row): PendingTransaction {
+  const mutationID = parseMutationID(row.mutation_id);
+  if (!mutationID.ok) throw new Error(`Invalid outbox row: ${String(row.mutation_id)}`);
+  return {
+    mutationID: mutationID.value,
+    epoch: row.epoch as Epoch,
+    mutations: JSON.parse(row.mutations as string) as Mutation[],
+  };
 }

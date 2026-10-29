@@ -1,15 +1,14 @@
-import type { JsonObject, StorageAdapter } from "./storage";
+import { openDatabase } from "@byearlybird/sqlite";
+import type { Database } from "@byearlybird/sqlite";
+import type { JsonObject } from "./storage";
 import type { MutationEnvelope } from "@byearlybird/starling-protocol/sync";
 import * as ids from "@byearlybird/starling-protocol/test-utils";
 import { encryptPayload } from "./encryption";
 import type { AccountKey } from "./encryption";
-import "fake-indexeddb/auto";
 import { afterEach } from "vite-plus/test";
 import { collection, createDB, s } from "./database";
-import type { DB, IndexDeclaration, Infer } from "./database";
-import { createIndexedDBStorage } from "./storage-indexeddb";
-import { createMemoryStorage } from "./storage-memory";
-import { getEntity, readSyncMeta, scanAll } from "./state";
+import type { DB, Infer } from "./database";
+import { getEntity, readSyncMeta } from "./state";
 import type { EntityValue, Mutation } from "./state";
 import type { SyncPort } from "./sync";
 
@@ -75,71 +74,73 @@ export type Note = Infer<typeof noteSchema>;
 export type Task = Infer<typeof taskSchema>;
 export type TestDB = DB<ReturnType<typeof testCollections>>;
 
-/** Per-collection indexes and upgrades, keyed by collection, for the test schema. */
-export type TestDBOptions = {
-  epoch?: number;
-  indexes?: {
-    notes?: readonly IndexDeclaration<Note>[];
-    tasks?: readonly IndexDeclaration<Task>[];
-  };
-  upgrade?: { notes?: (stored: JsonObject) => Note; tasks?: (stored: JsonObject) => Task };
-};
-export const testCollections = ({ indexes = {}, upgrade = {} }: TestDBOptions = {}) => ({
-  notes: collection({
-    schema: noteSchema,
-    key: "id",
-    indexes: indexes.notes,
-    upgrade: upgrade.notes,
-  }),
-  tasks: collection({
-    schema: taskSchema,
-    key: "id",
-    indexes: indexes.tasks,
-    upgrade: upgrade.tasks,
-  }),
+/** `sharedName` names the storage when several handles open it, as tabs share a SQLite file. */
+export type TestDBOptions = { epoch?: number; sharedName?: string };
+export const testCollections = () => ({
+  notes: collection({ schema: noteSchema, key: "id" }),
+  tasks: collection({ schema: taskSchema, key: "id" }),
 });
 /** Opens the test schema on `storage`, closing it after the test. */
-export function openTestDB(storage: StorageAdapter, options: TestDBOptions = {}): TestDB {
-  const db = createDB({ storage, epoch: options.epoch, collections: testCollections(options) });
+export function openTestDB(storage: Database, options: TestDBOptions = {}): TestDB {
+  const db = createDB({ storage, ...options, collections: testCollections() });
   cleanups.push(() => db.close());
   return db;
 }
-export const backends = ["indexeddb", "memory"] as const;
-export type Backend = (typeof backends)[number];
 const cleanups: (() => Promise<void>)[] = [];
+const databases = new Map<string, Database>();
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+  for (const database of databases.values()) await database.close();
+  databases.clear();
 });
 
-export async function openStorage(backend: Backend, name: string): Promise<StorageAdapter> {
-  if (backend === "indexeddb") return createIndexedDBStorage({ name });
-  return createMemoryStorage();
+/**
+ * A handle on the in-memory database called `name`, opened on first use. Closing a handle leaves
+ * the database open, so another handle reopens its data, as a file reopens by name; each closes
+ * after the test.
+ */
+export async function openStorage(name: string = crypto.randomUUID()): Promise<Database> {
+  let database = databases.get(name);
+  if (!database) {
+    database = await openDatabase(":memory:");
+    databases.set(name, database);
+  }
+  return { ...database, close: async () => {} };
 }
-export async function testDB(backend: Backend = "indexeddb", options: TestDBOptions = {}) {
+/** A database on fresh storage, whose handles announce changes to each other under its name. */
+export async function testDB(options: TestDBOptions = {}) {
   const name = `test-${crypto.randomUUID()}`;
-  const storage = await openStorage(backend, name);
-  return { name, storage, db: openTestDB(storage, options) };
+  const storage = await openStorage(name);
+  return { name, storage, db: openTestDB(storage, { sharedName: name, ...options }) };
 }
-export async function reopenDB(backend: Backend, name: string, options: TestDBOptions = {}) {
-  return openTestDB(await openStorage(backend, name), options);
+/** Another handle on the database `testDB` named `name`, as another tab opens it. */
+export async function reopenDB(name: string, options: TestDBOptions = {}) {
+  return openTestDB(await openStorage(name), { sharedName: name, ...options });
 }
 
-/** Test inspection uses the public adapter, never a backend-specific schema. */
-export function inspectStorage(storage: StorageAdapter) {
-  const all = () => storage.read((tx) => Array.fromAsync(scanAll(tx, [])));
-  const count = async (prefix: string) =>
-    (await all()).filter(({ key }) => key[0] === prefix).length;
+/** Reads the engine's tables, for tests that check what a write left behind. */
+export function inspectStorage(storage: Database) {
+  const count = async (table: string) =>
+    (await storage.exec(`SELECT count(*) AS count FROM ${table}`))[0]!.count as number;
   return {
-    getMeta: () => storage.read(readSyncMeta),
+    getMeta: () => storage.transaction(readSyncMeta),
     getEntity: (
       entityID: string,
       collection = "notes",
     ): Promise<{ value: EntityValue; confirmed: EntityValue | false }> =>
-      storage.read((tx) => getEntity(tx, collection, entityID)),
+      storage.transaction((tx) => getEntity(tx, collection, entityID)),
     /** Live and deleted entities. */
-    countEntities: async () => (await count("live")) + (await count("deleted")),
+    countEntities: async () => (await count("records")) + (await count("deleted")),
     countPending: () => count("outbox"),
-    dump: all,
+    /** Every table's rows, in a fixed order. */
+    dump: () =>
+      storage.transaction(async (tx) => ({
+        records: await tx.exec("SELECT * FROM records ORDER BY collection, id"),
+        deleted: await tx.exec("SELECT * FROM deleted ORDER BY collection, id"),
+        confirmed: await tx.exec("SELECT * FROM confirmed ORDER BY collection, id"),
+        outbox: await tx.exec("SELECT * FROM outbox ORDER BY mutation_id"),
+        meta: await tx.exec("SELECT * FROM meta ORDER BY key"),
+      })),
   };
 }
 

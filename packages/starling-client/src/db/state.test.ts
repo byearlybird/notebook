@@ -89,6 +89,8 @@ test("invalid mutations fail to parse so every client skips them", () => {
     { kind: "create", collection: "notes", entityID: "a" },
     { kind: "update", collection: "notes", entityID: "a", value: [] },
     { kind: "update", collection: "notes", entityID: null, value: {} },
+    { kind: "delete", collection: "notes", entityID: "\ud800" },
+    { kind: "delete", collection: "\udc00", entityID: "a" },
     { kind: "update", collection: "notes", entityID: "a", value: {}, unset: [] },
     { kind: "update", collection: "notes", entityID: "a", value: {}, unset: [1] },
     { kind: "update", collection: "notes", entityID: "a", value: {}, unset: ["done", "done"] },

@@ -10,7 +10,6 @@ import type { User } from "@byearlybird/starling-protocol/account";
 import type { SpaceID } from "@byearlybird/starling-protocol/ids";
 import { absurd, listeners } from "@studio/utils";
 import { relayBase } from "./db/http";
-import { indexedDBStorage } from "./db/storage-indexeddb";
 import { retryDelayMs } from "./db/retry";
 import { httpAccountClient, localSessionCache } from "./accounts";
 import type { AccountClient, SavedSession, SessionCache } from "./accounts";
@@ -88,9 +87,11 @@ export type Client<S extends Definitions = Definitions, E extends Encryption = E
 };
 
 export type ClientOptions<S extends Definitions, E extends Encryption = PassphraseEncryption> = {
-  /** Names what the app keeps on the device, as `<name>:data`, `<name>:keys` and `<name>:session`. */
+  /** Names what the app keeps on the device besides its records, as `<name>:keys` and `<name>:session`. */
   name: string;
   collections: SpaceOptions<S>["collections"];
+  /** Where the space's records live: `sqliteStorage({ name })` in an app, `memoryStorage()` in tests. */
+  storage: StorageDescriptor;
   /** The schema's compatibility epoch; see `openSpace`. */
   epoch?: number;
   /**
@@ -110,7 +111,6 @@ export type ClientOptions<S extends Definitions, E extends Encryption = Passphra
   /** Other names for what the app keeps on the device, such as names an app used before. */
   names?: Partial<StorageNames>;
   // Each part below defaults to the browser's, named after `name`, or to the server's routes under `basePath`. Tests replace them.
-  storage?: StorageDescriptor;
   relay?: Relay;
   accounts?: AccountClient;
   session?: SessionCache;
@@ -209,10 +209,9 @@ export async function openClient<
   const S extends Definitions,
   E extends Encryption = PassphraseEncryption,
 >(options: ClientOptions<S, E>): Promise<Client<S, E>> {
-  const { name, collections, epoch } = options;
+  const { name, collections, epoch, storage } = options;
   const routes = relayBase(options.basePath);
   const names: StorageNames = {
-    data: `${name}:data`,
     keys: `${name}:keys`,
     session: `${name}:session`,
     ...options.names,
@@ -224,12 +223,12 @@ export async function openClient<
   const currentAccount = accounts.current();
   currentAccount.catch(() => {});
   const space = await openSpace({
-    storage: options.storage ?? indexedDBStorage({ name: names.data }),
+    storage,
     relay,
     epoch,
     collections,
   });
-  const device = options.device ?? browserDevice(names, sessionCache, `${name}:reload`);
+  const device = options.device ?? browserDevice(names, storage, sessionCache, `${name}:reload`);
 
   let account: AccountState = { kind: "unconfirmed", saved: sessionCache.read() };
   let closed = false;

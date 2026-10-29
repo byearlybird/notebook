@@ -1,30 +1,23 @@
 import { absurd, isRecord } from "@studio/utils";
+import type { Database, Transaction as SqlTransaction } from "@byearlybird/sqlite";
 import { canonicalJSON, transactionQueue } from "./storage";
-import type { JsonObject, StorageAdapter, StorageWriter } from "./storage";
+import type { JsonObject } from "./storage";
 import {
   applyMutation,
   confirmedEntry,
   entityChanges,
+  execAll,
   getEntity,
-  outboxKey,
+  insertOutbox,
   readSyncMeta,
   validateDocument,
   validateEntityID,
   writeSyncMeta,
 } from "./state";
-import type { EntityValue, Mutation, OutboxEntry, PendingTransaction } from "./state";
-import { defineIndexes, ensureIndexes, indexChanges } from "./indexes";
-import type { IndexSet } from "./indexes";
-import { readEntities, readEntity, readEntityState } from "./query";
-import type {
-  FieldOfType,
-  PageOptions,
-  QueryOptions,
-  QueryPage,
-  QueryScalar,
-  RecordState,
-  Upgrade,
-} from "./query";
+import type { EntityValue, Mutation, PendingTransaction } from "./state";
+import { readEntities, readEntity, readEntityState, readRecord } from "./query";
+import type { FieldOfType, PageOptions, QueryOptions, QueryPage, RecordState } from "./query";
+import { SCHEMA } from "./sql";
 import {
   applyPull,
   bindSpace,
@@ -46,13 +39,7 @@ const utf8 = new TextEncoder();
 /** The largest transaction that still fits the relay's payload limit once encrypted. */
 const MAX_TRANSACTION_BYTES = maxPlaintextBytes(MAX_PAYLOAD_BYTES);
 
-type IndexField<T extends object> = FieldOfType<T, QueryScalar>;
-/** A field, or a list of fields for a compound index. */
-export type IndexDeclaration<T extends object> =
-  | IndexField<T>
-  | readonly [IndexField<T>, ...IndexField<T>[]];
-
-/** What a collection holds and how its records are identified, read and indexed. */
+/** What a collection holds and how its records are identified. */
 export interface CollectionDefinition<
   T extends object = object,
   Key extends string = string,
@@ -67,47 +54,23 @@ export interface CollectionDefinition<
   readonly schema: Schema<T, In>;
   /** The string field that identifies a record. Records cannot change it. */
   readonly key: Key;
-  /**
-   * Indexes to keep. A query uses an index when its `where` requires every one
-   * of the index's fields to equal a value. Indexes are local to each device;
-   * they change what a query costs, never what it returns.
-   */
-  readonly indexes?: readonly IndexDeclaration<T>[];
-  /**
-   * How stored records become the current shape. It receives a record as synced,
-   * which may hold fields written by any earlier version of the app, and must
-   * return the current shape. It must be pure and idempotent: every client runs
-   * it on the same data. Reads apply it; writes and sync never do.
-   */
-  readonly upgrade?: (stored: JsonObject) => T;
 }
 
 /** Declares a collection; its record type comes from `schema`, such as `s.object({ id: s.string() })`. */
 export function collection<
   S extends Schema<object, object>,
   Key extends FieldOfType<Infer<S>, string>,
->(definition: {
-  schema: S;
-  key: Key;
-  indexes?: readonly IndexDeclaration<Infer<S>>[];
-  upgrade?: (stored: JsonObject) => Infer<S>;
-}): CollectionDefinition<Infer<S>, Key, Input<S>> {
+>(definition: { schema: S; key: Key }): CollectionDefinition<Infer<S>, Key, Input<S>> {
   if (!isRecord(definition)) throw new TypeError("Collection definition must be an object");
-  const { schema, key, indexes, upgrade } = definition;
+  const { schema, key } = definition;
   if (!isSchema(schema)) throw new TypeError("Collection schema must come from s");
   if (schema.node.kind !== "object" && schema.node.kind !== "union")
     throw new TypeError("Collection schema must be an object or a union of objects");
   if (typeof key !== "string" || !key) throw new TypeError("Collection key must name a field");
-  if (indexes !== undefined && !Array.isArray(indexes))
-    throw new TypeError("Indexes must be lists of fields");
-  if (upgrade !== undefined && typeof upgrade !== "function")
-    throw new TypeError("Upgrade must be a function");
   return Object.freeze({
     // S is Schema<Infer<S>, Input<S>> by their definitions, which TypeScript cannot resolve for a generic S.
     schema: schema as unknown as Schema<Infer<S>, Input<S>>,
     key,
-    indexes,
-    upgrade,
   });
 }
 
@@ -116,7 +79,6 @@ type RecordOf<D> = D extends CollectionDefinition<infer T, any, any> ? T : never
 type KeyOf<D> = D extends CollectionDefinition<any, infer Key, any> ? Key : never;
 type InputOf<D> = D extends CollectionDefinition<any, any, infer In> ? In : never;
 type Name<S> = keyof S & string;
-type FieldOf<S, C extends Name<S>> = keyof RecordOf<S[C]> & string;
 
 /** Reads from any declared collection, named by string. */
 export interface ReadTransaction<S extends Definitions> {
@@ -129,23 +91,13 @@ export interface ReadTransaction<S extends Definitions> {
   /** Reads matching records. Without a limit, it allocates every match. */
   query<C extends Name<S>>(
     collection: C,
-    options?: Omit<QueryOptions<RecordOf<S[C]>>, "fields">,
+    options?: QueryOptions<RecordOf<S[C]>>,
   ): Promise<RecordOf<S[C]>[]>;
-  /** Reads the given fields of matching records. */
-  query<C extends Name<S>, Field extends FieldOf<S, C>>(
-    collection: C,
-    options: QueryOptions<RecordOf<S[C]>, Field> & { fields: readonly Field[] },
-  ): Promise<Pick<RecordOf<S[C]>, Field>[]>;
   /** Reads one page of matching records, continuing from `cursor`; see `QueryCursor`. */
   queryPage<C extends Name<S>>(
     collection: C,
-    options: Omit<PageOptions<RecordOf<S[C]>>, "fields">,
+    options: PageOptions<RecordOf<S[C]>>,
   ): Promise<QueryPage<RecordOf<S[C]>>>;
-  /** Reads one page of the given fields of matching records. */
-  queryPage<C extends Name<S>, Field extends FieldOf<S, C>>(
-    collection: C,
-    options: PageOptions<RecordOf<S[C]>, Field> & { fields: readonly Field[] },
-  ): Promise<QueryPage<Pick<RecordOf<S[C]>, Field>>>;
 }
 
 /** Reads and writes inside a transaction. */
@@ -183,7 +135,10 @@ export type DB<S extends Definitions = Definitions> = Transaction<S> & {
 } & Watchable<ReadTransaction<S>>;
 
 export type DBOptions<S extends Definitions> = {
-  storage: StorageAdapter;
+  /** An open database whose tables are this engine's; it creates them if absent. */
+  storage: Database;
+  /** Names the storage when other handles, such as other tabs, open it too; see `StorageDescriptor`. */
+  sharedName?: string;
   /**
    * The schema's compatibility epoch, 1 by default. Raise it only for a change
    * that clients on an earlier epoch cannot safely keep writing, such as a
@@ -198,6 +153,7 @@ export type DBOptions<S extends Definitions> = {
 /** Opens a database holding the declared collections. */
 export function createDB<const S extends Definitions>({
   storage,
+  sharedName,
   epoch,
   collections,
 }: DBOptions<S>): DB<S> {
@@ -211,9 +167,9 @@ export function createDB<const S extends Definitions>({
     }
     definitions.set(name, definition);
   }
-  const engine = createEngine({ storage, epoch, definitions });
+  const engine = createEngine({ storage, sharedName, epoch, definitions });
   const port: SyncPort = {
-    ...(storage.sharedName === undefined ? {} : { sharedName: storage.sharedName }),
+    ...(sharedName === undefined ? {} : { sharedName }),
     getSyncPosition: engine.getSyncPosition,
     bindSpace: engine.bindSpace,
     readPendingTransactions: engine.readPendingTransactions,
@@ -312,20 +268,6 @@ function checkKeyUnchanged(collection: string, keyField: string, patch: object):
     throw new TypeError(`Records cannot change their key: ${collection}.${keyField}`);
 }
 
-/**
- * Reads a declared collection's records: through its upgrade, with the key
- * field holding the entity ID. Every read makes this one fresh object per
- * record, so callers may keep or change what they get.
- */
-function readerFor({ key, upgrade }: CollectionDefinition): Upgrade {
-  return (stored, entityID) => {
-    // A copy, so an upgrade that mutates its input cannot change what is stored.
-    const document = upgrade ? (upgrade(structuredClone(stored)) as JsonObject) : stored;
-    if (!isRecord(document)) throw new TypeError("Upgrade must return a record");
-    return { ...document, [key]: entityID };
-  };
-}
-
 /** The string-keyed reads a transaction runs, on records as JSON. */
 interface EngineReader {
   get(collection: string, key: string): Promise<JsonObject | undefined>;
@@ -353,10 +295,12 @@ type UntypedDB = UntypedTransaction & {
 /** Storage, transactions, sync state and notifications, addressed by collection name and entity ID. */
 function createEngine({
   storage,
+  sharedName,
   epoch: epochOption = FIRST_EPOCH,
   definitions,
 }: {
-  storage: StorageAdapter;
+  storage: Database;
+  sharedName: string | undefined;
   epoch?: number;
   definitions: ReadonlyMap<string, CollectionDefinition>;
 }) {
@@ -369,30 +313,10 @@ function createEngine({
     if (!definition) throw new TypeError(`Unknown collection: ${collection}`);
     return definition;
   };
-  const readers = new Map(
-    [...definitions].map(([name, definition]) => [name, readerFor(definition)]),
-  );
-  const readerOf = (collection: string): Upgrade => {
-    const reader = readers.get(collection);
-    if (!reader) throw new TypeError(`Unknown collection: ${collection}`);
-    return reader;
-  };
-  const indexes = defineIndexes(
-    Object.fromEntries([...definitions].map(([name, { indexes }]) => [name, indexes])),
-    readerOf,
-    // Index entries hold what reads see, so they are rebuilt when the key field or upgrade changes.
-    (collection) => {
-      const definition = definitions.get(collection);
-      return (
-        definition &&
-        canonicalJSON({ key: definition.key, upgrade: definition.upgrade?.toString() ?? null })
-      );
-    },
-  );
-  // Build or rebuild indexes on open, so the first query does not wait for it.
-  const ready = storage.write(async (tx) => {
+  const keyOf = (collection: string): string => definitionOf(collection).key;
+  const ready = storage.transaction(async (tx) => {
+    for (const statement of SCHEMA) await tx.exec(statement);
     await initializeSyncState(tx);
-    await ensureIndexes(tx, indexes);
   });
   // Failures surface from every operation, which awaits it.
   void ready.catch(() => {});
@@ -413,8 +337,8 @@ function createEngine({
 
   /** Announces committed changes to other handles on the same storage, such as other tabs. */
   let channel: BroadcastChannel | undefined;
-  if (storage.sharedName !== undefined && typeof BroadcastChannel === "function") {
-    channel = new BroadcastChannel(`db-changes:${storage.sharedName}`);
+  if (sharedName !== undefined && typeof BroadcastChannel === "function") {
+    channel = new BroadcastChannel(`db-changes:${sharedName}`);
     channel.onmessage = ({ data }: MessageEvent) => {
       const collections = isRecord(data) ? data.collections : undefined;
       if (Array.isArray(collections) && collections.every((name) => typeof name === "string"))
@@ -444,14 +368,14 @@ function createEngine({
 
   function read<Result>(callback: (tx: EngineReader) => Result | Promise<Result>): Promise<Result> {
     return run(() =>
-      storage.read((state) =>
+      storage.transaction(async (tx) =>
         callback({
-          get: (collection, key) => readEntity(state, collection, key, readerOf(collection)),
-          state: (collection, key) => readEntityState(state, collection, key, readerOf(collection)),
+          get: (collection, id) => readEntity(tx, collection, id, keyOf(collection)),
+          state: (collection, id) => readEntityState(tx, collection, id, keyOf(collection)),
           query: async (collection, options) =>
-            (await readEntities(state, collection, options, readerOf(collection), indexes)).data,
+            (await readEntities(tx, collection, options, keyOf(collection))).data,
           queryPage: (collection, options) =>
-            readEntities(state, collection, options, readerOf(collection), indexes),
+            readEntities(tx, collection, options, keyOf(collection)),
         }),
       ),
     );
@@ -474,8 +398,8 @@ function createEngine({
       callback: (tx: UntypedTransaction) => Result | Promise<Result>,
     ): Promise<Result> {
       return run(async () => {
-        const { result, changedCollections } = await storage.write((tx) =>
-          runDBTransaction(tx, callback, { indexes, definitionOf, epoch }),
+        const { result, changedCollections } = await storage.transaction((tx) =>
+          runDBTransaction(tx, callback, { definitionOf, epoch }),
         );
         notify(changedCollections);
         return result;
@@ -492,7 +416,7 @@ function createEngine({
     ): Promise<PendingTransaction[]> => run(() => readPendingTransactions(storage, after, limit)),
     applyPull: (pull: DecodedPull): Promise<boolean> =>
       run(async () => {
-        const { applied, changedCollections } = await applyPull(storage, pull, indexes);
+        const { applied, changedCollections } = await applyPull(storage, pull);
         notify(changedCollections);
         return applied;
       }),
@@ -560,14 +484,12 @@ function localMutation(
 }
 
 async function runDBTransaction<Result>(
-  state: StorageWriter,
+  state: SqlTransaction,
   run: (tx: UntypedTransaction) => Result | Promise<Result>,
   {
-    indexes,
     definitionOf,
     epoch,
   }: {
-    indexes: IndexSet;
     /** A declared collection's definition; throws for any other. */
     definitionOf: (collection: string) => CollectionDefinition;
     /** This client's schema epoch, recorded with the transaction's outbox entry. */
@@ -576,10 +498,9 @@ async function runDBTransaction<Result>(
 ): Promise<{ result: Result; changedCollections: Set<string> }> {
   const queue = transactionQueue();
   const changedCollections = new Set<string>();
-  const { upgradeFor } = indexes;
+  const keyOf = (collection: string) => definitionOf(collection).key;
   try {
     const meta = await readSyncMeta(state);
-    await ensureIndexes(state, indexes);
     // The transaction's mutations travel to the server as one outbox entry.
     const mutations: Mutation[] = [];
 
@@ -606,20 +527,16 @@ async function runDBTransaction<Result>(
           // whether a call fits does not depend on what another device stored.
           if (request.kind === "update" && next) {
             const issues = checkPatch(definitionOf(collection).schema, request.document, () =>
-              upgradeFor(collection)(next, entityID),
+              readRecord(next, keyOf(collection), entityID),
             );
             if (issues.length) throw new SchemaError(collection, issues);
           }
           if (!mutation) return result;
-          const { puts, removes } = entityChanges(collection, entityID, current, next);
-          const indexed = indexChanges(indexes, collection, entityID, current, next);
-          puts.push(...indexed.puts);
-          removes.push(...indexed.removes);
+          const statements = entityChanges(collection, entityID, current, next);
           // The first pending mutation of an entity keeps its confirmed value for rebasing.
-          if (confirmed === false) puts.push(confirmedEntry(collection, entityID, current));
+          if (confirmed === false) statements.push(confirmedEntry(collection, entityID, current));
           mutations.push(mutation);
-          if (removes.length) await state.removeMany(removes);
-          await state.putMany(puts);
+          await execAll(state, statements);
           changedCollections.add(collection);
           return result;
         },
@@ -644,19 +561,16 @@ async function runDBTransaction<Result>(
           definitionOf(collection);
           return { entityID: id, request: { kind: "delete" }, result: undefined };
         }),
-      get: (collection, key) =>
-        queue.enqueue(() => readEntity(state, collection, key, upgradeFor(collection))),
-      state: (collection, key) =>
-        queue.enqueue(() => readEntityState(state, collection, key, upgradeFor(collection))),
+      get: (collection, id) =>
+        queue.enqueue(() => readEntity(state, collection, id, keyOf(collection))),
+      state: (collection, id) =>
+        queue.enqueue(() => readEntityState(state, collection, id, keyOf(collection))),
       query: (collection, options) =>
         queue.enqueue(
-          async () =>
-            (await readEntities(state, collection, options, upgradeFor(collection), indexes)).data,
+          async () => (await readEntities(state, collection, options, keyOf(collection))).data,
         ),
       queryPage: (collection, options) =>
-        queue.enqueue(() =>
-          readEntities(state, collection, options, upgradeFor(collection), indexes),
-        ),
+        queue.enqueue(() => readEntities(state, collection, options, keyOf(collection))),
     };
     const result = await run(transactionalDB);
     await queue.finish();
@@ -670,10 +584,10 @@ async function runDBTransaction<Result>(
           `This transaction's changes take ${payloadBytes} bytes; a transaction can sync at most ${MAX_TRANSACTION_BYTES}`,
         );
       const mutationID = meta.nextMutationID;
-      await state.putMany([
-        { key: outboxKey(mutationID), value: { epoch, mutations } satisfies OutboxEntry },
+      await execAll(state, [
+        insertOutbox(mutationID, { epoch, mutations }),
+        writeSyncMeta({ ...meta, nextMutationID: nextMutationID(mutationID) }),
       ]);
-      await writeSyncMeta(state, { ...meta, nextMutationID: nextMutationID(mutationID) });
     }
     return { result, changedCollections };
   } catch (error) {

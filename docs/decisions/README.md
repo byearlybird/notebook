@@ -13,13 +13,15 @@ Why the repo is built the way it is, for Starling and the apps alike. Code and R
 
 ## Starling
 
-- [sync-log](sync-log.md): one server-ordered log per space; records upgraded on read, epochs for breaking changes.
+- [sync-log](sync-log.md): one server-ordered log per space; records kept as written, epochs for breaking changes.
 - [own-database](own-database.md): our own database and sync client rather than Dexie.
+- [sql-storage](sql-storage.md): the engine compiles to SQL over `@byearlybird/sqlite`; no indexes, no `upgrade`.
 - [accounts-and-spaces](accounts-and-spaces.md): emailed-code sign-in, one space per account.
 - [cloudflare-runtime](cloudflare-runtime.md): a Durable Object per space, accounts in D1.
 - [encryption](encryption.md): end-to-end encryption, with the key brought by a provider.
 - [starling-packages](starling-packages.md): private workspace packages over a shared protocol.
-- [schema-validation](schema-validation.md): local writes are checked against an own Standard Schema; pulled changes are not; older shapes are the upgrade's.
+- [sqlite-package](sqlite-package.md): `@byearlybird/sqlite`, published; SQLite's own wasm in OPFS, one owner tab, WAL always.
+- [schema-validation](schema-validation.md): local writes are checked against an own Standard Schema; pulled changes are not.
 
 ## Apps
 

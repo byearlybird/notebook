@@ -38,7 +38,6 @@ export {
   type CollectionDefinition,
   type DefaultSchema,
   type Definitions,
-  type IndexDeclaration,
   type Infer,
   type Input,
   type ObjectSchema,
@@ -63,6 +62,7 @@ export type { SyncStatus } from "./db/sync-client";
 export { httpRelay, type Relay } from "./db/relay-http";
 export { RelayError } from "./db/http";
 export type { StorageDescriptor } from "./db/storage";
+export { sqliteStorage } from "./db/storage-sqlite";
 export {
   MIN_PASSPHRASE_LENGTH,
   passphraseProblem,

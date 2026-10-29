@@ -1,6 +1,6 @@
 # Our own database instead of Dexie
 
-2026-10-11
+2026-10-29
 
 Sync needs every local write recorded in an outbox inside the same storage transaction, and pulled changes rebased under pending edits. We built this on Dexie through a DBCore middleware, and it worked end to end.
 
@@ -15,4 +15,4 @@ Keep our own database and sync client (`packages/starling-client/src/db/`), not 
 
 ## Consequences
 
-We maintain storage adapters (IndexedDB and memory), indexes and queries ourselves. `pnpm bench` compares local performance against Dexie and Dexie Cloud so regressions stay visible.
+We maintain the engine's schema, queries and sync ourselves, compiled to SQL over `@byearlybird/sqlite` ([sql-storage](sql-storage.md)). The Dexie benchmark went with the IndexedDB backend.

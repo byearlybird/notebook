@@ -16,9 +16,6 @@ like: nothing about quantities or units is parsed or enforced.
   grouped filter would need kinds. Search matches them. The edit screen offers
   the tags other recipes use, read from the recipes in memory, so spellings
   stay consistent without a separate list to keep.
-- **Older recipes**, saved before descriptions or tags, read back with an
-  empty description and no tags, and those saved while recipes had photos
-  without their `photo` (`upgradeRecipe`).
 
 ## Importing
 

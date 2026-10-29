@@ -194,7 +194,7 @@ test("schemas are checked as they are built", () => {
   ).toThrow("Collection schema must be an object or a union of objects");
 });
 
-test("a schema types its records, and a collection reads its key and indexes from it", () => {
+test("a schema types its records, and a collection reads its key from it", () => {
   const note = s.object({
     id: s.string<`note-${string}`>(),
     title: s.string(),
@@ -232,10 +232,8 @@ test("a schema types its records, and a collection reads its key and indexes fro
   // @ts-expect-error A variant's fields go with its tag.
   const mixed: Entry = { kind: "note", id: "a", due: "today" };
   void mixed;
-  const notes = collection({ schema: note, key: "id", indexes: ["done", ["status", "title"]] });
+  const notes = collection({ schema: note, key: "id" });
   expect(isSchema(notes.schema)).toBe(true);
-  // @ts-expect-error Index fields come from the schema.
-  void (() => collection({ schema: note, key: "id", indexes: ["missing"] }));
   // @ts-expect-error The key must name a string field.
   void (() => collection({ schema: note, key: "tags" }));
   const error = new SchemaError("notes", [{ message: "Required", path: ["title"] }]);

@@ -17,8 +17,7 @@
     "lint": "vp lint",
     "fmt": "vp fmt",
     "typecheck": "vp run -r typecheck",
-    "types": "vp run -r types",
-    "bench": "vp run --filter @byearlybird/starling-client bench"
+    "types": "vp run -r types"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.2",

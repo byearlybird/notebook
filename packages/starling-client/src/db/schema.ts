@@ -171,8 +171,8 @@ function optional<Out, In>(inner: Schema<Out, In>): OptionalSchema<Out, In> {
  * A field a write may leave out, which an insert fills with what `create`
  * returns before the record is stored, as for an ID, a timestamp or a starting
  * value; the result is checked against `inner` like any other. Reads never
- * call it, so a record stored without the field still lacks it until the
- * collection's `upgrade` fills it.
+ * call it, so a record stored without the field still lacks it until a write
+ * sets it.
  */
 function defaultSchema<Out, In>(inner: Schema<Out, In>, create: () => Out): DefaultSchema<Out, In> {
   checkValueSchema(inner);
@@ -348,10 +348,8 @@ function fillFields(
 
 /**
  * Why a patch does not fit the record it changes. Each field it names is
- * checked as written, against that field as the record's variant declares it:
- * not through the collection's `upgrade`, which could hide a bad value by
- * repairing it, and with defaulted fields within it required, since a patch
- * never fills. Fields it does not name are the stored record's, such as a
+ * checked as written, against that field as the record's variant declares it,
+ * with defaulted fields within it required, since a patch never fills. Fields it does not name are the stored record's, such as a
  * variant or a field a newer app version wrote, or a damaged value; refusing
  * for them would stop this client changing the record at all. A patch naming
  * a union's tag changes the variant, so the rest of the record must fit the

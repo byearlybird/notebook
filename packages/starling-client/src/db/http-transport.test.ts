@@ -3,7 +3,7 @@ import * as ids from "@byearlybird/starling-protocol/test-utils";
 import { expect, test, vi } from "vite-plus/test";
 import { testSyncURL } from "@byearlybird/starling-server/test-utils";
 import { collection, createDB, s } from "./database";
-import { createMemoryStorage } from "./storage-memory";
+import { openDatabase } from "@byearlybird/sqlite";
 import { createSyncClient } from "./sync-client";
 import { RelayError, relayBase } from "./http";
 import { httpTransport } from "./relay-http";
@@ -35,7 +35,7 @@ function interceptRequests(
 const todoSchema = s.object({ id: s.string(), title: s.string(), completed: s.boolean() });
 async function client() {
   return createDB({
-    storage: await createMemoryStorage(),
+    storage: await openDatabase(":memory:"),
     collections: { todos: collection({ schema: todoSchema, key: "id" }) },
   });
 }
