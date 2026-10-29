@@ -1,4 +1,4 @@
-import { isFileRef, s } from "@byearlybird/starling-client";
+import { s } from "@byearlybird/starling-client";
 import type { Infer } from "@byearlybird/starling-client";
 import { parseID } from "@studio/utils";
 import type { Branded, ParseError, Result } from "@studio/utils";
@@ -13,8 +13,7 @@ const newRecipeID = (): RecipeID => crypto.randomUUID() as RecipeID;
  * checks every local write against it. The description is free text, line
  * breaks and all. Ingredients and steps are free text, one item per line as
  * typed, in order: nothing about quantities or units is enforced. Tags are flat
- * labels, such as a cuisine, a diet or a meal, with no kind attached. The photo
- * is a Starling file, synced and encrypted like the record that names it.
+ * labels, such as a cuisine, a diet or a meal, with no kind attached.
  */
 export const recipeSchema = s.object({
   id: s.default(s.string<RecipeID>(), newRecipeID),
@@ -24,18 +23,18 @@ export const recipeSchema = s.object({
   ingredients: s.default(s.array(s.string()), () => []),
   steps: s.default(s.array(s.string()), () => []),
   tags: s.default(s.array(s.string()), () => []),
-  photo: s.default(s.nullable(s.file()), () => null),
 });
 export type Recipe = Infer<typeof recipeSchema>;
 
 /**
- * A stored recipe in the current shape. Recipes saved before descriptions,
- * photos or tags lack those fields, and a damaged one may hold the wrong type
- * in them. Starling runs this on every read, on every device, so it must stay
+ * A stored recipe in the current shape. Recipes saved before descriptions or
+ * tags lack those fields, and a damaged one may hold the wrong type in them.
+ * Recipes saved while Meals had photos hold a `photo` file reference, which is
+ * dropped, since Starling no longer stores files. Starling runs this on every read, on every device, so it must stay
  * pure and idempotent. It trusts the rest of the record: Starling checks writes
  * against `recipeSchema`, never stored data.
  */
-export function upgradeRecipe(stored: Record<string, unknown>): Recipe {
+export function upgradeRecipe({ photo: _photo, ...stored }: Record<string, unknown>): Recipe {
   const tags: readonly string[] = Array.isArray(stored.tags)
     ? stored.tags.filter((tag): tag is string => typeof tag === "string")
     : [];
@@ -43,7 +42,6 @@ export function upgradeRecipe(stored: Record<string, unknown>): Recipe {
     ...stored,
     description: typeof stored.description === "string" ? stored.description : "",
     tags,
-    photo: isFileRef(stored.photo) ? stored.photo : null,
   } as Recipe;
 }
 

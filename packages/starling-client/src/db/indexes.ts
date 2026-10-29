@@ -248,6 +248,11 @@ function equalValues(
  * that prefix, entries sort by value, then ID, exactly as the sort does.
  * Conditions on the sort field become bounds, kept within the value's type,
  * since a comparison only matches values of its own type.
+ *
+ * None is used when an equality index matches more of the query's equality
+ * conditions than the range does: walking a range that skips a selective
+ * condition can look up most of the collection to fill a page, while that
+ * index reads only the matches, which are then sorted in memory.
  */
 export function planOrderedScan(
   indexes: IndexSet,
@@ -255,15 +260,20 @@ export function planOrderedScan(
   condition: Expression | undefined,
   sortField: string,
 ): Range | undefined {
+  const definitions = indexes.byCollection.get(collection) ?? [];
   const equal = equalities(condition);
   let best: { index: IndexDefinition; values: QueryScalar[] } | undefined;
-  for (const index of indexes.byCollection.get(collection) ?? []) {
+  for (const index of definitions) {
     if (index.fields.at(-1) !== sortField) continue;
     const values = equalValues(index.fields.slice(0, -1), equal);
     if (values && (!best || index.fields.length > best.index.fields.length))
       best = { index, values };
   }
   if (!best) return undefined;
+  // An equality condition on the sort field becomes a bound, so the range uses it too.
+  const rangeEqualities = best.values.length + (equal.has(sortField) ? 1 : 0);
+  for (const index of definitions)
+    if (index.fields.length > rangeEqualities && equalValues(index.fields, equal)) return undefined;
   const prefix = indexPrefix(collection, best.index, best.values);
   // A bound is the prefix and one encoded component after it.
   type Limit = { encoded: string; inclusive: boolean };

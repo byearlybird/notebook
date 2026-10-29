@@ -86,6 +86,7 @@ function runIfPresent(action: (() => void) | undefined): boolean {
 
 export function EntryRow({
   id,
+  treeHeight,
   content,
   caretOffset,
   onChangeText,
@@ -103,6 +104,8 @@ export function EntryRow({
   children,
 }: {
   id: EntryID;
+  /** Levels this row's tree spans, collapsed rows included, for dragging to check against the nesting cap. */
+  treeHeight: number;
   content: Content;
   /** Where the caret goes when the row opens for editing; null when it isn't being edited. */
   caretOffset: number | null;
@@ -303,7 +306,13 @@ export function EntryRow({
   });
 
   return (
-    <li ref={rowRef} data-id={id} data-entry-row className="mt-1 -mx-2 first:mt-0">
+    <li
+      ref={rowRef}
+      data-id={id}
+      data-entry-row
+      data-tree-height={treeHeight}
+      className="mt-1 -mx-2 first:mt-0"
+    >
       <div className="group relative flex items-start gap-2 rounded-content pl-2 transition-colors motion-reduce:transition-none [.drag-chosen>&]:bg-surface-hover">
         {/* A mouse's shortcut past the hold to drag, sitting in the gutter so the glyph lines up with the day's heading; touch has no hover to reveal it. */}
         <span

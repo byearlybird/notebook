@@ -5,7 +5,7 @@ import type { ParseError, Result } from "@studio/utils";
 // signs in, serves keys or relays sync: one router and one context
 // (docs/decisions/starling-packages.md).
 
-const METHODS = ["GET", "HEAD", "POST", "PUT", "DELETE"] as const;
+const METHODS = ["GET", "POST"] as const;
 type Method = (typeof METHODS)[number];
 const isMethod = (method: string): method is Method => METHODS.some((known) => known === method);
 /** A path's handlers by method, each given a context `C`. */
@@ -63,7 +63,7 @@ export async function serveRoute<C>(
   if (!route) return failure(404, "Not found");
   const run = isMethod(request.method) ? route[request.method] : undefined;
   if (!run) return failure(405, "Method not allowed", { allow: Object.keys(route).join(", ") });
-  if (request.method !== "GET" && request.method !== "HEAD") {
+  if (request.method !== "GET") {
     const refused = crossSite(request);
     if (refused) return refused;
   }

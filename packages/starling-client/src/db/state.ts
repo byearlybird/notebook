@@ -1,6 +1,5 @@
 import { absurd, Err, isRecord, Ok } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
-import type { SegmentProgress } from "@byearlybird/starling-protocol/sync";
 import { parseMutationID } from "@byearlybird/starling-protocol/ids";
 import type { DeviceID, Epoch, MutationID, Seq, SpaceID } from "@byearlybird/starling-protocol/ids";
 import { canonicalJSON } from "./storage";
@@ -215,15 +214,13 @@ export const sameValue = (left: EntityValue, right: EntityValue) =>
 
 /**
  * `spaceID` is the server space this database syncs with, null until it first
- * syncs; `cursor` is a position in its log, and `segment` how far it has applied
- * the segment there, when partway through one.
+ * syncs; `cursor` is a position in its log.
  */
 export type SyncMeta = {
   spaceID: SpaceID | null;
   deviceID: DeviceID;
   nextMutationID: MutationID;
   cursor: Seq;
-  segment?: SegmentProgress;
 };
 export const SYNC_META_KEY = ["meta", "sync"] as const;
 export async function readSyncMeta(store: StorageReader): Promise<SyncMeta> {

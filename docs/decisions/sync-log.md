@@ -17,4 +17,5 @@ Clients edit offline and must converge on the same data, across devices running 
 - Retried pushes are idempotent through per-device mutation IDs.
 - No device rewrites another's data, and every device computes the same result from the same log. An outdated client keeps working locally but stops syncing and asks the user to reload.
 - Upgrade functions must accept any mix of older shapes and their own output, forever. Indexes hold upgraded values, so changing an upgrade rebuilds them. An upgrade sees one record at a time; a change that needs several is an ordinary write (as in [notebook-records](notebook-records.md)).
-- Payloads can be encrypted end to end without the relay changing ([encryption](encryption.md)), and only clients can compact the log ([compaction](compaction.md)).
+- Payloads can be encrypted end to end without the relay changing ([encryption](encryption.md)).
+- The log is never compacted: a new device replays it whole. That is cheap at current scale. Client-side compaction into encrypted segments was built and removed on 2026-10-28, before the move to SQLite storage, since no space needed it and it complicated pulls and sync state; it can return as a later feature.

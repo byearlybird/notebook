@@ -111,45 +111,11 @@ test("a new key moves the account to a new space and deletes the old one's data,
   expect((await push(setUp.spaceID)).status).toBe(200);
   expect(await logLength(setUp.spaceID)).toBe(1);
 
-  // And its files: a blob of ciphertext uploaded through the relay's routes.
-  const blobID = "AAAAAAAAAAAAAAAAAAAAAA";
-  const blobs = (
-    path: string,
-    init: Omit<RequestInit, "headers"> & { headers?: Record<string, string> },
-  ) =>
-    exports.default.fetch(new URL(`/relay/${path}?space=${setUp.spaceID}`, "http://localhost"), {
-      ...init,
-      headers: { cookie: ada.cookie, ...init.headers },
-    });
-  expect(
-    (
-      await blobs(`blobs/${blobID}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ size: 3, multipart: false }),
-      })
-    ).status,
-  ).toBe(200);
-  expect(
-    (
-      await blobs(`blobs/${blobID}`, {
-        method: "PUT",
-        headers: { "content-length": "3" },
-        body: new Uint8Array([1, 2, 3]),
-      })
-    ).status,
-  ).toBe(200);
-  const stored = () => env.FILES.head(`${setUp.spaceID}/${blobID}`);
-  expect(await stored()).not.toBeNull();
-  await ada.saveKey({ bundle: bundle("k1", "bmV3ZXI"), replaces: "k1" });
-  expect(await stored()).not.toBeNull();
-
-  // Resetting encryption starts a new space and deletes the old one's log and files.
+  // Resetting encryption starts a new space and deletes the old one's log.
   const { account: reset } = await (
     await ada.saveKey({ bundle: bundle("k2"), replaces: "k1" })
   ).json<{ account: User }>();
   expect(await logLength(setUp.spaceID)).toBe(0);
-  expect(await stored()).toBeNull();
   expect(reset.spaceID).not.toBe(setUp.spaceID);
   expect((await ada.me()).spaceID).toBe(reset.spaceID);
   const row = await env.ACCOUNTS.prepare("SELECT key_id FROM account_keys WHERE user_id = ?")

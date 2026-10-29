@@ -28,7 +28,7 @@ async function account(email: string): Promise<User> {
 test("a new key is saved even when deleting the old space fails", async () => {
   const ada = await account("ada-delete-fails@example.com");
   const deleteSpace = vi.fn((spaceID: SpaceID): Promise<void> =>
-    Promise.reject(new Error(`R2 is down for ${spaceID}`)),
+    Promise.reject(new Error(`Durable Objects are down for ${spaceID}`)),
   );
   const keys = createKeys({ db: env.ACCOUNTS, deleteSpace });
   const error = vi.spyOn(console, "error").mockImplementation(() => {});

@@ -20,12 +20,7 @@ import type {
   StoredEntity,
   SyncMeta,
 } from "./state";
-import { sameProgress } from "@byearlybird/starling-protocol/sync";
-import type {
-  MutationEnvelope,
-  PullResponse,
-  SegmentProgress,
-} from "@byearlybird/starling-protocol/sync";
+import type { MutationEnvelope, PullResponse } from "@byearlybird/starling-protocol/sync";
 import { absurd, Err, isRecord, parseArray } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import { FIRST_MUTATION_ID, LOG_START, newDeviceID } from "@byearlybird/starling-protocol/ids";
@@ -33,7 +28,7 @@ import type { DeviceID, Epoch, MutationID, Seq, SpaceID } from "@byearlybird/sta
 import type { Entry, Key, StorageAdapter, StorageWriter } from "./storage";
 import { ensureIndexes, indexChanges } from "./indexes";
 import type { IndexSet } from "./indexes";
-import { decryptPayload, decryptSegmentPart, encryptPayload } from "./encryption";
+import { decryptPayload, encryptPayload } from "./encryption";
 import type { AccountKey } from "./encryption";
 
 // The relay owns the wire format; the database re-exports it as part of its sync API.
@@ -78,20 +73,12 @@ export function parseJSON(text: string | undefined): unknown {
 }
 
 /**
- * A segment part's mutations. A part applies whole or not at all, like a
- * transaction, but may be empty, when what it folded left nothing.
- */
-export function parseSegmentPartPayload(value: unknown): Result<Mutation[], ParseError> {
-  if (!isRecord(value)) return Err({ kind: "invalid", label: "payload" });
-  return parseArray(value.mutations, parseMutation, "payload");
-}
-
-/**
  * A transaction's mutations. It applies whole or not at all: one invalid
  * mutation makes every client skip all of it, and so does having none.
  */
 export function parseMutationPayload(value: unknown): Result<Mutation[], ParseError> {
-  const mutations = parseSegmentPartPayload(value);
+  if (!isRecord(value)) return Err({ kind: "invalid", label: "payload" });
+  const mutations = parseArray(value.mutations, parseMutation, "payload");
   if (mutations.ok && !mutations.value.length) return Err({ kind: "invalid", label: "payload" });
   return mutations;
 }
@@ -138,15 +125,10 @@ export function encodePending(
 
 /**
  * Payloads are decrypted only after they arrive. Invalid transactions, and ones
- * that fail authentication, decode to undefined, and so do a segment's parts.
- * Each item must continue from where the last ended, except that a segment
- * covering the client's position starts over it from its first part: applying a
- * segment over a state that already holds the start of its range gives the same
- * result, since no update precedes its record's first creation in a log honest
- * clients write (docs/decisions/compaction.md). The page stops before the first item from a newer
- * epoch than `epoch`, which this client must not interpret; the result then
- * names that epoch in `requiredEpoch`. A segment's last part also acknowledges
- * the caller's own mutations it holds.
+ * that fail authentication, decode to undefined. Each entry must come after the
+ * last. The page stops before the first entry from a newer epoch than `epoch`,
+ * which this client must not interpret; the result then names that epoch in
+ * `requiredEpoch`.
  */
 export async function decodePull(
   pull: PullResponse,
@@ -154,50 +136,12 @@ export async function decodePull(
   key: AccountKey,
 ): Promise<DecodedPull> {
   let cursor = pull.from;
-  let cursorSegment = pull.fromSegment;
   let requiredEpoch: Epoch | undefined;
   const decoders: (() => Promise<PulledTransaction[]>)[] = [];
   page: for (const entry of pull.entries) {
     switch (entry.kind) {
-      case "segment": {
-        const { start, end, part, parts } = entry;
-        const continues =
-          start === cursor &&
-          part === (cursorSegment?.applied ?? 0) &&
-          (!cursorSegment || cursorSegment.end === end);
-        // A merge may have replaced a segment partway applied; the new one must cover everything the old one did.
-        const covers =
-          part === 0 &&
-          start <= cursor &&
-          cursor < end &&
-          (!cursorSegment || cursorSegment.end <= end);
-        if (!(continues || covers) || part >= parts || end <= start)
-          throw new TypeError("A segment's part is out of place");
-        if (entry.epoch > epoch) {
-          requiredEpoch = entry.epoch;
-          break page;
-        }
-        const last = part === parts - 1;
-        decoders.push(async () => {
-          const text = await decryptSegmentPart(key, entry, {
-            spaceID,
-            start,
-            end,
-            epoch: entry.epoch,
-            part,
-            last,
-          });
-          const mutations = pulled(parseSegmentPartPayload(parseJSON(text)));
-          return last && entry.mutationID
-            ? [mutations, { kind: "acknowledged", mutationID: entry.mutationID }]
-            : [mutations];
-        });
-        [cursor, cursorSegment] = last ? [end, undefined] : [start, { end, applied: part + 1 }];
-        break;
-      }
       case "entry": {
-        if (entry.seq <= cursor || cursorSegment)
-          throw new TypeError("A log entry is out of place");
+        if (entry.seq <= cursor) throw new TypeError("A log entry is out of place");
         if (entry.epoch > epoch) {
           requiredEpoch = entry.epoch;
           break page;
@@ -215,8 +159,7 @@ export async function decodePull(
         break;
       }
       case "own-entry":
-        if (entry.seq <= cursor || cursorSegment)
-          throw new TypeError("A log entry is out of place");
+        if (entry.seq <= cursor) throw new TypeError("A log entry is out of place");
         decoders.push(async () => [{ kind: "outbox", mutationID: entry.mutationID }]);
         cursor = entry.seq;
         break;
@@ -229,8 +172,6 @@ export async function decodePull(
     cursor,
     transactions: (await Promise.all(decoders.map((decode) => decode()))).flat(),
   };
-  if (pull.fromSegment) decoded.fromSegment = pull.fromSegment;
-  if (cursorSegment) decoded.cursorSegment = cursorSegment;
   if (requiredEpoch) decoded.requiredEpoch = requiredEpoch;
   return decoded;
 }
@@ -254,14 +195,12 @@ export async function initializeSyncState(store: StorageWriter): Promise<void> {
 
 /**
  * `spaceID` is the space this database syncs with, null until it is bound to
- * one; `segment` is how far it has applied the segment at `cursor`, if partway
- * through one; `epoch` is the client's schema compatibility epoch.
+ * one; `epoch` is the client's schema compatibility epoch.
  */
 export type SyncPosition = {
   spaceID: SpaceID | null;
   deviceID: DeviceID;
   cursor: Seq;
-  segment?: SegmentProgress;
   epoch: Epoch;
 };
 export interface SyncPort {
@@ -281,21 +220,17 @@ export interface SyncPort {
 }
 /**
  * An incoming transaction: its decoded mutations, or an invalid one every
- * client skips; one of our own outbox transactions, which the server has now
- * confirmed; or, after a segment, the last of our own transactions it holds,
- * which apply no further mutations since the segment's already did.
+ * client skips; or one of our own outbox transactions, which the server has now
+ * confirmed.
  */
 type PulledTransaction =
   | { readonly kind: "mutations"; readonly mutations: Mutation[] }
   | { readonly kind: "invalid" }
-  | { readonly kind: "outbox"; readonly mutationID: MutationID }
-  | { readonly kind: "acknowledged"; readonly mutationID: MutationID };
-/** A pull ready to apply, from `from` to `cursor`, each within a segment when the progress beside it says so. */
+  | { readonly kind: "outbox"; readonly mutationID: MutationID };
+/** A pull ready to apply, from `from` to `cursor`. */
 export type DecodedPull = {
   from: Seq;
-  fromSegment?: SegmentProgress;
   cursor: Seq;
-  cursorSegment?: SegmentProgress;
   transactions: PulledTransaction[];
   requiredEpoch?: Epoch;
 };
@@ -340,7 +275,6 @@ function planPull(
 ): PullPlan {
   const incoming: Mutation[] = [];
   let acknowledged: MutationID | 0 = 0;
-  let acknowledgedBySegment: MutationID | 0 = 0;
   for (const transaction of transactions) {
     switch (transaction.kind) {
       case "outbox": {
@@ -351,10 +285,6 @@ function planPull(
         incoming.push(...mutations);
         break;
       }
-      case "acknowledged":
-        if (transaction.mutationID > acknowledged) acknowledged = transaction.mutationID;
-        acknowledgedBySegment = acknowledged;
-        break;
       case "mutations":
         incoming.push(...transaction.mutations);
         break;
@@ -367,12 +297,9 @@ function planPull(
   // The server keeps each device's order, so everything up to our last mutation in this page is confirmed.
   const confirmedOutbox: MutationID[] = [];
   const stillPending: Mutation[] = [];
-  // Records whose pending mutations a segment confirmed: their visible value drops those mutations.
-  const confirmedBySegment: Mutation[] = [];
   for (const [mutationID, mutations] of outbox) {
     if (mutationID <= acknowledged) confirmedOutbox.push(mutationID);
     else stillPending.push(...mutations);
-    if (mutationID <= acknowledgedBySegment) confirmedBySegment.push(...mutations);
   }
   const pending = groupByEntity(stillPending);
 
@@ -380,10 +307,6 @@ function planPull(
   for (const [key, group] of groupByEntity(incoming)) {
     const [{ collection, entityID }] = group;
     records.set(key, { collection, entityID, incoming: group, pending: pending.get(key) ?? [] });
-  }
-  for (const [key, [{ collection, entityID }]] of groupByEntity(confirmedBySegment)) {
-    if (records.has(key)) continue;
-    records.set(key, { collection, entityID, incoming: [], pending: pending.get(key) ?? [] });
   }
   return { confirmedOutbox, records: [...records.values()] };
 }
@@ -432,8 +355,7 @@ export function applyPull(
 ): Promise<{ applied: boolean; changedCollections: Set<string> }> {
   return storage.write(async (store) => {
     const meta = await readSyncMeta(store);
-    if (meta.cursor !== pull.from || !sameProgress(meta.segment, pull.fromSegment))
-      return { applied: false, changedCollections: new Set<string>() };
+    if (meta.cursor !== pull.from) return { applied: false, changedCollections: new Set<string>() };
     await ensureIndexes(store, indexes);
 
     const outbox = new Map<MutationID, Mutation[]>();
@@ -446,14 +368,9 @@ export function applyPull(
       await getEntities(store, plan.records),
       indexes,
     );
-    const { segment: _, ...rest } = meta;
     puts.push({
       key: SYNC_META_KEY,
-      value: {
-        ...rest,
-        cursor: pull.cursor,
-        ...(pull.cursorSegment && { segment: pull.cursorSegment }),
-      } satisfies SyncMeta,
+      value: { ...meta, cursor: pull.cursor } satisfies SyncMeta,
     });
     removes.unshift(...plan.confirmedOutbox.map(outboxKey));
     if (removes.length) await store.removeMany(removes);
@@ -464,8 +381,8 @@ export function applyPull(
 
 export function readSyncPosition(storage: StorageAdapter): Promise<Omit<SyncPosition, "epoch">> {
   return storage.read(async (store) => {
-    const { spaceID, deviceID, cursor, segment } = await readSyncMeta(store);
-    return { spaceID, deviceID, cursor, ...(segment && { segment }) };
+    const { spaceID, deviceID, cursor } = await readSyncMeta(store);
+    return { spaceID, deviceID, cursor };
   });
 }
 

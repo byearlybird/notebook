@@ -30,7 +30,6 @@ import {
   useCookingProgress,
 } from "../cooking/cooking-progress";
 import { SectionHeader } from "../page/section-header";
-import { RecipePhoto } from "./recipe-photo";
 import { useMealsSpace, useRecipe } from "./recipe-queries";
 import { displayTitle } from "./recipe";
 import type { Recipe, RecipeID } from "./recipe";
@@ -130,12 +129,6 @@ function RecipeView({
             </Badge>
           ))}
         </ul>
-      )}
-
-      {recipe.photo && (
-        <div className="aspect-16/10 overflow-hidden rounded-content bg-surface-hover lg:aspect-5/2">
-          <RecipePhoto photo={recipe.photo} />
-        </div>
       )}
 
       {lineCount === 0 ? (

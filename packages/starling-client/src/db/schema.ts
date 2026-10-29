@@ -1,6 +1,4 @@
 import { absurd, isRecord } from "@studio/utils";
-import { isFileRef } from "./encryption";
-import type { FileRef } from "./encryption";
 import { isJsonValue } from "./storage";
 import type { JsonValue } from "./storage";
 
@@ -88,8 +86,7 @@ type SchemaNode =
   | { readonly kind: "record"; readonly value: Schema }
   | { readonly kind: "object"; readonly fields: FieldMap }
   | { readonly kind: "union"; readonly tag: string; readonly variants: Variants }
-  | { readonly kind: "json" }
-  | { readonly kind: "file" };
+  | { readonly kind: "json" };
 
 /** The record type a schema describes. */
 export type Infer<S> = S extends Schema<infer Out, unknown> ? Out : never;
@@ -233,10 +230,6 @@ function union<Tag extends string, const V extends Variants>(
 function json(): Schema<JsonValue> {
   return schema({ kind: "json" });
 }
-/** A reference to a file from `space.files.put`. */
-function file(): Schema<FileRef> {
-  return schema({ kind: "file" });
-}
 
 /** The schema constructors: `s.object({ id: s.default(s.string(), newID), done: s.boolean() })`. */
 export const s = {
@@ -253,7 +246,6 @@ export const s = {
   object,
   union,
   json,
-  file,
 } as const;
 
 /** Whether a value is a schema made here; callers without types can pass anything. */
@@ -313,7 +305,6 @@ function fillDefaults(node: SchemaNode, value: unknown): unknown {
     case "null":
     case "enum":
     case "json":
-    case "file":
       return value;
     case "default":
       return fillDefaults(node.inner.node, value === undefined ? node.create() : value);
@@ -482,8 +473,6 @@ function check(
     }
     case "json":
       return isJsonValue(value) ? [] : [expected("a JSON value", path)];
-    case "file":
-      return isFileRef(value) ? [] : [expected("a file reference", path)];
     default:
       return absurd(node);
   }

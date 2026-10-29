@@ -33,7 +33,7 @@ export function relayBase(base: string | URL = "/"): URL {
 }
 
 /** Rejects with the relay's refusal, carrying its message when it sent one. */
-export async function refusal(response: Response): Promise<never> {
+async function refusal(response: Response): Promise<never> {
   const result: unknown = await response.json().catch(() => undefined);
   throw new RelayError(
     response.status,

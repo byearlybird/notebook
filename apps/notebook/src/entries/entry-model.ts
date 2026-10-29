@@ -101,6 +101,13 @@ export function nestEntries(entries: Entry[], roots: Entry[]): EntryNode[] {
   return nodes;
 }
 
+/** Levels a node and its descendants span, collapsed or not: 1 for an entry with no children. */
+export function treeHeight(node: EntryNode): number {
+  let height = 0;
+  for (const child of node.children) height = Math.max(height, treeHeight(child));
+  return height + 1;
+}
+
 /** A task always starts incomplete; a note or mood has a null status. */
 export function contentOfKind(kind: EntryKind, text: string): Content {
   switch (kind) {

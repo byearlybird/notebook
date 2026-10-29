@@ -4,7 +4,7 @@ import { valid } from "@byearlybird/starling-protocol/test-utils";
 import { expect, test } from "vite-plus/test";
 import type { User } from "@byearlybird/starling-protocol/account";
 import { relayPath } from "@byearlybird/starling-protocol/routes";
-import { relayRoute } from "./routes";
+import { relayRoute } from "./http";
 import { invalid, routeName, serveRoute } from "../routes/serve";
 import { parsePull } from "@byearlybird/starling-protocol/sync";
 
@@ -237,94 +237,6 @@ test("posts from other sites are refused before they reach the space", async () 
   expect(await status(request("same-site"))).toBe(403);
   expect(await logLength(ada.spaceID)).toBe(0);
   expect(await status(request("same-origin"))).toBe(200);
-});
-
-test("compaction routes plan, read, upload and commit for the account's own space", async () => {
-  const relay = testRelay();
-  const [ada, bob] = [relay.as("ada@example.com"), relay.as("bob@example.com")];
-  const spaceID = ada.spaceID;
-  const mutations = Array.from({ length: 6 }, (_, i) => ({
-    ...opaque,
-    mutationID: i + 1,
-    payload: `entry-${i + 1}`,
-  }));
-  await ada.post("/relay/sync/push", { spaceID, deviceID: "device", mutations });
-  // The relay learns how far a device has read from its next pull.
-  for (const after of [0, 6])
-    await ada.get(`/relay/sync/pull?space=${spaceID}&device=device&after=${after}`);
-  expect(
-    await status(bob.post("/relay/sync/compact/plan", { spaceID, epoch: 1, keyID: "key-1" })),
-  ).toBe(403);
-
-  const { job } = (await (
-    await ada.post("/relay/sync/compact/plan", { spaceID, epoch: 1, keyID: "key-1" })
-  ).json()) as { job: { id: string; start: number; end: number } };
-  expect(job).toMatchObject({ start: 0, end: 6, input: { kind: "log" } });
-  const read = (await (
-    await ada.get(`/relay/sync/compact/log?space=${spaceID}&after=0&end=6&limit=4`)
-  ).json()) as { entries: { payload: string }[]; hasMore: boolean };
-  expect(read).toMatchObject({
-    hasMore: true,
-    entries: mutations.slice(0, 4).map(({ payload }) => ({ payload })),
-  });
-  expect(
-    await status(
-      ada.post("/relay/sync/compact/upload", { spaceID, jobID: job.id, part: 0, payload: 7 }),
-    ),
-  ).toBe(400);
-  expect(
-    await status(
-      ada.post("/relay/sync/compact/commit", { spaceID, jobID: job.id, parts: 1, format: 1 }),
-    ),
-  ).toBe(400);
-  expect(
-    await status(
-      ada.post("/relay/sync/compact/upload", {
-        spaceID,
-        jobID: job.id,
-        part: 0,
-        payload: "segment",
-      }),
-    ),
-  ).toBe(200);
-  expect(
-    await status(
-      ada.post("/relay/sync/compact/commit", { spaceID, jobID: job.id, parts: 1, format: 1 }),
-    ),
-  ).toBe(200);
-  expect(
-    await status(
-      ada.post("/relay/sync/compact/commit", { spaceID, jobID: job.id, parts: 1, format: 1 }),
-    ),
-  ).toBe(409);
-
-  expect(
-    await (
-      await ada.get(`/relay/sync/compact/segment?space=${spaceID}&start=0&end=6&part=0`)
-    ).json(),
-  ).toEqual({ payload: "segment" });
-  expect(
-    await status(ada.get(`/relay/sync/compact/segment?space=${spaceID}&start=0&end=6&part=1`)),
-  ).toBe(409);
-  // A position the segment replaced gets the whole segment.
-  expect(
-    await (await ada.get(`/relay/sync/pull?space=${spaceID}&device=device&after=3`)).json(),
-  ).toMatchObject({
-    from: 3,
-    cursor: 6,
-    entries: [{ kind: "segment", start: 0, end: 6, part: 0, mutationID: 6 }],
-  });
-  expect(
-    await (await ada.get(`/relay/sync/pull?space=${spaceID}&device=other&after=0`)).json(),
-  ).toMatchObject({
-    cursor: 6,
-    entries: [{ kind: "segment", start: 0, end: 6, part: 0, parts: 1, payload: "segment" }],
-  });
-  expect(
-    await status(
-      ada.get(`/relay/sync/pull?space=${spaceID}&device=other&after=0&segmentEnd=0&applied=1`),
-    ),
-  ).toBe(400);
 });
 
 test("a base path goes in front of relay/, below which every route stays", async () => {

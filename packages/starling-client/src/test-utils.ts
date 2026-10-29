@@ -5,12 +5,10 @@ import { vi } from "vite-plus/test";
 import { collection, s } from "./db/database";
 import { createAccountKey } from "./db/encryption";
 import type { KeyBundle } from "./db/encryption";
-import type { BlobStoreDescriptor } from "./db/files";
 import type { Relay } from "./db/relay-http";
 import { openSpace } from "./db/space";
 import type { StorageAdapter, StorageDescriptor } from "./db/storage";
 import { createMemoryStorage } from "./db/storage-memory";
-import { memoryBlobs } from "./db/blobs-memory";
 import type { FeedMessage } from "@byearlybird/starling-protocol/sync";
 import { spaceID } from "@byearlybird/starling-protocol/test-utils";
 import type { User } from "@byearlybird/starling-protocol/account";
@@ -29,7 +27,6 @@ import type { PassphraseEncryption, PassphraseState } from "./passphrase";
 // The database's own parts that apps' tests reach for beyond the published `testing` entry.
 export { unlockAccountKey } from "./db/encryption";
 export { createMemoryStorage } from "./db/storage-memory";
-export { createMemoryBlobs } from "./db/blobs-memory";
 export type { StorageAdapter, StorageReader } from "./db/storage";
 
 export type Note = { id: string; body: string };
@@ -203,7 +200,6 @@ export type TestOptions = {
   deviceKeys?: DeviceKeys;
   relay: Relay;
   storage?: StorageDescriptor;
-  blobs?: BlobStoreDescriptor;
   session?: SessionCache;
 };
 
@@ -215,7 +211,6 @@ export async function openTestClient(options: TestOptions) {
     name: "test",
     collections,
     storage: options.storage ?? reopenableStorage(),
-    blobs: options.blobs ?? memoryBlobs(),
     relay: options.relay,
     accounts: options.accounts,
     session,
@@ -272,7 +267,6 @@ export async function storeNote(storage: StorageDescriptor, syncedAs?: User) {
     storage,
     relay: syncedAs ? fakeRelay().relay : unusedRelay,
     collections,
-    blobs: memoryBlobs(),
   });
   if (syncedAs) {
     await space.startSync(accountKeys[syncedAs.userID]!.key, syncedAs.spaceID);

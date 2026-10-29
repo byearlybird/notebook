@@ -9,6 +9,4 @@
     "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpaceObject"] }],
-  // Encrypted files' blobs; local tests keep them in workerd's simulated R2.
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "relay-files" }],
 }

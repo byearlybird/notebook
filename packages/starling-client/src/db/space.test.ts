@@ -5,9 +5,8 @@ import type { TestRelay } from "@byearlybird/starling-server/test-utils";
 import type { FeedMessage } from "@byearlybird/starling-protocol/sync";
 import { collection, s } from "./database";
 import type { Relay } from "./relay-http";
-import { openSpace, openTestSpace, referencedBlobs } from "./space";
+import { openSpace, openTestSpace } from "./space";
 import { SpaceMismatchError } from "./sync";
-import { createFileRef } from "./encryption";
 import { testAccountKey } from "./test-utils";
 
 const accountKey = await testAccountKey();
@@ -204,39 +203,4 @@ test("collections are named by string, and unknown names do not compile", async 
   } finally {
     await space.close();
   }
-});
-
-test("a reference moved between records while blobs are being found is still found", async () => {
-  const adapter = await createMemoryStorage();
-  const ref = createFileRef(1, "text/plain");
-  const filler = Array.from({ length: 600 }, (_, i) => ({
-    key: ["live", "docs", `m${String(i).padStart(3, "0")}`],
-    value: { id: i },
-  }));
-  await adapter.write((tx) =>
-    tx.putMany([...filler, { key: ["live", "docs", "z"], value: { file: ref } }]),
-  );
-  // Once the scan reads its first page, the reference moves from "z" to "a", which sorts before it.
-  let moved: Promise<void> | undefined;
-  const racing: StorageAdapter = {
-    ...adapter,
-    read: (run) =>
-      adapter.read((tx) =>
-        run({
-          ...tx,
-          scan: async (...args) => {
-            const page = await tx.scan(...args);
-            moved ??= adapter.write(async (writer) => {
-              await writer.putMany([{ key: ["live", "docs", "a"], value: { file: ref } }]);
-              await writer.removeMany([["live", "docs", "z"]]);
-            });
-            return page;
-          },
-        }),
-      ),
-  };
-  expect(await referencedBlobs(racing)).toEqual(new Set([ref.blobID]));
-  await moved;
-  expect(await referencedBlobs(adapter)).toEqual(new Set([ref.blobID]));
-  await adapter.close();
 });

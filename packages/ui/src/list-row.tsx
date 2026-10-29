@@ -27,12 +27,12 @@ export interface ListRowProps
   /** Muted text under that, clipped to `detailLines` */
   detail?: ReactNode;
   detailLines?: 1 | 2;
-  /** Leads the row, outside the divider: a photo or an icon */
+  /** Leads the row, outside the divider, such as an icon */
   leading?: ReactNode;
 }
 
 /**
- * One item in a list that opens it: an optional photo or icon beside a title,
+ * One item in a list that opens it: an optional icon beside a title,
  * a meta line and a muted detail. Rows are divided by a rule under the text,
  * not a card around each. It renders an anchor; hand a router's link to
  * `render` (`render={<Link to="/recipes/$recipeId" … />}`). It darkens while

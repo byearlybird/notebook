@@ -3,7 +3,7 @@ import {
   parsePushResponse,
   MAX_PAYLOAD_BYTES,
 } from "@byearlybird/starling-protocol/sync";
-import type { FeedMessage, SegmentProgress } from "@byearlybird/starling-protocol/sync";
+import type { FeedMessage } from "@byearlybird/starling-protocol/sync";
 import type { DeviceID, Epoch, MutationID, Seq, SpaceID } from "@byearlybird/starling-protocol/ids";
 import { absurd, isCount, listeners, orThrow } from "@studio/utils";
 import { decodePull, encodePending, sendablePending, SyncUpdateRequiredError } from "./sync";
@@ -11,8 +11,6 @@ import type { MutationEnvelope, PullResponse, SyncPort } from "./sync";
 import type { AccountKey } from "./encryption";
 import { abortable } from "./abortable";
 import { retryDelayMs } from "./retry";
-import { compactOnce } from "./compaction";
-import type { CompactionTransport } from "./compaction";
 import { electLeader } from "./leader";
 import type { LockManagerLike } from "./leader";
 
@@ -29,11 +27,6 @@ const PUSH_BATCH = 500;
  */
 const PUSH_BATCH_BYTES = MAX_PAYLOAD_BYTES;
 const PULL_LIMIT = 500;
-/** The leader first asks whether to compact this long after it starts syncing, then this often. */
-const FIRST_COMPACTION_MS = 60_000;
-const COMPACTION_EVERY_MS = 10 * 60_000;
-/** The most jobs one round of compaction runs, so a large backlog spreads over several rounds. */
-const COMPACTION_JOBS = 8;
 
 /** Moves sync requests for one of the server's spaces. Results are untrusted: `syncOnce` checks them. */
 export interface SyncTransport {
@@ -41,15 +34,8 @@ export interface SyncTransport {
     request: { spaceID: SpaceID; deviceID: DeviceID; mutations: MutationEnvelope[] },
     signal: AbortSignal,
   ): Promise<unknown>;
-  /** `segment` is how far the client has applied the segment at `after`, when partway through one. */
   pull(
-    request: {
-      spaceID: SpaceID;
-      deviceID: DeviceID;
-      after: Seq;
-      segment?: SegmentProgress;
-      limit: number;
-    },
+    request: { spaceID: SpaceID; deviceID: DeviceID; after: Seq; limit: number },
     signal: AbortSignal,
   ): Promise<unknown>;
   /**
@@ -62,8 +48,6 @@ export interface SyncTransport {
     onMessage: (message: FeedMessage) => void,
     onConnection: (connected: boolean) => void,
   ): () => void;
-  /** The relay's compaction calls. Without them, this client never compacts. */
-  compact?: CompactionTransport;
 }
 
 /** Splits envelopes, in order, into request-sized groups. */
@@ -160,17 +144,13 @@ async function pullUntilCaughtUp({
   let pull: PullResponse;
   do {
     restartDeadline();
-    const { cursor, segment } = await abortable(() => node.getSyncPosition(), signal);
+    const { cursor } = await abortable(() => node.getSyncPosition(), signal);
     const body = await abortable(
-      () =>
-        transport.pull(
-          { spaceID, deviceID, after: cursor, ...(segment && { segment }), limit: PULL_LIMIT },
-          signal,
-        ),
+      () => transport.pull({ spaceID, deviceID, after: cursor, limit: PULL_LIMIT }, signal),
       signal,
     );
     pull = orThrow(
-      parsePullResponse(body, { deviceID, after: cursor, ...(segment && { segment }) }),
+      parsePullResponse(body, { deviceID, after: cursor }),
       "Invalid sync pull response",
     );
     // Nothing new: skip the write transaction.
@@ -308,11 +288,6 @@ type SyncClientOptions = {
   /** The account's key, which encrypts every payload this client sends and decrypts what it receives. */
   accountKey: AccountKey;
   /**
-   * When the leader asks the relay whether to compact its log: `firstAfterMs`
-   * after it first syncs, then every `everyMs`. False never compacts.
-   */
-  compaction?: { firstAfterMs?: number; everyMs?: number } | false;
-  /**
    * Elects the leader among clients on one shared storage. The browser's lock
    * manager by default; false, or a storage without a shared name, makes every
    * started client lead.
@@ -337,14 +312,7 @@ type Role =
 /** A sync client for a database, or anything else with a `~sync` port and commit notifications. */
 export function createSyncClient(
   db: { readonly "~sync": SyncPort; subscribe(callback: () => void): () => void },
-  {
-    spaceID,
-    transport,
-    timeoutMs = DEFAULT_SYNC_TIMEOUT_MS,
-    accountKey,
-    locks,
-    compaction = {},
-  }: SyncClientOptions,
+  { spaceID, transport, timeoutMs = DEFAULT_SYNC_TIMEOUT_MS, accountKey, locks }: SyncClientOptions,
 ): SyncClient {
   if (!isCount(timeoutMs, 1) || timeoutMs > 0x7fffffff) {
     throw new RangeError("Sync timeout must be a positive integer within the timer range");
@@ -372,45 +340,6 @@ export function createSyncClient(
   let tail: Promise<unknown> = Promise.resolve();
   let queued: { signal: AbortSignal; run: Promise<void> } | undefined;
 
-  // Compaction runs beside sync, never inside an attempt: it reads and writes
-  // only the relay, so it cannot delay sync or change local data.
-  let nextCompactionAtMs: number | undefined;
-  let compacting = false;
-  function compactLater(signal: AbortSignal): void {
-    const compact = transport.compact;
-    if (!compact || compaction === false || compacting || role.kind !== "leading") return;
-    const nowMs = Date.now();
-    nextCompactionAtMs ??= nowMs + (compaction.firstAfterMs ?? FIRST_COMPACTION_MS);
-    if (nowMs < nextCompactionAtMs) return;
-    nextCompactionAtMs = nowMs + (compaction.everyMs ?? COMPACTION_EVERY_MS);
-    compacting = true;
-    const deadline = (callSignal: AbortSignal) =>
-      AbortSignal.any([callSignal, AbortSignal.timeout(timeoutMs)]);
-    const timed: CompactionTransport = {
-      plan: (request, callSignal) => compact.plan(request, deadline(callSignal)),
-      readLog: (request, callSignal) => compact.readLog(request, deadline(callSignal)),
-      readSegment: (request, callSignal) => compact.readSegment(request, deadline(callSignal)),
-      upload: (request, callSignal) => compact.upload(request, deadline(callSignal)),
-      commit: (request, callSignal) => compact.commit(request, deadline(callSignal)),
-    };
-    void (async () => {
-      try {
-        const { epoch } = await db["~sync"].getSyncPosition();
-        for (
-          let jobs = 0;
-          jobs < COMPACTION_JOBS && !signal.aborted && role.kind === "leading";
-          jobs++
-        ) {
-          if (!(await compactOnce({ spaceID, epoch, accountKey, transport: timed, signal }))) break;
-        }
-      } catch (error) {
-        if (!signal.aborted) console.warn("Compaction failed; sync continues without it", error);
-      } finally {
-        compacting = false;
-      }
-    })();
-  }
-
   async function attempt(signal: AbortSignal): Promise<void> {
     if (isFinal(status)) throw status.error;
     signal.throwIfAborted();
@@ -425,7 +354,6 @@ export function createSyncClient(
       clearTimeout(retryTimer);
       retryTimer = undefined;
       report(role.kind === "leading" ? { kind: "idle" } : { kind: "stopped" });
-      compactLater(signal);
     } catch (error) {
       const failure = attemptFailure(error, {
         aborted: signal.aborted,

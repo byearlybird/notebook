@@ -1,5 +1,11 @@
 import { expect, test } from "vite-plus/test";
-import { defineIndexes, encodeIndexValue, indexChanges, planIndexScan } from "./indexes";
+import {
+  defineIndexes,
+  encodeIndexValue,
+  indexChanges,
+  planIndexScan,
+  planOrderedScan,
+} from "./indexes";
 import { parseWhere } from "./query";
 import type { QueryScalar, Upgrade, Where } from "./query";
 import { compareBytes, encodeKey } from "./storage";
@@ -106,6 +112,36 @@ test("a query uses the index whose every field has an equality condition, prefer
   expect(plan(declared, { done: { ne: true }, score: { gt: 1 } })).toBeUndefined();
   expect(planIndexScan(indexes(declared), "notes", undefined)).toBeUndefined();
   expect(plan({ tasks: ["done"] }, { done: true })).toBeUndefined();
+});
+
+test("a sorted query walks a sort index only when no equality index matches more of its conditions", () => {
+  // Regression: with "listID" and "score" indexed separately, a sorted query on one list
+  // walked the whole collection in score order, looking up each record to find the list's.
+  const ordered = (declarations: unknown, where: Where<Note> | undefined) =>
+    planOrderedScan(
+      indexes(declarations),
+      "notes",
+      where === undefined ? undefined : parseWhere(where),
+      "score",
+    )?.prefix;
+  const separate = { notes: ["listID", "score"] };
+  expect(ordered(separate, { listID: "l" })).toBeUndefined();
+  expect(ordered(separate, undefined)).toEqual(["index", "notes", '["score"]']);
+  expect(ordered(separate, { title: "x" })).toEqual(["index", "notes", '["score"]']);
+  const compound = { notes: ["listID", ["listID", "score"], "score"] };
+  expect(ordered(compound, { listID: "l" })).toEqual([
+    "index",
+    "notes",
+    '["listID","score"]',
+    encodeIndexValue("l"),
+  ]);
+  // An equality condition on the sort field bounds the range, matching the compound index.
+  expect(ordered({ notes: [["listID", "score"]] }, { listID: "l", score: 1 })).toEqual([
+    "index",
+    "notes",
+    '["listID","score"]',
+    encodeIndexValue("l"),
+  ]);
 });
 
 test("index entries cover records whose indexed fields all hold single values, from the upgraded record", () => {

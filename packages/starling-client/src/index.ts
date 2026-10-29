@@ -64,20 +64,10 @@ export { httpRelay, type Relay } from "./db/relay-http";
 export { RelayError } from "./db/http";
 export type { StorageDescriptor } from "./db/storage";
 export {
-  FileIntegrityError,
-  isFileRef,
   MIN_PASSPHRASE_LENGTH,
   passphraseProblem,
   UnknownKeyError,
   WrongPassphraseError,
   type AccountKey,
-  type FileRef,
   type KeyBundle,
 } from "./db/encryption";
-export {
-  FileNotAvailableError,
-  FileRefusedError,
-  type BlobStoreDescriptor,
-  type Files,
-  type FileStatus,
-} from "./db/files";

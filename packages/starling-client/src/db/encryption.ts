@@ -2,21 +2,17 @@ import { describeParseError, Err, isCount, isRecord, Ok } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import {
   fromBase64url,
-  isBlobID,
-  newBlobID,
   newKeyID,
   parseCiphertext,
   parseKeyID,
   toBase64url,
 } from "@byearlybird/starling-protocol/ids";
 import type {
-  BlobID,
   Ciphertext,
   DeviceID,
   Epoch,
   KeyID,
   MutationID,
-  Seq,
   SpaceID,
 } from "@byearlybird/starling-protocol/ids";
 
@@ -304,37 +300,6 @@ export type PayloadContext = {
 /** A payload in its wire form: its format, the key that encrypts it, and the ciphertext. */
 export type EncryptedPayload = { format: number; keyID: KeyID; payload: Ciphertext };
 
-/**
- * Additional data for one part of a segment: its space, the log range it
- * replaced, its epoch, its place among the segment's parts and whether it is the
- * last, so a part decrypts only where it was made for, and dropping a segment's
- * last parts fails.
- */
-const segmentAAD = ({ spaceID, start, end, epoch, part, last }: SegmentContext, keyID: KeyID) =>
-  utf8.encode(
-    JSON.stringify([
-      "starling-segment",
-      spaceID,
-      start,
-      end,
-      epoch,
-      ENCRYPTED_FORMAT,
-      keyID,
-      part,
-      last,
-    ]),
-  );
-
-/** Where a segment's part sits: its space, the log range after `start` up to `end` it replaced, its epoch, and its index among the parts. */
-type SegmentContext = {
-  spaceID: SpaceID;
-  start: Seq;
-  end: Seq;
-  epoch: Epoch;
-  part: number;
-  last: boolean;
-};
-
 async function seal(
   { keyID, key }: AccountKey,
   text: string,
@@ -398,168 +363,4 @@ export function decryptPayload(
   context: PayloadContext,
 ): Promise<string | undefined> {
   return unseal(key, envelope, (keyID) => payloadAAD(context, keyID));
-}
-
-/** Encrypts one part of a segment, its mutations as JSON, for its place in the log. */
-export function encryptSegmentPart(
-  key: AccountKey,
-  text: string,
-  context: SegmentContext,
-): Promise<EncryptedPayload> {
-  return seal(key, text, segmentAAD(context, key.keyID));
-}
-
-/** Decrypts one part of a segment, failing as `decryptPayload` does. */
-export function decryptSegmentPart(
-  key: AccountKey,
-  envelope: EncryptedPayload,
-  context: SegmentContext,
-): Promise<string | undefined> {
-  return unseal(key, envelope, (keyID) => segmentAAD(context, keyID));
-}
-
-// Files. Each file has its own random key, kept in its `FileRef` inside a
-// record, so the account key encrypts the reference wherever the record syncs
-// and never touches the file's bytes. A file is split into chunks of
-// `chunkSize` bytes, each sealed with AES-GCM under the file's key. A key seals
-// exactly one immutable file, so a chunk's nonce is its index, and the
-// additional data marks the last chunk: chunks cannot be reordered, and a file
-// cannot be cut short without failing to decrypt.
-
-/** Plaintext bytes per chunk: small enough to seek within media, large enough that tags add 0.02%. */
-const FILE_CHUNK_BYTES = 64 << 10;
-const MAX_CHUNK_BYTES = 16 << 20;
-const MAX_TYPE_LENGTH = 255;
-
-/**
- * A file in a record: where its encrypted blob is and the key that opens it.
- * Store it in a field like any other value; `space.files` reads the file back.
- * Anyone who can read the record can read the file.
- */
-export type FileRef = {
-  "~file": 1;
-  /** The blob's ID at the relay: 128 random bits in base64url. */
-  blobID: BlobID;
-  /** The file's AES-256-GCM key, raw, in base64url. */
-  key: string;
-  /** The file's size in bytes. */
-  size: number;
-  /** The file's media type, or "" when unknown. */
-  type: string;
-  chunkSize: number;
-};
-
-/** A file failed to decrypt: its blob was altered, cut short or swapped for another. */
-export class FileIntegrityError extends Error {
-  readonly blobID: BlobID;
-
-  constructor(blobID: BlobID) {
-    super(`File ${blobID} failed to decrypt; it may have been altered`);
-    this.blobID = blobID;
-    this.name = "FileIntegrityError";
-  }
-}
-
-/** Whether a value is a file reference. */
-export function isFileRef(value: unknown): value is FileRef {
-  return (
-    isRecord(value) &&
-    value["~file"] === 1 &&
-    isBlobID(value.blobID) &&
-    typeof value.key === "string" &&
-    /^[A-Za-z0-9_-]{43}$/.test(value.key) &&
-    isCount(value.size) &&
-    typeof value.type === "string" &&
-    value.type.length <= MAX_TYPE_LENGTH &&
-    isCount(value.chunkSize, 1) &&
-    value.chunkSize <= MAX_CHUNK_BYTES
-  );
-}
-
-/** A new file reference for `size` bytes of media type `type`, with a new blob ID and key. */
-export function createFileRef(size: number, type: string, chunkSize = FILE_CHUNK_BYTES): FileRef {
-  if (!isCount(size)) throw new RangeError("A file's size must be a safe integer");
-  if (!isCount(chunkSize, 1) || chunkSize > MAX_CHUNK_BYTES)
-    throw new RangeError("Invalid chunk size");
-  const mediaType = typeof type === "string" && type.length <= MAX_TYPE_LENGTH ? type : "";
-  return {
-    "~file": 1,
-    blobID: newBlobID(),
-    key: toBase64url(randomBytes(KEY_BYTES)),
-    size,
-    type: mediaType,
-    chunkSize,
-  };
-}
-
-/** How many chunks a file has; an empty file has one empty chunk, so it still authenticates. */
-export const chunkCount = ({ size, chunkSize }: Pick<FileRef, "size" | "chunkSize">): number =>
-  Math.max(1, Math.ceil(size / chunkSize));
-/** The size of a file's encrypted blob. */
-export const encryptedSize = (ref: Pick<FileRef, "size" | "chunkSize">): number =>
-  ref.size + chunkCount(ref) * TAG_BYTES;
-/** Where chunk `index` starts in the encrypted blob. */
-export const chunkOffset = ({ chunkSize }: Pick<FileRef, "chunkSize">, index: number): number =>
-  index * (chunkSize + TAG_BYTES);
-/** The plaintext length of chunk `index`. */
-export const chunkLength = (ref: Pick<FileRef, "size" | "chunkSize">, index: number): number =>
-  index === chunkCount(ref) - 1 ? ref.size - index * ref.chunkSize : ref.chunkSize;
-
-/** The length of chunk `index` in the encrypted blob. */
-export const sealedChunkLength = (
-  ref: Pick<FileRef, "size" | "chunkSize">,
-  index: number,
-): number => chunkLength(ref, index) + TAG_BYTES;
-
-const chunkNonce = (index: number) => {
-  const nonce = new Uint8Array(IV_BYTES);
-  new DataView(nonce.buffer).setBigUint64(IV_BYTES - 8, BigInt(index));
-  return nonce;
-};
-const chunkAAD = (index: number, last: boolean) =>
-  utf8.encode(JSON.stringify(["starling-file", 1, index, last]));
-
-/** Seals and opens a file's chunks with its key. */
-export type FileCipher = {
-  /** Encrypts chunk `index`, which must hold that chunk's whole plaintext. */
-  encrypt(index: number, plaintext: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>>;
-  /** Decrypts chunk `index`; rejects with FileIntegrityError when it was altered or is not that chunk. */
-  decrypt(index: number, ciphertext: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>>;
-};
-
-export async function fileCipher(ref: FileRef): Promise<FileCipher> {
-  const raw = fromBase64url(ref.key);
-  const key = await importAESKey(raw);
-  raw.fill(0);
-  const count = chunkCount(ref);
-  const check = (index: number, length: number) => {
-    if (!Number.isSafeInteger(index) || index < 0 || index >= count)
-      throw new RangeError(`File ${ref.blobID} has no chunk ${index}`);
-    if (length !== chunkLength(ref, index))
-      throw new RangeError(
-        `Chunk ${index} of file ${ref.blobID} holds ${chunkLength(ref, index)} bytes`,
-      );
-  };
-  const params = (index: number) => ({
-    name: "AES-GCM",
-    iv: chunkNonce(index),
-    additionalData: chunkAAD(index, index === count - 1),
-  });
-  return {
-    async encrypt(index, plaintext) {
-      check(index, plaintext.byteLength);
-      return new Uint8Array(await crypto.subtle.encrypt(params(index), key, plaintext));
-    },
-    async decrypt(index, ciphertext) {
-      check(index, chunkLength(ref, index));
-      // A chunk of the wrong length came from the relay, so it is the blob that is wrong.
-      if (ciphertext.byteLength !== sealedChunkLength(ref, index))
-        throw new FileIntegrityError(ref.blobID);
-      try {
-        return new Uint8Array(await crypto.subtle.decrypt(params(index), key, ciphertext));
-      } catch {
-        throw new FileIntegrityError(ref.blobID);
-      }
-    },
-  };
 }

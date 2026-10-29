@@ -19,7 +19,6 @@ const recipe: Recipe = {
   ingredients: ["1 cup rolled oats", "1 cup milk"],
   steps: ["Stir together.", "Refrigerate overnight."],
   tags: [],
-  photo: null,
 };
 
 test("checks survive being stored and read back", () => {

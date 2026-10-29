@@ -18,8 +18,6 @@ Why the repo is built the way it is, for Starling and the apps alike. Code and R
 - [accounts-and-spaces](accounts-and-spaces.md): emailed-code sign-in, one space per account.
 - [cloudflare-runtime](cloudflare-runtime.md): a Durable Object per space, accounts in D1.
 - [encryption](encryption.md): end-to-end encryption, with the key brought by a provider.
-- [compaction](compaction.md): clients fold the log into segments.
-- [encrypted-files](encrypted-files.md): files as encrypted blobs in R2, apart from records.
 - [starling-packages](starling-packages.md): private workspace packages over a shared protocol.
 - [schema-validation](schema-validation.md): local writes are checked against an own Standard Schema; pulled changes are not; older shapes are the upgrade's.
 

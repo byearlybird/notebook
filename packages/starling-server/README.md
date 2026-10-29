@@ -1,11 +1,11 @@
 # Server
 
-`@byearlybird/starling-server`: the Worker side of a Starling app. One `createServer` call serves sign-in with emailed codes, each account's key bundle, and [the relay](src/relay/README.md)'s sync and file routes, all under one base path; the browser side is [`@byearlybird/starling-client`](../starling-client/README.md). It runs on Cloudflare: spaces in SQLite-backed Durable Objects, accounts in D1, files in R2, email through Cloudflare Email Service. See [starling-packages](../../docs/decisions/starling-packages.md).
+`@byearlybird/starling-server`: the Worker side of a Starling app. One `createServer` call serves sign-in with emailed codes, each account's key bundle, and [the relay](src/relay/README.md)'s sync routes, all under one base path; the browser side is [`@byearlybird/starling-client`](../starling-client/README.md). It runs on Cloudflare: spaces in SQLite-backed Durable Objects, accounts in D1, email through Cloudflare Email Service. See [starling-packages](../../docs/decisions/starling-packages.md).
 
-| Export                         | File                | Contents                                                                                                                                                                                                                                                                        |
-| ------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@byearlybird/starling-server` | `src/index.ts`      | `createServer({ spaces, accounts, email, appName?, codeRequestLimits?, files?, basePath? })`; `SpaceObject`, the relay's Durable Object; the email senders `cloudflareEmail`, `consoleEmail` and `unconfiguredEmail`, and `signInEmail`, which picks one from a Worker's `vars` |
-| `migrations/`                  | `0001_starling.sql` | The accounts schema, for `wrangler d1 migrations apply`                                                                                                                                                                                                                         |
+| Export                         | File                | Contents                                                                                                                                                                                                                                                                |
+| ------------------------------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@byearlybird/starling-server` | `src/index.ts`      | `createServer({ spaces, accounts, email, appName?, codeRequestLimits?, basePath? })`; `SpaceObject`, the relay's Durable Object; the email senders `cloudflareEmail`, `consoleEmail` and `unconfiguredEmail`, and `signInEmail`, which picks one from a Worker's `vars` |
+| `migrations/`                  | `0001_starling.sql` | The accounts schema, for `wrangler d1 migrations apply`                                                                                                                                                                                                                 |
 
 ## Serving it
 
@@ -18,7 +18,6 @@ export { SpaceObject } from "@byearlybird/starling-server";
 const server = createServer<Env>({
   spaces: (env) => env.SPACES,
   accounts: (env) => env.ACCOUNTS,
-  files: { bucket: (env) => env.FILES },
   appName: "My App",
   email: (env) =>
     env.EMAIL_FROM ? cloudflareEmail(env.EMAIL, { from: env.EMAIL_FROM }) : consoleEmail,
@@ -45,13 +44,12 @@ export default {
       "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
     },
   ],
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "my-app-files" }],
   "send_email": [{ "name": "EMAIL" }],
   "vars": { "EMAIL_FROM": "hello@my-app.com" },
 }
 ```
 
-Create the database and bucket once with `wrangler d1 create my-app-accounts` and `wrangler r2 bucket create my-app-files`, apply the schema with `wrangler d1 migrations apply ACCOUNTS` (`--local` for development, `--remote` before deploying), and run `wrangler types` for `Env`. `EMAIL_FROM` must be on a domain onboarded with `wrangler email sending enable <domain>`. Give Starling a D1 database of its own: its table names (`users`, `sessions`, …) are generic.
+Create the database once with `wrangler d1 create my-app-accounts`, apply the schema with `wrangler d1 migrations apply ACCOUNTS` (`--local` for development, `--remote` before deploying), and run `wrangler types` for `Env`. `EMAIL_FROM` must be on a domain onboarded with `wrangler email sending enable <domain>`. Give Starling a D1 database of its own: its table names (`users`, `sessions`, …) are generic.
 
 Every route is below `relay/`: at `/relay/` by default, and under a base path when given one, as `basePath: "/sync"` serves them at `/sync/relay/`. A base path only goes in front, and `openClient` must be given the same one; without one, neither side needs configuring. `wrangler.jsonc` needs no routing rule either way, since nothing navigates to these paths. `serve` answers requests there and returns `undefined` for every other path, which the app handles. Every route gets one context, whose `user()` looks up the session on the first call, and one `serveRoute` serves them all, so errors, JSON and cross-site refusal work the same everywhere. Unknown paths under `/relay/` are refused:
 
@@ -62,7 +60,7 @@ Every route is below `relay/`: at `/relay/` by default, and under a base path wh
 | `POST auth/sign-out` | Ends the session and clears its cookie                                                                                                                            |
 | `GET`, `POST keys`   | Reads the account's key bundle, `{ bundle }`, null before it has one; saves `{ bundle, replaces }`, a 409 unless `replaces` is the current key ID (null for none) |
 | `GET me`             | `{ me: { userID, email, spaceID } }`, or `{ me: null }` when signed out; clients sync the space it names                                                          |
-| `sync/*`, `blobs/*`  | The relay: sync and encrypted files ([routes](src/relay/README.md#routes))                                                                                        |
+| `sync/*`             | The relay: sync ([routes](src/relay/README.md#routes))                                                                                                            |
 
 POSTs that a browser marks as cross-site (`Sec-Fetch-Site`) are refused. A malformed email, code, key bundle or body is a 400 saying why: the stores parse their input and return a `Result`, and the routes turn a failure into the refusal ([code-conventions](../../docs/decisions/code-conventions.md)).
 
@@ -81,19 +79,19 @@ Users sign in with a six-digit code emailed to them; there are no passwords. The
 Every payload is encrypted on the client ([encryption](../../docs/decisions/encryption.md)); the relay refuses plaintext. The server keeps each account's key bundle, which only the user's passphrase opens, and never sees the passphrase or the key.
 
 - **Conditional in SQL:** a save applies only if the account's current key ID is `replaces`, so two devices setting up at once cannot both win.
-- **A new key ID means a new space.** The same batch gives the account a new space ID, then the old space's log and files are deleted, since nothing could decrypt them; devices still bound to the old space get a `SpaceMismatchError` instead of mixing keys in one log. Saving the same key ID, after a passphrase change, keeps the space. Neither deletion is retried: if one fails after the account has moved, what is left stays unreadable.
+- **A new key ID means a new space.** The same batch gives the account a new space ID, then the old space's log is deleted, since nothing could decrypt them; devices still bound to the old space get a `SpaceMismatchError` instead of mixing keys in one log. Saving the same key ID, after a passphrase change, keeps the space. The deletion is not retried: if it fails after the account has moved, what is left stays unreadable.
 - The server checks only the bundle's key ID and size (4 KB); the rest is the client's.
 
 ## Tests
 
-Tests named `*.worker.test.ts` run inside workerd through `@cloudflare/vitest-plugin`, against `src/test-worker.ts`, configured by `wrangler.jsonc`, with `migrations/` applied. After changing `wrangler.jsonc`, run `pnpm types` here. The relay's tests run there too, against spaces that compact after a few entries, and `src/relay/test-utils.ts` (exported, unpublished, as `./test-utils`) runs the relay for Node tests elsewhere from `wrangler.relay-test.jsonc`.
+Tests named `*.worker.test.ts` run inside workerd through `@cloudflare/vitest-plugin`, against `src/test-worker.ts`, configured by `wrangler.jsonc`, with `migrations/` applied. After changing `wrangler.jsonc`, run `pnpm types` here. The relay's tests run there too, and `src/relay/test-utils.ts` (exported, unpublished, as `./test-utils`) runs the relay for Node tests elsewhere from `wrangler.relay-test.jsonc`.
 
 ## Requirements
 
 ### Server (`src/index.ts`)
 
-- An app's Worker serves sign-in, key bundles, sync and files with one call, under one base path, and handles every other path itself
-- Clients can exchange changes through the server, which orders them, and store encrypted files, each account within the relay's limits
+- An app's Worker serves sign-in, key bundles and sync with one call, under one base path, and handles every other path itself
+- Clients can exchange changes through the server, which orders them
 - Unknown paths and methods under the base path are refused
 
 ### Accounts (`src/auth.ts`, `src/routes/auth.ts`)
@@ -115,7 +113,7 @@ Tests named `*.worker.test.ts` run inside workerd through `@cloudflare/vitest-pl
 - An account's key bundle can be read and saved only with a session for that account
 - The server stores key bundles without being able to open them
 - A save that does not replace the account's current key changes nothing, so devices saving at once cannot overwrite each other
-- A new key moves the account to a new, empty space and deletes the old one with its files; a new passphrase for the same key does neither
+- A new key moves the account to a new, empty space and deletes the old one; a new passphrase for the same key does neither
 - The server refuses payloads that are not encrypted
 
 ### Schema (`migrations/`)

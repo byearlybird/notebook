@@ -1,7 +1,7 @@
 # meals
 
 Recipes with a checklist to cook from, synced end-to-end encrypted through
-Starling. A recipe is a title, a description, a photo if you add one, tags, a
+Starling. A recipe is a title, a description, tags, a
 list of ingredients and a list of steps, each written one per line however you
 like: nothing about quantities or units is parsed or enforced.
 
@@ -16,14 +16,9 @@ like: nothing about quantities or units is parsed or enforced.
   grouped filter would need kinds. Search matches them. The edit screen offers
   the tags other recipes use, read from the recipes in memory, so spellings
   stay consistent without a separate list to keep.
-- **Photos** are Starling files: `photo` holds the `FileRef` that
-  `space.files.put` returns, and the file uploads, encrypted, to the Worker's
-  R2 bucket as sync runs. `shrinkPhoto` resizes it to a JPEG at screen size
-  first, since a phone photo is several megabytes and every device downloads
-  it. Replacing or removing a photo needs no cleanup: Starling drops files no
-  record names.
-- **Older recipes**, saved before descriptions, photos or tags, read back with
-  an empty description, `photo: null` and no tags (`upgradeRecipe`).
+- **Older recipes**, saved before descriptions or tags, read back with an
+  empty description and no tags, and those saved while recipes had photos
+  without their `photo` (`upgradeRecipe`).
 
 ## Importing
 
@@ -87,9 +82,8 @@ offline and install behaviour with `build` and `preview`.
 ## Before the first release
 
 Meals deploys to `meals.byearlybird.com`. Pull requests already get Previews,
-backed by `meals-accounts-preview` and the `meals-files-preview` bucket.
-Production's database, `meals-accounts`, and photo bucket, `meals-files`,
-exist; the first release applies the database's migrations:
+backed by `meals-accounts-preview`. Production's database, `meals-accounts`,
+exists; the first release applies the database's migrations:
 
 ```sh
 pnpm exec vp run --filter meals release  # build, apply migrations, deploy

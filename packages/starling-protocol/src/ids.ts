@@ -10,10 +10,6 @@ export type SpaceID = Branded<string, "SpaceID">;
 export type DeviceID = Branded<string, "DeviceID">;
 /** The account key that encrypts a payload. */
 export type KeyID = Branded<string, "KeyID">;
-/** An encrypted file's blob at the relay: 128 random bits in base64url. */
-export type BlobID = Branded<string, "BlobID">;
-/** A compaction job. */
-export type JobID = Branded<string, "JobID">;
 /** A position in a space's log: 0 before its first entry, then each entry's sequence number. */
 export type Seq = Branded<number, "Seq">;
 /** One of a device's transactions, numbered from 1 in the order it made them. */
@@ -22,8 +18,6 @@ export type MutationID = Branded<number, "MutationID">;
 export type Epoch = Branded<number, "Epoch">;
 /** An envelope's payload: ciphertext of bounded size, which the relay stores but cannot read. */
 export type Ciphertext = Branded<string, "Ciphertext">;
-
-const BASE64URL_ID = /^[A-Za-z0-9_-]{22}$/;
 
 export function parseSpaceID(value: unknown): Result<SpaceID, ParseError> {
   return parseID<SpaceID>(value, "space ID");
@@ -38,18 +32,6 @@ export function parseKeyID(value: unknown): Result<KeyID, ParseError> {
   return typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value)
     ? Ok(value as KeyID)
     : Err({ kind: "invalid", label: "key ID" });
-}
-
-export function parseJobID(value: unknown): Result<JobID, ParseError> {
-  return parseID<JobID>(value, "job ID");
-}
-
-/** Whether a value is a blob ID: 128 random bits in base64url. */
-export const isBlobID = (value: unknown): value is BlobID =>
-  typeof value === "string" && BASE64URL_ID.test(value);
-
-export function parseBlobID(value: unknown): Result<BlobID, ParseError> {
-  return isBlobID(value) ? Ok(value) : Err({ kind: "invalid", label: "blob ID" });
 }
 
 export function parseSeq(value: unknown, label = "cursor"): Result<Seq, ParseError> {
@@ -96,7 +78,7 @@ export const nextSeq = (seq: Seq): Seq => (seq + 1) as Seq;
 export const nextMutationID = (mutationID: MutationID): MutationID =>
   (mutationID + 1) as MutationID;
 
-/** Bytes as unpadded base64url, the encoding of key IDs, blob IDs and ciphertext. */
+/** Bytes as unpadded base64url, the encoding of key IDs and ciphertext. */
 export function toBase64url(bytes: Uint8Array): string {
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x8000)
@@ -118,6 +100,4 @@ const randomBase64url = (bytes: number): string =>
 
 export const newSpaceID = (): SpaceID => crypto.randomUUID() as SpaceID;
 export const newDeviceID = (): DeviceID => crypto.randomUUID() as DeviceID;
-export const newJobID = (): JobID => crypto.randomUUID() as JobID;
 export const newKeyID = (): KeyID => randomBase64url(16) as KeyID;
-export const newBlobID = (): BlobID => randomBase64url(16) as BlobID;

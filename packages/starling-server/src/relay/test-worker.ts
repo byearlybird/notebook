@@ -1,29 +1,9 @@
 import { parseSpaceID } from "@byearlybird/starling-protocol/ids";
 import { relayPath } from "@byearlybird/starling-protocol/routes";
 import type { RelayContext } from "../routes/context";
-import { filesContext } from "./files";
-import { relayRoute } from "./routes";
+import { relayRoute } from "./http";
 import { routeName, serveRoute } from "../routes/serve";
-import { DEFAULT_COMPACTION_POLICY, SpaceObject as RelaySpaceObject } from "./space";
-import type { CompactionPolicy } from "./space";
-
-/**
- * Compacts after a few entries, so tests reach segments and merges quickly. A
- * device counts as gone a few seconds after it last pulled.
- */
-const TEST_COMPACTION_POLICY: CompactionPolicy = {
-  ...DEFAULT_COMPACTION_POLICY,
-  minEntries: 4,
-  maxEntries: 8,
-  fanout: 2,
-  retentionMs: 2_000,
-  jobTimeoutMs: 2_000,
-};
-export class SpaceObject extends RelaySpaceObject {
-  protected override compactionPolicy(): CompactionPolicy {
-    return TEST_COMPACTION_POLICY;
-  }
-}
+export { SpaceObject } from "./space";
 
 // Serves the relay at /relay/ with every request signed in as a user
 // whose personal space is the one it names, so Node tests can sync with any
@@ -53,7 +33,6 @@ function serve(request: Request, env: Env): Promise<Response> {
       request,
       user: async () => user,
       spaces: env.SPACES,
-      files: filesContext({ bucket: (env: Env) => env.FILES }, env),
     };
   };
   return serveRoute(relayRoute(name), request, context);

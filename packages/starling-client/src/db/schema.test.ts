@@ -1,6 +1,5 @@
 import { expect, test } from "vite-plus/test";
 import { collection } from "./database";
-import { createFileRef } from "./encryption";
 import { isSchema, s, SchemaError } from "./schema";
 import type { Infer, Input, Schema } from "./schema";
 
@@ -22,7 +21,6 @@ test("each schema accepts its values and rejects others, naming the path", () =>
       [null, 1, "a", [1, { b: [null] }]],
       [undefined, NaN, () => {}, new Date(), new Array<number>(2)],
     ],
-    [s.file(), [createFileRef(10, "text/plain", 10)], [{ "~file": 1 }, null, "ref"]],
   ];
   for (const [schema, valid, invalid] of cases) {
     for (const value of valid) expect(validate(schema, value)).toEqual({ value });

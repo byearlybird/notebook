@@ -7,7 +7,7 @@ import { accountKeys, ada, fakeDevice, waitForEncryption } from "./test-utils";
 import { passphraseEncryption } from "./passphrase";
 import { openClient } from "./client";
 import { collection, s } from "./db/database";
-import { memoryBlobs, memoryDeviceKeys, memorySessionCache, memoryStorage } from "./testing";
+import { memoryDeviceKeys, memorySessionCache, memoryStorage } from "./testing";
 
 /** Answers each request with `respond`, recording what was asked. */
 function serve(respond: (url: URL, init: RequestInit) => Response) {
@@ -104,7 +104,6 @@ test.each([
       basePath,
       collections: { notes: collection({ schema: s.object({ id: s.string() }), key: "id" }) },
       storage: memoryStorage(),
-      blobs: memoryBlobs(),
       encryption: passphraseEncryption({ deviceKeys: memoryDeviceKeys() }),
       session: memorySessionCache(),
       device: fakeDevice(),

@@ -1,9 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { createAccountKey, unlockAccountKey, WrongPassphraseError } from "./db/encryption";
-import { openSpace } from "./db/space";
-import type { BlobStoreDescriptor } from "./db/files";
-import { createMemoryBlobs } from "./db/blobs-memory";
 import { memorySessionCache } from "./accounts";
 import type { SavedSession } from "./accounts";
 import { memoryDeviceKeys } from "./keys";
@@ -25,7 +22,6 @@ import {
   waitForEncryption,
   waitForSession,
   waitForSyncing,
-  collections,
 } from "./test-utils";
 
 beforeEach(resetSpaces);
@@ -511,33 +507,6 @@ test("a session that ended before changes synced keeps them until the user signs
     state.offline = false;
     await client.actions.verifyCode("ada@example.com", "123456");
     await waitFor(() => state.pushed.has("space-ada"));
-    expect(device.resetLocalData).not.toHaveBeenCalled();
-  } finally {
-    await client.close();
-  }
-});
-
-test("a session that ended before a file uploaded keeps it, though every record synced", async () => {
-  const storage = reopenableStorage();
-  // Blobs that outlast closing, as IndexedDB keeps them.
-  const kept = { ...createMemoryBlobs(), close: async () => {} };
-  const blobs: BlobStoreDescriptor = { open: async () => kept };
-  const { relay } = fakeRelay();
-  const space = await openSpace({ storage, relay, collections, blobs });
-  await space.startSync(accountKeys[ada.userID]!.key, ada.spaceID);
-  space.stopSync();
-  await space.files.put(new Blob(["screenshot"]));
-  await space.close();
-
-  const { client, device } = await openTestClient({
-    accounts: fakeAccounts(null),
-    relay,
-    storage,
-    blobs,
-    session: memorySessionCache({ account: ada }),
-  });
-  try {
-    await waitForSession(client, "ended");
     expect(device.resetLocalData).not.toHaveBeenCalled();
   } finally {
     await client.close();

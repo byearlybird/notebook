@@ -29,8 +29,6 @@
       "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
     },
   ],
-  // Recipe photos, encrypted on the device before they upload
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "meals-files" }],
   // Sign-in codes go out through Cloudflare Email Service, from the domain Notebook onboarded.
   "send_email": [{ "name": "EMAIL" }],
   "vars": { "SIGN_IN_EMAIL": "email-service", "EMAIL_FROM": "meals@byearlybird.com" },
@@ -40,8 +38,7 @@
   // Gives Workers Previews (per-PR builds) their workers.dev URLs. A Worker's URL settings change
   // on `wrangler deploy`, not `wrangler preview`.
   "preview_urls": true,
-  // Previews get their own accounts database and photo bucket (meals-accounts-preview,
-  // meals-files-preview), and print sign-in codes to the Worker's logs instead of sending them.
+  // Previews get their own accounts database (meals-accounts-preview), and print sign-in codes to the Worker's logs instead of sending them.
   "previews": {
     "durable_objects": {
       "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
@@ -54,7 +51,6 @@
         "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
       },
     ],
-    "r2_buckets": [{ "binding": "FILES", "bucket_name": "meals-files-preview" }],
     "send_email": [{ "name": "EMAIL" }],
     "vars": { "SIGN_IN_EMAIL": "console", "EMAIL_FROM": "" },
   },
@@ -73,7 +69,6 @@
           "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
         },
       ],
-      "r2_buckets": [{ "binding": "FILES", "bucket_name": "meals-files" }],
       "send_email": [{ "name": "EMAIL" }],
       // Prints sign-in codes in the dev server's output instead of sending them, and lifts the
       // limit on how many codes can be requested (see worker/index.ts)

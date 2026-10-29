@@ -21,7 +21,6 @@ const pasta: Recipe = {
   ingredients: ["1 lb spaghetti", "1 can whole tomatoes", "Big handful of basil"],
   steps: ["Boil the water.", "Make the sauce."],
   tags: ["Italian", "vegetarian"],
-  photo: null,
 };
 
 test("text becomes one item per line, trimmed, without blank lines", () => {
@@ -62,24 +61,13 @@ test("search matches titles, descriptions, ingredients and tags, ignoring case a
   expect(matchesSearch(pasta, "")).toBe(true);
 });
 
-test("recipes saved before descriptions, photos and tags read back without them, damaged ones without the damage; later ones unchanged", () => {
-  const { description: _d, photo: _p, tags: _t, ...stored } = pasta;
+test("recipes saved before descriptions and tags read back without them, damaged ones without the damage, photos dropped; later ones unchanged", () => {
+  const { description: _d, tags: _t, ...stored } = pasta;
   expect(upgradeRecipe(stored)).toEqual({ ...pasta, description: "", tags: [] });
-
-  const photo = {
-    "~file": 1,
-    blobID: "AAAAAAAAAAAAAAAAAAAAAA",
-    key: "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
-    size: 1024,
-    type: "image/jpeg",
-    chunkSize: 65536,
-  };
-  const upgraded = upgradeRecipe({ ...pasta, photo });
-  expect(upgraded.photo).toEqual(photo);
-  expect(upgradeRecipe(upgraded)).toEqual(upgraded);
+  expect(upgradeRecipe(pasta)).toEqual(pasta);
 
   const damaged = { ...pasta, description: null, tags: ["Italian", 7], photo: "pasta.jpg" };
-  expect(upgradeRecipe(damaged)).toMatchObject({ description: "", tags: ["Italian"], photo: null });
+  expect(upgradeRecipe(damaged)).toEqual({ ...pasta, description: "", tags: ["Italian"] });
 });
 
 test("tags are typed comma-separated, trimmed, without blanks or repeats that differ only in case", () => {

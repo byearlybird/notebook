@@ -1,14 +1,6 @@
 import { absurd } from "@studio/utils";
 import type { SpaceObject } from "./space";
-import {
-  parseCommit,
-  parsePlan,
-  parsePull,
-  parsePush,
-  parseReadLog,
-  parseReadSegment,
-  parseUpload,
-} from "@byearlybird/starling-protocol/sync";
+import { parsePull, parsePush } from "@byearlybird/starling-protocol/sync";
 import { parseSpaceID } from "@byearlybird/starling-protocol/ids";
 import type { SpaceID } from "@byearlybird/starling-protocol/ids";
 import type { RelayContext } from "../routes/context";
@@ -45,9 +37,8 @@ async function syncBody(
 }
 
 /** Reads a sync query, and checks the account may use the space it names. */
-export async function syncQuery(context: RelayContext): Promise<
+async function syncQuery(context: RelayContext): Promise<
   | {
-      spaceID: SpaceID;
       params: URLSearchParams;
       number: (name: string) => number | undefined;
       space: DurableObjectStub<SpaceObject>;
@@ -65,15 +56,12 @@ export async function syncQuery(context: RelayContext): Promise<
   };
   return (
     (await syncRefusal(context, spaceID.value)) ?? {
-      spaceID: spaceID.value,
       params,
       number,
       space: context.spaces.getByName(spaceID.value),
     }
   );
 }
-
-const jobGone = () => failure(409, "This compaction job is no longer current");
 
 /** Sync with the account's personal space, below `relay/sync/`. */
 export const syncRoutes: Record<string, Route<RelayContext>> = {
@@ -92,10 +80,7 @@ export const syncRoutes: Record<string, Route<RelayContext>> = {
       const query = await syncQuery(context);
       if (query instanceof Response) return query;
       const { params, number, space } = query;
-      const segment = params.has("segmentEnd")
-        ? { end: number("segmentEnd"), applied: number("applied") }
-        : undefined;
-      const pull = parsePull(params.get("device"), number("after"), number("limit"), segment);
+      const pull = parsePull(params.get("device"), number("after"), number("limit"));
       if (!pull.ok) return invalid(pull.error);
       const result = await space.pull(pull.value);
       switch (result.kind) {
@@ -103,83 +88,6 @@ export const syncRoutes: Record<string, Route<RelayContext>> = {
           return result.page;
         case "cursor-ahead":
           return failure(400, "Cursor is ahead of the space's log");
-        default:
-          return absurd(result);
-      }
-    },
-  },
-  "sync/compact/plan": {
-    async POST(context) {
-      const request = await syncBody(context);
-      if (request instanceof Response) return request;
-      const plan = parsePlan(request.body.epoch, request.body.keyID);
-      if (!plan.ok) return invalid(plan.error);
-      return request.space.planCompaction(plan.value);
-    },
-  },
-  "sync/compact/log": {
-    async GET(context) {
-      const query = await syncQuery(context);
-      if (query instanceof Response) return query;
-      const read = parseReadLog(query.number("after"), query.number("end"), query.number("limit"));
-      if (!read.ok) return invalid(read.error);
-      return query.space.readLog(read.value);
-    },
-  },
-  "sync/compact/segment": {
-    async GET(context) {
-      const query = await syncQuery(context);
-      if (query instanceof Response) return query;
-      const read = parseReadSegment(
-        query.number("start"),
-        query.number("end"),
-        query.number("part"),
-      );
-      if (!read.ok) return invalid(read.error);
-      const result = await query.space.readSegment(read.value);
-      switch (result.kind) {
-        case "ok":
-          return { payload: result.payload };
-        case "gone":
-          return failure(409, "This segment no longer exists");
-        default:
-          return absurd(result);
-      }
-    },
-  },
-  "sync/compact/upload": {
-    async POST(context) {
-      const request = await syncBody(context);
-      if (request instanceof Response) return request;
-      const { body, space } = request;
-      const upload = parseUpload(body.jobID, body.part, body.payload);
-      if (!upload.ok) return invalid(upload.error);
-      const result = await space.uploadPart(upload.value);
-      switch (result.kind) {
-        case "ok":
-          return {};
-        case "gone":
-          return jobGone();
-        default:
-          return absurd(result);
-      }
-    },
-  },
-  "sync/compact/commit": {
-    async POST(context) {
-      const request = await syncBody(context);
-      if (request instanceof Response) return request;
-      const { body, space } = request;
-      const commit = parseCommit(body.jobID, body.parts, body.format);
-      if (!commit.ok) return invalid(commit.error);
-      const result = await space.commitCompaction(commit.value);
-      switch (result.kind) {
-        case "ok":
-          return {};
-        case "gone":
-          return jobGone();
-        case "incomplete":
-          return failure(400, "Upload every part before committing");
         default:
           return absurd(result);
       }
@@ -193,3 +101,8 @@ export const syncRoutes: Record<string, Route<RelayContext>> = {
     },
   },
 };
+
+/** The relay's route for a path below `relay/`, or undefined for none. */
+export function relayRoute(name: string): Route<RelayContext> | undefined {
+  return Object.hasOwn(syncRoutes, name) ? syncRoutes[name] : undefined;
+}

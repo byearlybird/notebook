@@ -2,12 +2,11 @@
 
 `@byearlybird/starling-react`: React bindings for a Starling app opened with [`@byearlybird/starling-client`](../starling-client/README.md)'s `openClient`. See [starling-packages](../../docs/decisions/starling-packages.md).
 
-| Export                        | File                     | Contents                                                                                                         |
-| ----------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `ClientProvider`, `useClient` | `src/client.tsx`         | The provider for an opened `Client`, and the hook that reads it with its session, actions and encryption actions |
-| `useSyncStatus`               | `src/client.tsx`         | What a space's sync is doing, kept current                                                                       |
-| `useQuery`                    | `src/use-query.ts`       | A live read: reruns after commits to the collections it read                                                     |
-| `useFileStatus`               | `src/use-file-status.ts` | Where an attached file is: uploading, on the relay, or still on its way from another device                      |
+| Export                        | File               | Contents                                                                                                         |
+| ----------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `ClientProvider`, `useClient` | `src/client.tsx`   | The provider for an opened `Client`, and the hook that reads it with its session, actions and encryption actions |
+| `useSyncStatus`               | `src/client.tsx`   | What a space's sync is doing, kept current                                                                       |
+| `useQuery`                    | `src/use-query.ts` | A live read: reruns after commits to the collections it read                                                     |
 
 ```tsx
 import { createRoot } from "react-dom/client";
@@ -93,8 +92,3 @@ The provider never opens or closes the session: the app does, once, so StrictMod
 - Changing a dependency exposes loading state instead of results from the previous read
 - Read errors are exposed with the last successful data, and changing dependencies allows recovery
 - Unmounting a component or changing its dependencies stops its previous observation
-
-### `useFileStatus` (`use-file-status.ts`)
-
-- Components can watch where a file is, and the status updates as it uploads or appears elsewhere
-- A status from one file never shows for another

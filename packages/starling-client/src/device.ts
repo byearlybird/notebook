@@ -2,9 +2,9 @@ import type { SessionCache } from "./accounts";
 
 /** What a device does to its own data when its account changes. Both reload the app, so they may never resolve. */
 export interface Device {
-  /** Deletes this device's records and files but keeps its session and key, then reloads, such as after encryption was reset. */
+  /** Deletes this device's records but keeps its session and key, then reloads, such as after encryption was reset. */
   clearData(): Promise<void>;
-  /** Deletes this device's records, files, key and saved session, then reloads, leaving fresh data that belongs to no account. */
+  /** Deletes this device's records, key and saved session, then reloads, leaving fresh data that belongs to no account. */
   resetLocalData(): Promise<void>;
   /** Stops listening to other tabs. */
   close?(): void;
@@ -14,8 +14,6 @@ export interface Device {
 export type StorageNames = {
   /** The IndexedDB database holding the space's records. */
   data: string;
-  /** The IndexedDB database holding files waiting to upload, and downloaded ones. They are plaintext on the device, so they go with the data. */
-  files: string;
   /** The IndexedDB database holding the account's key once this device unlocks it. */
   keys: string;
   /** The `localStorage` key holding the session this device last saw. */
@@ -48,15 +46,11 @@ export function browserDevice(
   };
   return {
     async clearData() {
-      await Promise.all([deleteDatabase(names.data), deleteDatabase(names.files)]);
+      await deleteDatabase(names.data);
       reload();
     },
     async resetLocalData() {
-      await Promise.all([
-        deleteDatabase(names.data),
-        deleteDatabase(names.files),
-        deleteDatabase(names.keys),
-      ]);
+      await Promise.all([deleteDatabase(names.data), deleteDatabase(names.keys)]);
       // Last, since a saved session is how the next start knows data is left to remove if a deletion failed.
       session.write(null);
       reload();

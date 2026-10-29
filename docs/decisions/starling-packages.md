@@ -1,6 +1,6 @@
 # Starling's packages
 
-2026-10-24
+2026-10-28
 
 Starling makes end-to-end encrypted, offline-first apps with email sign-in on Cloudflare. Beyond the database and relay, every app needs the same sign-in, sessions, key bundles and the lifecycle that keeps local data belonging only to the account signed in. That lifecycle is the part apps most often get wrong, so it belongs in the SDK rather than in each app.
 
@@ -12,7 +12,7 @@ Starling makes end-to-end encrypted, offline-first apps with email sign-in on Cl
 - **The session is a controller without React.** It enforces every rule; which form to show for a state is the app's.
 - **Every route lives below `relay/`,** at `/relay/` unless the app gives a base path, which only goes in front (`/sync` → `/sync/relay/`). The URLs never name Starling. In `single-page-application` mode Cloudflare serves the page for navigations only, so calls to `/relay/` reach the Worker with no routing rule.
 - **The server's D1 schema ships in the package** as migrations an app applies with Wrangler. Apps give Starling its own database, since the table names are generic.
-- **Starling is meant to be published for apps outside this repo, so its public API serves them, not only the studio apps.** Options and extension points such an app would need (a base path, a schema epoch, the file cache's size, storage names, other encryption providers) and the public reads and writes they build on (query operators, pagination, projection, file streams) belong in the SDK while no studio app uses them yet. Others are there for the day an app already in use has to change: a new `epoch` for a breaking schema change, `names` for renamed storage and a collection's `upgrade` for old records, so the change needs no SDK release and strands no device's data. What isn't public, or that no app of either kind would need, is dead weight as anywhere else.
+- **Starling is meant to be published for apps outside this repo, so its public API serves them, not only the studio apps.** Options and extension points such an app would need (a base path, a schema epoch, storage names, other encryption providers) and the public reads and writes they build on (query operators, pagination, projection) belong in the SDK while no studio app uses them yet. Others are there for the day an app already in use has to change: a new `epoch` for a breaking schema change, `names` for renamed storage and a collection's `upgrade` for old records, so the change needs no SDK release and strands no device's data. What isn't public, or that no app of either kind would need, is dead weight as anywhere else.
 
 ## Consequences
 
@@ -22,7 +22,8 @@ Starling makes end-to-end encrypted, offline-first apps with email sign-in on Cl
 
 ## Not adopted
 
-| Tried                                | Why not                                                                                                                                  |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Publishing to npm, for now           | The studio apps were the only consumers. It cost a build per package, declaration tsconfigs, a release workflow, and a bump in every app |
-| Separate database and relay packages | Each had one consumer sharing its runtime and tests; the seams were exported only for each other, and a start called `me` twice          |
+| Tried                                          | Why not                                                                                                                                                                                                                                                                            |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Publishing to npm, for now                     | The studio apps were the only consumers. It cost a build per package, declaration tsconfigs, a release workflow, and a bump in every app                                                                                                                                           |
+| Separate database and relay packages           | Each had one consumer sharing its runtime and tests; the seams were exported only for each other, and a start called `me` twice                                                                                                                                                    |
+| Encrypted files, as blobs in R2 beside records | Removed on 2026-10-28 to narrow Starling to records while the data layer settles. Only Meals' unreleased recipe photos used them. The design (per-file keys in a `FileRef`, 64 KiB AES-GCM chunks, client-side collection) is in `docs/decisions/encrypted-files.md` as of d804a70 |

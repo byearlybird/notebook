@@ -21,7 +21,6 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { MEALS_APP } from "../db";
 import { ImportRecipeDialog } from "./import-recipe-dialog";
-import { RecipePhoto } from "./recipe-photo";
 import { useMealsSpace, useRecipes } from "./recipe-queries";
 import { displayTitle, matchesSearch } from "./recipe";
 import type { Recipe, RecipeContent } from "./recipe";
@@ -169,22 +168,11 @@ function RecipeRows({ recipes, search }: { recipes: Recipe[] | undefined; search
   );
 }
 
-/** A recipe's photo, a rounded square, beside its title, a line of its tags and the start of its description */
+/** A recipe's title, a line of its tags and the start of its description */
 function RecipeRow({ recipe }: { recipe: Recipe }) {
   return (
     <ListRow
       render={<Link to="/recipes/$recipeId" params={{ recipeId: recipe.id }} />}
-      leading={
-        <div className="my-3 size-24 overflow-hidden rounded-content bg-surface-hover">
-          {recipe.photo ? (
-            <RecipePhoto photo={recipe.photo} />
-          ) : (
-            <div className="flex size-full items-center justify-center text-text-disabled">
-              <CookingPotIcon aria-hidden="true" className="size-8" />
-            </div>
-          )}
-        </div>
-      }
       title={displayTitle(recipe)}
       meta={recipe.tags.length > 0 ? <RowTags tags={recipe.tags} /> : undefined}
       detail={recipe.description || undefined}

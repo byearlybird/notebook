@@ -39,7 +39,7 @@ Storage descriptors are synchronous and do no I/O; import each from its own modu
 
 `openSpace` takes one `collection(...)` per collection, keyed by name. The space's `insert`, `update`, `delete`, `get` and `query` name their collection first, as in `space.insert("notes", …)` above, and the types follow from it: only declared names compile, and records and patches have that collection's type. Names beginning with `~` are reserved for the database's own data.
 
-- **`schema` describes the record with `s`:** `s.object({ id: s.string(), done: s.boolean() })`, or `s.union("kind", { … })` of such objects, told apart by a tag field. The record type is `Infer<typeof schema>`, so the schema is the one place a record's shape is written, field comments included; `Input<typeof schema>` is what an insert takes, with defaulted fields optional. The constructors: `s.string()` (with a type parameter for a branded string, which only the brand's own parser checks), `s.number()` (finite), `s.boolean()`, `s.null()`, `s.enum([...])` of strings, `s.nullable(x)`, `s.optional(x)` for a field that may be absent, `s.default(x, create)` for a field an insert may leave out, filled with what `create()` returns before the record is checked and stored, and required once filled, as in `s.default(s.string(), () => new Date().toISOString())` or `s.default(s.boolean(), () => false)`, `s.array(x)`, `s.record(x)` for any string keys, `s.json()` for any JSON value, `s.file()` for a `FileRef`, `s.object({ … })`, whose `fields` can be spread into another, and `s.union(tag, variants)`, whose `variants` can too. `s.optional` and `s.default` are only for an object's fields: `s.nullable`, `s.array` and `s.record` refuse them. Objects are plain objects, as JSON holds them; a class instance is refused rather than stored without its prototype.
+- **`schema` describes the record with `s`:** `s.object({ id: s.string(), done: s.boolean() })`, or `s.union("kind", { … })` of such objects, told apart by a tag field. The record type is `Infer<typeof schema>`, so the schema is the one place a record's shape is written, field comments included; `Input<typeof schema>` is what an insert takes, with defaulted fields optional. The constructors: `s.string()` (with a type parameter for a branded string, which only the brand's own parser checks), `s.number()` (finite), `s.boolean()`, `s.null()`, `s.enum([...])` of strings, `s.nullable(x)`, `s.optional(x)` for a field that may be absent, `s.default(x, create)` for a field an insert may leave out, filled with what `create()` returns before the record is checked and stored, and required once filled, as in `s.default(s.string(), () => new Date().toISOString())` or `s.default(s.boolean(), () => false)`, `s.array(x)`, `s.record(x)` for any string keys, `s.json()` for any JSON value, `s.object({ … })`, whose `fields` can be spread into another, and `s.union(tag, variants)`, whose `variants` can too. `s.optional` and `s.default` are only for an object's fields: `s.nullable`, `s.array` and `s.record` refuse them. Objects are plain objects, as JSON holds them; a class instance is refused rather than stored without its prototype.
 - **Local writes are checked against the schema; nothing else is** ([schema-validation](../../../../docs/decisions/schema-validation.md)). An insert's absent defaulted fields are filled first, then it must fit whole; the key field may be one of them. A field set to `undefined` is absent in an insert, at any depth the schema declares, as JSON has none (inside an `s.json()` value it is refused, as any value JSON cannot hold); a patch refuses one with a `SchemaError` naming it, since it could mean unchanged or cleared, and a patch cannot clear a field. A patch may name only declared fields. Each field a patch names is checked as written against that field as the record's variant declares it, or, for a variant this client does not know, as some variant does: not through `upgrade`, which could hide a bad value by repairing it, and with nested defaulted fields required, since a patch never fills. Fields it does not name are not checked, so a record that fails elsewhere, such as a newer version's variant or a damaged value, stays editable and cannot poison a transaction that touches it. The record it makes, read through `upgrade`, decides the variant, and a patch naming a union's tag must leave a whole record that fits the new variant: a field alone cannot tell whether it fits the other fields it joins, as `{ kind: "task" }` on a note whose `status` is null. A write that does not fit rejects with a `SchemaError`, whose `issues` say which fields fail and why, and writes nothing. `SchemaError` is thrown, not returned as a `Result`: a form checks user input with `~standard` first, which returns its issues, so a write that does not fit is a bug in the app. Pulled changes are applied unchecked, since a client on a newer app version writes shapes an older one's schema does not know, and every client must apply the same log; reads are unchecked too, and see records as stored, through `upgrade`. So a record may hold fields the schema does not declare, which writes leave alone. A schema never changes a value, and an insert fills only absent defaulted fields, so what is stored is what was written and per-field merging holds. That is why validators from outside, such as Zod, are not accepted as a collection's schema: their `validate` may change a present value, and the database cannot read their fields to check a patch or fill an insert.
 - **Every schema is a [Standard Schema](https://standardschema.dev)**, through its `~standard` property, so a form library or router validates input with the schema the collection was declared with, before the write. Validating fills absent defaulted fields, as an insert does and as Zod's `.default()` does, so its output is the record type and its input `Input<typeof schema>`; an insert is this same validation. A form for some of a record's fields builds its schema from the collection's, as in `s.object({ title: todo.fields.title })`, rather than validating with the whole one.
 - **`key` names the string field that identifies a record.** `insert(collection, record)` stores the record under the ID in that field, which must be a non-empty string, and resolves to the record as stored, so an ID the schema defaults, such as `s.default(s.string<TodoID>(), newTodoID)`, can be used next; `update`, `delete` and `get` take the ID after the collection. Patches cannot hold the key field, so a record's ID never changes. Reads always return the key field holding the record's ID, even for records synced without it.
@@ -159,7 +159,7 @@ const page = await space.queryPage("todos", {
 - **Order:** by the field's value, then by entity ID, both in the chosen direction. Values of different types sort null, false, true, numbers, then strings; strings compare by UTF-16 code unit, not by locale.
 - **Records without a single value in the field are left out**, including ones holding an object or array.
 - **Cursors are positions, not offsets,** so inserts and deletes between pages never cause skips or duplicates. A record whose own sort value changes while you page may be skipped or seen twice.
-- **Cost depends on indexes; results never do.** When an index's fields are the query's equality fields followed by the sort field, such as `["listID", "createdAt"]` above, pages come straight from the index. Otherwise each page reads every match while keeping only `limit` of them in memory. See [bench/results.md](../../bench/results.md) for measurements.
+- **Cost depends on indexes; results never do.** When an index's fields are the query's equality fields followed by the sort field, such as `["listID", "createdAt"]` above, pages come straight from the index. Otherwise each page reads every match while keeping only `limit` of them in memory, through an equality index when one applies. An index on the sort field alone serves a query only when no equality index matches more of its conditions, since walking it could read most of the collection to fill a page. See [bench/results.md](../../bench/results.md) for measurements.
 
 ## Indexes
 
@@ -183,7 +183,7 @@ await space.query("todos", { where: { completed: false } }); // no matching inde
 
 ## Transactions and reactive reads
 
-`space.transaction` commits several writes together. Calls are serialized; reads see earlier writes; a failure rolls everything back. A transaction whose changes would encode to more than 1 MiB, the most the relay accepts, rejects with a `RangeError` and changes nothing; keep large content out of records, and store files with [`space.files`](#files). Inside the callback, await only `tx` operations: IndexedDB may close the transaction while waiting for a network request or timer.
+`space.transaction` commits several writes together. Calls are serialized; reads see earlier writes; a failure rolls everything back. A transaction whose changes would encode to more than 1 MiB, the most the relay accepts, rejects with a `RangeError` and changes nothing; keep large content, such as files, out of records. Inside the callback, await only `tx` operations: IndexedDB may close the transaction while waiting for a network request or timer.
 
 ```ts
 await space.transaction(async (tx) => {
@@ -206,10 +206,9 @@ Every database exposes its side of sync, a `SyncPort`, as `db["~sync"]`; the til
 - **Spaces:** each space has its own log, such as one per account. A database syncs with exactly one: the first sync binds it (`bindSpace`), and binding it to another space afterwards throws, since its cursor and device ID mean nothing elsewhere. A database that has never synced is bound to nothing, so data made before signing in joins whichever space it first syncs with. An app with several spaces opens a database for each.
 
 - **Push:** a client sends its outbox in order as envelopes `{ mutationID, epoch, format, keyID, payload }`, one per local transaction. Mutation IDs increase per device, and the relay skips IDs it has already accepted, so retrying a push never duplicates a change. A payload may be up to 1 MiB in UTF-8.
-- **Pull:** the client asks for entries after its cursor. Each entry adds `seq` and `deviceID`, and the response carries the log's highest `epoch`. The caller's own entries come back without payloads, since it still holds them in its outbox. Each item names its `kind`: `entry`, `own-entry` or `segment`.
-- **Mutations** inside a payload are `{ kind: "create", collection, entityID, value }`, `{ kind: "update", collection, entityID, value, unset? }` or `{ kind: "delete", collection, entityID }`. Space, device, key and blob IDs, log positions, mutation IDs and epochs are branded types from `@byearlybird/starling-protocol/ids`, so one cannot be passed for another ([code-conventions](../../../../docs/decisions/code-conventions.md)).
+- **Pull:** the client asks for entries after its cursor. Each entry adds `seq` and `deviceID`, and the response carries the log's highest `epoch`. The caller's own entries come back without payloads, since it still holds them in its outbox. Each item names its `kind`: `entry` or `own-entry`. A new device replays the whole log; there is no compaction yet ([sync-log](../../../../docs/decisions/sync-log.md)).
+- **Mutations** inside a payload are `{ kind: "create", collection, entityID, value }`, `{ kind: "update", collection, entityID, value, unset? }` or `{ kind: "delete", collection, entityID }`. Space, device and key IDs, log positions, mutation IDs and epochs are branded types from `@byearlybird/starling-protocol/ids`, so one cannot be passed for another ([code-conventions](../../../../docs/decisions/code-conventions.md)).
 - **Apply:** pulled pages rebase atomically (see [below](#following-an-operation)). A transaction containing any invalid mutation is skipped whole. A payload in an unknown `format` stops the pull instead, so an older client never silently diverges.
-- **Compaction** ([compaction](../../../../docs/decisions/compaction.md)): the relay cannot read payloads, so clients fold the log for it. A _segment_ replaces a stretch of entries with, for each record, at most three mutations with the same effect: a deletion; or the updates before the first creation, that creation, and the updates after it. A pull returns segments' parts, then entries; each part holds whole records in order and applies on its own, so the cursor can rest partway through a segment, and the last part acknowledges the caller's own mutations it holds. A device whose position is inside a segment's range gets the whole segment and applies it over its data: clients update only records they can see, so no update precedes its record's first creation, and applying the fold again gives the same result. The relay holds compaction back for devices that pulled within its retention period, so they catch up from entries instead of large segments.
 
 ## Encryption
 
@@ -224,40 +223,12 @@ await space.startSync(unlocked, spaceID);
 ```
 
 - **Keys:** an account key is a random AES-256-GCM key. `createAccountKey` wraps it with a key derived from the passphrase (PBKDF2-SHA-256, 600,000 iterations, a random salt) into a `KeyBundle` the server can store but not open; `unlockAccountKey` reverses it, rejecting with `WrongPassphraseError`. Both return the key as a non-extractable `CryptoKey`, which a device can keep in IndexedDB but never read back out. `changePassphrase` re-wraps the same key, so nothing synced changes. Passphrases need `MIN_PASSPHRASE_LENGTH` (12) characters, since anyone holding the bundle can guess offline.
-- **Segments** encrypt each part like a payload, with additional data naming its space, the range it replaced, its epoch, its key ID, its index and whether it is the last.
 - **Payloads** (format 1) are AES-GCM with a fresh 12-byte IV, sent as base64url of the IV then the ciphertext. The additional data is the payload's place in the log: its space, device, mutation ID, epoch and key ID. A payload moved anywhere else, or altered, decodes as invalid and is skipped like any invalid transaction. A payload under another key throws `UnknownKeyError`, and one in another format an error, stopping the pull, so data is never skipped for want of a key.
 - **Size:** encryption grows a payload by a third, so a transaction can hold at most 786,404 bytes of mutations, to fit the relay's 1 MiB.
 
-## Files
-
-Records hold JSON, at most 786,404 bytes a transaction, so files travel apart from them ([encrypted-files](../../../../docs/decisions/encrypted-files.md)). `space.files.put` keeps a file on the device and returns a `FileRef`; store the reference in a record like any other value, and read the file back with `space.files.get` on any device:
-
-```ts
-import { indexedDBBlobs } from "./blobs-indexeddb";
-
-const space = await openSpace({
-  storage,
-  relay,
-  collections,
-  blobs: indexedDBBlobs({ name: "notes:files" }),
-});
-const file = await space.files.put(input.files[0]); // works offline and signed out
-await space.insert("notes", { id, title: "Receipt", file });
-const blob = await space.files.get(note.file); // from this device, or downloaded and decrypted
-const range = space.files.stream(note.file, { start, end }); // only the chunks it falls in
-const stop = space.files.watch(note.file, (status) => render(status.kind));
-```
-
-- **Keys:** each file has its own random AES-256-GCM key, kept in its `FileRef` with a random blob ID, its size, media type and chunk size. The reference is in a record, so the account key encrypts it wherever the record syncs, and changing the passphrase changes nothing about files.
-- **Encryption:** a file is split into 64 KiB chunks, each sealed with AES-GCM under the file's key. A key seals exactly one file, so a chunk's nonce is its index; the additional data marks the last chunk, so chunks cannot be reordered or the file cut short. The blob is the sealed chunks in order, 16 bytes larger per chunk, so a range of the file is a range of the blob. A blob that was altered rejects with `FileIntegrityError`.
-- **Uploads** wait in the blob store and start once sync runs; the record that names a file syncs at once without waiting. The leading tab uploads each file in one request, or in 8 MiB parts it resumes after a failure. A file the relay refuses, for its own size or the space's quota, waits until sync restarts, with a `FileRefusedError` as its status error. The uploader reads a `FileTransport`'s outcomes by `kind` — `complete`, `reserved`, `multipart` or `refused`, `uploaded` or `gone` — so nothing in it depends on HTTP; `httpRelay` maps the relay's statuses to them. A queued file that no record names 10 minutes after it was put, such as one replaced before it uploaded, is dropped unsent. Adding files needs `blobs`: an upload kept only in memory would be lost with the page while its record had already synced. Until a file reaches the relay, `hasPendingChanges()` is true, even once every record has synced, so apps that delete local data on signing out keep it. Without a relay that stores files (`httpRelay` without `syncFiles`), nothing uploads: files stay on this device as `ready`, and keep `hasPendingChanges()` true, since they are nowhere else.
-- **Status:** `files.status` and `files.watch` report a `FileStatus` whose `kind` is `uploading` (with bytes uploaded, and the last error in the uploading tab), `ready` (here and on the relay), `remote` (on the relay; `get` downloads it), `pending` (on neither yet, such as while another device uploads it) or `offline` (the relay cannot be asked). `get` rejects with `FileNotAvailableError`, whose `kind` is one of the last two.
-- **Cache:** downloaded files stay in the blob store until they total `fileCacheBytes` (256 MiB), least recently used going first. `get` holds a whole file in memory; use `stream` for large ones.
-- **Deletion:** only clients can read which files records name, so the leading tab collects, at most hourly once caught up: it reads which files visible records name in one transaction, so a reference moving between records can't hide between pages, then removes copies on the device that none names, deletes blobs at the relay that no record names once the relay's clock says they are a week old, so a device that uploaded one but has not yet synced its record can, and uploads again a named file the relay lacks.
-
 ## The relay
 
-`httpRelay({ url?, syncFiles? })`, from `relay-http.ts`, speaks to the routes [the server's relay](../../../starling-server/src/relay/README.md) serves, sending the page's cookies. `openSpace` makes its sync and file calls through it. Its file calls come only with `syncFiles: true`, for a server given `files`; without them, files stay on this device. Responses are parsed with `@byearlybird/starling-protocol`, whose parsers return a `Result`; one that fails rejects with a `TypeError` saying why, and refusals reject with a `RelayError` carrying the status and the relay's message.
+`httpRelay({ url? })`, from `relay-http.ts`, speaks to the routes [the server's relay](../../../starling-server/src/relay/README.md) serves, sending the page's cookies. `openSpace` makes its sync calls through it. Responses are parsed with `@byearlybird/starling-protocol`, whose parsers return a `Result`; one that fails rejects with a `TypeError` saying why, and refusals reject with a `RelayError` carrying the status and the relay's message.
 
 ## Sync client
 
@@ -268,7 +239,7 @@ await space.startSync(accountKey, spaceID); // rejects with a SpaceMismatchError
 space.status; // a SyncStatus, { kind: "stopped" } until started
 const stop = space.onStatus(() => console.log(space.status.kind));
 await space.syncNow(); // one attempt now, even during a retry delay
-await space.hasPendingChanges(); // whether local changes or files still wait for the relay
+await space.hasPendingChanges(); // whether local changes still wait for the relay
 ```
 
 - **One space per database.** `startSync(accountKey, spaceID)` syncs the space it is given; which space an account has, the server decides. The first start binds the database to that space, with no request, so sync starts offline too. A database bound to another space, such as another account's data left on the device, never syncs: `startSync` rejects with a `SpaceMismatchError` and `status` stays `stopped`, because a cursor in one space's log means nothing in another.
@@ -277,45 +248,41 @@ await space.hasPendingChanges(); // whether local changes or files still wait fo
 - **One tab syncs.** Tabs of one browser share storage, so each started client asks for a Web Lock named after the storage. The holder leads, syncing other tabs' commits too, which reach it through the database's cross-tab notifications. The others follow: their `status` mirrors the leader's over a `BroadcastChannel`, whose messages are told apart by `kind` and parsed on arrival, so unknown ones are ignored; tabs on code from before a change to that format must reload. When the leader stops or closes, the browser hands the lock on. A leader that needs an app update resigns so a newer tab can lead. Without `navigator.locks` every client leads.
 - **Transports only move requests:** `push`, `pull`, an optional `events` change feed, whose messages say the log has a new head. A `Relay` is a transport; `httpRelay` speaks to the routes and WebSocket that the server's `createServer` serves. The client checks every result and enforces the deadline itself, so a transport cannot corrupt local state or stall sync.
 - **Timing:** each request of an attempt has a 15-second deadline (`timeoutMs`) covering it, its body read and the local reads before it, so an attempt catching up on a long log keeps going while each page arrives in time. Once applying a pulled page starts, it finishes its atomic commit. Failures retry with jittered exponential delays capped near a minute; local changes and polls respect a scheduled retry. With the change feed connected, clients poll every 60 seconds as a fallback; otherwise every 5.
-- **Compaction** runs beside sync on the leader only: a minute after it first syncs, then every ten minutes (`compaction: { firstAfterMs, everyMs }`, or `false`), it asks the relay for up to eight jobs, and folds each with `compactOnce` from `compaction.ts`. A job reads and writes only the relay, never local data; merging segments streams one part of each at a time. Failures log a warning and change nothing.
 - **Update required:** once the log needs a newer epoch, background sync stops, restarting does not clear it, and `syncNow()` rejects without a request. The app shows a reload notice.
 
 ## Internals
 
-| File             | Responsibility                                                                                                                         |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `database.ts`    | Collection definitions and handles, and the engine under them: initialization, shutdown, transactions, writes, and subscriptions       |
-| `schema.ts`      | `s`, the schema constructors; checking a value against a schema, as a Standard Schema; and `SchemaError`                               |
-| `state.ts`       | Mutations and the merge rule, validation, persisted entities, the outbox, and sync metadata                                            |
-| `compaction.ts`  | Folding a record's mutations, splitting and packing them into segment parts, and running a compaction job against the relay            |
-| `query.ts`       | Parsing `where`, matching, bounded pagination, and document assembly                                                                   |
-| `indexes.ts`     | Declared indexes: entry keys, upkeep on writes, rebuilds, and choosing an index for a query                                            |
-| `storage.ts`     | Storage types, canonical serialization, ordered keys, and shared transaction behavior                                                  |
-| `storage-*.ts`   | The IndexedDB and memory adapters                                                                                                      |
-| `sync.ts`        | Envelopes, and decoding and rebasing pulled entries and segments                                                                       |
-| `encryption.ts`  | Account keys wrapped with a passphrase, encrypting and decrypting payloads and segment parts, and file references and chunk encryption |
-| `watch.ts`       | `db.watch`: rerunning reads after commits                                                                                              |
-| `space.ts`       | `openSpace`: storage, database and sync client for one space                                                                           |
-| `sync-client.ts` | The sync loop: attempts, pushing and pulling, retries, background triggers and compaction scheduling                                   |
-| `leader.ts`      | Electing one syncing client per shared storage with Web Locks, and sharing its status over a `BroadcastChannel`                        |
-| `abortable.ts`   | `abortable`: settling a promise early once its signal aborts                                                                           |
-| `retry.ts`       | `retryDelayMs`: the jittered exponential delay sync and file uploads wait before retrying                                              |
-| `http.ts`        | Requests to the server's routes below `relay/`, which sign-in and keys share, and the `RelayError` their refusals reject with          |
-| `relay-http.ts`  | `httpRelay` and `httpTransport`: sync, change feed and file calls over HTTP and WebSocket                                              |
-| `files.ts`       | `space.files`: keeping files on the device, uploading and downloading them, their status, and collecting unnamed blobs                 |
-| `blobs-*.ts`     | The IndexedDB and memory blob stores                                                                                                   |
+| File             | Responsibility                                                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `database.ts`    | Collection definitions and handles, and the engine under them: initialization, shutdown, transactions, writes, and subscriptions |
+| `schema.ts`      | `s`, the schema constructors; checking a value against a schema, as a Standard Schema; and `SchemaError`                         |
+| `state.ts`       | Mutations and the merge rule, validation, persisted entities, the outbox, and sync metadata                                      |
+| `query.ts`       | Parsing `where`, matching, bounded pagination, and document assembly                                                             |
+| `indexes.ts`     | Declared indexes: entry keys, upkeep on writes, rebuilds, and choosing an index for a query                                      |
+| `storage.ts`     | Storage types, canonical serialization, ordered keys, and shared transaction behavior                                            |
+| `storage-*.ts`   | The IndexedDB and memory adapters                                                                                                |
+| `sync.ts`        | Envelopes, and decoding and rebasing pulled entries                                                                              |
+| `encryption.ts`  | Account keys wrapped with a passphrase, encrypting and decrypting payloads                                                       |
+| `watch.ts`       | `db.watch`: rerunning reads after commits                                                                                        |
+| `space.ts`       | `openSpace`: storage, database and sync client for one space                                                                     |
+| `sync-client.ts` | The sync loop: attempts, pushing and pulling, retries, background triggers                                                       |
+| `leader.ts`      | Electing one syncing client per shared storage with Web Locks, and sharing its status over a `BroadcastChannel`                  |
+| `abortable.ts`   | `abortable`: settling a promise early once its signal aborts                                                                     |
+| `retry.ts`       | `retryDelayMs`: the jittered exponential delay sync waits before retrying                                                        |
+| `http.ts`        | Requests to the server's routes below `relay/`, which sign-in and keys share, and the `RelayError` their refusals reject with    |
+| `relay-http.ts`  | `httpRelay` and `httpTransport`: sync and change feed calls over HTTP and WebSocket                                              |
 
 ### Stored keys
 
-| Key                                                | Value                                                                                                                                                                                                                                                                                                                                 |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `["meta", "sync"]`                                 | `{ spaceID, deviceID, nextMutationID, cursor, segment? }`: the server space this client syncs with (null before its first sync), its identity there, its next mutation ID, the last log position applied, and, partway through the segment at `cursor`, `{ end, applied }`: that segment's end and how many of its parts were applied |
-| `["live", collection, entityID]`                   | The visible document of a live entity                                                                                                                                                                                                                                                                                                 |
-| `["deleted", collection, entityID]`                | `true`; the entity ID is permanently retired                                                                                                                                                                                                                                                                                          |
-| `["outbox", mutationID]`                           | `{ epoch, mutations }`: one local transaction the server has not acknowledged, and the epoch of the handle that made it                                                                                                                                                                                                               |
-| `["confirmed", collection, entityID]`              | `{ value? }`: the server-confirmed value of an entity with pending mutations; `value` is absent when the server does not know the entity yet                                                                                                                                                                                          |
-| `["meta", "indexes"]`                              | The version of the index declarations and upgrades the stored index entries were built with; absent with no indexes                                                                                                                                                                                                                   |
-| `["index", collection, name, ...values, entityID]` | `true`; one entry per declared index for each live record whose indexed fields all hold a single value. `name` is the field list as JSON, and each value is encoded as a string that sorts by type, then by value                                                                                                                     |
+| Key                                                | Value                                                                                                                                                                                                             |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `["meta", "sync"]`                                 | `{ spaceID, deviceID, nextMutationID, cursor }`: the server space this client syncs with (null before its first sync), its identity there, its next mutation ID, and the last log position applied                |
+| `["live", collection, entityID]`                   | The visible document of a live entity                                                                                                                                                                             |
+| `["deleted", collection, entityID]`                | `true`; the entity ID is permanently retired                                                                                                                                                                      |
+| `["outbox", mutationID]`                           | `{ epoch, mutations }`: one local transaction the server has not acknowledged, and the epoch of the handle that made it                                                                                           |
+| `["confirmed", collection, entityID]`              | `{ value? }`: the server-confirmed value of an entity with pending mutations; `value` is absent when the server does not know the entity yet                                                                      |
+| `["meta", "indexes"]`                              | The version of the index declarations and upgrades the stored index entries were built with; absent with no indexes                                                                                               |
+| `["index", collection, name, ...values, entityID]` | `true`; one entry per declared index for each live record whose indexed fields all hold a single value. `name` is the field list as JSON, and each value is encoded as a string that sorts by type, then by value |
 
 Live and deleted records use separate prefixes so scans read live documents directly. Visible state is confirmed state with pending local mutations applied on top; entities without pending mutations need no separate confirmed copy.
 
@@ -478,10 +445,7 @@ await storage.close();
 - Invalid changes are skipped the same way on every client, together with the rest of their transaction
 - Changes in a format a client does not understand stop synchronization instead of being skipped
 - Change contents are encrypted just before sending and decrypted just after receiving; nothing syncs unencrypted
-- Segments that replaced stretches of the log apply in their place, each part on its own, and progress through a segment persists between pulls
 - What a client receives must continue from where it is, so the server cannot make it apply anything twice
-- A client whose position a segment replaced applies the whole segment over its data, which gives the same result as the entries it replaced, and keeps its unconfirmed changes
-- A segment confirms the receiving client's own changes it holds, even when the client never received them as entries
 
 ### Encryption (`encryption.ts`)
 
@@ -494,7 +458,6 @@ await storage.close();
 - Short passphrases are refused
 - A transaction that a database accepts fits the relay's limit once encrypted
 - A client can catch up from any point it reached, however long ago, and keeps its unconfirmed local changes
-- A segment's part decrypts only in the space, range, epoch and position it was made for, and dropping a segment's last parts is detected
 - Receiving changes is atomic, and progress persists across restarts
 - Clients with incompatible synchronization behavior are rejected
 - Each change records the schema compatibility epoch of the client that made it
@@ -506,11 +469,10 @@ await storage.close();
 
 - A space works on this device alone until `startSync` names the space it syncs with, which binds its storage to that space and syncs in the background until `stopSync` or close; storage bound to another space is refused
 - What a space holds before its first sync joins the space it first syncs with
-- Apps can tell whether a space holds changes the relay has not confirmed, or files it has not received
+- Apps can tell whether a space holds changes the relay has not confirmed
 - A space syncs only once given the account's key
 - Collections are named by string, and unknown names do not compile
 - Relay responses are parsed on arrival, and refusals carry the relay's message
-- Spaces expose their files, which upload while sync runs and close with the space
 
 ### Sync client (`sync-client.ts`, `leader.ts`)
 
@@ -537,33 +499,6 @@ await storage.close();
 - Of all clients on one shared storage, such as tabs of one browser, only one synchronizes in the background, including changes the others make; when it stops or closes, another takes over
 - Clients that are not synchronizing show the synchronizing client's status
 - A synchronizing client that needs an app update hands over to another client, and clients on an earlier epoch than the synchronizing one report that they must update
-
-### Compaction (`compaction.ts`)
-
-- A segment has the same effect as the changes it replaced on any earlier state, so applying it, or applying those changes, gives every client the same data
-- A segment applied over a state that already holds the start of its range gives the same result, provided no update precedes its record's first creation, as clients ensure
-- Each record in a segment takes at most three changes; a deleted record takes one, kept so later changes cannot restore it
-- Merging segments gives the same result as folding everything they replaced
-- Compaction never reads or changes the compacting client's own data, and needs memory for one part of each segment it merges, or one bounded stretch of the log
-- Parts fit the relay's payload limit once encrypted; changes too large for one part split into changes of disjoint fields
-- Invalid changes are left out exactly as clients applying them skip them, and changes in an unknown format or key stop compaction
-- A failed or abandoned job changes nothing, and compaction never delays synchronization
-- Only the client syncing in the background compacts, on a schedule the app can change or turn off
-
-### Files (`files.ts`, `blobs-*.ts`, file references in `encryption.ts`)
-
-- Apps can attach files of any size to records, offline too; a record holds a small reference, and the file's bytes travel separately
-- Files are encrypted end to end, each with its own key kept in the record that names it, so the relay stores only ciphertext, and changing the passphrase changes no file
-- A file that was altered, reordered or cut short fails to decrypt instead of returning wrong bytes
-- Records that name a file sync without waiting for its upload, and other devices can tell a file still on its way from one they can download
-- Uploads resume from the last part the relay acknowledged, including those an earlier version stored in IndexedDB, and a failed upload retries with increasing delays without holding up others; one the relay refuses for its size waits until sync restarts
-- Only one client on a shared storage uploads, and another takes over when it stops
-- Apps can read any range of a file, downloading only the chunks it falls in
-- Downloaded files stay on the device up to a size limit; files waiting to upload always stay
-- A queued file no record names a while after it was put is dropped without uploading
-- Files that no record names are deleted, on the device at once and at the relay once old enough by the relay's clock that no device can still be about to name them; a named file the relay lacks uploads again
-- Which files records name is read from one snapshot, so a change moving a file from one record to another never makes it look unnamed
-- Adding files needs storage the app chose for them, so an upload is never lost with the page
 
 ### Watch (`watch.ts`)
 

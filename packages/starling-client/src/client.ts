@@ -2,12 +2,10 @@ import { openSpace } from "./db/space";
 import type { Space, SpaceOptions } from "./db/space";
 import type { Definitions } from "./db/database";
 import type { AccountKey } from "./db/encryption";
-import type { BlobStoreDescriptor } from "./db/files";
 import { httpRelay } from "./db/relay-http";
 import type { Relay } from "./db/relay-http";
 import type { StorageDescriptor } from "./db/storage";
 import { SpaceMismatchError } from "./db/sync";
-import { indexedDBBlobs } from "./db/blobs-indexeddb";
 import type { User } from "@byearlybird/starling-protocol/account";
 import type { SpaceID } from "@byearlybird/starling-protocol/ids";
 import { absurd, listeners } from "@studio/utils";
@@ -68,7 +66,7 @@ export type ClientActions = {
   requestCode: (email: string) => Promise<void>;
   /** Signs in with the emailed code. What this device made before signing in joins the account. */
   verifyCode: (email: string, code: string) => Promise<void>;
-  /** Whether this device holds changes or files the relay has not received, which signing out or removing local data loses. */
+  /** Whether this device holds changes the relay has not received, which signing out or removing local data loses. */
   hasUnsyncedChanges: () => Promise<boolean>;
   /** Ends the session, then deletes this device's data and reloads; what synced stays in the account. */
   signOut: () => Promise<void>;
@@ -90,7 +88,7 @@ export type Client<S extends Definitions = Definitions, E extends Encryption = E
 };
 
 export type ClientOptions<S extends Definitions, E extends Encryption = PassphraseEncryption> = {
-  /** Names what the app keeps on the device, as `<name>:data`, `<name>:files`, `<name>:keys` and `<name>:session`. */
+  /** Names what the app keeps on the device, as `<name>:data`, `<name>:keys` and `<name>:session`. */
   name: string;
   collections: SpaceOptions<S>["collections"];
   /** The schema's compatibility epoch; see `openSpace`. */
@@ -109,15 +107,10 @@ export type ClientOptions<S extends Definitions, E extends Encryption = Passphra
    * the page's origin. Its path must be the `basePath` `createServer` was given.
    */
   basePath?: string | URL;
-  /** Syncs files through the server, which needs its `createServer` to be given `files`; otherwise files stay on this device. Off by default. */
-  syncFiles?: boolean;
-  /** Downloaded files stay on this device until they total this many bytes; see `openSpace`. */
-  fileCacheBytes?: number;
   /** Other names for what the app keeps on the device, such as names an app used before. */
   names?: Partial<StorageNames>;
   // Each part below defaults to the browser's, named after `name`, or to the server's routes under `basePath`. Tests replace them.
   storage?: StorageDescriptor;
-  blobs?: BlobStoreDescriptor;
   relay?: Relay;
   accounts?: AccountClient;
   session?: SessionCache;
@@ -216,16 +209,15 @@ export async function openClient<
   const S extends Definitions,
   E extends Encryption = PassphraseEncryption,
 >(options: ClientOptions<S, E>): Promise<Client<S, E>> {
-  const { name, collections, epoch, fileCacheBytes } = options;
+  const { name, collections, epoch } = options;
   const routes = relayBase(options.basePath);
   const names: StorageNames = {
     data: `${name}:data`,
-    files: `${name}:files`,
     keys: `${name}:keys`,
     session: `${name}:session`,
     ...options.names,
   };
-  const relay = options.relay ?? httpRelay({ url: routes, syncFiles: options.syncFiles });
+  const relay = options.relay ?? httpRelay({ url: routes });
   const accounts = options.accounts ?? httpAccountClient(routes);
   const sessionCache = options.session ?? localSessionCache(localStorage, names.session);
   // Asked while the space opens, so starting waits for one of them, not both. Handled once the space is open.
@@ -233,11 +225,9 @@ export async function openClient<
   currentAccount.catch(() => {});
   const space = await openSpace({
     storage: options.storage ?? indexedDBStorage({ name: names.data }),
-    blobs: options.blobs ?? indexedDBBlobs({ name: names.files }),
     relay,
     epoch,
     collections,
-    fileCacheBytes,
   });
   const device = options.device ?? browserDevice(names, sessionCache, `${name}:reload`);
 

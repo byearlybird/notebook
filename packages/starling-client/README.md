@@ -4,13 +4,13 @@
 
 ## Starling
 
-Starling is a local-first sync database for the browser, with a SQLite relay on Cloudflare Workers. Apps read and write a local database in IndexedDB, edits work offline, and changes sync through a relay that puts every change in one order, end-to-end encrypted; files sync through R2. Its packages are private to this workspace:
+Starling is a local-first sync database for the browser, with a SQLite relay on Cloudflare Workers. Apps read and write a local database in IndexedDB, edits work offline, and changes sync through a relay that puts every change in one order, end-to-end encrypted. Its packages are private to this workspace:
 
 | Package                                                            | Runs    | Gives                                                                                                                      |
 | ------------------------------------------------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `@byearlybird/starling-client` (this package)                      | Browser | `openClient`: the local-first database, and the session that signs in with an emailed code and syncs, end-to-end encrypted |
-| [`@byearlybird/starling-react`](../starling-react/README.md)       | Browser | `ClientProvider`, `useClient`, `useQuery`, `useSyncStatus` and `useFileStatus`                                             |
-| [`@byearlybird/starling-server`](../starling-server/README.md)     | Worker  | `createServer`: sign-in, key bundles, sync and files under `/relay/`, with the D1 schema                                   |
+| [`@byearlybird/starling-react`](../starling-react/README.md)       | Browser | `ClientProvider`, `useClient`, `useQuery` and `useSyncStatus`                                                              |
+| [`@byearlybird/starling-server`](../starling-server/README.md)     | Worker  | `createServer`: sign-in, key bundles and sync under `/relay/`, with the D1 schema                                          |
 | [`@byearlybird/starling-protocol`](../starling-protocol/README.md) | Both    | The wire format between the database and the relay, and its parsing; apps don't use it directly                            |
 
 The database and the relay both use the protocol and never each other. React builds on the client; apps use the client, React and the server. An app's Worker serves the server, and its `SpaceObject` Durable Object:
@@ -34,7 +34,7 @@ The [server README](../starling-server/README.md) has the full Worker and `wrang
 | Export                                    | File                | Contents                                                                                                                                                                                                                                                                                                                                                              |
 | ----------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@byearlybird/starling-client`            | `src/index.ts`      | `openClient` and its `Session` and `ClientActions`; the encryption provider `passphraseEncryption`, with its states and actions, and the `Encryption` interface for others; the types of the parts it can be given in place of its browser and server defaults; `deleteDatabase`; and the database's API: `collection`, the schema constructors `s`, errors and types |
-| `@byearlybird/starling-client/testing`    | `src/testing.ts`    | In-memory storage, blobs, session cache and device keys, `createAccountKey`, `openSpace`, which opens a space with no session for tests of an app's data and views, whose `receive` stores changes as sync would deliver them, unchecked, after which it never syncs                                                                                                  |
+| `@byearlybird/starling-client/testing`    | `src/testing.ts`    | In-memory storage, session cache and device keys, `createAccountKey`, `openSpace`, which opens a space with no session for tests of an app's data and views, whose `receive` stores changes as sync would deliver them, unchecked, after which it never syncs                                                                                                         |
 | `@byearlybird/starling-client/test-utils` | `src/test-utils.ts` | Not published: fakes of the server's accounts, keys and relay, and fixtures, shared by this package's tests and `@byearlybird/starling-react`'s                                                                                                                                                                                                                       |
 
 ## Opening it
@@ -50,7 +50,7 @@ const todo = s.object({
 });
 
 export const client = await openClient({
-  name: "my-app", // IndexedDB "my-app:data", "my-app:files" and "my-app:keys"; localStorage "my-app:session"
+  name: "my-app", // IndexedDB "my-app:data" and "my-app:keys"; localStorage "my-app:session"
   collections: {
     todos: collection({ schema: todo, key: "id", indexes: [["done", "createdAt"]] }),
   },
@@ -65,7 +65,7 @@ await client.space.insert("todos", {
 client.subscribe(() => render(client.session));
 ```
 
-`openClient` rejects if the space cannot open. Once open, it asks the server who is signed in and syncs the account's space once its encryption provider is ready, which with `passphraseEncryption()` is once this device holds the account's key. `client.space` works throughout, whatever the session's state; `space.status` says how sync goes, such as `update-required` when the app must reload. `close()` stops syncing and closes the space. The server's routes are below `relay/` on the page's origin: at `/relay/`, or under `basePath` when the server was given one, as `/sync` reaches `/sync/relay/`. For a server on another origin, give `basePath` as an absolute URL, such as `https://api.example.com`, which reaches `https://api.example.com/relay/`. Pass `syncFiles: true` when the server's `createServer` was given `files`, so files sync through it; otherwise they stay on this device and the client never calls the file routes. Pass `epoch` and `fileCacheBytes` as to `openSpace`, and `names` to keep names an app used before.
+`openClient` rejects if the space cannot open. Once open, it asks the server who is signed in and syncs the account's space once its encryption provider is ready, which with `passphraseEncryption()` is once this device holds the account's key. `client.space` works throughout, whatever the session's state; `space.status` says how sync goes, such as `update-required` when the app must reload. `close()` stops syncing and closes the space. The server's routes are below `relay/` on the page's origin: at `/relay/`, or under `basePath` when the server was given one, as `/sync` reaches `/sync/relay/`. For a server on another origin, give `basePath` as an absolute URL, such as `https://api.example.com`, which reaches `https://api.example.com/relay/`. Pass `epoch` as to `openSpace`, and `names` to keep names an app used before.
 
 ## The session
 
@@ -78,16 +78,16 @@ client.subscribe(() => render(client.session));
 | `ended`      | The server ended this device's session before some changes synced. The data stays, unsynced, until the user signs in again or removes it                                                                             | `requestCode`, `verifyCode`, `removeLocalData` |
 | `signed-in`  | The device works as `account`, and syncs once `encryption.kind` is `ready`; the provider's other kinds say what it needs first. `confirmed` is false while the server has not confirmed the session, such as offline | `signOut`                                      |
 
-`hasUnsyncedChanges()` tells whether signing out or removing local data would lose changes or files.
+`hasUnsyncedChanges()` tells whether signing out or removing local data would lose changes.
 
 - **Sign-in joins what the device made.** `verifyCode` saves the session before anything syncs, so a saved session marks every device that may hold an account's data. Data made signed out joins the account.
 - **The session names the space.** The server gives each account its space. The session syncs the space its account names: the saved one at first, so a device syncs offline, then the one the server confirms. A session the server could not confirm at start is asked about again, with growing delays up to a minute and whenever the browser comes back online.
 - **Local data only ever belongs to the account signed in.** The database remembers the space it first synced with, and refuses any other with a `SpaceMismatchError`, on which the session removes the data before anything syncs; a provider that can tell whose data the device holds, from the key it unlocked, removes another account's data as soon as the session is confirmed. Signing in as another account than the saved session's, or the server confirming one, removes the data first, even data that never synced and a device that holds no key. Signing out ends the session, then deletes the data, key and saved session and reloads; the server keeps what synced. A session the server ended removes the data the same way when nothing is unsynced, and otherwise shows `ended`. While the server cannot be reached, nothing is removed.
 - **Deleting reloads every tab.** The browser device deletes the app's IndexedDB databases, then reloads this tab and tells the others to, over `<name>:reload`. Tests pass a `device` that records instead.
 
-The package also exports `Result`, `Ok`, `Err` and `absurd`, so an app handles its own failures on bad input and its unions the way the SDK does ([code-conventions](../../docs/decisions/code-conventions.md)): switch on `session.kind`, `session.encryption.kind`, `space.status.kind` or a file status's `kind`, and end with `default: return absurd(x)`, so a new state fails the build until the app handles it.
+The package also exports `Result`, `Ok`, `Err` and `absurd`, so an app handles its own failures on bad input and its unions the way the SDK does ([code-conventions](../../docs/decisions/code-conventions.md)): switch on `session.kind`, `session.encryption.kind`, or `space.status.kind`, and end with `default: return absurd(x)`, so a new state fails the build until the app handles it.
 
-Every part `openClient` uses can be replaced: `storage`, `blobs`, `relay`, `accounts`, `session` and `device`, and the passphrase provider's `keys` and `deviceKeys`. Tests use `@byearlybird/starling-client/testing` and fakes of the server. The HTTP clients reject with the same `RelayError` as the relay's routes, and a key saved elsewhere since this device read it with `KeyConflictError`.
+Every part `openClient` uses can be replaced: `storage`, `relay`, `accounts`, `session` and `device`, and the passphrase provider's `keys` and `deviceKeys`. Tests use `@byearlybird/starling-client/testing` and fakes of the server. The HTTP clients reject with the same `RelayError` as the relay's routes, and a key saved elsewhere since this device read it with `KeyConflictError`.
 
 ## Encryption
 
@@ -118,7 +118,7 @@ Apps can write their own provider: `Encryption.open` gets the app's names, the s
 | `accounts.ts`   | `httpAccountClient`, for the server's `auth/*` routes and the relay's `me`, and the session this device saves                                                         |
 | `keys.ts`       | `httpKeyClient`, for the server's `keys` route, and the IndexedDB database where the device keeps the key it unlocked                                                 |
 | `device.ts`     | `browserDevice`: deleting the app's databases and reloading its tabs                                                                                                  |
-| `db/`           | The local-first database: collections, queries, indexes, transactions, sync and files; [its README](src/db/README.md) is the guide                                    |
+| `db/`           | The local-first database: collections, queries, indexes, transactions and sync; [its README](src/db/README.md) is the guide                                           |
 
 The database's tests run on plain Node, with `fake-indexeddb` and a real relay from `@byearlybird/starling-server/test-utils`; the session's tests ask for happy-dom with a `@vitest-environment` comment. `pnpm bench` here (or at the root) benchmarks the database in headless Chromium against Dexie and Dexie Cloud; pass `--baseline ref:label,...` to compare against earlier commits. See `bench/bench.ts`, and [the results](bench/results.md).
 

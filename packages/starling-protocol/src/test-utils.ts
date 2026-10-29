@@ -1,9 +1,7 @@
 import {
-  parseBlobID,
   parseCiphertext,
   parseDeviceID,
   parseEpoch,
-  parseJobID,
   parseKeyID,
   parseMutationID,
   parseSeq,
@@ -23,8 +21,6 @@ export function valid<T>(result: Result<T, ParseError>): T {
 export const spaceID = (value: string) => valid(parseSpaceID(value));
 export const deviceID = (value: string) => valid(parseDeviceID(value));
 export const keyID = (value: string) => valid(parseKeyID(value));
-export const blobID = (value: string) => valid(parseBlobID(value));
-export const jobID = (value: string) => valid(parseJobID(value));
 export const seq = (value: number) => valid(parseSeq(value));
 export const mutationID = (value: number) => valid(parseMutationID(value));
 export const epoch = (value: number) => valid(parseEpoch(value));

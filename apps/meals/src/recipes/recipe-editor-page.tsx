@@ -2,7 +2,6 @@ import { NotFound, Page, PageHeader, save, useDebouncedSave, useGoBack } from "@
 import { DoneButton } from "../page/done-button";
 import { Button, Field, FieldDescription, FieldLabel, Input, Textarea } from "@studio/ui";
 import { useMemo, useRef, useState } from "react";
-import { PhotoField } from "./photo-field";
 import { useMealsSpace, useRecipe, useRecipes } from "./recipe-queries";
 import {
   changedContent,
@@ -93,7 +92,6 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
           onChange={(event) => change("description", event.currentTarget.value)}
         />
       </Field>
-      <PhotoField recipe={recipe} />
       <TagsField text={draft.tags} onChange={(text) => change("tags", text)} />
       <Field>
         <FieldLabel>Ingredients</FieldLabel>

@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import Sortable from "sortablejs";
 import type { EntryActions, MoveTarget } from "../entries/entry-actions";
-import { toggleStatus, toggleTaskStatus } from "../entries/entry-model";
+import { toggleStatus, toggleTaskStatus, treeHeight } from "../entries/entry-model";
 import type { Content, EntryNode, SiblingPosition } from "../entries/entry-model";
 import { parseEntryID } from "../entries/entry-schema";
 import type { Entry, EntryID, EntryKind } from "../entries/entry-schema";
@@ -80,11 +80,6 @@ type DragPreview = {
 /** How deep a list sits: 0 for a day's or Pinned's top level. */
 function listDepth(list: HTMLElement): number {
   return Number(list.dataset.depth ?? 0);
-}
-
-function treeHeight(item: HTMLElement, depth: number): number {
-  const nested = [...item.querySelectorAll<HTMLElement>("ul[data-depth]")].map(listDepth);
-  return Math.max(depth, ...nested) - depth + 1;
 }
 
 function sameOrder(left: EntryID[], right: EntryID[]): boolean {
@@ -202,7 +197,7 @@ function useSortableList(
         const originalIds = entryIds(list);
         preview = {
           entryId,
-          treeHeight: treeHeight(event.item, listDepth(list)),
+          treeHeight: Number(event.item.dataset.treeHeight ?? 1),
           indicator,
           originalIds,
           sourceList: list,
@@ -298,6 +293,7 @@ type RowState = {
   /** What the row shows: the edit in progress if it is the one being edited, else what is stored. */
   content: Content;
   caretOffset: number | null;
+  treeHeight: number;
   collapsed: boolean;
   showChildren: boolean;
   canIndent: boolean;
@@ -321,12 +317,15 @@ function rowState(
   const content: Content = edit ? { ...node, text: edit.text } : node;
   const hasChildren = node.children.length > 0;
   const collapsed = hasChildren && node.collapsed;
+  const height = treeHeight(node);
   return {
     content,
     caretOffset: edit ? edit.caretOffset : null,
+    treeHeight: height,
     collapsed,
     showChildren: hasChildren && !collapsed,
-    canIndent: depth < MAX_NESTING_DEPTH - 1 && previousSibling !== undefined,
+    // Indenting moves the whole subtree down a level, so its deepest row must still fit.
+    canIndent: depth + 1 + height <= MAX_NESTING_DEPTH && previousSibling !== undefined,
     canOutdent: node.parentId !== null,
     // Joining a row to the one above would strand its children, so a parent can't.
     canMerge: !hasChildren,
@@ -438,6 +437,7 @@ export function EntryArea({
       <EntryRow
         key={node.id}
         id={node.id}
+        treeHeight={row.treeHeight}
         content={current}
         caretOffset={row.caretOffset}
         onChangeText={actions.editText}

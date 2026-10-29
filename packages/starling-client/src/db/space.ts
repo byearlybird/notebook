@@ -1,18 +1,13 @@
 import { createDB } from "./database";
 import type { DB, DBOptions, Definitions } from "./database";
 import type { Relay } from "./relay-http";
-import type { BlobID, SpaceID } from "@byearlybird/starling-protocol/ids";
-import type { JsonValue, StorageAdapter, StorageDescriptor } from "./storage";
-import { scanAll } from "./state";
+import type { SpaceID } from "@byearlybird/starling-protocol/ids";
+import type { StorageDescriptor } from "./storage";
 import { createSyncClient } from "./sync-client";
 import type { SyncClient, SyncStatus } from "./sync-client";
 import type { Mutation } from "./state";
 import { newSpaceID, nextSeq } from "@byearlybird/starling-protocol/ids";
-import { isFileRef } from "./encryption";
 import type { AccountKey } from "./encryption";
-import { createFiles } from "./files";
-import type { BlobStore, BlobStoreDescriptor, Files } from "./files";
-import { memoryBlobs } from "./blobs-memory";
 import { listeners } from "@studio/utils";
 
 export type SpaceOptions<S extends Definitions> = {
@@ -22,24 +17,10 @@ export type SpaceOptions<S extends Definitions> = {
   /** The schema's compatibility epoch, 1 by default; see `DBOptions`. */
   epoch?: number;
   collections: DBOptions<S>["collections"];
-  /**
-   * Where files are kept on this device, such as `indexedDBBlobs`. Adding
-   * files needs it; without it, files can still be read, and downloads are
-   * kept in memory.
-   */
-  blobs?: BlobStoreDescriptor;
-  /** Downloaded files stay on this device until they total this many bytes; 256 MiB by default. Files waiting to upload always stay. */
-  fileCacheBytes?: number;
 };
 
 /** One space's data and sync status. Reads and writes work offline, whether or not sync has started. */
 export type Space<S extends Definitions = Definitions> = Omit<DB<S>, "~sync" | "close"> & {
-  /**
-   * The space's files, encrypted end to end like its records: store the
-   * `FileRef` that `files.put` returns in a record, and read the file back
-   * with `files.get`. They upload while sync runs.
-   */
-  readonly files: Files;
   readonly status: SyncStatus;
   /** Calls back whenever `status` changes. */
   onStatus(callback: (status: SyncStatus) => void): () => void;
@@ -57,9 +38,8 @@ export type Space<S extends Definitions = Definitions> = Omit<DB<S>, "~sync" | "
   /** One sync attempt now; see `SyncClient.sync`. Rejects unless sync has started. */
   syncNow(): Promise<void>;
   /**
-   * Whether this device holds changes the relay has not acknowledged, or files
-   * it has not received, such as before signing out: deleting local data then
-   * would lose them.
+   * Whether this device holds changes the relay has not acknowledged, such as
+   * before signing out: deleting local data then would lose them.
    */
   hasPendingChanges(): Promise<boolean>;
   /** Stops sync, then closes storage. */
@@ -108,8 +88,6 @@ async function open<const S extends Definitions>({
   relay,
   epoch,
   collections,
-  blobs,
-  fileCacheBytes,
 }: SpaceOptions<S>): Promise<Opened<S>> {
   const adapter = await storage.open();
   let db: DB<S>;
@@ -126,40 +104,7 @@ async function open<const S extends Definitions>({
     await db.close();
     throw error;
   }
-  let store: BlobStore;
-  try {
-    store = await (blobs ?? memoryBlobs()).open();
-  } catch (error) {
-    await db.close();
-    throw error;
-  }
-  const files = createFiles({
-    store,
-    transport: relay.files,
-    spaceID: async () => (await db["~sync"].getSyncPosition()).spaceID,
-    referenced: () => referencedBlobs(adapter),
-    cacheBytes: fileCacheBytes,
-    writable: blobs !== undefined,
-  });
-  return spaceOf(db, relay, files);
-}
-
-/**
- * Every blob that a visible record names, found by its `FileRef` anywhere in
- * the record. Read in one transaction, so a commit moving a reference between
- * records can't land between pages and hide it.
- */
-export async function referencedBlobs(adapter: StorageAdapter): Promise<Set<BlobID>> {
-  const found = new Set<BlobID>();
-  const visit = (value: JsonValue) => {
-    if (Array.isArray(value)) value.forEach(visit);
-    else if (isFileRef(value)) found.add(value.blobID);
-    else if (value !== null && typeof value === "object") Object.values(value).forEach(visit);
-  };
-  await adapter.read(async (tx) => {
-    for await (const { value } of scanAll(tx, ["live"])) visit(value);
-  });
-  return found;
+  return spaceOf(db, relay);
 }
 
 type Opened<S extends Definitions> = {
@@ -169,11 +114,7 @@ type Opened<S extends Definitions> = {
 
 type Running = { sync: SyncClient; stop: () => void; unsubscribe: () => void };
 
-function spaceOf<S extends Definitions>(
-  db: DB<S>,
-  relay: Relay,
-  files: ReturnType<typeof createFiles>,
-): Opened<S> {
+function spaceOf<S extends Definitions>(db: DB<S>, relay: Relay): Opened<S> {
   const { "~sync": port, close, ...data } = db;
   const { notify, subscribe } = listeners();
 
@@ -191,7 +132,6 @@ function spaceOf<S extends Definitions>(
     if (startedAt !== generation) return;
     const sync = createSyncClient(db, { spaceID, transport: relay, accountKey });
     running = { sync, stop: sync.start(), unsubscribe: sync.subscribe(notify) };
-    files.attach(spaceID, sync);
     notify();
   }
 
@@ -199,7 +139,6 @@ function spaceOf<S extends Definitions>(
     generation++;
     starting = undefined;
     if (!running) return;
-    files.detach();
     running.stop();
     running.unsubscribe();
     running = undefined;
@@ -208,7 +147,6 @@ function spaceOf<S extends Definitions>(
 
   const space: Space<S> = {
     ...data,
-    files: files.files,
     get status() {
       return running?.sync.status ?? stoppedStatus;
     },
@@ -231,14 +169,11 @@ function spaceOf<S extends Definitions>(
       await running.sync.sync();
     },
     async hasPendingChanges() {
-      return (
-        (await port.readPendingTransactions(0, 1)).length > 0 || (await files.hasPendingUploads())
-      );
+      return (await port.readPendingTransactions(0, 1)).length > 0;
     },
     async close() {
       closed = true;
       stopSync();
-      await files.close();
       await close();
     },
   };

@@ -25,7 +25,6 @@ export function Default() {
       <li>
         <ListRow
           href="#soup"
-          leading={<div className="size-24 rounded-content bg-surface-hover" />}
           title="A recipe whose long title wraps onto a second line"
           detail="Its description fills two lines at most, at any width, before it is clipped."
           detailLines={2}
