@@ -39,19 +39,24 @@ export type ListCounts = {
 };
 
 /**
- * Counts `tasks` into every list in one pass, rather than filtering them once
- * per list. A task naming a project that is gone counts in the Inbox, where
- * `tasksIn` shows it.
+ * Folds counts of tasks by `projectId`, as `countBy` returns them, into every
+ * list. Tasks naming a project that is gone count in the Inbox, where `tasksIn`
+ * shows them.
  */
-export function countByList(tasks: readonly Task[], projects: readonly Project[]): ListCounts {
+export function countByList(
+  byProjectId: ReadonlyMap<ProjectID | null, number>,
+  projects: readonly Project[],
+): ListCounts {
   const byProject = new Map(projects.map((project) => [project.id, 0]));
+  let all = 0;
   let inbox = 0;
-  for (const { projectId } of tasks) {
+  for (const [projectId, count] of byProjectId) {
+    all += count;
     const inProject = projectId === null ? undefined : byProject.get(projectId);
-    if (projectId === null || inProject === undefined) inbox += 1;
-    else byProject.set(projectId, inProject + 1);
+    if (projectId === null || inProject === undefined) inbox += count;
+    else byProject.set(projectId, inProject + count);
   }
-  return { all: tasks.length, inbox, byProject };
+  return { all, inbox, byProject };
 }
 
 /** A list as its screen shows it: its name, and the project when it is one. */

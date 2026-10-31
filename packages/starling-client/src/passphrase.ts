@@ -137,8 +137,8 @@ const sameState = (a: EncryptionState, b: EncryptionState) =>
 export function passphraseEncryption(options: PassphraseOptions = {}): PassphraseEncryption {
   return {
     open(context): OpenedEncryption<PassphraseState, PassphraseActions> {
-      const { name, names, routes, device } = context;
-      const keys = options.keys ?? httpKeyClient(routes);
+      const { name, names, routes, credentials, device } = context;
+      const keys = options.keys ?? httpKeyClient(routes, credentials);
       const deviceKeys = options.deviceKeys ?? indexedDBDeviceKeys(names.keys);
 
       let key: KeyState = { kind: "checking" };

@@ -4,6 +4,8 @@ type Reads = {
   state(collection: string, ...rest: unknown[]): Promise<unknown>;
   query(collection: string, ...rest: unknown[]): Promise<unknown>;
   queryPage(collection: string, ...rest: unknown[]): Promise<unknown>;
+  count(collection: string, ...rest: unknown[]): Promise<unknown>;
+  countBy(collection: string, ...rest: unknown[]): Promise<unknown>;
 };
 
 /** What `watch` needs from a database. */
@@ -84,6 +86,14 @@ export function watch<Tx extends Reads, Data>(
       queryPage: (collection, ...rest) => {
         used.add(collection);
         return tx.queryPage(collection, ...rest);
+      },
+      count: (collection, ...rest) => {
+        used.add(collection);
+        return tx.count(collection, ...rest);
+      },
+      countBy: (collection, ...rest) => {
+        used.add(collection);
+        return tx.countBy(collection, ...rest);
       },
     });
     let deliverResult: () => void;

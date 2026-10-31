@@ -165,6 +165,23 @@ test("watch follows collections read a page at a time", async () => {
   notes.stop();
 });
 
+test("watch follows collections it counts", async () => {
+  const db = await openDB();
+  const counts = record(db, async (tx) => [
+    await tx.count("notes"),
+    await tx.countBy("tasks", "title"),
+  ]);
+  expect(await counts.next()).toEqual({ data: [0, new Map()], error: undefined });
+
+  const note = counts.next();
+  await db.insert("notes", { id: "first", title: "First" });
+  expect(await note).toEqual({ data: [1, new Map()], error: undefined });
+  const task = counts.next();
+  await db.insert("tasks", { id: "task", title: "Task" });
+  expect(await task).toEqual({ data: [1, new Map([["Task", 1]])], error: undefined });
+  counts.stop();
+});
+
 test("watch reports an initial read error", async () => {
   const db = await openDB();
   const notes = record(db, (tx) => tx.query("notes", { where: {} }));

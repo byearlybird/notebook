@@ -1,5 +1,6 @@
 import type { User } from "@byearlybird/starling-protocol/account";
 import type { AccountKey } from "./db/encryption";
+import type { Credentials } from "./db/http";
 import type { Device, StorageNames } from "./device";
 
 // How a session comes by the account's key, which encrypts everything that
@@ -31,6 +32,8 @@ export type EncryptionContext = {
   names: StorageNames;
   /** Where the server's routes are, a `relayBase`. */
   routes: URL;
+  /** How requests to `routes` carry the session. */
+  credentials: Credentials;
   device: Device;
   /** Asks the server for the signed-in account again, such as after a key change moved it to a new space, and resolves once the session has it. */
   reconfirm(): Promise<void>;

@@ -25,6 +25,7 @@ export {
   type PassphraseState,
 } from "./passphrase";
 export type { AccountClient, SavedSession, SessionCache } from "./accounts";
+export type { Credentials, TokenStore } from "./db/http";
 export type { User } from "@byearlybird/starling-protocol/account";
 export { KeyConflictError, type DeviceKey, type DeviceKeys, type KeyClient } from "./keys";
 export { deleteDatabase, type Device, type StorageNames } from "./device";
@@ -36,6 +37,7 @@ export {
   s,
   SchemaError,
   type CollectionDefinition,
+  type CountOptions,
   type DefaultSchema,
   type Definitions,
   type Infer,

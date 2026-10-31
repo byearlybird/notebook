@@ -60,6 +60,48 @@ test("accounts sign in under /relay/, beside the relay's me, which says who the 
   ]);
 });
 
+test("with token credentials, signing in saves the server's token, every request sends it, and signing out removes it", async () => {
+  const sent: { path: string; authorization: string | null }[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: URL, init: RequestInit = {}) => {
+      const { pathname } = input;
+      sent.push({
+        path: pathname.slice("/relay/".length),
+        authorization: new Headers(init.headers).get("authorization"),
+      });
+      if (pathname.endsWith("/token"))
+        return Response.json({
+          account: { ...ada, spaceID: "space-ada" },
+          sessionToken: "token-ada",
+          expiresAtMs: 1,
+        });
+      if (pathname.endsWith("/keys")) return Response.json({ bundle: null });
+      return Response.json({ me: null });
+    }),
+  );
+  let saved: string | null = null;
+  const credentials = {
+    kind: "token" as const,
+    tokens: { read: () => saved, write: (token: string | null) => void (saved = token) },
+  };
+  const accounts = httpAccountClient(relayBase(), credentials);
+  await accounts.current();
+  expect(await accounts.verifyCode("ada@example.com", "123456")).toEqual(ada);
+  expect(saved).toBe("token-ada");
+  await accounts.current();
+  await httpKeyClient(relayBase(), credentials).read();
+  await accounts.signOut();
+  expect(saved).toBeNull();
+  expect(sent).toEqual([
+    { path: "me", authorization: null },
+    { path: "auth/token", authorization: null },
+    { path: "me", authorization: "Bearer token-ada" },
+    { path: "keys", authorization: "Bearer token-ada" },
+    { path: "auth/sign-out", authorization: "Bearer token-ada" },
+  ]);
+});
+
 test("refusals reject with the server's message, and a key that changed elsewhere with KeyConflictError", async () => {
   serve((url) =>
     url.pathname.endsWith("/keys")

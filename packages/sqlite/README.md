@@ -39,7 +39,7 @@ await db.close();
 - **`db.transaction(callback)`** runs the callback's statements in one transaction, committed when it returns and rolled back when it throws. **`tx.exec`** is `db.exec` inside it: a failing statement rejects where it ran, and the callback may handle it or let it roll the transaction back. If SQLite itself rolled the transaction back for that error (`INSERT OR ROLLBACK`, a full disk), the transaction's later statements reject. Transactions run one at a time, in the order begun.
 - **`db.close()`** waits for transactions in flight, then closes.
 - **`deleteDatabase(path)`** deletes the file at `path`. Every tab that has it open sees an empty database.
-- Values are `string`, `number`, `bigint`, `null` or `Uint8Array`. Integers beyond `Number.MAX_SAFE_INTEGER` come back as `bigint`. Anything else is refused before it is sent.
+- Values are `string`, `number`, `bigint`, `null` or `Uint8Array`. Integers beyond `Number.MAX_SAFE_INTEGER` come back as `bigint`. Anything else is refused before it is sent; `isSqlValue(value)` tells which are allowed.
 - **`unicode_lower(text)`** is a SQL function in every database, as SQLite's own `lower` knows ASCII only.
 
 ## How it works in the browser

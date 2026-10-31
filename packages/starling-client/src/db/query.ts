@@ -1,9 +1,9 @@
 import { isCount, isRecord } from "@studio/utils";
 import type { Transaction } from "@byearlybird/sqlite";
-import { selectRecords } from "./sql";
+import { countRecords, countRecordsBy, selectRecords } from "./sql";
 import type { Order, RecordQuery, SortPosition } from "./sql";
 import { canonicalJSON } from "./storage";
-import type { JsonObject } from "./storage";
+import type { JsonObject, JsonValue } from "./storage";
 import { getEntity, getLive, validateEntityID } from "./state";
 
 // Filter parsing.
@@ -146,6 +146,8 @@ export type PageOptions<T extends object> = QueryOptions<T> & {
   cursor?: QueryCursor | null;
 };
 type ReadOptions<T extends object> = QueryOptions<T> & { cursor?: QueryCursor | null };
+/** The records a count covers; order, limit and cursor mean nothing to it. */
+export type CountOptions<T extends object> = Pick<QueryOptions<T>, "where">;
 
 function positiveInteger(value: number, label: string): void {
   if (!isCount(value, 1)) throw new RangeError(`${label} must be a positive safe integer`);
@@ -246,6 +248,47 @@ export async function readEntities<T extends object>(
   // A sorted page ends at its last record's sort value, as the SQL compared it.
   const end = order ? JSON.stringify([last.record[order.field], last.id]) : last.id;
   return { data, cursor: { definition, after: end } };
+}
+
+function countCondition(options: unknown): Expression | undefined {
+  if (options === undefined) return undefined;
+  if (!isRecord(options)) throw new TypeError("Count options must be an object");
+  return options.where === undefined ? undefined : parseWhere(options.where);
+}
+
+/** How many records match. */
+export async function readCount(
+  tx: Transaction,
+  collection: string,
+  options: CountOptions<JsonObject> | undefined,
+  key: string,
+): Promise<number> {
+  const { sql, params } = countRecords({ collection, key, condition: countCondition(options) });
+  const [row] = await tx.exec(sql, params);
+  return row!.count as number;
+}
+
+/**
+ * How many matching records hold each value of `field`, under `undefined` for records without a
+ * single value in it, as sorting leaves them out; so the counts sum to `readCount`.
+ */
+export async function readCountBy(
+  tx: Transaction,
+  collection: string,
+  field: string,
+  options: CountOptions<JsonObject> | undefined,
+  key: string,
+): Promise<Map<JsonValue | undefined, number>> {
+  if (typeof field !== "string") throw new TypeError("Count field must be a string");
+  const condition = countCondition(options);
+  const { sql, params } = countRecordsBy({ collection, key, condition }, field);
+  const counts = new Map<JsonValue | undefined, number>();
+  for (const row of await tx.exec(sql, params)) {
+    const value = row.key === null ? undefined : (JSON.parse(row.key as string) as JsonValue);
+    // Distinct JSON texts can read as one number, such as integers beyond 2 ** 53.
+    counts.set(value, (counts.get(value) ?? 0) + (row.count as number));
+  }
+  return counts;
 }
 
 export async function readEntity<T extends object>(

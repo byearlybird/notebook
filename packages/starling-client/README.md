@@ -6,12 +6,12 @@
 
 Starling is a local-first sync database for the browser, with a SQLite relay on Cloudflare Workers. Apps read and write a local SQLite database in the browser's private file system (OPFS), edits work offline, and changes sync through a relay that puts every change in one order, end-to-end encrypted. Its packages are private to this workspace:
 
-| Package                                                            | Runs    | Gives                                                                                                                      |
-| ------------------------------------------------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `@byearlybird/starling-client` (this package)                      | Browser | `openClient`: the local-first database, and the session that signs in with an emailed code and syncs, end-to-end encrypted |
-| [`@byearlybird/starling-react`](../starling-react/README.md)       | Browser | `ClientProvider`, `useClient`, `useQuery` and `useSyncStatus`                                                              |
-| [`@byearlybird/starling-server`](../starling-server/README.md)     | Worker  | `createServer`: sign-in, key bundles and sync under `/relay/`, with the D1 schema                                          |
-| [`@byearlybird/starling-protocol`](../starling-protocol/README.md) | Both    | The wire format between the database and the relay, and its parsing; apps don't use it directly                            |
+| Package                                                            | Runs          | Gives                                                                                                                      |
+| ------------------------------------------------------------------ | ------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `@byearlybird/starling-client` (this package)                      | Browser, Node | `openClient`: the local-first database, and the session that signs in with an emailed code and syncs, end-to-end encrypted |
+| [`@byearlybird/starling-react`](../starling-react/README.md)       | Browser       | `ClientProvider`, `useClient`, `useQuery` and `useSyncStatus`                                                              |
+| [`@byearlybird/starling-server`](../starling-server/README.md)     | Worker        | `createServer`: sign-in, key bundles and sync under `/relay/`, with the D1 schema                                          |
+| [`@byearlybird/starling-protocol`](../starling-protocol/README.md) | Both          | The wire format between the database and the relay, and its parsing; apps don't use it directly                            |
 
 The database and the relay both use the protocol and never each other. The client's database runs on [`@byearlybird/sqlite`](../sqlite/README.md), the one published package. React builds on the client; apps use the client, React and the server. An app's Worker serves the server, and its `SpaceObject` Durable Object:
 
@@ -34,9 +34,11 @@ The [server README](../starling-server/README.md) has the full Worker and `wrang
 | Export                                             | File                            | Contents                                                                                                                                                                                                                                                                                                                                                                               |
 | -------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@byearlybird/starling-client`                     | `src/index.ts`                  | `openClient` and its `Session` and `ClientActions`; the encryption provider `passphraseEncryption`, with its states and actions, and the `Encryption` interface for others; `sqliteStorage`; the types of the parts it can be given in place of its browser and server defaults; `deleteDatabase`; and the database's API: `collection`, the schema constructors `s`, errors and types |
+| `@byearlybird/starling-client/node`                | `src/node.ts`                   | The parts for running outside a browser, such as a CLI on Node: `fileStore`, files for the session and its token, `nodeDevice`, and the session cache, token store, storage and device keys a CLI opens with; see [Outside a browser](#outside-a-browser)                                                                                                                              |
 | `@byearlybird/starling-client/testing`             | `src/testing.ts`                | In-memory storage (`memoryStorage`, SQLite in memory), session cache and device keys, `createAccountKey`, `openSpace`, which opens a space with no session for tests of an app's data and views, whose `receive` stores changes as sync would deliver them, unchecked, after which it never syncs                                                                                      |
 | `@byearlybird/starling-client/test-utils`          | `src/test-utils.ts`             | Not published: fakes of the server's accounts, keys and relay, and fixtures, shared by this package's tests and `@byearlybird/starling-react`'s                                                                                                                                                                                                                                        |
 | `@byearlybird/starling-client/storage-conformance` | `src/db/storage-conformance.ts` | `testStorage(label, descriptor)`: tests of what the database needs from a `StorageDescriptor`, for a test file to call with each one                                                                                                                                                                                                                                                   |
+| `@byearlybird/starling-client/bun`                 | `src/db/storage-bun.ts`         | `bunStorage({ path })`: records in a SQLite file through Bun's `bun:sqlite`, in an entry of its own so browser bundles never import it                                                                                                                                                                                                                                                 |
 
 ## Opening it
 
@@ -67,7 +69,7 @@ await client.space.insert("todos", {
 client.subscribe(() => render(client.session));
 ```
 
-`openClient` rejects if the space cannot open, such as in a browser whose workers lack OPFS sync access handles. Once open, it asks the server who is signed in and syncs the account's space once its encryption provider is ready, which with `passphraseEncryption()` is once this device holds the account's key. `client.space` works throughout, whatever the session's state; `space.status` says how sync goes, such as `update-required` when the app must reload. `close()` stops syncing and closes the space. The server's routes are below `relay/` on the page's origin: at `/relay/`, or under `basePath` when the server was given one, as `/sync` reaches `/sync/relay/`. For a server on another origin, give `basePath` as an absolute URL, such as `https://api.example.com`, which reaches `https://api.example.com/relay/`. Pass `epoch` as to `openSpace`, and `names` to keep names an app used before.
+`openClient` rejects if the space cannot open, such as in a browser whose workers lack OPFS sync access handles. Once open, it asks the server who is signed in and syncs the account's space once its encryption provider is ready, which with `passphraseEncryption()` is once this device holds the account's key. `client.space` works throughout, whatever the session's state; `space.status` says how sync goes, such as `update-required` when the app must reload. `close()` stops syncing and closes the space. The server's routes are below `relay/` on the page's origin: at `/relay/`, or under `basePath` when the server was given one, as `/sync` reaches `/sync/relay/`. For a server on another origin, give `basePath` as an absolute URL, such as `https://api.example.com`, which reaches `https://api.example.com/relay/`. Requests carry the session as the page's cookies; outside a browser, `credentials` carries it as a token instead ([Outside a browser](#outside-a-browser)). Pass `epoch` as to `openSpace`, and `names` to keep names an app used before.
 
 ## The session
 
@@ -89,7 +91,45 @@ client.subscribe(() => render(client.session));
 
 The package also exports `Result`, `Ok`, `Err` and `absurd`, so an app handles its own failures on bad input and its unions the way the SDK does ([code-conventions](../../docs/decisions/code-conventions.md)): switch on `session.kind`, `session.encryption.kind`, or `space.status.kind`, and end with `default: return absurd(x)`, so a new state fails the build until the app handles it.
 
-`storage` is the app's to give: `sqliteStorage({ name })` in the browser, `memoryStorage()` in tests. Every other part `openClient` uses can be replaced: `relay`, `accounts`, `session` and `device`, and the passphrase provider's `keys` and `deviceKeys`. Tests use `@byearlybird/starling-client/testing` and fakes of the server. The HTTP clients reject with the same `RelayError` as the relay's routes, and a key saved elsewhere since this device read it with `KeyConflictError`.
+`storage` is the app's to give: `sqliteStorage({ name })` in the browser, `bunStorage({ path })` in Bun, `memoryStorage()` in tests. Every other part `openClient` uses can be replaced: `relay`, `accounts`, `session` and `device`, and the passphrase provider's `keys` and `deviceKeys`. Their defaults are a browser's (`localStorage`, IndexedDB, reloading tabs, routes on the page's origin), so in Bun the app gives all of them. Tests use `@byearlybird/starling-client/testing` and fakes of the server. The HTTP clients reject with the same `RelayError` as the relay's routes, and a key saved elsewhere since this device read it with `KeyConflictError`.
+
+## Outside a browser
+
+A CLI on Node runs the same client, with `@byearlybird/starling-client/node` in place of the browser's parts:
+
+```ts
+import { join } from "node:path";
+import { homedir } from "node:os";
+import { openClient, passphraseEncryption } from "@byearlybird/starling-client";
+import {
+  fileStore,
+  localSessionCache,
+  memoryDeviceKeys,
+  memoryStorage,
+  nodeDevice,
+  storedTokens,
+} from "@byearlybird/starling-client/node";
+
+const files = fileStore(join(homedir(), ".config", "my-app"));
+const session = localSessionCache(files, "session");
+const storage = memoryStorage();
+const client = await openClient({
+  name: "my-app",
+  basePath: "https://my-app.com", // absolute: there is no page to be relative to
+  collections,
+  storage,
+  credentials: { kind: "token", tokens: storedTokens(files, "token") },
+  session,
+  device: nodeDevice(storage, session, () => process.exit(0)),
+  encryption: passphraseEncryption({ deviceKeys: memoryDeviceKeys() }),
+});
+// …
+await client.close(); // Lets the process exit.
+```
+
+- **The session is a token, not a cookie.** With `credentials: { kind: "token", tokens }`, `verifyCode` signs in through the server's `auth/token`, saves the token it answers with in `tokens`, and every request, the change feed's WebSocket too, sends it as a bearer token; signing out removes it. Node's WebSocket can send headers, which a browser's cannot, so token credentials are for Node, and browsers keep the default, the page's cookies.
+- **Only the session is kept on disk.** `fileStore` keeps the saved session and the token in files only the user can read. Records stay in memory, so each run pulls the space again and works only online, and the key stays in memory, so each run asks for the passphrase.
+- **A reset restarts the process.** `nodeDevice` deletes the records, and the saved session on a reset, then calls the `restart` it was given, where a browser would reload.
 
 ## Encryption
 
@@ -120,6 +160,7 @@ Apps can write their own provider: `Encryption.open` gets the app's names, the s
 | `accounts.ts`   | `httpAccountClient`, for the server's `auth/*` routes and the relay's `me`, and the session this device saves                                                         |
 | `keys.ts`       | `httpKeyClient`, for the server's `keys` route, and the IndexedDB database where the device keeps the key it unlocked                                                 |
 | `device.ts`     | `browserDevice`: deleting the app's records and key and reloading its tabs                                                                                            |
+| `node.ts`       | `fileStore` and `nodeDevice`, for a client outside a browser                                                                                                          |
 | `db/`           | The local-first database: collections, queries, transactions and sync, in SQL; [its README](src/db/README.md) is the guide                                            |
 
 The database's tests run on plain Node, with SQLite in memory and a real relay from `@byearlybird/starling-server/test-utils`; the session's tests ask for happy-dom with a `@vitest-environment` comment.
@@ -138,6 +179,7 @@ The database's tests run on plain Node, with SQLite in memory and a real relay f
 - Devices that already sync keep syncing when the server cannot confirm their session because it is unreachable, and the session is confirmed once the server is reachable again, without a reload
 - Closing stops the session's background work
 - Every browser and server part can be replaced, so apps can test their sessions without either
+- Apps outside a browser, such as a CLI on Node, sign in and sync with the session as a token, which outlasts the process in a file only the user can read
 
 ### Passphrase encryption (`passphrase.ts`)
 
@@ -151,6 +193,6 @@ The database's tests run on plain Node, with SQLite in memory and a real relay f
 
 ### Server clients (`accounts.ts`, `keys.ts`)
 
-- Requests go to the server's routes under one base path, with the page's cookies
+- Requests go to the server's routes under one base path, with the page's cookies or, outside a browser, the session's token
 - Responses are parsed on arrival, and refusals carry the server's message; a key saved elsewhere since this device read it is reported as such
 - The device keeps the key it unlocked so that it cannot be read back out, and its saved session survives restarts

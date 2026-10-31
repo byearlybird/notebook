@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { reopenDB, receive, create, update, remove, testDB } from "./test-utils";
-import type { Note } from "./test-utils";
+import type { Note, TestDB } from "./test-utils";
 import type { PageOptions, QueryCursor, QueryOptions, QueryPage } from "./query";
 
 describe("keyed lookups", () => {
@@ -310,6 +310,93 @@ describe("filters", () => {
     await expect(db.query("notes", { where: { title: { contains: 4 as never } } })).rejects.toThrow(
       "string",
     );
+  });
+});
+
+describe("counts", () => {
+  /** What `countBy` must return: matching records grouped in JavaScript by a field's value. */
+  async function groupInJS(db: TestDB, field: keyof Note, where?: QueryOptions<Note>["where"]) {
+    const counts = new Map<unknown, number>();
+    for (const note of await db.query("notes", { where })) {
+      const value = note[field];
+      const key = value === null || typeof value !== "object" ? value : undefined;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  test("count and countBy agree with query, missing and null fields and mixed types included", async () => {
+    const { db } = await testDB();
+    await db.insert("notes", { id: "missing", title: "Missing" });
+    await db.insert("notes", { id: "null", title: "Null", status: null, done: true });
+    await db.insert("notes", { id: "ready", title: "Ready", status: "ready", done: true });
+    await db.insert("notes", { id: "ready-2", title: "Ready", status: "ready" });
+    await db.insert("notes", { id: "gone", title: "Gone", status: "ready" });
+    await db.delete("notes", "gone");
+    await db.insert("tasks", { id: "task", title: "Ready" });
+    // Types the schema refuses, as records from other app versions may hold.
+    await receive(
+      db["~sync"],
+      create("true", { title: "True", status: true }),
+      create("one", { title: "One", status: 1 }),
+      create("text-one", { title: "Text one", status: "1" }),
+      create("array", { title: "Array", status: ["ready"] }),
+    );
+
+    for (const where of [undefined, { done: true }, { title: { ne: "Ready" } }, { id: "none" }]) {
+      expect(await db.count("notes", { where })).toBe((await db.query("notes", { where })).length);
+      expect(await db.countBy("notes", "status", { where })).toEqual(
+        await groupInJS(db, "status", where),
+      );
+    }
+    expect(await db.countBy("notes", "status")).toEqual(
+      new Map<unknown, number>([
+        [undefined, 2],
+        [null, 1],
+        ["ready", 2],
+        [true, 1],
+        [1, 1],
+        ["1", 1],
+      ]),
+    );
+    expect(await db.countBy("notes", "title", { where: { status: "ready" } })).toEqual(
+      new Map([["Ready", 2]]),
+    );
+    expect(await db.countBy("notes", "id", { where: { done: true } })).toEqual(
+      new Map([
+        ["null", 1],
+        ["ready", 1],
+      ]),
+    );
+    expect(await db.count("tasks")).toBe(1);
+  });
+
+  test("counts in a transaction see its earlier writes", async () => {
+    const { db } = await testDB();
+    await db.insert("notes", { id: "a", title: "A", done: true });
+    const counts = await db.transaction(async (tx) => {
+      await tx.insert("notes", { id: "b", title: "B", done: true });
+      await tx.update("notes", "a", { done: false });
+      return [await tx.count("notes"), await tx.countBy("notes", "done")];
+    });
+    expect(counts).toEqual([
+      2,
+      new Map([
+        [false, 1],
+        [true, 1],
+      ]),
+    ]);
+  });
+
+  test("invalid count options reject", async () => {
+    const { db } = await testDB();
+    await expect(db.count("notes", { where: { title: { near: "A" } as never } })).rejects.toThrow(
+      "Unknown query operator",
+    );
+    await expect(db.count("notes", "done" as never)).rejects.toThrow("must be an object");
+    await expect(db.countBy("notes", 'a"b' as never)).rejects.toThrow("double quote");
+    await expect(db.countBy("notes", 1 as never)).rejects.toThrow("must be a string");
+    await expect(db.count("missing" as never)).rejects.toThrow("Unknown collection: missing");
   });
 });
 

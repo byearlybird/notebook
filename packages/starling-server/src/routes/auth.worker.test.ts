@@ -104,6 +104,39 @@ test("signing in with an emailed code opens the account's own space and nothing 
   }
 });
 
+test("clients without cookies exchange a code for a token, which works as a bearer token until signing out", async () => {
+  const { sent, request, post, restore } = testWorker();
+  try {
+    const email = "hopper@example.com";
+    expect((await post("/relay/auth/code", { email })).status).toBe(200);
+    const code = sent.at(-1)!.match(/\b\d{6}\b/)![0];
+    const verified = await post("/relay/auth/token", { email, code });
+    expect(verified.status).toBe(200);
+    expect(verified.headers.get("set-cookie")).toBeNull();
+    const { account, sessionToken } = await verified.json<{
+      account: User;
+      sessionToken: string;
+    }>();
+    const bearer = { headers: { authorization: `Bearer ${sessionToken}` } };
+    expect(await (await request("/relay/me", bearer)).json()).toEqual({ me: account });
+    expect(
+      (
+        await post(
+          "/relay/sync/push",
+          { spaceID: account.spaceID, deviceID: "device", mutations: [envelope] },
+          bearer,
+        )
+      ).status,
+    ).toBe(200);
+    expect((await post("/relay/auth/token", { email, code })).status).toBe(400);
+
+    await post("/relay/auth/sign-out", {}, bearer);
+    expect(await (await request("/relay/me", bearer)).json()).toEqual({ me: null });
+  } finally {
+    restore();
+  }
+});
+
 test("wrong codes, malformed input, cross-site requests and repeated requests are refused", async () => {
   // Storage lasts for the whole file, so this uses an address the other test does not.
   const { sent, post, restore } = testWorker();

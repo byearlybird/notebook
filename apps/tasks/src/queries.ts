@@ -31,16 +31,16 @@ const openTasks = STATUSES.filter(isOpen).map((status) => ({ status }));
 
 /**
  * Every project, by name, and how many open tasks each list holds, kept
- * current; undefined while it loads. Only open tasks are read, so done and
- * canceled ones never leave the database.
+ * current; undefined while it loads. Tasks are counted in the database, so
+ * none are read out of it.
  */
 export function useOpenCounts(): { projects: Project[]; openCounts: ListCounts } | undefined {
   return useLiveQuery(
     useTasksSpace(),
     async (tx) => {
       const projects = sortProjects(await tx.query("projects"));
-      const tasks = await tx.query("tasks", { where: openTasks });
-      return { projects, openCounts: countByList(tasks, projects) };
+      const byProjectId = await tx.countBy("tasks", "projectId", { where: openTasks });
+      return { projects, openCounts: countByList(byProjectId, projects) };
     },
     [],
   );

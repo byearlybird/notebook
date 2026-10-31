@@ -9,7 +9,8 @@ import { SpaceMismatchError } from "./db/sync";
 import type { User } from "@byearlybird/starling-protocol/account";
 import type { SpaceID } from "@byearlybird/starling-protocol/ids";
 import { absurd, listeners } from "@studio/utils";
-import { relayBase } from "./db/http";
+import { cookieCredentials, relayBase } from "./db/http";
+import type { Credentials } from "./db/http";
 import { retryDelayMs } from "./db/retry";
 import { httpAccountClient, localSessionCache } from "./accounts";
 import type { AccountClient, SavedSession, SessionCache } from "./accounts";
@@ -108,6 +109,11 @@ export type ClientOptions<S extends Definitions, E extends Encryption = Passphra
    * the page's origin. Its path must be the `basePath` `createServer` was given.
    */
   basePath?: string | URL;
+  /**
+   * How requests to the server carry the session: the page's cookies by
+   * default, or `{ kind: "token", tokens }` outside a browser, such as in a CLI on Node.
+   */
+  credentials?: Credentials;
   /** Other names for what the app keeps on the device, such as names an app used before. */
   names?: Partial<StorageNames>;
   // Each part below defaults to the browser's, named after `name`, or to the server's routes under `basePath`. Tests replace them.
@@ -216,8 +222,9 @@ export async function openClient<
     session: `${name}:session`,
     ...options.names,
   };
-  const relay = options.relay ?? httpRelay({ url: routes });
-  const accounts = options.accounts ?? httpAccountClient(routes);
+  const credentials = options.credentials ?? cookieCredentials;
+  const relay = options.relay ?? httpRelay({ url: routes, credentials });
+  const accounts = options.accounts ?? httpAccountClient(routes, credentials);
   const sessionCache = options.session ?? localSessionCache(localStorage, names.session);
   // Asked while the space opens, so starting waits for one of them, not both. Handled once the space is open.
   const currentAccount = accounts.current();
@@ -250,6 +257,7 @@ export async function openClient<
     name,
     names,
     routes,
+    credentials,
     device,
     reconfirm,
     signedIn: signedInIfCurrent,

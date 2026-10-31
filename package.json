@@ -13,6 +13,7 @@
     "dev:workouts": "vp run --filter workouts dev",
     "build": "vp run -r build",
     "test": "vp run -r test",
+    "test:bun": "vp run -r test:bun",
     "prepare": "vp config --no-agent",
     "check": "vp check",
     "lint": "vp lint",

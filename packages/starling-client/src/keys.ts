@@ -1,6 +1,7 @@
 import { parseKeyBundle } from "./db/encryption";
 import type { AccountKey, KeyBundle } from "./db/encryption";
-import { getJSON, postJSON, RelayError } from "./db/http";
+import { cookieCredentials, getJSON, postJSON, RelayError } from "./db/http";
+import type { Credentials } from "./db/http";
 import { isRecord, orThrow } from "@studio/utils";
 import { parseUser } from "@byearlybird/starling-protocol/account";
 import type { User } from "@byearlybird/starling-protocol/account";
@@ -31,21 +32,23 @@ export interface KeyClient {
   save(bundle: KeyBundle, replaces: KeyID | null): Promise<User>;
 }
 
-/** The server's `keys` route, below `base`, a `relayBase`. */
-export function httpKeyClient(base: URL): KeyClient {
+/** The server's `keys` route, below `base`, a `relayBase`, with the session's `credentials`. */
+export function httpKeyClient(base: URL, credentials: Credentials = cookieCredentials): KeyClient {
   const route = new URL("keys", base);
   return {
     async read() {
-      const { bundle } = await getJSON(route);
+      const { bundle } = await getJSON(route, credentials);
       if (bundle === null) return null;
       return orThrow(parseKeyBundle(bundle), "Invalid server response");
     },
     async save(bundle, replaces) {
-      const { account } = await postJSON(route, { bundle, replaces }).catch((error: unknown) => {
-        throw error instanceof RelayError && error.status === 409
-          ? new KeyConflictError(error.message)
-          : error;
-      });
+      const { account } = await postJSON(route, { bundle, replaces }, credentials).catch(
+        (error: unknown) => {
+          throw error instanceof RelayError && error.status === 409
+            ? new KeyConflictError(error.message)
+            : error;
+        },
+      );
       return orThrow(parseUser(account), "Invalid server response");
     },
   };

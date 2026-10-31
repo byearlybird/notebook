@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "vite-plus/test";
 import { openDatabase } from "@byearlybird/sqlite";
 import type { Database } from "@byearlybird/sqlite";
 import { absurd } from "@studio/utils";
-import { parseWhere } from "./query";
+import { parseWhere, readCount, readCountBy } from "./query";
 import type { Expression, QueryScalar } from "./query";
 import { SCHEMA, selectRecords } from "./sql";
 import type { Order, RecordQuery, SortPosition } from "./sql";
@@ -229,6 +229,28 @@ test("pages continue after the last record of the one before", async () => {
       last = page.at(-1);
     } while (page.length === 7);
     expect([where, order, pages]).toEqual([where, order, reference(records, condition, order)]);
+  }
+});
+
+test("counts match the records queries return, grouped by values of every type", async () => {
+  const records = generate(300);
+  const db = await seed(records);
+  for (const { where } of queries()) {
+    const expected = reference(records, parse(where), undefined);
+    const options = where === undefined ? undefined : { where: where as never };
+    expect([where, await readCount(db, "items", options, "id")]).toEqual([where, expected.length]);
+    for (const field of ["id", "list", "rank", "title", "tags"]) {
+      const grouped = new Map<JsonValue | undefined, number>();
+      for (const record of expected) {
+        const value = isScalar(record[field]) ? record[field] : undefined;
+        grouped.set(value, (grouped.get(value) ?? 0) + 1);
+      }
+      expect([where, field, await readCountBy(db, "items", field, options, "id")]).toEqual([
+        where,
+        field,
+        grouped,
+      ]);
+    }
   }
 });
 

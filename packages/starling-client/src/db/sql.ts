@@ -32,25 +32,36 @@ export type Order = { field: string; direction: "asc" | "desc" };
 /** Where a sorted page ended: its last record's sort value and entity ID. */
 export type SortPosition = readonly [value: QueryScalar, id: string];
 
-/** A read of one collection's records, continuing after the last record of an earlier page. */
-export type RecordQuery = {
+/** The records a read or count covers: one collection's, matching a condition. */
+export type RecordFilter = {
   collection: string;
   /** The collection's key field, which holds the entity ID. */
   key: string;
   condition: Expression | undefined;
+};
+
+/** A read of one collection's records, continuing after the last record of an earlier page. */
+export type RecordQuery = RecordFilter & {
   /** At most this many rows; every match when undefined. */
   limit: number | undefined;
 } & (
-  | { order: undefined; after: string | undefined }
-  | { order: Order; after: SortPosition | undefined }
-);
+    | { order: undefined; after: string | undefined }
+    | { order: Order; after: SortPosition | undefined }
+  );
+
+/** The `WHERE` terms that select a filter's records, binding into `params`. */
+function filterTerms(filter: RecordFilter, params: SqlValue[]) {
+  params.push(filter.collection);
+  const where = ["collection = ?"];
+  const field = (name: string) => (name === filter.key ? keyField : jsonField(name));
+  if (filter.condition) where.push(compile(filter.condition, field, params));
+  return { where, field };
+}
 
 /** Selects the records a query matches, `id` and `value` columns, in its order. */
 export function selectRecords(query: RecordQuery): Sql {
-  const params: SqlValue[] = [query.collection];
-  const where = ["collection = ?"];
-  const field = (name: string) => (name === query.key ? keyField : jsonField(name));
-  if (query.condition) where.push(compile(query.condition, field, params));
+  const params: SqlValue[] = [];
+  const { where, field } = filterTerms(query, params);
   let orderBy: string;
   if (query.order === undefined) {
     if (query.after !== undefined) {
@@ -77,6 +88,30 @@ export function selectRecords(query: RecordQuery): Sql {
   };
 }
 
+/** Counts the records a filter matches, in one `count` column. */
+export function countRecords(filter: RecordFilter): Sql {
+  const params: SqlValue[] = [];
+  const { where } = filterTerms(filter, params);
+  return { sql: `SELECT COUNT(*) AS count FROM records WHERE ${where.join(" AND ")}`, params };
+}
+
+/**
+ * Counts the records a filter matches by a field's value: a `key` column holding the value as JSON
+ * text, SQL NULL for records without a single value, and a `count` column. Grouping by the JSON
+ * text, not the SQL value, keeps types apart: `json_extract` reads `true` as 1 and `null` as NULL.
+ */
+export function countRecordsBy(filter: RecordFilter, fieldName: string): Sql {
+  const params: SqlValue[] = [];
+  const { where, field } = filterTerms(filter, params);
+  const { rank, json } = field(fieldName);
+  return {
+    sql:
+      `SELECT CASE WHEN ${rank} IS NULL THEN NULL ELSE ${json} END AS key, COUNT(*) AS count ` +
+      `FROM records WHERE ${where.join(" AND ")} GROUP BY key`,
+    params,
+  };
+}
+
 /** The records that sort after `position`, or before it when descending. */
 function continuation(
   field: FieldSql,
@@ -98,9 +133,9 @@ function continuation(
 
 /**
  * A field as SQL: its JSON type, its type in the engine's sort order (NULL when it holds no single
- * value), its value, and its JSON path in `records.value`.
+ * value), its value, its value as JSON text, and its JSON path in `records.value`.
  */
-type FieldSql = { type: string; rank: string; value: string; path: string };
+type FieldSql = { type: string; rank: string; value: string; json: string; path: string };
 
 function jsonField(name: string): FieldSql {
   if (name.includes('"')) throw new TypeError(`Field names may not hold a double quote: ${name}`);
@@ -112,6 +147,7 @@ function jsonField(name: string): FieldSql {
       `CASE ${type} WHEN 'null' THEN 0 WHEN 'false' THEN 1 WHEN 'true' THEN 2 ` +
       `WHEN 'integer' THEN 3 WHEN 'real' THEN 3 WHEN 'text' THEN 4 END`,
     value: `json_extract(value, ${path})`,
+    json: `value -> ${path}`,
     path,
   };
 }
@@ -120,7 +156,13 @@ function jsonField(name: string): FieldSql {
  * The key field: always the entity ID, which is text. Its rank is written as an expression, since
  * ORDER BY reads a bare integer as a column number.
  */
-const keyField: FieldSql = { type: "'text'", rank: "(4 + 0)", value: "id", path: "'$'" };
+const keyField: FieldSql = {
+  type: "'text'",
+  rank: "(4 + 0)",
+  value: "id",
+  json: "json_quote(id)",
+  path: "'$'",
+};
 
 function rankOf(value: QueryScalar): number {
   if (value === null) return 0;

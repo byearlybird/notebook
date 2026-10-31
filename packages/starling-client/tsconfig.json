@@ -1,5 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "lib": ["ES2023", "ESNext.Array", "DOM", "DOM.Iterable"] },
+  "compilerOptions": {
+    "lib": ["ES2023", "ESNext.Array", "DOM", "DOM.Iterable"],
+    // `bunStorage` runs on Bun's own SQLite
+    "types": ["node", "bun"]
+  },
   "include": ["src", "vite.config.ts"]
 }

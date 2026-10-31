@@ -4,13 +4,16 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./node": "./src/node.ts",
     "./testing": "./src/testing.ts",
     "./test-utils": "./src/test-utils.ts",
-    "./storage-conformance": "./src/db/storage-conformance.ts"
+    "./storage-conformance": "./src/db/storage-conformance.ts",
+    "./bun": "./src/db/storage-bun.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vp test run"
+    "test": "vp test run",
+    "test:bun": "bun --bun run vp test run"
   },
   "dependencies": {
     "@byearlybird/sqlite": "workspace:*",
@@ -19,6 +22,7 @@
   },
   "devDependencies": {
     "@byearlybird/starling-server": "workspace:*",
+    "@types/bun": "1.4.4",
     "happy-dom": "^20.14.5",
     "playwright-core": "1.56.1",
     "typescript": "~7.0.2",

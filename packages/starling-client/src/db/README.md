@@ -1,6 +1,6 @@
 # Database
 
-A local-first database: apps read and write locally, even offline, and sync through a server that puts every change in one order. Records live in SQLite, through [`@byearlybird/sqlite`](../../../sqlite/README.md): a file in the browser's private file system (OPFS), or memory in tests ([sql-storage](../../../../docs/decisions/sql-storage.md)).
+A local-first database: apps read and write locally, even offline, and sync through a server that puts every change in one order. Records live in SQLite, through [`@byearlybird/sqlite`](../../../sqlite/README.md): a file in the browser's private file system (OPFS), a file on disk in Bun, or memory in tests ([sql-storage](../../../../docs/decisions/sql-storage.md)).
 
 It lives in this folder of [`@byearlybird/starling-client`](../../README.md), which re-exports what apps use from it and adds sign-in and key handling around `openSpace`. This README is the guide to the database itself; its examples import from this folder's modules, such as `./space`.
 
@@ -33,7 +33,7 @@ await space.close();
 
 A **space** is one log and one local database ([accounts-and-spaces](../../../../docs/decisions/accounts-and-spaces.md)). `openSpace` opens the storage and rejects if it cannot open or holds other data. Sync waits for `startSync()`, so the app decides when, such as once the user signs in; what the space already holds, such as notes made before signing in, syncs then. `stopSync()` stops it again, such as on signing out. The caller names the space: the server gives each account its own, and `openClient` syncs the one the session names.
 
-A `StorageDescriptor` says where records live, and making one does no I/O: `open()` gives a `Database` from `@byearlybird/sqlite`, `delete()` removes the records for every tab, as signing out does, and `sharedName`, when tabs share the storage, names the channel they announce changes on. `sqliteStorage({ name })` (`storage-sqlite.ts`) is the file `<name>.sqlite3` in OPFS, shared by every tab of the origin; `memoryStorage()` is SQLite in memory, empty each time it opens. A space owns the database it opened. Closing stops sync, drains accepted work and rejects new calls. `testStorage` from `@byearlybird/starling-client/storage-conformance` checks a descriptor of your own.
+A `StorageDescriptor` says where records live, and making one does no I/O: `open()` gives a `Database` from `@byearlybird/sqlite`, `delete()` removes the records for every tab, as signing out does, and `sharedName`, when tabs share the storage, names the channel they announce changes on. `sqliteStorage({ name })` (`storage-sqlite.ts`) is the file `<name>.sqlite3` in OPFS, shared by every tab of the origin; `bunStorage({ path })` (`storage-bun.ts`) is the file at `path` through Bun's `bun:sqlite`, shared by every handle in the process; `memoryStorage()` is SQLite in memory, empty each time it opens. A space owns the database it opened. Closing stops sync, drains accepted work and rejects new calls. `testStorage` from `@byearlybird/starling-client/storage-conformance` checks a descriptor of your own.
 
 ## Declaring collections
 
@@ -129,6 +129,18 @@ const page = await space.queryPage("todos", {
 - **Cursors are positions, not offsets:** a cursor holds the last record's sort value and ID, and the next page starts after them, so inserts and deletes between pages never cause skips or duplicates. A record whose own sort value changes while you page may be skipped or seen twice.
 - **Cost:** a query is one SQL statement that reads the collection's records, so it costs about the same whatever the `where`, and a page asks SQLite for `limit + 1` rows. There are no indexes: at app scale a scan is cheap.
 
+### Counts
+
+`space.count("todos", { where })` counts the matching records without reading them, and `space.countBy("todos", field, { where })` counts them by one field's value, as a `Map` from value to count. Both take the same `where` as `query`, and nothing else:
+
+```ts
+const open = await space.count("todos", { where: { completed: false } });
+const openByList = await space.countBy("todos", "listID", { where: { completed: false } });
+openByList.get(listID) ?? 0;
+```
+
+Groups follow the same rules as conditions: null and a missing field are apart, and values of different types, such as `1`, `"1"` and `true`, never share a group. Records without a single value in the field, missing it or holding an object or array, count under `undefined`, so the counts always sum to `count` with the same `where`. A count costs what a query does, but reads no records into JavaScript.
+
 ## Transactions and reactive reads
 
 `space.transaction` commits several writes together. Calls are serialized; reads see earlier writes; a failure rolls everything back. A transaction whose changes would encode to more than 1 MiB, the most the relay accepts, rejects with a `RangeError` and changes nothing; keep large content, such as files, out of records. Inside the callback, await only `tx` operations: transactions run one at a time for every tab, so waiting on a network request or timer holds up all of them.
@@ -209,6 +221,7 @@ await space.hasPendingChanges(); // whether local changes still wait for the rel
 | `sql.ts`                 | The engine's tables, and compiling a query to SQL with its keyset continuation                                                   |
 | `storage.ts`             | `StorageDescriptor`, canonical serialization, and the transaction queue                                                          |
 | `storage-sqlite.ts`      | `sqliteStorage` and `memoryStorage`                                                                                              |
+| `storage-bun.ts`         | `bunStorage`, for Bun                                                                                                            |
 | `storage-conformance.ts` | `testStorage`: tests of what the engine needs from a descriptor                                                                  |
 | `sync.ts`                | Envelopes, and decoding and rebasing pulled entries                                                                              |
 | `encryption.ts`          | Account keys wrapped with a passphrase, encrypting and decrypting payloads                                                       |
@@ -315,6 +328,7 @@ Tests run on SQLite in memory. `test-utils.ts` shares setup, inspection and muta
 - Results can be sorted by one field, ascending or descending, with ties in entity-key order; records without a single value in that field are excluded
 - Sorted results can be paged by position, so changes between pages never cause skips or duplicates of unchanged records
 - Filters and sorts run in SQLite, so a query reads at most one row past its page; filters and sorts on the key field see the entity ID
+- Matching records can be counted, in total or by one field's value, in SQLite without reading them; groups keep null, missing and differently typed values apart, and sum to the total
 
 ### Storage (`storage*.ts`, `sql.ts`)
 

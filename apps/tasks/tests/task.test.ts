@@ -62,7 +62,14 @@ test("the Inbox holds tasks in no project and in projects that are gone", () => 
   expect(tasksIn({ kind: "all" }, tasks, [kitchen])).toEqual(tasks);
   expect(resolveList({ kind: "project", projectId: goneProjectId }, [kitchen])).toBeNull();
 
-  const counts = countByList(tasks, [kitchen]);
+  const counts = countByList(
+    new Map([
+      [kitchen.id, 1],
+      [null, 1],
+      [goneProjectId, 1],
+    ]),
+    [kitchen],
+  );
   expect(counts.all).toBe(3);
   expect(counts.inbox).toBe(2);
   expect(counts.byProject).toEqual(new Map([[kitchen.id, 1]]));
