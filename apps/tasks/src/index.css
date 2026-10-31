@@ -1,0 +1,24 @@
+@import "@studio/ui/theme.css";
+
+/* This app's `src` is scanned automatically, but @studio/ui's and @studio/app's
+   are not: Tailwind roots detection at this entry file, so anything shipped from
+   a package needs declaring or its classes are dropped silently. */
+@source "../../../packages/ui/src";
+@source "../../../packages/app/src";
+
+:root {
+  --safe-top: max(env(safe-area-inset-top, 0px), 8px);
+
+  /* No bottom bar: Page clears only the safe area */
+  --bottom-bar-height: var(--safe-bottom);
+}
+
+/* Own stacking context, so overlays (portalled to body) sit above everything */
+#root {
+  isolation: isolate;
+}
+
+body {
+  /* iOS's grey tap box gives away a web page; tappables show :active states instead */
+  -webkit-tap-highlight-color: transparent;
+}

@@ -210,12 +210,13 @@
   }
 
   /* Each app other than Notebook carries its own hue, chosen by `data-app` on
-     `<html>`, so three apps on one home screen don't read as the same app. The
+     `<html>`, so four apps on one home screen don't read as the same app. The
      accent moves to the hue and the neutrals lean toward it: each is the
      default token at the same OKLCH lightness, turned to the app's hue with its
      chroma raised by 60%, so every contrast ratio holds within a few percent.
      Notebook keeps the default amber. Meals' tomato sits under 20° of hue from
-     `danger`, the closest any accent comes to a status colour. */
+     `danger`, the closest any accent comes to a status colour. Tasks' violet
+     takes the widest gap left, between Workouts' cobalt and `danger`. */
   :root[data-app="meals"] {
     --color-bg: #181413;
     --color-scrim: #110d0c;
@@ -258,6 +259,28 @@
     --color-accent-fill: #88a7fd;
     --color-focus-ring: #88a7fd;
     --color-cover: #849cdd;
+  }
+
+  :root[data-app="tasks"] {
+    --color-bg: #161417;
+    --color-scrim: #0f0d10;
+    --color-surface: #201d22;
+    --color-surface-hover: #2a262c;
+    --color-border: #312d33;
+    --color-border-strong: #49444c;
+    --color-text-disabled: #5f5864;
+    --color-text-muted: #99929e;
+    --color-text: #e6e4e8;
+    --color-action: #e6e4e8;
+    --color-action-hover: #f3f1f5;
+    --color-fill-disabled: #201d22;
+
+    --color-accent: #c692e6;
+    --color-accent-hover: #d1a6ec;
+    --color-accent-border: #513561;
+    --color-accent-fill: #c692e6;
+    --color-focus-ring: #c692e6;
+    --color-cover: #b38ccb;
   }
 
   @media (prefers-color-scheme: light) {
@@ -303,6 +326,28 @@
       --color-accent-fill: #486be5;
       --color-focus-ring: #3a58c3;
       --color-cover: #d1dfff;
+    }
+
+    :root[data-app="tasks"] {
+      --color-bg: #f6f3f8;
+      --color-scrim: #49444d;
+      --color-surface: #ffffff;
+      --color-surface-hover: #eee9f1;
+      --color-border: #e2dde5;
+      --color-border-strong: #c6bfcb;
+      --color-text-disabled: #a9a0af;
+      --color-text-muted: #68616d;
+      --color-text: #1e1c20;
+      --color-action: #1e1c20;
+      --color-action-hover: #39353c;
+      --color-fill-disabled: #eee9f1;
+
+      --color-accent: #833da8;
+      --color-accent-hover: #6f2e90;
+      --color-accent-border: #dfcced;
+      --color-accent-fill: #9c4dc6;
+      --color-focus-ring: #833da8;
+      --color-cover: #ead7f6;
     }
   }
 

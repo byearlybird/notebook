@@ -1,0 +1,55 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "earlybird-tasks",
+  "main": "./worker/index.ts",
+  "upload_source_maps": true,
+  "compatibility_date": "2026-10-01",
+  // Cloudflare serves the Vite build, and index.html for every navigation that matches no file.
+  // Requests that are not navigations and match no file, such as the client's calls to /relay/,
+  // reach the Worker.
+  "assets": {
+    "not_found_handling": "single-page-application",
+  },
+  // One sync log per account, each in its own SQLite-backed Durable Object
+  "durable_objects": {
+    "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpaceObject"] }],
+  // Accounts, sessions, sign-in codes and key bundles; the schema is @byearlybird/starling-server's.
+  // Releases apply its migrations. tasks-accounts doesn't exist yet: its database_id goes here
+  // once it does (see the README's "Before the first release").
+  "d1_databases": [
+    {
+      "binding": "ACCOUNTS",
+      "database_name": "tasks-accounts",
+      "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
+    },
+  ],
+  // Sign-in codes go out through Cloudflare Email Service, from the domain Notebook onboarded.
+  "send_email": [{ "name": "EMAIL" }],
+  "vars": { "SIGN_IN_EMAIL": "email-service", "EMAIL_FROM": "tasks@byearlybird.com" },
+  "routes": [{ "pattern": "tasks.byearlybird.com", "custom_domain": true }],
+  // One origin only: local data is tied to it, and the relay refuses requests from other origins
+  "workers_dev": false,
+  "env": {
+    // `pnpm dev:tasks`. Environments don't inherit bindings, so they are repeated here.
+    "development": {
+      // Never deployed; this keeps it from inheriting the custom domain if it ever is
+      "routes": [],
+      "durable_objects": {
+        "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
+      },
+      "d1_databases": [
+        {
+          "binding": "ACCOUNTS",
+          "database_name": "tasks-accounts",
+          "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
+        },
+      ],
+      "send_email": [{ "name": "EMAIL" }],
+      // Prints sign-in codes in the dev server's output instead of sending them, and lifts the
+      // limit on how many codes can be requested (see worker/index.ts)
+      "vars": { "SIGN_IN_EMAIL": "console", "EMAIL_FROM": "", "CODE_REQUEST_LIMITS": "off" },
+    },
+  },
+}

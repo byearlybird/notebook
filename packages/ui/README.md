@@ -53,9 +53,9 @@ The theme follows the system: dark by default, and a light palette when the
 system prefers light. There is no in-app switch.
 
 Each app has its own hue, set by `data-app` on `<html>`: Notebook keeps the
-default amber, `meals` is tomato and `workouts` cobalt. The hue replaces the
-accent tokens, and the neutrals lean toward it at the same lightness, so a
-component never needs to know which app it is in.
+default amber, `meals` is tomato, `workouts` cobalt and `tasks` violet. The
+hue replaces the accent tokens, and the neutrals lean toward it at the same
+lightness, so a component never needs to know which app it is in.
 
 ## Primitives
 
