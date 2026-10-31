@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
  */
 export function Toolbar({ children }: { children: ReactNode }) {
   return (
-    <div className="bg-bg fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 pt-2 pr-[calc(var(--safe-right)+0.5rem)] pb-[var(--safe-bottom)] pl-[calc(var(--safe-left)+0.5rem)] lg:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 border-t border-vellum-edge vellum pt-2 pr-[calc(var(--safe-right)+0.5rem)] pb-[var(--safe-bottom)] pl-[calc(var(--safe-left)+0.5rem)] lg:hidden">
       {children}
     </div>
   );

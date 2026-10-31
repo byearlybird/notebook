@@ -7,7 +7,7 @@ import { readWorkoutsInfo } from "./workout-queries";
 import type { WorkoutInfo } from "./workout-queries";
 import { useStartWorkout } from "./use-start-workout";
 import { formatDay } from "./format-day";
-import { Page, PageHeader, save, useLiveQuery } from "@studio/app";
+import { Page, PageCover, save, useLiveQuery } from "@studio/app";
 import { Button, EmptyState } from "@studio/ui";
 import { localDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
@@ -35,16 +35,19 @@ export function TimelinePage() {
   const days = useMemo(() => groupByDay(workouts ?? []), [workouts]);
 
   return (
-    <Page>
-      <PageHeader
-        title="Home"
-        actions={
-          <>
-            <SettingsButton />
-            <StartWorkoutButton />
-          </>
-        }
-      />
+    <Page
+      cover={
+        <PageCover
+          title="Home"
+          actions={
+            <>
+              <SettingsButton />
+              <StartWorkoutButton />
+            </>
+          }
+        />
+      }
+    >
       {!workouts ? (
         <SpinnerIcon className="mx-auto mt-30 animate-spin" />
       ) : workouts.length === 0 ? (

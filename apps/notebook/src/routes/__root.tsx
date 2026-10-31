@@ -10,7 +10,7 @@ export const Route = createRootRoute({
 
 function RootLayout() {
   return (
-    <div className="flex h-full flex-col overflow-hidden lg:flex-row">
+    <div className="flex h-full flex-col overflow-hidden lg:flex-row lg:pt-[env(safe-area-inset-top)]">
       <NavSidebar />
       <Outlet />
       <TabNav />

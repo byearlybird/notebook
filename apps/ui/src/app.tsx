@@ -45,9 +45,7 @@ export function App() {
         aria-label="Components"
         className="hidden h-full w-56 shrink-0 flex-col gap-0.5 overflow-y-auto border-e border-border bg-surface px-3 py-6 md:flex"
       >
-        <p className="mb-3 px-3 font-display text-caption font-medium text-text-muted uppercase">
-          Components
-        </p>
+        <p className="mb-3 px-3 text-caption font-medium text-text-muted uppercase">Components</p>
         <ComponentLinks current={current} />
       </nav>
 

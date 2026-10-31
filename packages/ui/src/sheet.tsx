@@ -34,7 +34,7 @@ export function Sheet({
         {description && <DrawerDescription>{description}</DrawerDescription>}
         {children}
         {footer && (
-          <div className="sticky -bottom-[calc(var(--safe-bottom)+2rem)] -mx-8 -mb-[calc(var(--safe-bottom)+2rem)] flex gap-3 bg-surface px-8 pt-4 pb-[calc(var(--safe-bottom)+2rem)]">
+          <div className="sticky -bottom-[calc(var(--safe-bottom)+2rem)] -mx-(--drawer-padding) -mb-[calc(var(--safe-bottom)+2rem)] flex gap-3 bg-vellum-opaque px-(--drawer-padding) pt-4 pb-[calc(var(--safe-bottom)+2rem)]">
             {footer}
           </div>
         )}

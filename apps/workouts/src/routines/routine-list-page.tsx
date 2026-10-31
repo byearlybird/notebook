@@ -1,7 +1,7 @@
 import { RoutineRow } from "./routine-row";
 import { useWorkoutsSpace } from "../db";
 import { readRoutinesInfo } from "./routine-queries";
-import { Page, PageHeader, save, useLiveQuery } from "@studio/app";
+import { Page, PageCover, save, useLiveQuery } from "@studio/app";
 import { Button, EmptyState, InputDialog } from "@studio/ui";
 import { PlusIcon, StackIcon } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
@@ -25,20 +25,23 @@ export function RoutineListPage() {
   }
 
   return (
-    <Page>
-      <PageHeader
-        title="Routines"
-        actions={
-          <Button
-            intent="ghost"
-            size="icon"
-            aria-label="Create a routine"
-            onClick={() => setShowCreate(true)}
-          >
-            <PlusIcon />
-          </Button>
-        }
-      />
+    <Page
+      cover={
+        <PageCover
+          title="Routines"
+          actions={
+            <Button
+              intent="ghost"
+              size="icon"
+              aria-label="Create a routine"
+              onClick={() => setShowCreate(true)}
+            >
+              <PlusIcon />
+            </Button>
+          }
+        />
+      }
+    >
       {routines?.length === 0 ? (
         <EmptyState
           icon={StackIcon}

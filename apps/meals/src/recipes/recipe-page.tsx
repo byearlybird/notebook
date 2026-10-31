@@ -166,7 +166,7 @@ function RecipeView({
               <ol className="flex flex-col gap-3.5">
                 {recipe.steps.map((step, index) => (
                   <li key={index} className="flex gap-3">
-                    <span className="w-4 shrink-0 font-display font-semibold text-text-muted tabular-nums">
+                    <span className="w-4 shrink-0 font-semibold text-text-muted tabular-nums">
                       {index + 1}
                     </span>
                     <span className="min-w-0">{step}</span>
@@ -178,7 +178,7 @@ function RecipeView({
         </div>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-10 flex border-t border-border bg-bg px-4 pt-2 pb-[var(--safe-bottom)] lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-10 flex border-t border-vellum-edge vellum px-4 pt-2 pb-[var(--safe-bottom)] lg:hidden">
         <Button className="flex-1" disabled={lineCount === 0} onClick={cook}>
           <CookingPotIcon />
           {cookLabel}

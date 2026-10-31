@@ -48,8 +48,8 @@ export function ExerciseCatalogSheet({
         title="Add exercises"
         className="max-lg:h-[85dvh]"
       >
-        {/* Search stays put while the results scroll; -top-8 offsets the drawer padding */}
-        <div className="sticky -top-8 z-1 -mx-8 flex items-center gap-2 bg-surface px-8 py-2">
+        {/* Search stays put while the results scroll; -top-8 offsets the drawer's top padding */}
+        <div className="sticky -top-8 z-1 -mx-(--drawer-padding) flex items-center gap-2 bg-vellum-opaque px-(--drawer-padding) py-2">
           <Input
             className="min-w-0 flex-1"
             type="search"

@@ -44,7 +44,7 @@ const COPIED_FEEDBACK_MS = 1500;
  * tighter gaps.
  */
 const toolbar = cva(
-  "z-40 flex items-center rounded-control border border-border bg-surface p-1 shadow-xl",
+  "z-40 flex items-center rounded-control border border-vellum-edge vellum p-1 shadow-float",
   {
     variants: {
       placement: {

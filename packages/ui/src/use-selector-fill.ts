@@ -37,12 +37,12 @@ export interface SelectorFill {
 }
 
 /**
- * A selector fill that slides between a nav's items: it sits on the item
- * marked `aria-current="page"` and springs to it whenever that changes. The
- * current item is read from the DOM, so items stay plain links and a route
- * change is all it takes.
+ * A selector fill that slides between a container's items: it sits on the
+ * item matching `currentSelector` and springs to it whenever that changes.
+ * The current item is read from the DOM, so items stay plain links or radios,
+ * and a route change or a checked radio is all it takes.
  */
-export function useSelectorFill(): SelectorFill {
+export function useSelectorFill(currentSelector = '[aria-current="page"]'): SelectorFill {
   const containerRef = useRef<HTMLElement>(null);
   const fillRef = useRef<HTMLSpanElement>(null);
   const held = useRef(false);
@@ -56,22 +56,35 @@ export function useSelectorFill(): SelectorFill {
   // Runs after every render rather than on a dependency: a route change
   // re-renders the nav, and the current item is read from the DOM.
   useLayoutEffect(() => {
-    if (!held.current) settleOnCurrent(containerRef.current, fillRef.current, motion.current);
+    if (!held.current) {
+      settleOnCurrent(containerRef.current, fillRef.current, motion.current, currentSelector);
+    }
   });
 
   useEffect(() => {
     const container = containerRef.current;
     const fillMotion = motion.current;
     if (!container) return;
-    const observer = new ResizeObserver(() => {
-      if (!held.current) settleOnCurrent(container, fillRef.current, fillMotion, false);
+    const resizes = new ResizeObserver(() => {
+      if (!held.current)
+        settleOnCurrent(container, fillRef.current, fillMotion, currentSelector, false);
     });
-    observer.observe(container);
+    resizes.observe(container);
+    // An item can become current without the container rendering, as when a
+    // radio group checks a segment from the keyboard.
+    const marks = new MutationObserver(() => {
+      if (!held.current) settleOnCurrent(container, fillRef.current, fillMotion, currentSelector);
+    });
+    marks.observe(container, {
+      subtree: true,
+      attributeFilter: ["aria-current", "aria-checked", "data-checked"],
+    });
     return () => {
-      observer.disconnect();
+      resizes.disconnect();
+      marks.disconnect();
       if (fillMotion.frameId !== null) cancelAnimationFrame(fillMotion.frameId);
     };
-  }, []);
+  }, [currentSelector]);
 
   return {
     containerRef,
@@ -84,7 +97,7 @@ export function useSelectorFill(): SelectorFill {
     },
     release() {
       held.current = false;
-      settleOnCurrent(containerRef.current, fillRef.current, motion.current);
+      settleOnCurrent(containerRef.current, fillRef.current, motion.current, currentSelector);
     },
   };
 }
@@ -98,10 +111,11 @@ function settleOnCurrent(
   container: HTMLElement | null,
   fill: HTMLElement | null,
   motion: FillMotion,
+  currentSelector: string,
   animate = true,
 ) {
   if (!container || !fill) return;
-  const current = container.querySelector<HTMLElement>('[aria-current="page"]');
+  const current = container.querySelector<HTMLElement>(currentSelector);
   if (!current) {
     fill.hidden = true;
     return;

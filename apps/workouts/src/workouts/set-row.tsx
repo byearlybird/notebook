@@ -96,10 +96,7 @@ export function SetRow({
 /** Column headings over a run of set rows, lined up with the values; each field carries its own label */
 export function SetRowLabels() {
   return (
-    <div
-      aria-hidden="true"
-      className="flex gap-3 pb-2 font-display text-label font-medium text-text-muted"
-    >
+    <div aria-hidden="true" className="flex gap-3 pb-2 text-label font-medium text-text-muted">
       <span className="w-5 shrink-0">Set</span>
       <span className="flex-1 ps-4">Reps</span>
       <span className="flex-1 ps-4">Weight</span>

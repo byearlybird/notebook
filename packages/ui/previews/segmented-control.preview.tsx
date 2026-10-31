@@ -26,3 +26,13 @@ export function Icons() {
     </SegmentedControl>
   );
 }
+
+export function Secondary() {
+  return (
+    <SegmentedControl aria-label="Show" intent="secondary" defaultValue="days">
+      <SegmentedControlItem value="days">Days</SegmentedControlItem>
+      <SegmentedControlItem value="weeks">Weeks</SegmentedControlItem>
+      <SegmentedControlItem value="months">Months</SegmentedControlItem>
+    </SegmentedControl>
+  );
+}

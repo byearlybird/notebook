@@ -13,10 +13,7 @@ export interface SelectLabelProps extends Omit<BaseSelect.Label.Props, "classNam
 /** Reads as a `FieldLabel`; use it when the select isn't inside a `Field`. */
 export function SelectLabel({ className, ...props }: SelectLabelProps) {
   return (
-    <BaseSelect.Label
-      {...props}
-      className={cx("font-display text-label font-medium text-text", className)}
-    />
+    <BaseSelect.Label {...props} className={cx("text-label font-medium text-text", className)} />
   );
 }
 
@@ -29,12 +26,21 @@ export interface SelectTriggerProps extends Omit<BaseSelect.Trigger.Props, "clas
  * fields reads as one set. Put a `SelectValue` inside it; the chevron is drawn
  * here.
  */
-export function SelectTrigger({ children, className, ...props }: SelectTriggerProps) {
+export function SelectTrigger({
+  children,
+  className,
+  onPointerDown,
+  ...props
+}: SelectTriggerProps) {
   return (
     <BaseSelect.Trigger
       {...props}
+      onPointerDown={(event) => {
+        markHeld(event.currentTarget);
+        onPointerDown?.(event);
+      }}
       className={cx(
-        "group/select inline-flex min-h-10 w-full min-w-0 items-center justify-between gap-3 rounded-control border border-border bg-surface-hover ps-4 pe-3 text-start text-body text-text transition-colors duration-150 ease-in-out outline-none select-none hover:not-data-disabled:border-border-strong focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-disabled:cursor-not-allowed data-disabled:bg-fill-disabled data-disabled:text-text-disabled data-invalid:border-danger data-popup-open:border-accent motion-reduce:transition-none",
+        "group/select inline-flex min-h-10 w-full min-w-0 items-center justify-between gap-3 rounded-control border border-border bg-surface-hover ps-4 pe-3 text-start text-body text-text pop-field outline-none select-none hover:not-data-disabled:border-border-strong focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-disabled:cursor-not-allowed data-disabled:bg-fill-disabled data-disabled:text-text-disabled data-invalid:border-danger data-popup-open:border-accent",
         className,
       )}
     >
@@ -44,6 +50,22 @@ export function SelectTrigger({ children, className, ...props }: SelectTriggerPr
       </BaseSelect.Icon>
     </BaseSelect.Trigger>
   );
+}
+
+/**
+ * Marks the trigger `data-held` until the pointer comes up anywhere, for
+ * `pop-field`'s swell. The trigger opens its popup on the press, so it never
+ * matches `:active`, and Base UI's `data-pressed` stays on while it's open.
+ */
+function markHeld(trigger: HTMLElement) {
+  trigger.dataset.held = "";
+  const letGo = () => {
+    delete trigger.dataset.held;
+    window.removeEventListener("pointerup", letGo);
+    window.removeEventListener("pointercancel", letGo);
+  };
+  window.addEventListener("pointerup", letGo);
+  window.addEventListener("pointercancel", letGo);
 }
 
 export interface SelectValueProps extends Omit<BaseSelect.Value.Props, "className"> {

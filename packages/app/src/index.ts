@@ -2,7 +2,7 @@ export { AccountPanel, WelcomeDialog } from "./account/account-panel";
 export { useAccountNeedsAttention } from "./account/use-account-needs-attention";
 export type { AppIdentity } from "./app-identity";
 export { NotFound } from "./page/not-found";
-export { Page } from "./page/page";
+export { Page, PageCover } from "./page/page";
 export { BackButton, PageHeader } from "./page/page-header";
 export { ReadFailed } from "./page/read-failed";
 export { SplitView } from "./page/split-view";

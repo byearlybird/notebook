@@ -16,7 +16,7 @@ import {
   ListRow,
   Sheet,
 } from "@studio/ui";
-import { AccountPanel, Page, PageHeader, save } from "@studio/app";
+import { AccountPanel, Page, PageCover, save } from "@studio/app";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { MEALS_APP } from "../db";
@@ -56,55 +56,57 @@ export function RecipeList() {
   return (
     <div className="flex h-full flex-col">
       <div className="min-h-0 flex-1">
-        <Page>
-          <PageHeader
-            title="Meals"
-            actions={
-              <>
-                <Button
-                  intent="ghost"
-                  size="icon"
-                  className="lg:hidden"
-                  aria-label="Settings"
-                  aria-haspopup="dialog"
-                  onClick={() => setOpenDialog("settings")}
-                >
-                  <GearIcon aria-hidden="true" />
-                </Button>
-                <Button
-                  intent="ghost"
-                  size="icon"
-                  aria-label="Import recipe"
-                  aria-haspopup="dialog"
-                  onClick={() => setOpenDialog("import-recipe")}
-                >
-                  <ClipboardTextIcon />
-                </Button>
-                <Button
-                  intent="ghost"
-                  size="icon"
-                  aria-label="New recipe"
-                  aria-haspopup="dialog"
-                  onClick={() => setOpenDialog("new-recipe")}
-                >
-                  <PlusIcon />
-                </Button>
-              </>
-            }
-          >
-            <InputGroup>
-              <InputIcon>
-                <MagnifyingGlassIcon />
-              </InputIcon>
-              <Input
-                type="search"
-                aria-label="Search recipes"
-                placeholder="Search recipes"
-                value={search}
-                onChange={(event) => setSearch(event.currentTarget.value)}
-              />
-            </InputGroup>
-          </PageHeader>
+        <Page
+          cover={
+            <PageCover
+              title="Meals"
+              actions={
+                <>
+                  <Button
+                    intent="ghost"
+                    size="icon"
+                    className="lg:hidden"
+                    aria-label="Settings"
+                    aria-haspopup="dialog"
+                    onClick={() => setOpenDialog("settings")}
+                  >
+                    <GearIcon aria-hidden="true" />
+                  </Button>
+                  <Button
+                    intent="ghost"
+                    size="icon"
+                    aria-label="Import recipe"
+                    aria-haspopup="dialog"
+                    onClick={() => setOpenDialog("import-recipe")}
+                  >
+                    <ClipboardTextIcon />
+                  </Button>
+                  <Button
+                    intent="ghost"
+                    size="icon"
+                    aria-label="New recipe"
+                    aria-haspopup="dialog"
+                    onClick={() => setOpenDialog("new-recipe")}
+                  >
+                    <PlusIcon />
+                  </Button>
+                </>
+              }
+            />
+          }
+        >
+          <InputGroup>
+            <InputIcon>
+              <MagnifyingGlassIcon />
+            </InputIcon>
+            <Input
+              type="search"
+              aria-label="Search recipes"
+              placeholder="Search recipes"
+              value={search}
+              onChange={(event) => setSearch(event.currentTarget.value)}
+            />
+          </InputGroup>
           <RecipeRows recipes={recipes} search={search} />
         </Page>
       </div>

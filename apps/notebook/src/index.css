@@ -7,6 +7,7 @@
 @source "../../../packages/app/src";
 
 :root {
+  --safe-top: max(env(safe-area-inset-top, 0px), 8px);
   /* How far the phone tab bar floats above the bottom edge, clear of the home indicator. */
   --tab-bar-bottom: max(env(safe-area-inset-bottom, 0px), 1rem);
   /* What a scrolling view leaves free at its foot so its last line clears the tab bar. */

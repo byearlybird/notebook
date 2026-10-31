@@ -39,7 +39,7 @@ export function ToggleGroupItem<Value extends string>({
     <BaseToggle
       {...props}
       className={cx(
-        "inline-flex size-10 shrink-0 items-center justify-center rounded-control text-text-muted transition-colors duration-150 outline-none select-none hover:not-data-pressed:not-data-disabled:bg-surface-hover hover:not-data-pressed:not-data-disabled:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-pressed:bg-action data-pressed:text-on-fill data-disabled:cursor-not-allowed data-disabled:text-text-disabled motion-reduce:transition-none [&>svg]:size-4",
+        "inline-flex size-10 shrink-0 items-center justify-center rounded-control text-text-muted pop outline-none select-none hover:not-data-pressed:not-data-disabled:bg-surface-hover hover:not-data-pressed:not-data-disabled:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-pressed:bg-action data-pressed:text-on-fill data-disabled:cursor-not-allowed data-disabled:text-text-disabled [&>svg]:size-4",
         className,
       )}
     />

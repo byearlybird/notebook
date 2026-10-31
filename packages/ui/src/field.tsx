@@ -22,10 +22,7 @@ export function FieldLabel({ className, ...props }: FieldLabelProps) {
   return (
     <BaseField.Label
       {...props}
-      className={cx(
-        "font-display text-label font-medium text-text data-disabled:text-text-disabled",
-        className,
-      )}
+      className={cx("text-label font-medium text-text data-disabled:text-text-disabled", className)}
     />
   );
 }

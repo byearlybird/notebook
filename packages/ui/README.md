@@ -21,13 +21,14 @@ anything shipped from here are dropped from the build with no error.
 `text-red-500` do not compile. Only the semantic tokens below exist. Add a token
 here rather than reaching for a raw value at a usage site.
 
-| Group  | Tokens                                                                   |
-| ------ | ------------------------------------------------------------------------ |
-| Ground | `bg`, `surface`, `surface-hover`, `border`, `border-strong`, `scrim`     |
-| Text   | `text`, `text-muted`, `text-disabled`, `on-fill`                         |
-| Action | `action`, `action-hover`, `fill-disabled`, `focus-ring`                  |
-| Status | `accent`, `info`, `danger`, `success` — each with `-hover` and `-border` |
-| Fill   | `accent-fill`                                                            |
+| Group  | Tokens                                                                         |
+| ------ | ------------------------------------------------------------------------------ |
+| Ground | `bg`, `surface`, `surface-hover`, `border`, `border-strong`, `scrim`           |
+| Text   | `text`, `text-muted`, `text-disabled`, `on-fill`                               |
+| Action | `action`, `action-hover`, `fill-disabled`, `focus-ring`                        |
+| Status | `accent`, `info`, `danger`, `success` — each with `-hover` and `-border`       |
+| Fill   | `accent-fill`                                                                  |
+| Layer  | `cover`, `cover-ink`, `vellum`, `vellum-flush`, `vellum-opaque`, `vellum-edge` |
 
 Every token also has a light value. No light amber reads both as text on the
 page and as a fill under `on-fill`, so fill with `accent-fill`, never `accent`.
@@ -38,11 +39,23 @@ The type scale (`text-display`, `text-title`, `text-heading`, `text-subhead`,
 `text-body`, `text-label`, `text-control`, `text-caption`, `text-micro`) carries
 its own line-height, letter-spacing, and weight, so it needs no companion
 utilities.
-Two families, both Karla for now: `font-sans` for prose, `font-display` for labels
-and headings. Two radii: `rounded-content` and `rounded-control`.
+Two families: `font-sans` (Karla) for prose, labels and controls, and
+`font-display` (Bricolage Grotesque) for headings only. A list item's name is
+body text, not a heading, so `ListRow` sets it in Karla. Two radii:
+`rounded-content` and `rounded-control`.
+
+The layers follow stationery, and `theme.css` says why by the tokens. Use the
+`vellum` and `vellum-flush` utilities for the material (tint and blur
+together), `on-cover` for card stock, and `shadow-float` or `shadow-lifted`
+for the two heights above the page.
 
 The theme follows the system: dark by default, and a light palette when the
 system prefers light. There is no in-app switch.
+
+Each app has its own hue, set by `data-app` on `<html>`: Notebook keeps the
+default amber, `meals` is tomato and `workouts` cobalt. The hue replaces the
+accent tokens, and the neutrals lean toward it at the same lightness, so a
+component never needs to know which app it is in.
 
 ## Primitives
 
@@ -90,7 +103,7 @@ The rest of the set, each a flat family of parts:
 | Select           | `Select`, `SelectLabel`, `SelectTrigger`, `SelectValue`, `SelectPopup`, `SelectItem`                                                           |
 | Combobox         | `Combobox`, `ComboboxInput`, `ComboboxPopup`, `ComboboxEmpty`, `ComboboxList`, `ComboboxItem`                                                  |
 | Choices          | `Checkbox`, `RadioGroup`, `Radio`, `Switch`                                                                                                    |
-| SegmentedControl | `SegmentedControl`, `SegmentedControlItem` (`intent`: primary, secondary)                                                                      |
+| SegmentedControl | `SegmentedControl`, `SegmentedControlItem` (`intent` on the control: primary, secondary)                                                       |
 | ToggleButton     | `ToggleButton` (`intent`: neutral, primary, accent, ghost)                                                                                     |
 | ToggleGroup      | `ToggleGroup`, `ToggleGroupItem`                                                                                                               |
 | Badge            | `Badge`                                                                                                                                        |
@@ -122,10 +135,12 @@ label one by wrapping it in a `<label>` or placing it in a `Field`.
 
 `TabBar` (phones) and `SidebarNav` (wide screens) mark the current page with
 one fill that springs between items, read from `aria-current` after each
-render, so a route change is all it takes. On `TabBar` a press also picks the
-fill up onto the pressed tab, and sliding sideways has it follow the pointer;
-on release it settles on the nearest tab and clicks it, so a router link
-navigates as on a tap. With reduced motion the fill jumps instead.
+render, so a route change is all it takes. `SegmentedControl` does the same
+for its checked segment. On `TabBar` and `SegmentedControl` a press also picks
+the fill up onto the pressed item, and sliding sideways has it follow the
+pointer; on release it settles on the nearest item and clicks it, so a router
+link navigates and a segment is chosen as on a tap. With reduced motion the
+fill jumps instead.
 
 `Thinking` and `Working` are the in-progress states, each a hand-drawn pen mark
 in `accent` that draws, rests, and lifts, one line of text tall. `Thinking`, a

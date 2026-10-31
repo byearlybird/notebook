@@ -157,7 +157,7 @@ function TaskSection({
 }) {
   return (
     <section aria-label={title}>
-      <header className="sticky top-0 z-10 -mx-2 mb-1 flex items-baseline gap-2 bg-bg px-2 py-2">
+      <header className="sticky top-0 z-10 -mx-2 mb-1 flex items-baseline gap-2 vellum-flush px-2 py-2">
         <h2 className="font-display text-heading font-semibold max-lg:text-subhead">{title}</h2>
         {detail ? <p className="text-caption font-medium text-text-muted">{detail}</p> : null}
         <span className="h-px flex-1 self-center bg-border" aria-hidden="true" />

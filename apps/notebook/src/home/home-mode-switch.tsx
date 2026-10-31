@@ -15,14 +15,15 @@ export function HomeModeSwitch({
   return (
     <SegmentedControl
       aria-label="Show"
+      intent="secondary"
       className="flex w-full"
       value={mode}
       onValueChange={(value) => onChange(value === "weeks" ? "weeks" : "days")}
     >
-      <SegmentedControlItem intent="secondary" value="days" className="flex-1">
+      <SegmentedControlItem value="days" className="flex-1">
         Days
       </SegmentedControlItem>
-      <SegmentedControlItem intent="secondary" value="weeks" className="flex-1">
+      <SegmentedControlItem value="weeks" className="flex-1">
         Weeks
       </SegmentedControlItem>
     </SegmentedControl>

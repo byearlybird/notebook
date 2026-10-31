@@ -5,7 +5,7 @@ import { cva } from "class-variance-authority";
 
 /** The floating panel: anchored, at least as wide as its trigger, scaling in from its anchor. */
 export const popupVariants = cva(
-  "max-h-(--available-height) min-w-[max(var(--anchor-width),11.25rem)] origin-(--transform-origin) overflow-y-auto rounded-content border border-border bg-surface p-1 text-text shadow-2xl outline-none transition-[opacity,scale] duration-150 ease-out data-ending-style:scale-97 data-ending-style:opacity-0 data-starting-style:scale-97 data-starting-style:opacity-0 motion-reduce:transition-none",
+  "max-h-(--available-height) min-w-[max(var(--anchor-width),11.25rem)] origin-(--transform-origin) overflow-y-auto rounded-content border border-vellum-edge vellum p-1 text-text shadow-float outline-none transition-[opacity,scale] duration-150 ease-out data-ending-style:scale-97 data-ending-style:opacity-0 data-starting-style:scale-97 data-starting-style:opacity-0 motion-reduce:transition-none",
 );
 
 /** One row inside a popup. Highlight follows the keyboard as well as the pointer. */

@@ -116,7 +116,7 @@ type ChecklistRowProps = {
 
 // A step's number is its checkbox: one mark on the left instead of a box and a number side by side
 const stepMark = cva(
-  "flex size-7 shrink-0 items-center justify-center rounded-full border font-display text-control tracking-tight tabular-nums transition-colors duration-150 group-has-focus-visible/row:outline-2 group-has-focus-visible/row:outline-offset-2 group-has-focus-visible/row:outline-focus-ring motion-reduce:transition-none",
+  "flex size-7 shrink-0 items-center justify-center rounded-full border text-control tracking-tight tabular-nums transition-colors duration-150 group-has-focus-visible/row:outline-2 group-has-focus-visible/row:outline-offset-2 group-has-focus-visible/row:outline-focus-ring motion-reduce:transition-none",
   {
     variants: {
       checked: {

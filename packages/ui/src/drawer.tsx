@@ -38,16 +38,19 @@ const drawerViewportVariants = cva("pointer-events-none fixed inset-0 z-50 flex"
   },
 });
 
+// `--drawer-padding` is the side inset, narrower for a bottom sheet so its
+// content lines up with the page's; a sticky row that bleeds to the edge
+// inside a drawer pulls back by the same amount.
 const drawerPopupVariants = cva(
-  "pointer-events-auto relative flex flex-col overflow-y-auto overscroll-contain bg-surface p-8 text-text shadow-2xl outline-none transition-transform duration-150 ease-out data-swiping:transition-none data-swiping:select-none motion-reduce:transition-none",
+  "pointer-events-auto relative flex flex-col overflow-y-auto overscroll-contain bg-vellum-opaque px-(--drawer-padding) py-8 text-text shadow-float outline-none transition-transform duration-150 ease-out data-swiping:transition-none data-swiping:select-none motion-reduce:transition-none",
   {
     variants: {
       side: {
-        left: "h-full w-[min(22.5rem,calc(100vw-2.5rem))] translate-x-[var(--drawer-swipe-movement-x,0px)] border-e border-border data-ending-style:-translate-x-full data-starting-style:-translate-x-full",
+        left: "[--drawer-padding:2rem] h-full w-[min(22.5rem,calc(100vw-2.5rem))] translate-x-[var(--drawer-swipe-movement-x,0px)] border-e border-vellum-edge data-ending-style:-translate-x-full data-starting-style:-translate-x-full",
         right:
-          "h-full w-[min(22.5rem,calc(100vw-2.5rem))] translate-x-[var(--drawer-swipe-movement-x,0px)] border-s border-border data-ending-style:translate-x-full data-starting-style:translate-x-full",
+          "[--drawer-padding:2rem] h-full w-[min(22.5rem,calc(100vw-2.5rem))] translate-x-[var(--drawer-swipe-movement-x,0px)] border-s border-vellum-edge data-ending-style:translate-x-full data-starting-style:translate-x-full",
         bottom:
-          "max-h-[85dvh] w-full translate-y-[var(--drawer-swipe-movement-y,0px)] rounded-t-content border-t border-border data-ending-style:translate-y-full data-starting-style:translate-y-full",
+          "[--drawer-padding:1rem] max-h-[85dvh] w-full translate-y-[var(--drawer-swipe-movement-y,0px)] rounded-t-content border-t border-vellum-edge data-ending-style:translate-y-full data-starting-style:translate-y-full",
       },
     },
   },

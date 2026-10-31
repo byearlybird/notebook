@@ -28,7 +28,7 @@ export function DialogPopup({ className, container, ...props }: DialogPopupProps
       <BaseDialog.Popup
         {...props}
         className={cx(
-          "fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2.5rem)] w-[min(28rem,calc(100vw-2rem))] -translate-1/2 overflow-y-auto rounded-content border border-border bg-surface p-8 text-text shadow-2xl outline-none transition-[opacity,translate] duration-150 ease-out data-ending-style:translate-y-[calc(-50%+0.75rem)] data-ending-style:opacity-0 data-starting-style:translate-y-[calc(-50%+0.75rem)] data-starting-style:opacity-0 motion-reduce:transition-none",
+          "fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2.5rem)] w-[min(28rem,calc(100vw-2rem))] -translate-1/2 overflow-y-auto rounded-content border border-vellum-edge bg-vellum-opaque p-8 text-text shadow-float outline-none transition-[opacity,translate] duration-150 ease-out data-ending-style:translate-y-[calc(-50%+0.75rem)] data-ending-style:opacity-0 data-starting-style:translate-y-[calc(-50%+0.75rem)] data-starting-style:opacity-0 motion-reduce:transition-none",
           className,
         )}
       />

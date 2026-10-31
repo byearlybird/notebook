@@ -103,7 +103,7 @@ function SortableExercise({ exercise, onSelect }: { exercise: Exercise; onSelect
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cx(
         "relative flex items-center gap-1 rounded-content border border-border py-1 ps-1 pe-4",
-        isDragging && "z-10 bg-surface-hover shadow-2xl",
+        isDragging && "z-10 bg-surface-hover shadow-lifted",
       )}
     >
       <button

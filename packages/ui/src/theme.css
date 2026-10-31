@@ -1,4 +1,7 @@
 @import "@fontsource-variable/karla";
+/* The optical-size build: headings run from label size to `text-display`, and
+   the opsz axis is what keeps Bricolage tight at the top and open at the foot. */
+@import "@fontsource-variable/bricolage-grotesque/opsz.css";
 @import "tailwindcss";
 
 /* The current page among links (`aria-current="page"`), e.g. a selected list item */
@@ -45,8 +48,32 @@
   --color-focus-ring: #f5bb77;
   --color-fill-disabled: #201e1b;
 
+  /* The stationery layers. Content sits on paper (`bg`); a top-level screen's
+     header is card stock in the app's colour (`cover`), a muted pigment that
+     carries `cover-ink`; anything the content passes under or that floats
+     over it is vellum, translucent and blurred. Everything else is flat, and
+     only what sits above the page casts a shadow. */
+  --color-cover: #c59455;
+  --color-cover-ink: #161514;
+  --color-vellum: color-mix(in oklab, var(--color-surface-hover) 72%, transparent);
+  --color-vellum-edge: rgb(255 244 230 / 0.12);
+  /* Vellum's tone where a scrim already hides the page (drawers, sheets), made
+     opaque so a sticky row inside can match the panel exactly. */
+  --color-vellum-opaque: color-mix(in oklab, var(--color-surface-hover) 72%, var(--color-bg));
+  /* Vellum laid flush on the paper, for a sticky bar the content scrolls
+     under: the paper's own tone, so it reads as the page until something
+     passes beneath it. */
+  --color-vellum-flush: color-mix(in oklab, var(--color-bg) 85%, transparent);
+  --color-lift-shade: rgb(0 0 0 / 0.6);
+  /* The two heights above the page: `float` for what rests over the content,
+     `lifted` for something held. */
+  --shadow-float: 0 10px 30px -12px var(--color-lift-shade);
+  --shadow-lifted:
+    0 2px 6px -2px var(--color-lift-shade), 0 22px 44px -12px var(--color-lift-shade);
+
   --font-sans: "Karla Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Karla Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    "Bricolage Grotesque Variable", "Karla Variable", ui-sans-serif, system-ui, sans-serif;
 
   --text-display: 3rem;
   --text-display--line-height: 1.05;
@@ -80,6 +107,9 @@
   --text-control: 0.875rem;
   --text-control--font-weight: 500;
 
+  /* Overshoots a little and settles, for the press and focus swell (`pop`, `pop-field`). */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
   --radius-content: 2px;
   --radius-control: 999px;
 
@@ -105,6 +135,16 @@
 
 @layer base {
   :root {
+    /* Page values for `on-cover` to mix toward, since it overrides the tokens themselves */
+    --page-text: var(--color-text);
+    --page-text-muted: var(--color-text-muted);
+    --page-surface-hover: var(--color-surface-hover);
+    --page-border: var(--color-border);
+    --page-border-strong: var(--color-border-strong);
+    --page-action: var(--color-action);
+    --page-action-hover: var(--color-action-hover);
+    --page-on-fill: var(--color-on-fill);
+    --page-focus-ring: var(--color-focus-ring);
     color-scheme: dark;
     background: var(--color-bg);
     color: var(--color-text);
@@ -159,6 +199,110 @@
       --color-on-fill: #fbfaf8;
       --color-focus-ring: #a85a0a;
       --color-fill-disabled: #eeebe7;
+
+      --color-cover: #f5dbbc;
+      --color-cover-ink: #1f1d1b;
+      --color-vellum: color-mix(in oklab, var(--color-bg) 78%, transparent);
+      --color-vellum-edge: rgb(60 45 30 / 0.12);
+      --color-vellum-opaque: var(--color-bg);
+      --color-lift-shade: rgb(60 45 30 / 0.3);
+    }
+  }
+
+  /* Each app other than Notebook carries its own hue, chosen by `data-app` on
+     `<html>`, so three apps on one home screen don't read as the same app. The
+     accent moves to the hue and the neutrals lean toward it: each is the
+     default token at the same OKLCH lightness, turned to the app's hue with its
+     chroma raised by 60%, so every contrast ratio holds within a few percent.
+     Notebook keeps the default amber. Meals' tomato sits under 20° of hue from
+     `danger`, the closest any accent comes to a status colour. */
+  :root[data-app="meals"] {
+    --color-bg: #181413;
+    --color-scrim: #110d0c;
+    --color-surface: #231d1b;
+    --color-surface-hover: #2d2623;
+    --color-border: #352d2a;
+    --color-border-strong: #4e433f;
+    --color-text-disabled: #655853;
+    --color-text-muted: #a1918c;
+    --color-text: #e9e4e2;
+    --color-action: #e9e4e2;
+    --color-action-hover: #f6f1ef;
+    --color-fill-disabled: #231d1b;
+
+    --color-accent: #ff8c5d;
+    --color-accent-hover: #ffa079;
+    --color-accent-border: #6b3823;
+    --color-accent-fill: #ff8c5d;
+    --color-focus-ring: #ff8c5d;
+    --color-cover: #d4896e;
+  }
+
+  :root[data-app="workouts"] {
+    --color-bg: #141518;
+    --color-scrim: #0d0e11;
+    --color-surface: #1c1e23;
+    --color-surface-hover: #25282d;
+    --color-border: #2c2f35;
+    --color-border-strong: #42464f;
+    --color-text-disabled: #565b67;
+    --color-text-muted: #9095a2;
+    --color-text: #e3e5e9;
+    --color-action: #e3e5e9;
+    --color-action-hover: #f0f2f6;
+    --color-fill-disabled: #1c1e23;
+
+    --color-accent: #88a7fd;
+    --color-accent-hover: #9cb8ff;
+    --color-accent-border: #30406d;
+    --color-accent-fill: #88a7fd;
+    --color-focus-ring: #88a7fd;
+    --color-cover: #849cdd;
+  }
+
+  @media (prefers-color-scheme: light) {
+    :root[data-app="meals"] {
+      --color-bg: #f9f3f1;
+      --color-scrim: #4f433f;
+      --color-surface: #ffffff;
+      --color-surface-hover: #f2e9e7;
+      --color-border: #e7dcd8;
+      --color-border-strong: #cebeb9;
+      --color-text-disabled: #b1a09a;
+      --color-text-muted: #6f605b;
+      --color-text: #211c1b;
+      --color-action: #211c1b;
+      --color-action-hover: #3e3431;
+      --color-fill-disabled: #f2e9e7;
+
+      --color-accent: #b0451a;
+      --color-accent-hover: #98370c;
+      --color-accent-border: #f8c8b6;
+      --color-accent-fill: #e25c26;
+      --color-focus-ring: #b0451a;
+      --color-cover: #fed5c7;
+    }
+
+    :root[data-app="workouts"] {
+      --color-bg: #f2f4f9;
+      --color-scrim: #424650;
+      --color-surface: #ffffff;
+      --color-surface-hover: #e9ebf3;
+      --color-border: #dbdfe8;
+      --color-border-strong: #bdc2cf;
+      --color-text-disabled: #9ea4b3;
+      --color-text-muted: #5f6471;
+      --color-text: #1c1d21;
+      --color-action: #1c1d21;
+      --color-action-hover: #34373e;
+      --color-fill-disabled: #e9ebf3;
+
+      --color-accent: #3a58c3;
+      --color-accent-hover: #2e47a9;
+      --color-accent-border: #c6d4f6;
+      --color-accent-fill: #486be5;
+      --color-focus-ring: #3a58c3;
+      --color-cover: #d1dfff;
     }
   }
 
@@ -191,5 +335,209 @@
   ::selection {
     background: var(--color-accent-fill);
     color: var(--color-on-fill);
+  }
+}
+
+/* Vellum keeps its tint but drops the see-through when someone asks for less transparency. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --color-vellum: var(--color-surface);
+    --color-vellum-flush: var(--color-bg);
+  }
+}
+
+/* Card stock in the app's colour, re-pointing the text, hover, border and
+   action tokens at its ink, so the ordinary components inside it read on the
+   pigment without knowing they're there. Each token mixes the cover's value
+   with the page's by `--cover`, which rests at 100%, so this is plain card
+   stock unless `uncover-on-scroll` runs it down to the page. */
+@utility on-cover {
+  background-color: color-mix(in oklab, var(--color-cover) var(--cover), var(--color-vellum-flush));
+  color: var(--color-text);
+  --color-text: color-mix(in oklab, var(--color-cover-ink) var(--cover), var(--page-text));
+  --color-text-muted: color-mix(in oklab, var(--cover-ink-72) var(--cover), var(--page-text-muted));
+  --color-surface-hover: color-mix(
+    in oklab,
+    var(--cover-ink-10) var(--cover),
+    var(--page-surface-hover)
+  );
+  --color-border: color-mix(in oklab, var(--cover-ink-18) var(--cover), var(--page-border));
+  --color-border-strong: color-mix(
+    in oklab,
+    var(--cover-ink-30) var(--cover),
+    var(--page-border-strong)
+  );
+  --color-action: color-mix(in oklab, var(--color-cover-ink) var(--cover), var(--page-action));
+  --color-action-hover: color-mix(
+    in oklab,
+    var(--cover-ink-85) var(--cover),
+    var(--page-action-hover)
+  );
+  --color-on-fill: color-mix(in oklab, var(--color-cover) var(--cover), var(--page-on-fill));
+  --color-focus-ring: color-mix(
+    in oklab,
+    var(--color-cover-ink) var(--cover),
+    var(--page-focus-ring)
+  );
+  /* A bar's bottom edge: absent on the cover, the vellum's once uncovered */
+  --cover-edge: color-mix(in oklab, transparent var(--cover), var(--color-vellum-edge));
+  --cover-ink-72: color-mix(in oklab, var(--color-cover-ink) 72%, var(--color-cover));
+  --cover-ink-10: color-mix(in oklab, var(--color-cover-ink) 10%, var(--color-cover));
+  --cover-ink-18: color-mix(in oklab, var(--color-cover-ink) 18%, var(--color-cover));
+  --cover-ink-30: color-mix(in oklab, var(--color-cover-ink) 30%, var(--color-cover));
+  --cover-ink-85: color-mix(in oklab, var(--color-cover-ink) 85%, var(--color-cover));
+}
+
+/* Runs an `on-cover` header down to the page over the first stretch of
+   scroll, as its large title leaves. A page too short to scroll has no
+   active timeline, so it keeps the cover, as does a browser without
+   scroll-driven animations. */
+@utility uncover-on-scroll {
+  @supports (animation-timeline: scroll()) {
+    animation: uncover linear both;
+    animation-timeline: scroll();
+    animation-range: 0 4rem;
+  }
+}
+
+@property --cover {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+
+@keyframes uncover {
+  to {
+    --cover: 0%;
+  }
+}
+
+/* Vellum as a material: its tint and blur together, so the blur is decided
+   once and turned off once for reduced transparency. `vellum` floats over the
+   content; `vellum-flush` is the paper's own tone, for a sticky bar. */
+@utility vellum {
+  background-color: var(--color-vellum);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+
+  @media (prefers-reduced-transparency: reduce) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@utility vellum-flush {
+  background-color: var(--color-vellum-flush);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+
+  @media (prefers-reduced-transparency: reduce) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* A sticky bar's bottom edge, drawn once content has scrolled under it and
+   absent while nothing has: the depth shows only when there is something to
+   sit above. It follows the nearest scroller; without scroll-driven
+   animations the edge stays absent. */
+@utility edge-on-scroll {
+  border-bottom: 1px solid transparent;
+
+  @supports (animation-timeline: scroll()) {
+    animation: edge-in linear both;
+    animation-timeline: scroll();
+    animation-range: 0 1rem;
+  }
+}
+
+@keyframes edge-in {
+  to {
+    border-bottom-color: var(--color-vellum-edge);
+  }
+}
+
+/* Shows an element only once the page has scrolled past its first couple of
+   lines, such as a title echoed in a bar after the large one has scrolled
+   under it. It follows the nearest scroll container, with no script. Where
+   scroll-driven animations aren't supported it stays hidden, which leaves the
+   large title as the only one: the page still reads, it just doesn't echo. */
+@utility appear-on-scroll {
+  opacity: 0;
+
+  @supports (animation-timeline: scroll()) {
+    animation: appear linear both;
+    animation-timeline: scroll();
+    animation-range: 1rem 3rem;
+
+    /* Only fades, without the rise. */
+    @media (prefers-reduced-motion: reduce) {
+      animation-name: fade-in;
+    }
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes fade-in {
+  to {
+    opacity: 1;
+  }
+}
+
+/* A control swells under the finger while it's pressed and springs back on
+   release: `pop` for buttons, `pop-field` for fields and select triggers. The
+   field grows less because it's wider, so the same swell reads larger. It
+   swells only while held, not for as long as it has focus. Each carries the
+   colour transitions its control used to declare on its own. */
+@utility pop {
+  transition:
+    scale 220ms var(--ease-spring),
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    color 150ms ease-out;
+
+  &:active:not(:disabled, [data-disabled]) {
+    scale: 1.04;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:active {
+      scale: none;
+    }
+  }
+}
+
+@utility pop-field {
+  transition:
+    scale 220ms var(--ease-spring),
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    color 150ms ease-out;
+
+  /* An input inside `InputGroup` leaves the swell to the group, which is
+     `:active` too while the input inside it is pressed. `SelectTrigger`
+     never matches `:active`, so it marks its own press as `data-held`. */
+  &:is(:active, [data-held]):not([data-slot="input-group"] > *, :disabled, [data-disabled]) {
+    scale: 1.02;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:is(:active, [data-held]) {
+      scale: none;
+    }
   }
 }

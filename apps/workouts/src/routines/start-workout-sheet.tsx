@@ -47,7 +47,7 @@ export function StartWorkoutSheet({ open, onOpenChange, routines, onStart, onOpe
               className="flex w-full cursor-pointer flex-col gap-1 py-3 text-left transition-opacity active:opacity-60"
               onClick={() => onStart(routine.id)}
             >
-              <span className="font-display text-subhead">{routine.name}</span>
+              <span className="text-body font-medium">{routine.name}</span>
               <span className="truncate text-text-muted">
                 {routine.exercises.length > 0 ? routine.exercises.join(", ") : "No exercises yet"}
               </span>

@@ -9,7 +9,7 @@ const cardVariants = cva(
     variants: {
       elevation: {
         flat: "bg-surface",
-        raised: "bg-surface-hover shadow-xl",
+        raised: "bg-surface-hover shadow-float",
       },
       interaction: {
         static: "",

@@ -62,7 +62,7 @@ export function ListRow({
         <>
           {leading !== undefined && <span className="shrink-0">{leading}</span>}
           <span className="flex min-w-0 flex-1 flex-col gap-1 border-b border-border py-3">
-            <span className="line-clamp-2 font-display text-heading text-text">{title}</span>
+            <span className="line-clamp-2 text-body font-medium text-text">{title}</span>
             {meta !== undefined && <span className="min-w-0 text-label text-text">{meta}</span>}
             {detail !== undefined && (
               // Clipped by CSS rather than cut in code, so it fills its lines at any width
