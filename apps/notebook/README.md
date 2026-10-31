@@ -109,7 +109,7 @@ nesting an entry unpins it. Pin or unpin from the toolbar, or drag an entry
 into Pinned; `+` there adds a pinned entry to today.
 
 Pins replaced entries filed under a week. On opening, the app pins any left
-from before on the day each was created (`src/entries/pin-week-entries.ts`;
+from before on the day each was created (`packages/notebook-core/src/entries/pin-week-entries.ts`;
 why in `docs/decisions/notebook-records.md`).
 
 ### Weekly recaps
@@ -134,14 +134,14 @@ remembered; Home opens on the days.
 ### Tasks
 
 Every incomplete task in the notebook under Today, Past and Upcoming, in the
-order its day shows it (`src/tasks/`). A task ticked off there stays, checked,
+order its day shows it (`src/tasks/`, reading with `packages/notebook-core/src/tasks/`). A task ticked off there stays, checked,
 until you leave the tab. Its date opens that day in Home, where it is edited.
 
 ### Habits
 
 A row of lanes per week, newest first: each habit's days stamped with its icon
 where it was done and dotted where missed, from the day it began until today
-(`src/habits/habit-lanes.ts`). Tapping a day marks or unmarks it, as the habit
+(`packages/notebook-core/src/habits/habit-lanes.ts`). Tapping a day marks or unmarks it, as the habit
 buttons in Home's day headers do. Up to three habits are active at once; they
 are added and archived from a drawer on the tab, and an archived habit keeps a
 lane only in weeks it was done.
@@ -154,7 +154,7 @@ on you, for a passphrase or a session that ended before everything synced,
 the Settings tab wears a dot.
 
 Settings also exports the whole notebook (entries, habits, check-ins and recaps) as
-one JSON file, and imports one back (`src/backup/`):
+one JSON file, and imports one back (`src/backup/`, with the format and import in `packages/notebook-core/src/backup/`):
 
 - A file is parsed whole at the boundary and refused if any record is
   malformed.
@@ -177,18 +177,18 @@ out; signing in with an emailed code and choosing a passphrase starts sync,
 and notes written before sign-in join the account. Nobody can recover a
 forgotten passphrase: starting over deletes the synced notes.
 
-- **Collections** (`src/db.ts`): `entries`, `habits`, `habitCompletions` and
+- **Collections** (`packages/notebook-core/src/db.ts`; the app opens them in `src/db.ts`): `entries`, `habits`, `habitCompletions` and
   `recaps`, each keyed by id, in a SQLite file in the browser's private file
   system (`sqliteStorage`). Each record is stored whole, in the shape the app
   uses.
-- **Schema** (`src/entries/entry-schema.ts`): written by hand. Notes, tasks
+- **Schema** (`packages/notebook-core/src/entries/entry-schema.ts`): written by hand. Notes, tasks
   and moods are a union on `kind`, which keeps `kind` and `status` a valid
   pair; entry IDs are a branded `EntryID`, made only by `newEntryID` and
   `parseEntryID` (`docs/decisions/code-conventions.md`). Starling doesn't
   validate records, so new entries are built field by field and view-only keys
   such as a tree node's `children` never reach storage. Dates stay ISO strings, so what is stored is
   exactly what is in memory.
-- **Writes** (`src/entries/entry-actions.ts`): `createEntryActions` runs each
+- **Writes** (`packages/notebook-core/src/entries/entry-actions.ts`): `createEntryActions` runs each
   edit as one transaction, so a second keystroke never computes its placement
   from rows the first is changing. Updates write only the fields that change,
   so a content edit never overwrites a move made on another device.
@@ -203,6 +203,11 @@ forgotten passphrase: starting over deletes the synced notes.
   indented under each other, a child left on its root's old date); those show
   at the top level rather than disappearing. The daily view pads query results
   with empty calendar days.
+
+The notebook's data and its rules, everything but the UI and the ai service,
+are in [`@studio/notebook-core`](../../packages/notebook-core/README.md), so
+code outside the browser can share them; the app keeps its views, hooks,
+unsaved rows and ai features.
 
 Styling comes from `@studio/ui`. Read that package's README before adding any:
 the color palette is deliberately closed.

@@ -4,7 +4,7 @@ import type { DayKey } from "@studio/utils";
 import { useMemo } from "react";
 import { useNotebookSpace } from "../entries/use-notebook";
 import { newestByWeek } from "./recap-week";
-import type { Recap } from "./recap-schema";
+import type { Recap } from "@studio/notebook-core/recaps/recap-schema";
 
 const NO_RECAPS = new Map<DayKey, Recap>();
 

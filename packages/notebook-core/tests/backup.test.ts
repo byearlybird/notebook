@@ -8,9 +8,8 @@ import type { NotebookSpace } from "../src/db";
 import { createEntryActions } from "../src/entries/entry-actions";
 import { toggleTaskStatus } from "../src/entries/entry-model";
 import { createHabitActions } from "../src/habits/habit-actions";
-import { createRecapActions } from "../src/recaps/recap-actions";
-import { dayKey, entryID, openTestNotebook } from "./test-utils";
-import type { TestNotebook } from "./test-utils";
+import { dayKey, entryID, openTestNotebook } from "../src/testing";
+import type { TestNotebook } from "../src/testing";
 
 let space: TestNotebook;
 
@@ -47,11 +46,11 @@ async function writeSample(): Promise<void> {
   const [habit] = await space.query("habits");
   await habits.toggleHabit(habit!.id, dayKey("2026-09-01"));
 
-  await createRecapActions(space).saveRecap(
-    dayKey("2026-08-31"),
-    "You shopped.",
-    new Date(2026, 8, 6),
-  );
+  await space.insert("recaps", {
+    weekStart: dayKey("2026-08-31"),
+    summary: "You shopped.",
+    generatedAt: new Date(2026, 8, 6).toISOString(),
+  });
 }
 
 /** What a notebook says, without the IDs an import replaces. */

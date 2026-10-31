@@ -1,7 +1,7 @@
 import { CheckCircleIcon, CircleHalfIcon, CircleIcon, XCircleIcon } from "@phosphor-icons/react";
 import type { Icon } from "@phosphor-icons/react";
 import { cva } from "class-variance-authority";
-import type { EntryKind, TaskStatus } from "../entries/entry-schema";
+import type { EntryKind, TaskStatus } from "@studio/notebook-core/entries/entry-schema";
 
 /*
  * The marks that lead a row. A task's is a checkbox, since checking things off

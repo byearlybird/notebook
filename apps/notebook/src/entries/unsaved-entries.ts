@@ -1,9 +1,9 @@
 import { save, useAtom } from "@studio/app";
 import { absurd, atom } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import { compareEntries, pinnedAt, withContent } from "./entry-model";
-import type { Content, SiblingPosition } from "./entry-model";
-import type { Entry, EntryID } from "./entry-schema";
+import { compareEntries, pinnedAt, withContent } from "@studio/notebook-core/entries/entry-model";
+import type { Content, SiblingPosition } from "@studio/notebook-core/entries/entry-model";
+import type { Entry, EntryID } from "@studio/notebook-core/entries/entry-schema";
 
 /**
  * A write the live queries have not delivered yet: a new row, or new content

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 import type { NotebookSpace } from "../src/db";
 import type { Entry } from "../src/entries/entry-schema";
 import { pinnedWeekPlacements, pinWeekEntries } from "../src/entries/pin-week-entries";
-import { dayKey, entryID, openTestNotebook } from "./test-utils";
+import { dayKey, entryID, openTestNotebook } from "../src/testing";
 
 /** A note filed under the week starting Sunday 2026-08-30, created at 9am local on day. */
 function weekEntry(id: string, parentId: string | null, day: number): Entry {

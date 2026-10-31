@@ -12,10 +12,10 @@ import { Button, Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger, Working 
 import { formatCalendarDate, localDayKey } from "@studio/utils";
 import { useId } from "react";
 import type { ReactNode } from "react";
-import type { EntryDay } from "../entries/entry-model";
-import type { HabitLane } from "../habits/habit-lanes";
+import type { EntryDay } from "@studio/notebook-core/entries/entry-model";
+import type { HabitLane } from "@studio/notebook-core/habits/habit-lanes";
 import { useRecapActions } from "../entries/use-notebook";
-import type { Recap } from "./recap-schema";
+import type { Recap } from "@studio/notebook-core/recaps/recap-schema";
 import { formatWeek } from "./recap-week";
 import { useRecapRequest } from "./recapping";
 

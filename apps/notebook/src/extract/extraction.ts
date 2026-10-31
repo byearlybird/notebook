@@ -1,8 +1,8 @@
 import { useAtom } from "@studio/app";
 import { atom } from "@studio/utils";
-import { contentOfKind } from "../entries/entry-model";
-import type { Content } from "../entries/entry-model";
-import type { EntryID } from "../entries/entry-schema";
+import { contentOfKind } from "@studio/notebook-core/entries/entry-model";
+import type { Content } from "@studio/notebook-core/entries/entry-model";
+import type { EntryID } from "@studio/notebook-core/entries/entry-schema";
 import { AiRequestError, requestFromAi } from "../ai-service";
 import { parseExtractResponse } from "./extract-schema";
 

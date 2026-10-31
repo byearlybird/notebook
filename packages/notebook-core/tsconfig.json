@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // DOM only because starling-client's source, which this checks too, uses browser storage
+  "compilerOptions": { "lib": ["ES2023", "ESNext.Array", "DOM", "DOM.Iterable"] },
+  "include": ["src", "tests", "vite.config.ts"]
+}

@@ -3,10 +3,10 @@ import { memoryStorage, openSpace } from "@byearlybird/starling-client/testing";
 import type { TestSpace } from "@byearlybird/starling-client/testing";
 import { orThrow, parseDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import { collections } from "../src/db";
-import type { NotebookSpace } from "../src/db";
-import { parseEntryID } from "../src/entries/entry-schema";
-import type { Entry, EntryID } from "../src/entries/entry-schema";
+import { collections } from "./db";
+import type { NotebookSpace } from "./db";
+import { parseEntryID } from "./entries/entry-schema";
+import type { Entry, EntryID } from "./entries/entry-schema";
 
 /** An entry ID for tests, parsed as the app parses one, so tests never cast. */
 export const entryID = (value: string): EntryID => orThrow(parseEntryID(value), "Test entry ID");

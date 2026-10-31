@@ -3,10 +3,10 @@ import { localDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { useState } from "react";
 import type { EntryAreaActions } from "./entry-area";
-import { contentOfKind, emptyContent, withKind } from "../entries/entry-model";
-import type { Content, SiblingPosition } from "../entries/entry-model";
-import { newEntryID } from "../entries/entry-schema";
-import type { Entry, EntryID, EntryKind } from "../entries/entry-schema";
+import { contentOfKind, emptyContent, withKind } from "@studio/notebook-core/entries/entry-model";
+import type { Content, SiblingPosition } from "@studio/notebook-core/entries/entry-model";
+import { newEntryID } from "@studio/notebook-core/entries/entry-schema";
+import type { Entry, EntryID, EntryKind } from "@studio/notebook-core/entries/entry-schema";
 import { discardUnsaved, showUntilSaved } from "../entries/unsaved-entries";
 import { useEntryActions, useNotebookSpace } from "../entries/use-notebook";
 

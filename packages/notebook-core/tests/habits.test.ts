@@ -7,7 +7,7 @@ import { habitWeeks } from "../src/habits/habit-lanes";
 import { habitsByDay } from "../src/habits/habit-queries";
 import { newHabitID } from "../src/habits/habit-schema";
 import type { Habit, HabitCompletion } from "../src/habits/habit-schema";
-import { dayKey, openTestNotebook } from "./test-utils";
+import { dayKey, openTestNotebook } from "../src/testing";
 
 let space: NotebookSpace;
 let habitActions: HabitActions;

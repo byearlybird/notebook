@@ -1,9 +1,9 @@
 import { absurd, addDays, formatDateRange, localDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import type { EntryDay, EntryNode } from "../entries/entry-model";
-import type { TaskStatus } from "../entries/entry-schema";
-import type { HabitLane } from "../habits/habit-lanes";
-import type { Recap } from "./recap-schema";
+import type { EntryDay, EntryNode } from "@studio/notebook-core/entries/entry-model";
+import type { TaskStatus } from "@studio/notebook-core/entries/entry-schema";
+import type { HabitLane } from "@studio/notebook-core/habits/habit-lanes";
+import type { Recap } from "@studio/notebook-core/recaps/recap-schema";
 
 /** The Sunday that ends the week beginning weekStart. */
 function weekEnd(weekStart: Date): Date {

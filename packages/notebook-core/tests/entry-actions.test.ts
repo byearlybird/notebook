@@ -4,8 +4,8 @@ import type { EntryActions } from "../src/entries/entry-actions";
 import { compareEntries } from "../src/entries/entry-model";
 import { newEntryID } from "../src/entries/entry-schema";
 import type { Entry } from "../src/entries/entry-schema";
-import { dayKey, insertAll, nextEntryID, openTestNotebook } from "./test-utils";
-import type { TestNotebook } from "./test-utils";
+import { dayKey, insertAll, nextEntryID, openTestNotebook } from "../src/testing";
+import type { TestNotebook } from "../src/testing";
 
 let space: TestNotebook;
 let entryActions: EntryActions;

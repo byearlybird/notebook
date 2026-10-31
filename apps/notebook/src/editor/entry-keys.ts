@@ -1,4 +1,4 @@
-import type { EntryKind, TaskStatus } from "../entries/entry-schema";
+import type { EntryKind, TaskStatus } from "@studio/notebook-core/entries/entry-schema";
 
 /** The parts of a key press the editor reads; a DOM or React keyboard event fits as is. */
 export type KeyPress = Pick<

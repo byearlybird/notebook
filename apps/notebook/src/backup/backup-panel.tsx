@@ -3,9 +3,9 @@ import { Button } from "@studio/ui";
 import { describeParseError, localDayKey, parseJSON } from "@studio/utils";
 import { useRef, useState } from "react";
 import { useNotebookSpace } from "../entries/use-notebook";
-import { exportNotebook, importNotebook } from "./backup-actions";
-import type { ImportCounts } from "./backup-actions";
-import { parseNotebookBackup } from "./backup-schema";
+import { exportNotebook, importNotebook } from "@studio/notebook-core/backup/backup-actions";
+import type { ImportCounts } from "@studio/notebook-core/backup/backup-actions";
+import { parseNotebookBackup } from "@studio/notebook-core/backup/backup-schema";
 
 type BackupStatus =
   | { readonly kind: "idle" }

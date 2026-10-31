@@ -2,7 +2,7 @@ import { expect, test } from "vite-plus/test";
 import { nestEntries, topLevelEntries } from "../src/entries/entry-model";
 import type { EntryNode } from "../src/entries/entry-model";
 import type { Entry } from "../src/entries/entry-schema";
-import { dayKey, entryID } from "./test-utils";
+import { dayKey, entryID } from "../src/testing";
 
 function entry(id: string, parentId: string | null, date = dayKey("2026-09-01")): Entry {
   return {

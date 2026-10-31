@@ -4,9 +4,9 @@ import { absurd } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
-import { KIND_LABEL } from "../entries/entry-model";
-import type { Content } from "../entries/entry-model";
-import type { EntryID } from "../entries/entry-schema";
+import { KIND_LABEL } from "@studio/notebook-core/entries/entry-model";
+import type { Content } from "@studio/notebook-core/entries/entry-model";
+import type { EntryID } from "@studio/notebook-core/entries/entry-schema";
 import {
   caretLeftPx,
   measureCaretLine,

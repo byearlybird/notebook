@@ -15,12 +15,16 @@ export function parseImportRequest(body: unknown): Result<URL, ParseError> {
   return Ok(url);
 }
 
-// A script element's text can't contain "</script>", so a lazy match up to it
-// finds each block whole. A regex rather than HTMLRewriter keeps this pure, so
-// the tests run it in Node. The attribute runs are bounded: unbounded, a page
-// of unclosed "<script" tags would make each one rescan the rest of the page.
-const JSON_LD_SCRIPT =
-  /<script\b[^>]{0,500}?\btype\s*=\s*["']?application\/ld\+json["']?[^>]{0,500}>([\s\S]*?)<\/script\s*>/gi;
+// A script element's text can't contain "</script>", so each block runs from
+// its opening tag to the next closing one. Regexes rather than HTMLRewriter keep
+// this pure, so the tests run it in Node. Every scan is bounded or runs once: the
+// opening tag's attribute runs are capped, and the closing tag is found by a
+// separate search that stops everything when it fails. One regex with a lazy
+// body would rescan the rest of the page from every unclosed opening tag,
+// quadratic in a page of them.
+const JSON_LD_OPEN =
+  /<script\b[^>]{0,500}?\btype\s*=\s*["']?application\/ld\+json["']?[^>]{0,500}>/gi;
+const SCRIPT_CLOSE = /<\/script\s*>/gi;
 
 /**
  * The JSON-LD blocks in a page's HTML, each parsed, in page order. A block
@@ -29,7 +33,16 @@ const JSON_LD_SCRIPT =
  */
 export function jsonLdBlocks(html: string): unknown[] {
   const blocks: unknown[] = [];
-  for (const [, text = ""] of html.matchAll(JSON_LD_SCRIPT)) {
+  // Copies, since global regexes keep their position between calls.
+  const open = new RegExp(JSON_LD_OPEN);
+  const close = new RegExp(SCRIPT_CLOSE);
+  while (open.exec(html)) {
+    close.lastIndex = open.lastIndex;
+    const end = close.exec(html);
+    // No closing tag follows, so no later block can be whole either.
+    if (!end) break;
+    const text = html.slice(open.lastIndex, end.index);
+    open.lastIndex = close.lastIndex;
     try {
       blocks.push(JSON.parse(text));
     } catch {

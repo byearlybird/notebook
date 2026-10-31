@@ -15,15 +15,18 @@ async function fetchParsed<T>(
   label: string,
   parseItem: (item: unknown) => Result<T, ParseError>,
 ): Promise<T[]> {
-  const json: unknown = await fetch(url).then((response) => response.json());
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Could not load ${url}: ${response.status}`);
+  const json: unknown = await response.json();
   return orThrow(parseArray(json, parseItem, label), `Invalid data in ${url}`);
 }
 
 let cache: Promise<ExerciseData> | undefined;
 
-/** Loads and validates the static exercise data once per session. */
+/** Loads and validates the static exercise data once per session, or again after a failed load. */
 function loadExerciseData(): Promise<ExerciseData> {
-  cache ??= Promise.all([
+  if (cache) return cache;
+  const loading = Promise.all([
     fetchParsed("/equipment.json", "equipment", parseDiscreteEquipment),
     fetchParsed("/muscles.json", "muscles", parseDiscreteMuscle),
     fetchParsed("/exercises.json", "exercises", parseExercise),
@@ -32,8 +35,12 @@ function loadExerciseData(): Promise<ExerciseData> {
     allMuscles,
     allExercises,
   }));
-
-  return cache;
+  cache = loading;
+  // A load that fails offline, before the service worker has cached the files, can succeed later.
+  loading.catch(() => {
+    cache = undefined;
+  });
+  return loading;
 }
 
 export { loadExerciseData };

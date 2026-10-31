@@ -1,6 +1,6 @@
 import type { DayKey } from "@studio/utils";
-import type { NotebookSpace } from "../db";
-import type { RecapID } from "./recap-schema";
+import type { NotebookSpace } from "@studio/notebook-core/db";
+import type { RecapID } from "@studio/notebook-core/recaps/recap-schema";
 import { newestByWeek } from "./recap-week";
 
 export type RecapActions = {

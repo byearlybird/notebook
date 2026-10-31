@@ -49,3 +49,10 @@ test("a page's JSON-LD blocks are collected in order, skipping broken ones and o
 test("a page without JSON-LD has no blocks", () => {
   expect(jsonLdBlocks("<html><body><p>Just a blog post.</p></body></html>")).toEqual([]);
 });
+
+test("a page of unclosed JSON-LD tags is read in linear time", () => {
+  // A lazy match to "</script>" rescanned the rest of the page from every unclosed tag:
+  // at this size, a minute of CPU rather than milliseconds.
+  const page = '<script type="application/ld+json">'.repeat(30_000);
+  expect(jsonLdBlocks(page)).toEqual([]);
+});

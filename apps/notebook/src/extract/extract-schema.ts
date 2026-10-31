@@ -1,7 +1,7 @@
 import { Err, isRecord, Ok, parseArray, parseOneOf, parseString } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
-import { ENTRY_KINDS } from "../entries/entry-schema";
-import type { EntryKind } from "../entries/entry-schema";
+import { ENTRY_KINDS } from "@studio/notebook-core/entries/entry-schema";
+import type { EntryKind } from "@studio/notebook-core/entries/entry-schema";
 
 /**
  * A key point (as a note), task or mood the ai service pulled out of a note.

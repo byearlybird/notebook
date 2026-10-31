@@ -4,7 +4,7 @@ import type { NotebookSpace } from "../src/db";
 import type { Entry, EntryID } from "../src/entries/entry-schema";
 import { readListedTasks, taskSections } from "../src/tasks/task-queries";
 import type { ListedTask, TaskEntry } from "../src/tasks/task-queries";
-import { dayKey, entryID, insertAll, nextEntryID, openTestNotebook } from "./test-utils";
+import { dayKey, entryID, insertAll, nextEntryID, openTestNotebook } from "../src/testing";
 
 let space: NotebookSpace;
 

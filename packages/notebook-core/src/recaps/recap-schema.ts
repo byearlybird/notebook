@@ -1,6 +1,6 @@
 import { s } from "@byearlybird/starling-client";
 import type { Infer } from "@byearlybird/starling-client";
-import { Err, isRecord, Ok, parseID, parseString } from "@studio/utils";
+import { parseID } from "@studio/utils";
 import type { Branded, DayKey, ParseError, Result } from "@studio/utils";
 
 /** A recap's ID, made by the device that wrote the recap. */
@@ -28,17 +28,4 @@ export type Recap = Infer<typeof recapSchema>;
 
 export function parseRecapID(value: unknown): Result<RecapID, ParseError> {
   return parseID<RecapID>(value, "recap ID");
-}
-
-/**
- * The service's reply, `{ summary }`, as the summary's text. The model wrote
- * it, so this is where its output becomes trusted: a blank summary is refused
- * like a missing one, since there would be nothing to show.
- */
-export function parseRecapResponse(value: unknown): Result<string, ParseError> {
-  if (!isRecord(value)) return Err({ kind: "invalid", label: "recap response" });
-  const summary = parseString(value.summary, "summary");
-  if (!summary.ok) return summary;
-  const trimmed = summary.value.trim();
-  return trimmed === "" ? Err({ kind: "invalid", label: "summary" }) : Ok(trimmed);
 }

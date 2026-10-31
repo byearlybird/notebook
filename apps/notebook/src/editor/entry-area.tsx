@@ -4,11 +4,19 @@ import type { DayKey } from "@studio/utils";
 import { useEffect, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import Sortable from "sortablejs";
-import type { EntryActions, MoveTarget } from "../entries/entry-actions";
-import { toggleStatus, toggleTaskStatus, treeHeight } from "../entries/entry-model";
-import type { Content, EntryNode, SiblingPosition } from "../entries/entry-model";
-import { parseEntryID } from "../entries/entry-schema";
-import type { Entry, EntryID, EntryKind } from "../entries/entry-schema";
+import type { EntryActions, MoveTarget } from "@studio/notebook-core/entries/entry-actions";
+import {
+  toggleStatus,
+  toggleTaskStatus,
+  treeHeight,
+} from "@studio/notebook-core/entries/entry-model";
+import type {
+  Content,
+  EntryNode,
+  SiblingPosition,
+} from "@studio/notebook-core/entries/entry-model";
+import { parseEntryID } from "@studio/notebook-core/entries/entry-schema";
+import type { Entry, EntryID, EntryKind } from "@studio/notebook-core/entries/entry-schema";
 import { FoldBullet, MoodMark, NoteBullet, TaskCheckbox } from "./entry-glyph";
 import { copyEntry } from "./entry-copy";
 import { EntryRow } from "./entry-row";
@@ -311,6 +319,7 @@ function rowState(
   editing: Editing | null,
   previousSibling: EntryNode | undefined,
   depth: number,
+  list: EntryList,
 ): RowState {
   const edit = editing?.id === node.id ? editing : null;
   // The row's kind and status stay as stored, so a change made elsewhere shows while it's open.
@@ -325,7 +334,12 @@ function rowState(
     collapsed,
     showChildren: hasChildren && !collapsed,
     // Indenting moves the whole subtree down a level, so its deepest row must still fit.
-    canIndent: depth + 1 + height <= MAX_NESTING_DEPTH && previousSibling !== undefined,
+    // Pinned's top level mixes days and leaves out unpinned roots, so the row
+    // above isn't the root indenting would nest under.
+    canIndent:
+      depth + 1 + height <= MAX_NESTING_DEPTH &&
+      previousSibling !== undefined &&
+      !(list === "pinned" && depth === 0),
     canOutdent: node.parentId !== null,
     // Joining a row to the one above would strand its children, so a parent can't.
     canMerge: !hasChildren,
@@ -406,7 +420,7 @@ export function EntryArea({
 
   function renderNode(node: EntryNode, index: number): ReactNode {
     const previousSibling = nodes[index - 1];
-    const row = rowState(node, editing, previousSibling, depth);
+    const row = rowState(node, editing, previousSibling, depth, list);
     const current = row.content;
     const tools: EntryTools = {
       onSetKind: (kind, text) => actions.setKind(node, kind, text),
@@ -450,7 +464,11 @@ export function EntryArea({
             date,
             node.parentId,
             current.kind,
-            previousSibling ? { kind: "after", entryId: previousSibling.id } : { kind: "start" },
+            // In Pinned the row above can be from another day; then this row
+            // is its day's first pinned one, and the start of the day sorts above it.
+            previousSibling?.date === node.date
+              ? { kind: "after", entryId: previousSibling.id }
+              : { kind: "start" },
           )
         }
         onSplit={(keepText, partTexts, caretOffset) =>

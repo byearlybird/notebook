@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
-import type { Entry } from "../src/entries/entry-schema";
+import type { Entry } from "@studio/notebook-core/entries/entry-schema";
 import { withUnsaved } from "../src/entries/unsaved-entries";
-import { dayKey, entryID } from "./test-utils";
+import { dayKey, entryID } from "@studio/notebook-core/testing";
 
 function stored(id: string, sortKey: string): Entry {
   return {

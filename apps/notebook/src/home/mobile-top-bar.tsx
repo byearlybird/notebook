@@ -2,7 +2,7 @@ import { CaretDownIcon, PushPinIcon } from "@phosphor-icons/react";
 import { Button, Drawer, DrawerPopup, DrawerTitle } from "@studio/ui";
 import { formatMonthYear } from "@studio/utils";
 import { useState } from "react";
-import type { EntryNode } from "../entries/entry-model";
+import type { EntryNode } from "@studio/notebook-core/entries/entry-model";
 import { HomeModeToggle } from "./home-mode-switch";
 import type { HomeMode } from "./home-mode-switch";
 import { MonthCalendar } from "./month-calendar";

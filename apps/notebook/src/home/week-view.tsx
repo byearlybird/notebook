@@ -8,14 +8,14 @@ import type { Ref } from "react";
 import { DayHeader } from "./day-header";
 import { EntryArea } from "../editor/entry-area";
 import type { EntryAreaActions } from "../editor/entry-area";
-import type { EntryDay } from "../entries/entry-model";
+import type { EntryDay } from "@studio/notebook-core/entries/entry-model";
 import type { Editing } from "../editor/use-entry-editor";
 import { HabitIcon } from "../habits/habit-icon";
-import type { HabitLane } from "../habits/habit-lanes";
-import type { DayHabit } from "../habits/habit-queries";
-import type { HabitID } from "../habits/habit-schema";
+import type { HabitLane } from "@studio/notebook-core/habits/habit-lanes";
+import type { DayHabit } from "@studio/notebook-core/habits/habit-queries";
+import type { HabitID } from "@studio/notebook-core/habits/habit-schema";
 import { RecapSlot } from "../recaps/recap-slot";
-import type { Recap } from "../recaps/recap-schema";
+import type { Recap } from "@studio/notebook-core/recaps/recap-schema";
 import { canRecap } from "../recaps/recap-week";
 
 /** How close to an edge the reader gets before the next weeks are added. */

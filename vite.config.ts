@@ -57,6 +57,30 @@ export default defineConfig({
           "react-hooks/exhaustive-deps": "off",
         },
       },
+      {
+        // The notebook's data and rules, kept apart from any page so code outside the browser can share them
+        files: ["packages/notebook-core/**"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  group: [
+                    "react",
+                    "react-dom",
+                    "@studio/app",
+                    "@studio/app/*",
+                    "@studio/ui",
+                    "@byearlybird/starling-react",
+                  ],
+                  message: "notebook-core runs outside the browser; keep UI in apps/notebook",
+                },
+              ],
+            },
+          ],
+        },
+      },
     ],
     options: {
       typeAware: true,

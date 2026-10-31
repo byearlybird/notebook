@@ -18,11 +18,11 @@ import { useHabitActions } from "../entries/use-notebook";
 import { TabPage } from "../layout/tab-page";
 import { useToday } from "../use-today";
 import { HabitIcon } from "./habit-icon";
-import { habitWeeks, laneCount } from "./habit-lanes";
-import type { HabitLane, HabitWeek } from "./habit-lanes";
+import { habitWeeks, laneCount } from "@studio/notebook-core/habits/habit-lanes";
+import type { HabitLane, HabitWeek } from "@studio/notebook-core/habits/habit-lanes";
 import { HabitPanel } from "./habit-panel";
-import { useDayHabits } from "./habit-queries";
-import type { Habit, HabitID } from "./habit-schema";
+import { useDayHabits } from "./use-habits";
+import type { Habit, HabitID } from "@studio/notebook-core/habits/habit-schema";
 
 const WEEKS_PER_PAGE = 8;
 

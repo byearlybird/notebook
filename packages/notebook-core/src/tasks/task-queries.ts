@@ -1,5 +1,4 @@
 import type { ReadTransaction } from "@byearlybird/starling-client";
-import { useLastRead, useLiveQuery } from "@studio/app";
 import { localDayKey } from "@studio/utils";
 import type { collections } from "../db";
 import {
@@ -11,7 +10,6 @@ import {
 import type { EntryNode } from "../entries/entry-model";
 import { compareRoots } from "../entries/entry-queries";
 import type { Entry, EntryID } from "../entries/entry-schema";
-import { useNotebookSpace } from "../entries/use-notebook";
 
 export type TaskEntry = Extract<Entry, { kind: "task" }>;
 
@@ -90,15 +88,4 @@ export async function readListedTasks(
     nestEntries(rows, topLevelEntries(rows).toSorted(compareRoots)),
     new Set(tasks.map((task) => task.id)),
   );
-}
-
-/**
- * The listed tasks, kept current. keptIds holds tasks ticked off on screen, so
- * one stays where it was rather than vanishing under the pointer. Undefined
- * until the first read.
- */
-export function useListedTasks(keptIds: readonly EntryID[]): ListedTask[] | undefined {
-  const latest = useLiveQuery(useNotebookSpace(), (tx) => readListedTasks(tx, keptIds), [keptIds]);
-  // A new keptIds starts the read over; the last list stays on screen until it lands.
-  return useLastRead(latest);
 }

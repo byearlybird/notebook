@@ -2,7 +2,7 @@ import { mountApp } from "@studio/app/mount";
 import { createRouter } from "@tanstack/react-router";
 import "./index.css";
 import { NOTEBOOK_APP, openNotebook } from "./db";
-import { pinWeekEntries } from "./entries/pin-week-entries";
+import { pinWeekEntries } from "@studio/notebook-core/entries/pin-week-entries";
 import { routeTree } from "./routeTree.gen";
 
 const router = createRouter({

@@ -2,7 +2,7 @@ import { expect, test } from "vite-plus/test";
 import { toggleStatus, toggleTaskStatus, withContent, withKind } from "../src/entries/entry-model";
 import type { Content } from "../src/entries/entry-model";
 import type { Entry } from "../src/entries/entry-schema";
-import { dayKey, entryID } from "./test-utils";
+import { dayKey, entryID } from "../src/testing";
 
 const task: Entry = {
   id: entryID("11111111-1111-4111-8111-111111111111"),

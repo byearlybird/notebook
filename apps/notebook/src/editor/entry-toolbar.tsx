@@ -18,8 +18,8 @@ import { isCoarsePointer, ToggleGroup, ToggleGroupItem, TooltipProvider } from "
 import { cva } from "class-variance-authority";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
-import type { Content } from "../entries/entry-model";
-import type { EntryKind } from "../entries/entry-schema";
+import type { Content } from "@studio/notebook-core/entries/entry-model";
+import type { EntryKind } from "@studio/notebook-core/entries/entry-schema";
 import type { EntryTools } from "./entry-keys";
 import { ToolButton, ToolTooltip } from "./tool-button";
 import { useKeyboardInsetPx } from "./use-keyboard-inset";
