@@ -3,6 +3,7 @@ import { Button, Drawer, DrawerPopup, DrawerTitle } from "@studio/ui";
 import { formatMonthYear } from "@studio/utils";
 import { useState } from "react";
 import type { EntryNode } from "@studio/notebook-core/entries/entry-model";
+import { CalendarEvents } from "../calendar/calendar-events";
 import { HomeModeToggle } from "./home-mode-switch";
 import type { HomeMode } from "./home-mode-switch";
 import { MonthCalendar } from "./month-calendar";
@@ -13,9 +14,9 @@ type OpenSheet = "none" | "calendar" | "pinned";
 /**
  * Home's top bar on a narrow screen, for what its sidebar holds on a wide one:
  * the month opens the calendar, and the pinned entries sit behind their own
- * button, each in a sheet. It's paper rather than cover, unlike the other
- * tabs': Home opens partway through the days, so there's no top of the page
- * for a cover to sit on, and colour that never fades would only distract.
+ * button, each in a sheet. Unlike the other tabs' bars, it draws its edge from
+ * the start: Home opens partway through the days, so there's always content
+ * under it.
  */
 export function MobileTopBar({
   selectedDate,
@@ -67,15 +68,19 @@ export function MobileTopBar({
 
       <Drawer side="bottom" open={openSheet === "calendar"} onOpenChange={closeSheet}>
         <DrawerPopup>
-          <DrawerTitle className="sr-only">Choose a date</DrawerTitle>
+          <DrawerTitle className="sr-only">
+            {mode === "weeks" ? "Choose a week" : "Choose a date"}
+          </DrawerTitle>
           <MonthCalendar
             selectedDate={selectedDate}
             today={today}
+            unit={mode === "weeks" ? "week" : "day"}
             onSelectDate={(date) => {
               setOpenSheet("none");
               onSelectDate(date);
             }}
           />
+          {mode === "days" ? <CalendarEvents date={selectedDate} today={today} /> : null}
         </DrawerPopup>
       </Drawer>
       <Drawer side="bottom" open={openSheet === "pinned"} onOpenChange={closeSheet}>

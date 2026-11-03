@@ -1,10 +1,13 @@
 import { describeParseError, Err, Ok } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import { allowedOrigin } from "./origin";
+import { isCalendar } from "./calendar";
 import { kindsFor, MAX_TEXT_CHARS, outputSchema, systemPrompt } from "./extract";
-import { jsonLdBlocks, parseImportRequest } from "./import";
+import { jsonLdBlocks } from "./import";
 import { MAX_RECAP_CHARS, RECAP_PROMPT, RECAP_SCHEMA } from "./recap";
 import { parseTextRequest } from "./text-request";
+import { readCapped } from "./read-capped";
+import { parseUrlRequest } from "./url-request";
 
 /**
  * Supports JSON mode, which holds the reply to the output schema. Chosen over
@@ -102,10 +105,12 @@ function recapWeek(ai: Ai, text: string): Promise<unknown> {
   });
 }
 
-const PAGE_TIMEOUT_MS = 10_000;
+const FETCH_TIMEOUT_MS = 10_000;
 
 /** Bounds what one anonymous request can make the Worker download. */
 const MAX_PAGE_BYTES = 5_000_000;
+/** Larger, since a feed carries every event the calendar has kept: years of them for a busy one. */
+const MAX_CALENDAR_BYTES = 10_000_000;
 
 /**
  * The JSON-LD blocks of the page at `url`, or why it couldn't be read, as a
@@ -122,7 +127,7 @@ async function fetchJsonLd(url: URL): Promise<Result<unknown[], string>> {
         "User-Agent":
           "Mozilla/5.0 (compatible; Meals by Early Bird; +https://meals.byearlybird.com)",
       },
-      signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
   } catch {
     return Err("Couldn't reach that page");
@@ -131,7 +136,7 @@ async function fetchJsonLd(url: URL): Promise<Result<unknown[], string>> {
   if (!page.headers.get("Content-Type")?.includes("text/html")) {
     return discard(page, "That link isn't a web page");
   }
-  const html = await readCapped(page);
+  const html = await readCapped(page, { maxBytes: MAX_PAGE_BYTES, noun: "page" });
   return html.ok ? Ok(jsonLdBlocks(html.value)) : html;
 }
 
@@ -141,43 +146,50 @@ async function discard(page: Response, error: string): Promise<Result<never, str
   return Err(error);
 }
 
-/**
- * A page's text, read only up to MAX_PAGE_BYTES. Counted as it streams, since
- * a streamed page has no Content-Length to check first.
- */
-async function readCapped(page: Response): Promise<Result<string, string>> {
-  if (page.body === null) return Ok("");
-  const reader = page.body.getReader();
-  const decoder = new TextDecoder();
-  let text = "";
-  let bytes = 0;
-  for (;;) {
-    let chunk: ReadableStreamReadResult<Uint8Array>;
-    try {
-      chunk = await reader.read();
-    } catch {
-      // The fetch's timeout also aborts the body, and a connection can drop mid-page
-      return Err("That page didn't finish loading");
-    }
-    if (chunk.done) return Ok(text + decoder.decode());
-    bytes += chunk.value.byteLength;
-    if (bytes > MAX_PAGE_BYTES) {
-      await reader.cancel();
-      return Err("That page is too large");
-    }
-    text += decoder.decode(chunk.value, { stream: true });
-  }
-}
-
 /** Reads the JSON-LD off the page the body names. */
 async function handleImport(body: unknown, headers: HeadersInit): Promise<Response> {
-  const url = parseImportRequest(body);
+  const url = parseUrlRequest(body);
   if (!url.ok) {
     return Response.json({ error: describeParseError(url.error) }, { status: 400, headers });
   }
   const blocks = await fetchJsonLd(url.value);
   if (!blocks.ok) return Response.json({ error: blocks.error }, { status: 502, headers });
   return Response.json(blocks.value, { headers });
+}
+
+/**
+ * The iCalendar file at `url`, or why it couldn't be read, as a sentence for
+ * the notebook to show. The link is a secret, so it is never logged.
+ */
+async function fetchCalendar(url: URL): Promise<Result<string, string>> {
+  let feed: Response;
+  try {
+    feed = await fetch(url, {
+      headers: { Accept: "text/calendar" },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+  } catch {
+    return Err("Couldn't reach that calendar");
+  }
+  if (!feed.ok) return discard(feed, `That calendar didn't load (${feed.status})`);
+  return readCapped(feed, {
+    maxBytes: MAX_CALENDAR_BYTES,
+    noun: "calendar",
+    accepts: { test: isCalendar, error: "That link isn't a calendar" },
+  });
+}
+
+/** Fetches the calendar the body links to and passes it back unchanged, for the notebook to read. */
+async function handleCalendar(body: unknown, headers: HeadersInit): Promise<Response> {
+  const url = parseUrlRequest(body);
+  if (!url.ok) {
+    return Response.json({ error: describeParseError(url.error) }, { status: 400, headers });
+  }
+  const calendar = await fetchCalendar(url.value);
+  if (!calendar.ok) return Response.json({ error: calendar.error }, { status: 502, headers });
+  const replyHeaders = new Headers(headers);
+  replyHeaders.set("Content-Type", "text/calendar; charset=utf-8");
+  return new Response(calendar.value, { headers: replyHeaders });
 }
 
 /**
@@ -227,6 +239,7 @@ export default {
     const path = new URL(request.url).pathname;
     const body: unknown = await request.json().catch(() => null);
     if (path === "/import") return handleImport(body, headers);
+    if (path === "/calendar") return handleCalendar(body, headers);
     // Sorts the text into tasks and moods, and key points when it's long.
     if (path === "/extract") {
       return handleModel(

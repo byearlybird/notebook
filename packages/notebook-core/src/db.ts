@@ -1,5 +1,6 @@
 import { collection, s } from "@byearlybird/starling-client";
 import type { Client, Infer, Space } from "@byearlybird/starling-client";
+import { calendarSchema } from "./calendars/calendar-schema";
 import { entrySchema } from "./entries/entry-schema";
 import { habitCompletionSchema, habitSchema } from "./habits/habit-schema";
 import { recapSchema } from "./recaps/recap-schema";
@@ -24,6 +25,7 @@ export const collections = {
   habits: collection({ schema: habitSchema, key: "id" }),
   habitCompletions: collection({ schema: habitCompletionSchema, key: "id" }),
   recaps: collection({ schema: recapSchema, key: "id" }),
+  calendars: collection({ schema: calendarSchema, key: "id" }),
 };
 
 export type NotebookSpace = Space<typeof collections>;

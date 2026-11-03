@@ -59,13 +59,17 @@ export function DailyNotesView({ initialDate }: { initialDate: Date }) {
 
   const selectDate = (date: Date) => {
     actions.commitEntry();
-    setMode("days");
     setSelectedDate(date);
     setScrollTargetDate(date);
     // A jump to a distant month starts over rather than filling in every day
     // between here and there.
     setDateWindow(windowAround(date));
     setScrollRequest((request) => request + 1);
+  };
+
+  const openWeek = (weekStart: Date) => {
+    selectDate(weekStart);
+    setMode("days");
   };
 
   const followVisibleDate = (date: Date) => {
@@ -88,7 +92,12 @@ export function DailyNotesView({ initialDate }: { initialDate: Date }) {
         onSelectDate={selectDate}
       />
       {mode === "weeks" ? (
-        <WeeksView today={today} onOpenWeek={selectDate} />
+        <WeeksView
+          today={today}
+          selectedDate={selectedDate}
+          scrollRequest={scrollRequest}
+          onOpenWeek={openWeek}
+        />
       ) : (
         <WeekView
           days={days}

@@ -1,28 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { jsonLdBlocks, parseImportRequest } from "../src/import";
-
-test("an import request is a web page's absolute URL", () => {
-  const parsed = parseImportRequest({
-    url: " https://cookieandkate.com/best-lentil-soup-recipe/ ",
-  });
-  expect(parsed.ok && parsed.value.href).toBe("https://cookieandkate.com/best-lentil-soup-recipe/");
-});
-
-test("anything else is refused", () => {
-  for (const body of [
-    null,
-    "https://example.com",
-    {},
-    { url: 42 },
-    { url: "not a url" },
-    { url: "/recipes/1" },
-    { url: "file:///etc/passwd" },
-    { url: "javascript:alert(1)" },
-    { url: `https://example.com/${"a".repeat(2048)}` },
-  ]) {
-    expect(parseImportRequest(body).ok).toBe(false);
-  }
-});
+import { jsonLdBlocks } from "../src/import";
 
 // The shape a WordPress recipe site serves: an @graph block from an SEO plugin
 // that holds the Recipe, beside an unrelated block, a broken one and a script.

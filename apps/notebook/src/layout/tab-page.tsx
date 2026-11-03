@@ -15,9 +15,8 @@ const column = cva(
 );
 
 /**
- * A tab other than Home: on a narrow screen its cover, the app's colour fading
- * into the page as it scrolls, then its content in a column that scrolls clear
- * of the tab bar. `className` styles the column, for its gaps.
+ * A tab other than Home: on a narrow screen a large title under a bar of
+ * actions, then its content in a column that scrolls clear of the tab bar. `className` styles the column, for its gaps.
  */
 export function TabPage({
   title,

@@ -21,14 +21,14 @@ anything shipped from here are dropped from the build with no error.
 `text-red-500` do not compile. Only the semantic tokens below exist. Add a token
 here rather than reaching for a raw value at a usage site.
 
-| Group  | Tokens                                                                         |
-| ------ | ------------------------------------------------------------------------------ |
-| Ground | `bg`, `surface`, `surface-hover`, `border`, `border-strong`, `scrim`           |
-| Text   | `text`, `text-muted`, `text-disabled`, `on-fill`                               |
-| Action | `action`, `action-hover`, `fill-disabled`, `focus-ring`                        |
-| Status | `accent`, `info`, `danger`, `success` — each with `-hover` and `-border`       |
-| Fill   | `accent-fill`                                                                  |
-| Layer  | `cover`, `cover-ink`, `vellum`, `vellum-flush`, `vellum-opaque`, `vellum-edge` |
+| Group  | Tokens                                                                   |
+| ------ | ------------------------------------------------------------------------ |
+| Ground | `bg`, `surface`, `surface-hover`, `border`, `border-strong`, `scrim`     |
+| Text   | `text`, `text-muted`, `text-disabled`, `on-fill`                         |
+| Action | `action`, `action-hover`, `fill-disabled`, `focus-ring`                  |
+| Status | `accent`, `info`, `danger`, `success` — each with `-hover` and `-border` |
+| Fill   | `accent-fill`                                                            |
+| Layer  | `vellum`, `vellum-flush`, `vellum-opaque`, `vellum-edge`                 |
 
 Every token also has a light value. No light amber reads both as text on the
 page and as a fill under `on-fill`, so fill with `accent-fill`, never `accent`.
@@ -46,8 +46,8 @@ body text, not a heading, so `ListRow` sets it in Karla. Two radii:
 
 The layers follow stationery, and `theme.css` says why by the tokens. Use the
 `vellum` and `vellum-flush` utilities for the material (tint and blur
-together), `on-cover` for card stock, and `shadow-float` or `shadow-lifted`
-for the two heights above the page.
+together), and `shadow-float` or `shadow-lifted` for the two heights above
+the page.
 
 The theme follows the system: dark by default, and a light palette when the
 system prefers light. There is no in-app switch.

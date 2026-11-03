@@ -95,10 +95,38 @@ The view includes every date from last week, this week and next week, opens at
 today, and advances at local midnight. Date labels come from `@studio/utils`
 (`formatCalendarDate`).
 
-On a wide screen the right sidebar holds the month calendar over Pinned. Below
-Tailwind's `lg` breakpoint the columns stack into one, still a single
-component tree so the row being edited survives a rotation; `MobileTopBar`
-opens the month calendar and Pinned as bottom sheets.
+On a wide screen the right sidebar holds the month calendar, the selected
+day's calendar events, and Pinned. Below Tailwind's `lg` breakpoint the
+columns stack into one, still a single component tree so the row being edited
+survives a rotation; `MobileTopBar` opens the month calendar, with its events,
+and Pinned as bottom sheets.
+
+### Calendar events
+
+With calendars added in Settings, the selected day's events from all of them
+show under the month calendar, read-only (`src/calendar/`). The selected day
+follows the scroll, so the list shows the day at the top of the view, or the
+one picked in the calendar. All-day events come first, then any that began the
+day before, then the rest by start, merged across calendars, each named after
+its calendar when there are several; on today, those that have ended dim and
+the one under way has its time in blue. Events aren't entries: they never show
+in the days, Tasks, Pinned or recaps.
+
+- A calendar is a name and its private iCal link, in the synced `calendars`
+  collection (`@studio/notebook-core/calendars/calendar-schema`), so it's
+  added once per account. The link is a secret, so Settings shows only its
+  host, and backups leave calendars out.
+- A browser can't fetch most calendars' feeds, so the ai Worker's `/calendar`
+  fetches each (`docs/decisions/ai-worker.md`): on opening and when one is
+  added, then every 15 minutes while the app is in view, never in a background
+  tab (`useCalendarRefresh`, mounted in the root layout). Feeds are kept in
+  memory, not stored; after a failed refresh the last copy stays.
+- `ical.js` reads each feed, with its time zones, repeats, and moved or
+  cancelled occurrences, in a Web Worker (`calendar-worker.ts`). Expanding a
+  repeat steps through every occurrence since it began, which for a few dozen
+  weekly events going back years takes about half a second.
+- Events show from the start of last year to the end of next; days outside
+  that range show none.
 
 ### Pinned
 
@@ -127,8 +155,11 @@ A Days / Weeks switch atop the sidebar, or the rows toggle in the top bar, folds
 card per week, newest first, eight weeks at a time (`src/home/weeks-view.tsx`):
 the week's recap, or the offer of one, its tasks done and open, and each
 habit's days done. Only weeks with entries get a card; a run of empty weeks
-between two is a short dotted rule. Open, or any
-date picked in the calendar, returns to the days at that date. The mode isn't
+between two is a short dotted rule. While the weeks show, the calendar picks
+weeks: each row is one button, weeks after this one can't be picked, and the
+day's events step aside. Picking a week scrolls to its card, outlined, reading
+further back first if need be; a week with nothing written lights up the gap it
+falls in. Open returns to the days at that week's Monday. The mode isn't
 remembered; Home opens on the days.
 
 ### Tasks
@@ -152,6 +183,9 @@ The account panel (from `@studio/app`) covers signing in, the passphrase, and
 signing out, which removes the notes from that device. While the account waits
 on you, for a passphrase or a session that ended before everything synced,
 the Settings tab wears a dot.
+
+The Calendars section adds and removes calendars (see Calendar events above),
+and says why one didn't load.
 
 Settings also exports the whole notebook (entries, habits, check-ins and recaps) as
 one JSON file, and imports one back (`src/backup/`, with the format and import in `packages/notebook-core/src/backup/`):

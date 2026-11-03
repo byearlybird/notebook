@@ -24,6 +24,7 @@ index.
 | `src/entries/`               | Entry schema, trees and ranks (`entry-model`), writes, Home's reads, pinning |
 | `src/habits/`                | Habit schema, writes, lanes, and the reads behind each day's habits          |
 | `src/recaps/recap-schema.ts` | The recap record                                                             |
+| `src/calendars/`             | The calendar record, whose iCal link syncs but isn't backed up, and parsers  |
 | `src/tasks/task-queries.ts`  | The Tasks tab's read and its sections                                        |
 | `src/backup/`                | The export file's format, parsed at the boundary, and import                 |
 | `src/testing.ts`             | A notebook in memory and ID helpers, for this package's and the app's tests  |

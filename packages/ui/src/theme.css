@@ -48,13 +48,10 @@
   --color-focus-ring: #f5bb77;
   --color-fill-disabled: #201e1b;
 
-  /* The stationery layers. Content sits on paper (`bg`); a top-level screen's
-     header is card stock in the app's colour (`cover`), a muted pigment that
-     carries `cover-ink`; anything the content passes under or that floats
-     over it is vellum, translucent and blurred. Everything else is flat, and
-     only what sits above the page casts a shadow. */
-  --color-cover: #c59455;
-  --color-cover-ink: #161514;
+  /* The stationery layers. Content sits on paper (`bg`), headers included;
+     anything the content passes under or that floats over it is vellum,
+     translucent and blurred. Everything else is flat, and only what sits
+     above the page casts a shadow. */
   --color-vellum: color-mix(in oklab, var(--color-surface-hover) 72%, transparent);
   --color-vellum-edge: rgb(255 244 230 / 0.12);
   /* Vellum's tone where a scrim already hides the page (drawers, sheets), made
@@ -135,16 +132,6 @@
 
 @layer base {
   :root {
-    /* Page values for `on-cover` to mix toward, since it overrides the tokens themselves */
-    --page-text: var(--color-text);
-    --page-text-muted: var(--color-text-muted);
-    --page-surface-hover: var(--color-surface-hover);
-    --page-border: var(--color-border);
-    --page-border-strong: var(--color-border-strong);
-    --page-action: var(--color-action);
-    --page-action-hover: var(--color-action-hover);
-    --page-on-fill: var(--color-on-fill);
-    --page-focus-ring: var(--color-focus-ring);
     color-scheme: dark;
     background: var(--color-bg);
     color: var(--color-text);
@@ -200,8 +187,6 @@
       --color-focus-ring: #a85a0a;
       --color-fill-disabled: #eeebe7;
 
-      --color-cover: #f5dbbc;
-      --color-cover-ink: #1f1d1b;
       --color-vellum: color-mix(in oklab, var(--color-bg) 78%, transparent);
       --color-vellum-edge: rgb(60 45 30 / 0.12);
       --color-vellum-opaque: var(--color-bg);
@@ -236,7 +221,6 @@
     --color-accent-border: #6b3823;
     --color-accent-fill: #ff8c5d;
     --color-focus-ring: #ff8c5d;
-    --color-cover: #d4896e;
   }
 
   :root[data-app="workouts"] {
@@ -258,7 +242,6 @@
     --color-accent-border: #30406d;
     --color-accent-fill: #88a7fd;
     --color-focus-ring: #88a7fd;
-    --color-cover: #849cdd;
   }
 
   :root[data-app="tasks"] {
@@ -280,7 +263,6 @@
     --color-accent-border: #513561;
     --color-accent-fill: #c692e6;
     --color-focus-ring: #c692e6;
-    --color-cover: #b38ccb;
   }
 
   @media (prefers-color-scheme: light) {
@@ -303,7 +285,6 @@
       --color-accent-border: #f8c8b6;
       --color-accent-fill: #e25c26;
       --color-focus-ring: #b0451a;
-      --color-cover: #fed5c7;
     }
 
     :root[data-app="workouts"] {
@@ -325,7 +306,6 @@
       --color-accent-border: #c6d4f6;
       --color-accent-fill: #486be5;
       --color-focus-ring: #3a58c3;
-      --color-cover: #d1dfff;
     }
 
     :root[data-app="tasks"] {
@@ -347,7 +327,6 @@
       --color-accent-border: #dfcced;
       --color-accent-fill: #9c4dc6;
       --color-focus-ring: #833da8;
-      --color-cover: #ead7f6;
     }
   }
 
@@ -388,72 +367,6 @@
   :root {
     --color-vellum: var(--color-surface);
     --color-vellum-flush: var(--color-bg);
-  }
-}
-
-/* Card stock in the app's colour, re-pointing the text, hover, border and
-   action tokens at its ink, so the ordinary components inside it read on the
-   pigment without knowing they're there. Each token mixes the cover's value
-   with the page's by `--cover`, which rests at 100%, so this is plain card
-   stock unless `uncover-on-scroll` runs it down to the page. */
-@utility on-cover {
-  background-color: color-mix(in oklab, var(--color-cover) var(--cover), var(--color-vellum-flush));
-  color: var(--color-text);
-  --color-text: color-mix(in oklab, var(--color-cover-ink) var(--cover), var(--page-text));
-  --color-text-muted: color-mix(in oklab, var(--cover-ink-72) var(--cover), var(--page-text-muted));
-  --color-surface-hover: color-mix(
-    in oklab,
-    var(--cover-ink-10) var(--cover),
-    var(--page-surface-hover)
-  );
-  --color-border: color-mix(in oklab, var(--cover-ink-18) var(--cover), var(--page-border));
-  --color-border-strong: color-mix(
-    in oklab,
-    var(--cover-ink-30) var(--cover),
-    var(--page-border-strong)
-  );
-  --color-action: color-mix(in oklab, var(--color-cover-ink) var(--cover), var(--page-action));
-  --color-action-hover: color-mix(
-    in oklab,
-    var(--cover-ink-85) var(--cover),
-    var(--page-action-hover)
-  );
-  --color-on-fill: color-mix(in oklab, var(--color-cover) var(--cover), var(--page-on-fill));
-  --color-focus-ring: color-mix(
-    in oklab,
-    var(--color-cover-ink) var(--cover),
-    var(--page-focus-ring)
-  );
-  /* A bar's bottom edge: absent on the cover, the vellum's once uncovered */
-  --cover-edge: color-mix(in oklab, transparent var(--cover), var(--color-vellum-edge));
-  --cover-ink-72: color-mix(in oklab, var(--color-cover-ink) 72%, var(--color-cover));
-  --cover-ink-10: color-mix(in oklab, var(--color-cover-ink) 10%, var(--color-cover));
-  --cover-ink-18: color-mix(in oklab, var(--color-cover-ink) 18%, var(--color-cover));
-  --cover-ink-30: color-mix(in oklab, var(--color-cover-ink) 30%, var(--color-cover));
-  --cover-ink-85: color-mix(in oklab, var(--color-cover-ink) 85%, var(--color-cover));
-}
-
-/* Runs an `on-cover` header down to the page over the first stretch of
-   scroll, as its large title leaves. A page too short to scroll has no
-   active timeline, so it keeps the cover, as does a browser without
-   scroll-driven animations. */
-@utility uncover-on-scroll {
-  @supports (animation-timeline: scroll()) {
-    animation: uncover linear both;
-    animation-timeline: scroll();
-    animation-range: 0 4rem;
-  }
-}
-
-@property --cover {
-  syntax: "<percentage>";
-  inherits: false;
-  initial-value: 100%;
-}
-
-@keyframes uncover {
-  to {
-    --cover: 0%;
   }
 }
 

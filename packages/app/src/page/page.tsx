@@ -11,8 +11,8 @@ import type { ReactNode } from "react";
  * as its tallest bottom bar plus the safe area, so no page has to pad for its
  * own bar. On desktop there's no bottom bar to clear.
  *
- * A top-level screen passes a `PageCover` as `cover`, its header in the
- * app's colour, which fades into the page as the content scrolls.
+ * A top-level screen passes a `PageCover` as `cover`, its header with a large
+ * title.
  */
 export function Page({
   className,
@@ -43,12 +43,13 @@ export function Page({
 
 /**
  * The header of a top-level screen: a sticky bar of actions and a large title,
- * on card stock in the app's colour until the page scrolls.
+ * on the page itself. As the title scrolls under the bar, the bar draws its
+ * edge and echoes the title, as `PageHeader` does.
  */
 export function PageCover({ title, actions }: { title: string; actions?: ReactNode }) {
   return (
     <>
-      <div className="sticky top-0 z-20 flex h-[calc(var(--safe-top)+3rem)] items-end justify-end gap-1 border-b border-(--cover-edge) px-4 pt-(--safe-top) backdrop-blur-lg on-cover uncover-on-scroll lg:px-6">
+      <div className="sticky top-0 z-20 flex h-[calc(var(--safe-top)+3rem)] items-end justify-end gap-1 vellum-flush px-4 pt-(--safe-top) edge-on-scroll lg:px-6">
         {/* The h1 below names the page for assistive tech; this is its echo */}
         <p
           aria-hidden
@@ -58,7 +59,7 @@ export function PageCover({ title, actions }: { title: string; actions?: ReactNo
         </p>
         {actions}
       </div>
-      <div className="px-4 pt-1 pb-6 on-cover uncover-on-scroll lg:px-6">
+      <div className="px-4 pt-1 pb-6 lg:px-6">
         <h1 className="mx-auto max-w-3xl font-display text-title font-extrabold">{title}</h1>
       </div>
     </>

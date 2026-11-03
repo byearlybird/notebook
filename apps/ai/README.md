@@ -14,6 +14,10 @@ nothing and know nothing about who asked.
 - `POST /import`, behind Meals' Import from a link. It takes `{ url }`, fetches
   that page, and returns only the page's JSON-LD blocks, which Meals searches
   for a schema.org Recipe. A browser can't fetch another site's page itself.
+- `POST /calendar`, behind the notebook's calendar link. It takes `{ url }`, a
+  calendar's private iCal link, fetches it, and returns the feed unchanged if
+  it is an iCalendar file. The notebook reads the events itself. Most
+  calendars' feeds can't be fetched by a browser.
 
 ```bash
 pnpm dev:ai
@@ -22,10 +26,10 @@ pnpm dev:ai
 Serves on port 8787. The AI binding always runs on Cloudflare, even in
 development, so `wrangler login` is needed first and each request spends
 neurons from the account's daily allowance. `pnpm dev:notebook` points its
-sparkle here.
+sparkle and calendar here.
 
 ```bash
-pnpm exec vp run --filter ai test   # the request and origin parsers
+pnpm exec vp run --filter ai test   # the request and origin parsers, the calendar check and capped reads
 pnpm exec vp run --filter ai types  # regenerate worker-configuration.d.ts after editing wrangler.jsonc
 pnpm exec vp run --filter ai release
 ```
@@ -51,9 +55,10 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
   commit to zero data retention and no training for standard inference, which
   is all this uses. Only operational metadata (token counts, timing, request
   source) is retained.
-- **The page never comes back.** `/import` replies with the JSON-LD alone, so
-  it can't serve as a general proxy, and the recipe site sees a request from
-  Cloudflare, not the person's address or browser.
+- **The page never comes back.** `/import` replies with the JSON-LD alone, and
+  `/calendar` with an iCalendar file or nothing, so neither can serve as a
+  general proxy, and the site sees a request from Cloudflare, not the person's
+  address or browser.
 - **The entries are saved by the notebook.** The reply goes back to the
   browser, which files the key points, tasks and moods as children of the note they came
   from, written through the notebook's normal path, encrypted and synced like
@@ -65,13 +70,14 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
 - Cloudflare's edge sees the client's IP address on every request, as it does
   for the notebook itself. Hiding that would need an oblivious relay.
 - Nothing meters an anonymous caller. Caps bound what one request can cost (8,000
-  characters of text to extract from, 690,000 to recap; a 2,048-character link, a 5 MB page and 10 seconds), and
+  characters of text to extract from, 690,000 to recap; a 2,048-character link, a 5 MB page or 10 MB calendar, and 10 seconds), and
   the origin allowlist (byearlybird.com and its subdomains, the notebook's and
   Meals' per-PR Previews on workers.dev, and their dev servers on localhost)
   refuses other sites' pages with a 403, since CORS alone only hides the reply.
   Anything that isn't a browser can leave out the Origin and send what it likes. Rate limiting that doesn't identify users is a follow-up.
 - The recipe site sees which page was asked for, from Cloudflare's address,
-  and keeps whatever its own logs keep.
+  and keeps whatever its own logs keep. The calendar's host sees its feed
+  fetched every 15 minutes or so while the notebook is open.
 - The model is the judge of what counts as a key point, a task or a mood, and it will
   sometimes be wrong. Nothing is reviewed before saving; the entries are
   edited or deleted like any others.
@@ -84,6 +90,10 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
   text gets, the prompt, and the reply's JSON Schema.
 - `src/recap.ts`: recap's pure parts: the request parser, the prompt, and the
   reply's JSON Schema.
-- `src/import.ts`: page import's pure parts: the request parser and the JSON-LD
-  collector.
+- `src/import.ts`: page import's JSON-LD collector.
+- `src/calendar.ts`: what counts as a calendar, read from a feed's first line.
+- `src/url-request.ts`: the `{ url }` request parser, shared by import and
+  calendar.
+- `src/read-capped.ts`: reads a fetched body up to a size cap, and for a
+  calendar stops at its first characters if they aren't one.
 - `tests/`: the pure parts, through their exports.

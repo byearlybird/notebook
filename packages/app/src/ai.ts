@@ -22,7 +22,7 @@ export type AiReply = { readonly ok: boolean; readonly status: number; readonly 
  * show when no answer came back.
  */
 export async function postToAi(
-  route: "extract" | "recap" | "import",
+  route: "extract" | "recap" | "import" | "calendar",
   body: object,
   signal?: AbortSignal,
 ): Promise<Result<AiReply, string>> {
