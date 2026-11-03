@@ -19,12 +19,15 @@ export {
   ComboboxItem,
   ComboboxList,
   ComboboxPopup,
+  CreatableCombobox,
 } from "./combobox";
 export type {
   ComboboxEmptyProps,
   ComboboxInputProps,
   ComboboxItemProps,
   ComboboxPopupProps,
+  CreatableChoice,
+  CreatableComboboxProps,
 } from "./combobox";
 export {
   Dialog,

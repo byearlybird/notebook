@@ -18,6 +18,11 @@ nothing and know nothing about who asked.
   calendar's private iCal link, fetches it, and returns the feed unchanged if
   it is an iCalendar file. The notebook reads the events itself. Most
   calendars' feeds can't be fetched by a browser.
+- `POST /simplefin/claim` and `POST /simplefin/accounts`, behind Budget's bank
+  sync. The first takes `{ token }`, a SimpleFIN setup token, claims it and
+  returns `{ accessUrl }`; the second takes `{ accessUrl, startDate }` (Unix
+  seconds) and returns SimpleFIN Bridge's account set unchanged, posted
+  transactions only. Both fetch SimpleFIN Bridge's hosts and nothing else.
 
 ```bash
 pnpm dev:ai
@@ -72,7 +77,7 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
 - Nothing meters an anonymous caller. Caps bound what one request can cost (8,000
   characters of text to extract from, 690,000 to recap; a 2,048-character link, a 5 MB page or 10 MB calendar, and 10 seconds), and
   the origin allowlist (byearlybird.com and its subdomains, the notebook's and
-  Meals' per-PR Previews on workers.dev, and their dev servers on localhost)
+  Meals' per-PR Previews on workers.dev, and their and Budget's dev servers on localhost)
   refuses other sites' pages with a 403, since CORS alone only hides the reply.
   Anything that isn't a browser can leave out the Origin and send what it likes. Rate limiting that doesn't identify users is a follow-up.
 - The recipe site sees which page was asked for, from Cloudflare's address,
@@ -92,6 +97,9 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
   reply's JSON Schema.
 - `src/import.ts`: page import's JSON-LD collector.
 - `src/calendar.ts`: what counts as a calendar, read from a feed's first line.
+- `src/simplefin.ts`: the SimpleFIN requests' parsers: the setup token's claim
+  URL, the access URL split into a request with an Authorization header, and
+  what counts as an account set.
 - `src/url-request.ts`: the `{ url }` request parser, shared by import and
   calendar.
 - `src/read-capped.ts`: reads a fetched body up to a size cap, and for a

@@ -26,7 +26,8 @@ import { FIRST_MUTATION_ID, LOG_START, newDeviceID } from "@byearlybird/starling
 import type { DeviceID, Epoch, MutationID, Seq, SpaceID } from "@byearlybird/starling-protocol/ids";
 import type { Database, Transaction } from "@byearlybird/sqlite";
 import type { Sql } from "./sql";
-import { decryptPayload, encryptPayload } from "./encryption";
+import { decryptPayload, ENCRYPTED_FORMAT, encryptPayload, INCREMENT_FORMAT } from "./encryption";
+import type { PayloadFormat } from "./encryption";
 import type { AccountKey } from "./encryption";
 
 // The relay owns the wire format; the database re-exports it as part of its sync API.
@@ -101,6 +102,13 @@ export function sendablePending(
     : { pending: pending.slice(0, newer), requiredEpoch: pending[newer]!.epoch };
 }
 
+/** The newest format a transaction needs: only one with increments needs `INCREMENT_FORMAT`. */
+function payloadFormat(mutations: readonly Mutation[]): PayloadFormat {
+  return mutations.some((mutation) => mutation.kind === "increment")
+    ? INCREMENT_FORMAT
+    : ENCRYPTED_FORMAT;
+}
+
 /** Payloads are encrypted just before they leave the client. */
 export function encodePending(
   pending: readonly PendingTransaction[],
@@ -111,12 +119,12 @@ export function encodePending(
     pending.map(async ({ mutationID, mutations }) => ({
       mutationID,
       epoch,
-      ...(await encryptPayload(key, JSON.stringify({ mutations } satisfies MutationPayload), {
-        spaceID,
-        deviceID,
-        mutationID,
-        epoch,
-      })),
+      ...(await encryptPayload(
+        key,
+        JSON.stringify({ mutations } satisfies MutationPayload),
+        { spaceID, deviceID, mutationID, epoch },
+        payloadFormat(mutations),
+      )),
     })),
   );
 }

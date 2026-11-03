@@ -7,6 +7,7 @@ import { jsonLdBlocks } from "./import";
 import { MAX_RECAP_CHARS, RECAP_PROMPT, RECAP_SCHEMA } from "./recap";
 import { parseTextRequest } from "./text-request";
 import { readCapped } from "./read-capped";
+import { isAccountSet, parseAccessURL, parseAccountsRequest, parseClaimRequest } from "./simplefin";
 import { parseUrlRequest } from "./url-request";
 
 /**
@@ -192,6 +193,92 @@ async function handleCalendar(body: unknown, headers: HeadersInit): Promise<Resp
   return new Response(calendar.value, { headers: replyHeaders });
 }
 
+/** Bounds a SimpleFIN reply: 90 days of transactions for every account a household links. */
+const MAX_ACCOUNT_SET_BYTES = 10_000_000;
+
+/**
+ * Claims the access URL a SimpleFIN setup token holds. A token can be claimed
+ * once, so a 403 means someone else may have claimed it first, which Bridge
+ * asks clients to warn about (https://www.simplefin.org/protocol.html).
+ */
+async function handleClaim(body: unknown, headers: HeadersInit): Promise<Response> {
+  const claimURL = parseClaimRequest(body);
+  if (!claimURL.ok) {
+    return Response.json({ error: describeParseError(claimURL.error) }, { status: 400, headers });
+  }
+  let claim: Response;
+  try {
+    claim = await fetch(claimURL.value, {
+      method: "POST",
+      headers: { "Content-Length": "0" },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+  } catch {
+    return Response.json({ error: "Couldn't reach SimpleFIN Bridge" }, { status: 502, headers });
+  }
+  if (claim.status === 403) {
+    await claim.body?.cancel();
+    const error =
+      "That setup token was already used or doesn't exist. If you didn't use it, disable it in SimpleFIN Bridge: someone else may have it.";
+    return Response.json({ error }, { status: 502, headers });
+  }
+  if (!claim.ok) {
+    await claim.body?.cancel();
+    const error = `SimpleFIN Bridge didn't accept that token (${claim.status})`;
+    return Response.json({ error }, { status: 502, headers });
+  }
+  const text = await readCapped(claim, { maxBytes: 4096, noun: "reply" });
+  const accessURL = text.ok ? parseAccessURL(text.value) : null;
+  if (!accessURL?.ok) {
+    return Response.json(
+      { error: "SimpleFIN Bridge sent no access URL" },
+      { status: 502, headers },
+    );
+  }
+  return Response.json({ accessUrl: accessURL.value.href }, { headers });
+}
+
+/** Why Bridge refused an accounts request, as a sentence for the budget to show. */
+function bridgeRefusal(status: number): string {
+  if (status === 403) {
+    return "SimpleFIN Bridge refused the connection. It may have been disabled: connect again with a new setup token.";
+  }
+  if (status === 402) return "SimpleFIN Bridge says the subscription needs paying";
+  return `SimpleFIN Bridge didn't answer (${status})`;
+}
+
+/**
+ * The account set behind an access URL, passed back unchanged for the budget
+ * to read, but only if it is one. The access URL is a secret, so it is never logged.
+ */
+async function handleAccounts(body: unknown, headers: HeadersInit): Promise<Response> {
+  const request = parseAccountsRequest(body);
+  if (!request.ok) {
+    return Response.json({ error: describeParseError(request.error) }, { status: 400, headers });
+  }
+  let reply: Response;
+  try {
+    reply = await fetch(request.value.url, {
+      headers: { Accept: "application/json", Authorization: request.value.authorization },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+  } catch {
+    return Response.json({ error: "Couldn't reach SimpleFIN Bridge" }, { status: 502, headers });
+  }
+  if (!reply.ok) {
+    await reply.body?.cancel();
+    return Response.json({ error: bridgeRefusal(reply.status) }, { status: 502, headers });
+  }
+  const text = await readCapped(reply, { maxBytes: MAX_ACCOUNT_SET_BYTES, noun: "account list" });
+  if (!text.ok) return Response.json({ error: text.error }, { status: 502, headers });
+  if (!isAccountSet(text.value)) {
+    return Response.json({ error: "SimpleFIN Bridge sent no accounts" }, { status: 502, headers });
+  }
+  const replyHeaders = new Headers(headers);
+  replyHeaders.set("Content-Type", "application/json");
+  return new Response(text.value, { headers: replyHeaders });
+}
+
 /**
  * Answers with what `ask` gets from the model for the text the body carries.
  * The text is never logged: a model failure goes back to the sender, and
@@ -240,6 +327,8 @@ export default {
     const body: unknown = await request.json().catch(() => null);
     if (path === "/import") return handleImport(body, headers);
     if (path === "/calendar") return handleCalendar(body, headers);
+    if (path === "/simplefin/claim") return handleClaim(body, headers);
+    if (path === "/simplefin/accounts") return handleAccounts(body, headers);
     // Sorts the text into tasks and moods, and key points when it's long.
     if (path === "/extract") {
       return handleModel(

@@ -7,6 +7,7 @@
   "scripts": {
     "dev:meals": "vp run --filter meals dev",
     "dev:tasks": "vp run --filter tasks dev",
+    "dev:budget": "vp run --filter budget dev",
     "dev:notebook": "vp run --filter notebook dev",
     "dev:ai": "vp run --filter ai dev",
     "dev:ui": "vp run --filter ui dev",

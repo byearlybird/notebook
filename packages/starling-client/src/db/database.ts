@@ -141,6 +141,16 @@ export interface Transaction<S extends Definitions> extends ReadTransaction<S> {
     id: string,
     patch: Partial<Omit<RecordOf<S[C]>, KeyOf<S[C]>>>,
   ): Promise<void>;
+  /**
+   * Adds to number fields of an existing record: negative amounts subtract. Unlike an update,
+   * concurrent increments on other devices all count; an update to the field sets it, and the
+   * increments after it in the server's order add to that. A field the record lacks counts from 0.
+   */
+  increment<C extends Name<S>>(
+    collection: C,
+    id: string,
+    amounts: Partial<Record<FieldOfType<Omit<RecordOf<S[C]>, KeyOf<S[C]>>, number>, number>>,
+  ): Promise<void>;
   /** Deletes a record, if it exists. Deletion is permanent. */
   delete<C extends Name<S>>(collection: C, id: string): Promise<void>;
 }
@@ -221,6 +231,10 @@ export function createDB<const S extends Definitions>({
       const copy = patchDocument(collection, definitionOf(collection), patch);
       return write((tx) => tx.update(collection, id, copy));
     },
+    increment: async (collection, id, amounts) => {
+      const copy = incrementAmounts(collection, definitionOf(collection), amounts);
+      return write((tx) => tx.increment(collection, id, copy));
+    },
     delete: (collection, id) => write((tx) => tx.delete(collection, id)),
     transaction: (run) => engine.transaction(run),
     read,
@@ -283,6 +297,23 @@ function patchDocument(
   return validateDocument(patch as JsonObject);
 }
 
+/** An increment's amounts, checked and copied: finite numbers, never for the key field. */
+function incrementAmounts(
+  collection: string,
+  definition: CollectionDefinition,
+  amounts: object,
+): Record<string, number> {
+  if (!isRecord(amounts)) throw new TypeError("Expected the amounts to add, by field");
+  checkKeyUnchanged(collection, definition.key, amounts);
+  const copy: Record<string, number> = {};
+  for (const [field, amount] of Object.entries(amounts)) {
+    if (typeof amount !== "number" || !Number.isFinite(amount))
+      throw new TypeError(`An increment must be a finite number: ${collection}.${field}`);
+    copy[field] = amount;
+  }
+  return copy;
+}
+
 /** The ID of a record about to be inserted, from its key field. */
 function recordID(collection: string, keyField: string, record: object): string {
   if (!isRecord(record)) throw new TypeError("Expected a JSON document");
@@ -315,6 +346,7 @@ interface EngineReader {
 interface UntypedTransaction extends EngineReader {
   insert(collection: string, record: object): Promise<JsonObject>;
   update(collection: string, id: string, patch: object): Promise<void>;
+  increment(collection: string, id: string, amounts: object): Promise<void>;
   delete(collection: string, id: string): Promise<void>;
 }
 
@@ -490,6 +522,7 @@ function createEngine({
 type LocalWrite =
   | { readonly kind: "insert"; readonly document: JsonObject }
   | { readonly kind: "update"; readonly document: JsonObject }
+  | { readonly kind: "increment"; readonly amounts: Readonly<Record<string, number>> }
   | { readonly kind: "delete" };
 
 /**
@@ -522,6 +555,14 @@ function localMutation(
       );
       return Object.keys(changed).length
         ? { kind: "update", collection, entityID, value: changed }
+        : undefined;
+    }
+    case "increment": {
+      if (!current) throw new Error(`Record does not exist: ${collection}/${entityID}`);
+      // Adding zero changes nothing, so it is left out, as an update leaves out unchanged fields.
+      const amounts = Object.entries(write.amounts).filter(([, amount]) => amount !== 0);
+      return amounts.length
+        ? { kind: "increment", collection, entityID, value: Object.fromEntries(amounts) }
         : undefined;
     }
     default:
@@ -577,6 +618,14 @@ async function runDBTransaction<Result>(
             );
             if (issues.length) throw new SchemaError(collection, issues);
           }
+          // An increment's amounts are checked as a patch would be, so it names only declared
+          // fields that hold numbers.
+          if (request.kind === "increment" && next) {
+            const issues = checkPatch(definitionOf(collection).schema, request.amounts, () =>
+              readRecord(next, keyOf(collection), entityID),
+            );
+            if (issues.length) throw new SchemaError(collection, issues);
+          }
           if (!mutation) return result;
           const statements = entityChanges(collection, entityID, current, next);
           // The first pending mutation of an entity keeps its confirmed value for rebasing.
@@ -600,6 +649,11 @@ async function runDBTransaction<Result>(
         write(collection, () => {
           const document = patchDocument(collection, definitionOf(collection), patch);
           return { entityID: id, request: { kind: "update", document }, result: undefined };
+        }),
+      increment: (collection, id, amounts) =>
+        write(collection, () => {
+          const copy = incrementAmounts(collection, definitionOf(collection), amounts);
+          return { entityID: id, request: { kind: "increment", amounts: copy }, result: undefined };
         }),
       delete: (collection, id) =>
         write(collection, () => {

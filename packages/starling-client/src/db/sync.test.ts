@@ -310,6 +310,37 @@ describe("server-ordered convergence", () => {
       expect(await db.get("notes", "a")).toEqual({ id: "a", title: "A", score: 2 });
   });
 
+  test("concurrent increments all count, and a set orders with them by the log", async () => {
+    const {
+      relay,
+      dbs: [first, second],
+      syncAll,
+    } = await clients(2);
+    await first!.insert("notes", { id: "a", title: "A", score: 10 });
+    await syncAll();
+    await first!.increment("notes", "a", { score: 5 });
+    await second!.increment("notes", "a", { score: -3 });
+    await syncAll();
+    for (const db of [first!, second!]) expect((await db.get("notes", "a"))?.score).toBe(12);
+
+    // The first device pushes first each round, so its write comes first in the log
+    await first!.update("notes", "a", { score: 100 });
+    await second!.increment("notes", "a", { score: 1 });
+    await syncAll();
+    for (const db of [first!, second!]) expect((await db.get("notes", "a"))?.score).toBe(101);
+
+    await first!.increment("notes", "a", { score: 1 });
+    await second!.update("notes", "a", { score: 50 });
+    await syncAll();
+    for (const db of [first!, second!]) expect((await db.get("notes", "a"))?.score).toBe(50);
+
+    // Only transactions holding an increment need the newer format, which older clients stop at
+    const formats = (await relay.pull("observer", 0)).entries.map((entry) =>
+      entry.kind === "entry" ? entry.format : undefined,
+    );
+    expect(formats).toEqual([1, 2, 2, 1, 2, 2, 1]);
+  });
+
   test("an unknown payload format stops the pull without changing local data", async () => {
     const {
       relay,

@@ -11,6 +11,7 @@ import {
   receive,
   create,
   update,
+  increment,
   remove,
 } from "./test-utils";
 import type { Note, Task } from "./test-utils";
@@ -390,6 +391,31 @@ describe("transactions", () => {
     ).toEqual([[update("a", { done: true })]]);
   });
 
+  test("increments add to number fields, record only nonzero amounts, and refuse anything else", async () => {
+    const { db } = await testDB();
+    await db.insert("notes", { id: "a", title: "A" });
+    await db.increment("notes", "a", { score: 5 });
+    await db.increment("notes", "a", { score: -2 });
+    expect((await db.get("notes", "a"))?.score).toBe(3);
+
+    await db.increment("notes", "a", { score: 0 });
+    await expect(db.increment("notes", "a", { title: 1 } as never)).rejects.toThrow(
+      "Invalid notes record: title",
+    );
+    await expect(db.increment("notes", "a", { id: 1 } as never)).rejects.toThrow(
+      "Records cannot change their key",
+    );
+    await expect(db.increment("notes", "a", { score: Number.NaN })).rejects.toThrow(
+      "An increment must be a finite number",
+    );
+    await expect(db.increment("notes", "missing", { score: 1 })).rejects.toThrow("does not exist");
+    expect(
+      (await db["~sync"].readPendingTransactions(ids.mutationID(1), 10)).map(
+        ({ mutations }) => mutations,
+      ),
+    ).toEqual([[increment("a", { score: 5 })], [increment("a", { score: -2 })]]);
+  });
+
   test("pending local edits keep the confirmed value until the server acknowledges them", async () => {
     const { storage, db } = await testDB();
     await receive(db["~sync"], create("a", { title: "Remote" }));
@@ -618,6 +644,13 @@ describe("collections", () => {
       void db.update("notes", "a", { id: "b" });
       // @ts-expect-error Only declared collections can be named.
       void db.get("missing", "a");
+      // @ts-expect-error Only number fields can be incremented.
+      void db.increment("notes", "a", { title: 1 });
+      // @ts-expect-error Not even a number field's absent neighbours.
+      void db.increment("notes", "a", { missing: 1 });
+      // @ts-expect-error Amounts are numbers.
+      void db.increment("notes", "a", { score: "1" });
+      void db.increment("notes", "a", { score: 1 });
       void db.read(async (tx) => {
         // @ts-expect-error Reads cannot write.
         await tx.insert("notes", { id: "a", title: "A" });
@@ -627,6 +660,8 @@ describe("collections", () => {
       void db.transaction(async (tx) => {
         // @ts-expect-error Records in a transaction need their key too.
         await tx.insert("tasks", { title: "No key" });
+        // @ts-expect-error Nor in a transaction.
+        await tx.increment("notes", "a", { done: 1 });
         const note: Note | undefined = await tx.get("notes", "a");
         return note;
       });

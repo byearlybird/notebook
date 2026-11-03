@@ -203,9 +203,10 @@
      `<html>`, so four apps on one home screen don't read as the same app.
      Only the accent moves to the hue; the neutrals stay grey in every app, so
      the accent is the one place an app's colour shows. Notebook keeps the
-     default yellow, Meals is orange, Workouts pink and Tasks blue. Workouts'
-     pink leans to magenta and Tasks' blue to violet, away from `danger` and
-     `info`. In light mode Meals repeats Notebook's tangerine, since its dark
+     default yellow, Meals is orange, Workouts pink, Tasks blue and Budget
+     green. Workouts' pink leans to magenta, Tasks' blue to violet and Budget's
+     green to teal, away from `danger`, `info` and `success`, which Budget
+     shows beside its accent. In light mode Meals repeats Notebook's tangerine, since its dark
      accent, set above with more specificity than `:root`, would win. */
   :root[data-app="meals"] {
     --color-accent: #f89f5f;
@@ -223,6 +224,12 @@
     --color-accent: #629ff5;
     --color-accent-hover: #80b0f3;
     --color-accent-border: #25436c;
+  }
+
+  :root[data-app="budget"] {
+    --color-accent: #4fd1a5;
+    --color-accent-hover: #72dcb7;
+    --color-accent-border: #1f5242;
   }
 
   @media (prefers-color-scheme: light) {
@@ -245,6 +252,13 @@
       --color-accent-hover: #0d58b3;
       --color-accent-border: #d1e3fc;
       --color-accent-fill: #4291fb;
+    }
+
+    :root[data-app="budget"] {
+      --color-accent: #0f7a5c;
+      --color-accent-hover: #0b664c;
+      --color-accent-border: #c3eadc;
+      --color-accent-fill: #14986f;
     }
   }
 

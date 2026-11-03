@@ -24,6 +24,16 @@ export const update = (entityID: string, value: JsonObject, collection = "notes"
   entityID,
   value,
 });
+export const increment = (
+  entityID: string,
+  value: Record<string, number>,
+  collection = "notes",
+): Mutation => ({
+  kind: "increment",
+  collection,
+  entityID,
+  value,
+});
 export const remove = (entityID: string, collection = "notes"): Mutation => ({
   kind: "delete",
   collection,

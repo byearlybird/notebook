@@ -5,6 +5,7 @@ import {
   createAccountKey,
   decryptPayload,
   ENCRYPTED_FORMAT,
+  INCREMENT_FORMAT,
   encryptPayload,
   maxPlaintextBytes,
   parseKeyBundle,
@@ -184,11 +185,19 @@ describe("payload encryption", () => {
     const fromOther = await encode(other);
     await expect(decode(key, fromOther)).rejects.toBeInstanceOf(UnknownKeyError);
     const plaintext = {
-      format: 2,
+      format: 3,
       keyID: key.keyID,
       payload: ids.ciphertext(JSON.stringify(payload)),
     };
-    await expect(decode(key, plaintext)).rejects.toThrow("Unsupported payload format: 2");
+    await expect(decode(key, plaintext)).rejects.toThrow("Unsupported payload format: 3");
+  });
+
+  test("a payload's format is bound to it, so one relabelled with another decodes as invalid", async () => {
+    const { key } = await createAccountKey(passphrase, "user-1", fast);
+    const encoded = await encryptPayload(key, JSON.stringify(payload), context, INCREMENT_FORMAT);
+    expect(encoded.format).toBe(INCREMENT_FORMAT);
+    expect(await decode(key, encoded)).toEqual(payload);
+    expect(await decode(key, { ...encoded, format: ENCRYPTED_FORMAT })).toBeUndefined();
   });
 
   test("the largest transaction still fits the payload limit once encrypted", async () => {

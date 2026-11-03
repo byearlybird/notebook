@@ -1,3 +1,10 @@
+/** The notebook's, Meals' and Budget's dev servers. */
+const DEV_ORIGINS = new Set([
+  "http://localhost:1420",
+  "http://localhost:1423",
+  "http://localhost:1425",
+]);
+
 /**
  * Whether a page may call the Worker from `origin`: the apps on byearlybird.com,
  * the notebook's and Meals' per-PR Workers Previews, and their dev servers. This
@@ -6,7 +13,7 @@
  */
 export function allowedOrigin(origin: string | null): string | null {
   if (origin === null) return null;
-  if (origin === "http://localhost:1420" || origin === "http://localhost:1423") return origin;
+  if (DEV_ORIGINS.has(origin)) return origin;
   let host: string;
   try {
     const url = new URL(origin);

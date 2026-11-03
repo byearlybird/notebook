@@ -10,6 +10,7 @@ test("allowedOrigin admits the apps, their previews, and their dev servers", () 
     "https://pr-12-earlybird-meals.rsvzgk29j8.workers.dev",
     "http://localhost:1420",
     "http://localhost:1423",
+    "http://localhost:1425",
   ]) {
     expect(allowedOrigin(origin)).toBe(origin);
   }

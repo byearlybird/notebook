@@ -9,6 +9,7 @@ It lives in this folder of [`@byearlybird/starling-client`](../../README.md), wh
 Each client records local edits as small **mutations**: create a record, update some of its fields, or delete it. Edits apply locally at once and wait in an outbox, grouped by the transaction that made them. The server appends every transaction to **one ordered log**, and that order is the only source of truth for conflicts: clients pull the log and apply it in order with the same deterministic rule, so they all reach the same data. Unconfirmed local mutations are replayed on top of whatever the client has pulled, so local edits stay visible until the server confirms them. There are no versions or clocks.
 
 - **Updates merge per field.** When two clients edit different fields of a record concurrently, both edits survive; for the same field, the one later in server order wins. JSON null remains a value. The protocol can also remove a field; the database API does not expose that yet. Fields that must agree belong in one field, and values derived from other fields, such as a slug from a title, should be computed on read: a merge can leave a stored one stale.
+- **Increments add.** An increment adds to number fields rather than setting them, so increments on several clients at once all count. A field's value is the last update to it in server order, plus every increment after that update. Use them for amounts that several devices change by some quantity, such as money moved between budget categories; use an update to set an amount outright.
 - **Transactions travel whole.** Every local transaction is one log entry, so other clients apply all of it or, if any of its mutations is invalid, none of it.
 - **Deletion permanently retires an entity ID within its collection.** Updates ordered after a deletion are ignored, inserting a deleted ID again rejects, and a replacement record must use a new ID. Deleted IDs are retained locally and the relay keeps the whole log, so deletion keeps winning after any amount of offline time.
 - **The server never reads change contents.** Every payload is encrypted end to end with the account's key; there is no plaintext mode. The server stores, orders and returns ciphertext, using only envelope metadata. Validation and merging happen on clients, which skip invalid mutations the same way.
@@ -43,6 +44,7 @@ A `StorageDescriptor` says where records live, and making one does no I/O: `open
 - **Local writes are checked against the schema; nothing else is** ([schema-validation](../../../../docs/decisions/schema-validation.md)). An insert's absent defaulted fields are filled first, then it must fit whole; the key field may be one of them. A field set to `undefined` is absent in an insert, at any depth the schema declares, as JSON has none (inside an `s.json()` value it is refused, as any value JSON cannot hold); a patch refuses one with a `SchemaError` naming it, since it could mean unchanged or cleared, and a patch cannot clear a field. A patch may name only declared fields. Each field a patch names is checked as written against that field as the record's variant declares it, or, for a variant this client does not know, as some variant does: with nested defaulted fields required, since a patch never fills. Fields it does not name are not checked, so a record that fails elsewhere, such as a newer version's variant or a damaged value, stays editable and cannot poison a transaction that touches it. The record it makes, as reads return it, decides the variant, and a patch naming a union's tag must leave a whole record that fits the new variant: a field alone cannot tell whether it fits the other fields it joins, as `{ kind: "task" }` on a note whose `status` is null. A write that does not fit rejects with a `SchemaError`, whose `issues` say which fields fail and why, and writes nothing. `SchemaError` is thrown, not returned as a `Result`: a form checks user input with `~standard` first, which returns its issues, so a write that does not fit is a bug in the app. Pulled changes are applied unchecked, since a client on a newer app version writes shapes an older one's schema does not know, and every client must apply the same log; reads are unchecked too, and see records as stored. So a record may hold fields the schema does not declare, which writes leave alone. A schema never changes a value, and an insert fills only absent defaulted fields, so what is stored is what was written and per-field merging holds. That is why validators from outside, such as Zod, are not accepted as a collection's schema: their `validate` may change a present value, and the database cannot read their fields to check a patch or fill an insert.
 - **Every schema is a [Standard Schema](https://standardschema.dev)**, through its `~standard` property, so a form library or router validates input with the schema the collection was declared with, before the write. Validating fills absent defaulted fields, as an insert does and as Zod's `.default()` does, so its output is the record type and its input `Input<typeof schema>`; an insert is this same validation. A form for some of a record's fields builds its schema from the collection's, as in `s.object({ title: todo.fields.title })`, rather than validating with the whole one.
 - **`key` names the string field that identifies a record.** `insert(collection, record)` stores the record under the ID in that field, which must be a non-empty string, and resolves to the record as stored, so an ID the schema defaults, such as `s.default(s.string<TodoID>(), newTodoID)`, can be used next; `update`, `delete` and `get` take the ID after the collection. Patches cannot hold the key field, so a record's ID never changes. Reads always return the key field holding the record's ID, even for records synced without it.
+- **An ID made from the record's own fields can be created on two devices at once.** A random ID, such as `crypto.randomUUID()`, is never made twice. An ID built from what a record is about, such as `${month}:${categoryId}` for one record per category per month, is made by every device that needs that record. Each device that finds no record, with `state` saying `absent`, inserts one, and once they sync, the create later in server order is dropped: a create applies only to an ID not yet created, so whatever it carried is lost with it, and no device is told. So create such a record with only the fields every device would give it alike, its ID and what the ID is made from, and set everything else by `update` or `increment` after the insert, in the same transaction. Those are kept whichever create wins. `apps/budget`'s assignments work this way.
 
 ## Evolving the schema
 
@@ -141,6 +143,23 @@ openByList.get(listID) ?? 0;
 
 Groups follow the same rules as conditions: null and a missing field are apart, and values of different types, such as `1`, `"1"` and `true`, never share a group. Records without a single value in the field, missing it or holding an object or array, count under `undefined`, so the counts always sum to `count` with the same `where`. A count costs what a query does, but reads no records into JavaScript.
 
+## Increments
+
+`space.increment("todos", id, { estimate: 2 })` adds to number fields of an existing record; a negative amount subtracts. An update sets a field, which two devices doing at once resolve by keeping the later one; increments made at once all count:
+
+```ts
+await space.transaction(async (tx) => {
+  await tx.increment("assignments", groceries, { amountMilli: -20_000 });
+  await tx.increment("assignments", eatingOut, { amountMilli: 20_000 });
+});
+```
+
+- **Updates and increments order by the server.** An update to a field replaces it, increments before it included, and increments after it in the server's order add to it.
+- **A missing field counts from zero.** One that holds something other than a number, as another app version may have written, is left as it is, and so is a sum too large for a number.
+- **Amounts must be finite numbers** naming declared fields that hold numbers, as an update of those fields would be checked; the key field is refused. Adding zero changes nothing and records nothing. A missing record rejects, as for an update.
+- **Floating-point sums can drift,** as they do in JavaScript, though every client computes the same drift. Integers, such as cents, add exactly up to `Number.MAX_SAFE_INTEGER`.
+- **A transaction holding an increment syncs in payload format 2** (see [Encryption](#encryption)): a client that predates increments would skip it as invalid and hold different data from everyone else, so it stops at the format instead.
+
 ## Transactions and reactive reads
 
 `space.transaction` commits several writes together. Calls are serialized; reads see earlier writes; a failure rolls everything back. A transaction whose changes would encode to more than 1 MiB, the most the relay accepts, rejects with a `RangeError` and changes nothing; keep large content, such as files, out of records. Inside the callback, await only `tx` operations: transactions run one at a time for every tab, so waiting on a network request or timer holds up all of them.
@@ -167,7 +186,7 @@ Every database exposes its side of sync, a `SyncPort`, as `db["~sync"]`; the til
 
 - **Push:** a client sends its outbox in order as envelopes `{ mutationID, epoch, format, keyID, payload }`, one per local transaction. Mutation IDs increase per device, and the relay skips IDs it has already accepted, so retrying a push never duplicates a change. A payload may be up to 1 MiB in UTF-8.
 - **Pull:** the client asks for entries after its cursor. Each entry adds `seq` and `deviceID`, and the response carries the log's highest `epoch`. The caller's own entries come back without payloads, since it still holds them in its outbox. Each item names its `kind`: `entry` or `own-entry`. A new device replays the whole log; there is no compaction yet ([sync-log](../../../../docs/decisions/sync-log.md)).
-- **Mutations** inside a payload are `{ kind: "create", collection, entityID, value }`, `{ kind: "update", collection, entityID, value, unset? }` or `{ kind: "delete", collection, entityID }`. Space, device and key IDs, log positions, mutation IDs and epochs are branded types from `@byearlybird/starling-protocol/ids`, so one cannot be passed for another ([code-conventions](../../../../docs/decisions/code-conventions.md)).
+- **Mutations** inside a payload are `{ kind: "create", collection, entityID, value }`, `{ kind: "update", collection, entityID, value, unset? }`, `{ kind: "increment", collection, entityID, value }`, whose `value` maps fields to the finite numbers to add, or `{ kind: "delete", collection, entityID }`. Space, device and key IDs, log positions, mutation IDs and epochs are branded types from `@byearlybird/starling-protocol/ids`, so one cannot be passed for another ([code-conventions](../../../../docs/decisions/code-conventions.md)).
 - **Apply:** pulled pages rebase atomically (see [below](#following-an-operation)). A transaction containing any invalid mutation is skipped whole. A payload in an unknown `format` stops the pull instead, so an older client never silently diverges.
 
 ## Encryption
@@ -183,7 +202,7 @@ await space.startSync(unlocked, spaceID);
 ```
 
 - **Keys:** an account key is a random AES-256-GCM key. `createAccountKey` wraps it with a key derived from the passphrase (PBKDF2-SHA-256, 600,000 iterations, a random salt) into a `KeyBundle` the server can store but not open; `unlockAccountKey` reverses it, rejecting with `WrongPassphraseError`. Both return the key as a non-extractable `CryptoKey`, which a device can keep in IndexedDB but never read back out. `changePassphrase` re-wraps the same key, so nothing synced changes. Passphrases need `MIN_PASSPHRASE_LENGTH` (12) characters, since anyone holding the bundle can guess offline.
-- **Payloads** (format 1) are AES-GCM with a fresh 12-byte IV, sent as base64url of the IV then the ciphertext. The additional data is the payload's place in the log: its space, device, mutation ID, epoch and key ID. A payload moved anywhere else, or altered, decodes as invalid and is skipped like any invalid transaction. A payload under another key throws `UnknownKeyError`, and one in another format an error, stopping the pull, so data is never skipped for want of a key.
+- **Payloads** (format 1) are AES-GCM with a fresh 12-byte IV, sent as base64url of the IV then the ciphertext. A transaction holding an increment is sent as format 2, encrypted the same way, so a client from before increments stops rather than skipping it. The additional data is the payload's place in the log: its space, device, mutation ID, epoch, format and key ID. A payload moved anywhere else, or altered, decodes as invalid and is skipped like any invalid transaction. A payload under another key throws `UnknownKeyError`, and one in another format an error, stopping the pull, so data is never skipped for want of a key.
 - **Size:** encryption grows a payload by a third, so a transaction can hold at most 786,404 bytes of mutations, to fit the relay's 1 MiB.
 
 ## The relay
@@ -263,6 +282,7 @@ Tests run on SQLite in memory. `test-utils.ts` shares setup, inspection and muta
 - Local edits are recorded so they can be shared later, and are kept until the server confirms them
 - Clients apply changes from the server in the server's order, so every client reaches the same data
 - Concurrent edits to different fields of one record all survive; for the same field, the later edit in server order wins
+- Number fields can be incremented, and concurrent increments to one field all count; an increment names only declared number fields, and adding zero records nothing
 - Local edits that the server has not confirmed yet stay visible on top of confirmed changes
 - Creating an existing record or updating a missing one is rejected; deleting an absent one is safe
 - Data can be queried in a way that is memory efficient
@@ -297,11 +317,12 @@ Tests run on SQLite in memory. `test-utils.ts` shares setup, inspection and muta
 
 ### State (`state.ts`)
 
-- A record changes through creation, updates to some of its fields, or deletion
+- A record changes through creation, updates to some of its fields, increments to some of its number fields, or deletion
 - Applying the same changes in the same order always produces the same result
 - Updates change only the fields they name, so concurrent edits to different fields all survive
 - Updates can remove fields; a removed field is missing, and a later update can set it again
 - When changes set the same field, the later one in order wins
+- Increments add to a field: one counts a missing field from zero, and leaves a field without a number, or a sum too large for one, unchanged
 - Deletion permanently retires a record ID within its collection
 - Changes ordered after a deletion cannot restore or reuse the deleted ID
 - Creating an ID that already exists, or updating a record that does not exist, has no effect
@@ -348,7 +369,8 @@ Tests run on SQLite in memory. `test-utils.ts` shares setup, inspection and muta
 - Every client that has applied the same changes holds the same confirmed data
 - Unconfirmed local changes are reapplied on top of newly received changes, and are dropped once the server confirms them
 - Each local transaction travels and applies as one unit: other clients never see part of it
-- Concurrent edits to different fields survive; for the same field, the later change in server order wins
+- Concurrent edits to different fields survive; for the same field, the later change in server order wins, and increments ordered after it add to it
+- A transaction holding a change older clients would skip as invalid travels in a newer payload format, which they stop at instead
 - Updates can remove fields, and the removal synchronizes like any other field change
 - Deletion wins over concurrent and later updates, and deleted IDs are never reused
 - Invalid changes are skipped the same way on every client, together with the rest of their transaction

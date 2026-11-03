@@ -23,6 +23,15 @@ import type {
 
 /** The payload format: AES-256-GCM, with its IV before the ciphertext, in base64url. Every payload is encrypted. */
 export const ENCRYPTED_FORMAT = 1;
+/**
+ * Encrypted as `ENCRYPTED_FORMAT` is, for a transaction that holds increments. A client from
+ * before increments would skip such a transaction as invalid, and so hold different data from
+ * every other client; it stops at a format it doesn't know instead.
+ */
+export const INCREMENT_FORMAT = 2;
+export type PayloadFormat = typeof ENCRYPTED_FORMAT | typeof INCREMENT_FORMAT;
+const isPayloadFormat = (format: number): format is PayloadFormat =>
+  format === ENCRYPTED_FORMAT || format === INCREMENT_FORMAT;
 /** The shortest passphrase that can wrap an account key. Anyone with the key bundle can guess offline, so length is the defense. */
 export const MIN_PASSPHRASE_LENGTH = 12;
 /** PBKDF2-HMAC-SHA256 iterations for new bundles, OWASP's recommendation. Bundles record theirs, so it can rise later. */
@@ -277,17 +286,13 @@ export function parseKeyBundle(value: unknown): Result<KeyBundle, ParseError> {
  * Additional data for a payload: everything about where it sits in the log, so
  * a payload decrypts only in the space, device, position and epoch it was made for.
  */
-const payloadAAD = ({ spaceID, deviceID, mutationID, epoch }: PayloadContext, keyID: KeyID) =>
+const payloadAAD = (
+  { spaceID, deviceID, mutationID, epoch }: PayloadContext,
+  format: PayloadFormat,
+  keyID: KeyID,
+) =>
   utf8.encode(
-    JSON.stringify([
-      "starling-payload",
-      spaceID,
-      deviceID,
-      mutationID,
-      epoch,
-      ENCRYPTED_FORMAT,
-      keyID,
-    ]),
+    JSON.stringify(["starling-payload", spaceID, deviceID, mutationID, epoch, format, keyID]),
   );
 
 /** Where a payload sits in the log: its space, the device that made it, and that device's mutation ID and epoch. */
@@ -303,6 +308,7 @@ export type EncryptedPayload = { format: number; keyID: KeyID; payload: Cipherte
 async function seal(
   { keyID, key }: AccountKey,
   text: string,
+  format: PayloadFormat,
   additionalData: Uint8Array<ArrayBuffer>,
 ): Promise<EncryptedPayload> {
   const iv = randomBytes(IV_BYTES);
@@ -317,22 +323,26 @@ async function seal(
   // Callers keep plaintext within what fits a payload, so ciphertext that does not fit is a bug.
   const payload = parseCiphertext(toBase64url(sealed));
   if (!payload.ok) throw new RangeError(describeParseError(payload.error));
-  return { format: ENCRYPTED_FORMAT, keyID, payload: payload.value };
+  return { format, keyID, payload: payload.value };
 }
 
 async function unseal(
   { keyID, key }: AccountKey,
   envelope: EncryptedPayload,
-  additionalData: (keyID: KeyID) => Uint8Array<ArrayBuffer>,
+  additionalData: (format: PayloadFormat, keyID: KeyID) => Uint8Array<ArrayBuffer>,
 ): Promise<string | undefined> {
-  if (envelope.format !== ENCRYPTED_FORMAT)
-    throw new Error(`Unsupported payload format: ${envelope.format}`);
+  const { format } = envelope;
+  if (!isPayloadFormat(format)) throw new Error(`Unsupported payload format: ${format}`);
   if (envelope.keyID !== keyID) throw new UnknownKeyError(envelope.keyID);
   try {
     const sealed = fromBase64url(envelope.payload);
     if (sealed.length < IV_BYTES + TAG_BYTES) return undefined;
     const plaintext = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: sealed.subarray(0, IV_BYTES), additionalData: additionalData(keyID) },
+      {
+        name: "AES-GCM",
+        iv: sealed.subarray(0, IV_BYTES),
+        additionalData: additionalData(format, keyID),
+      },
       key,
       sealed.subarray(IV_BYTES),
     );
@@ -342,13 +352,17 @@ async function unseal(
   }
 }
 
-/** Encrypts a payload's text, a transaction's mutations as JSON, for its place in the log. */
+/**
+ * Encrypts a payload's text, a transaction's mutations as JSON, for its place in the log. The
+ * format is bound to the ciphertext, so a payload relabelled with another decodes as invalid.
+ */
 export function encryptPayload(
   key: AccountKey,
   text: string,
   context: PayloadContext,
+  format: PayloadFormat = ENCRYPTED_FORMAT,
 ): Promise<EncryptedPayload> {
-  return seal(key, text, payloadAAD(context, key.keyID));
+  return seal(key, text, format, payloadAAD(context, format, key.keyID));
 }
 
 /**
@@ -362,5 +376,5 @@ export function decryptPayload(
   envelope: EncryptedPayload,
   context: PayloadContext,
 ): Promise<string | undefined> {
-  return unseal(key, envelope, (keyID) => payloadAAD(context, keyID));
+  return unseal(key, envelope, (format, keyID) => payloadAAD(context, format, keyID));
 }

@@ -28,7 +28,14 @@ export type Mutation =
       readonly value: JsonObject;
       readonly unset?: string[];
     }
-  | { readonly kind: "delete"; readonly collection: string; readonly entityID: string };
+  | { readonly kind: "delete"; readonly collection: string; readonly entityID: string }
+  | {
+      readonly kind: "increment";
+      readonly collection: string;
+      readonly entityID: string;
+      /** What to add to each field: finite numbers, negative to subtract */
+      readonly value: Readonly<Record<string, number>>;
+    };
 /** One record's mutations, in order; a group is made from its first mutation, so it is never empty. */
 export type MutationGroup = [Mutation, ...Mutation[]];
 /**
@@ -80,6 +87,7 @@ export function parseMutation(input: unknown): Result<Mutation, ParseError> {
   )
     return Err({ kind: "invalid", label: "mutation" });
   if (kind === "delete") return Ok({ kind, collection, entityID });
+  if (kind === "increment") return parseIncrement(collection, entityID, value);
   if (kind !== "create" && kind !== "update") return Err({ kind: "invalid", label: "mutation" });
   const document = parseDocument(value);
   if (!document.ok) return document;
@@ -97,9 +105,31 @@ export function parseMutation(input: unknown): Result<Mutation, ParseError> {
   return Ok({ kind, collection, entityID, value: document.value, unset: [...unset] });
 }
 
+/** An increment's amounts: at least one, each a finite number. */
+function parseIncrement(
+  collection: string,
+  entityID: string,
+  value: unknown,
+): Result<Mutation, ParseError> {
+  if (!isRecord(value)) return Err({ kind: "invalid", label: "increment" });
+  const amounts = Object.entries(value);
+  if (!amounts.length || !amounts.every(([, amount]) => isFiniteNumber(amount)))
+    return Err({ kind: "invalid", label: "increment" });
+  return Ok({
+    kind: "increment",
+    collection,
+    entityID,
+    value: Object.fromEntries(amounts) as Record<string, number>,
+  });
+}
+
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
 /**
  * The deterministic merge rule. Creation only applies to unknown IDs, updates
- * merge their fields into a live record, and deletion is permanent.
+ * merge their fields into a live record, increments add to its fields, and
+ * deletion is permanent.
  */
 export function applyMutation(current: EntityValue, mutation: Mutation): EntityValue {
   switch (mutation.kind) {
@@ -111,6 +141,18 @@ export function applyMutation(current: EntityValue, mutation: Mutation): EntityV
       if (!current) return current;
       const next = { ...current, ...mutation.value };
       for (const field of mutation.unset ?? []) delete next[field];
+      return next;
+    }
+    case "increment": {
+      if (!current) return current;
+      const next = { ...current };
+      for (const [field, amount] of Object.entries(mutation.value)) {
+        // A missing field counts from zero. One holding anything but a number, as another app
+        // version may have written, is left alone, as is a sum too large to hold.
+        const base = Object.hasOwn(current, field) ? current[field] : 0;
+        const sum = typeof base === "number" ? base + amount : undefined;
+        if (sum !== undefined && Number.isFinite(sum)) next[field] = sum;
+      }
       return next;
     }
     default:
