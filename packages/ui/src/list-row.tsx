@@ -4,7 +4,7 @@ import type { VariantProps } from "class-variance-authority";
 import type { ReactNode } from "react";
 
 const listRowVariants = cva(
-  "-mx-2 flex items-center gap-4 rounded-content px-2 transition-colors duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none",
+  "-mx-2 flex items-center gap-4 rounded-detail px-2 transition-colors duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none",
   {
     variants: {
       // Pressed and current rows take the next surface up, so they show on either ground

@@ -25,7 +25,7 @@ import type { ListedTask, TaskEntry } from "@studio/notebook-core/tasks/task-que
 
 /** The task's text is the button that opens its actions, and stays lit while they're open. */
 const taskText = cva(
-  "min-w-0 flex-1 rounded-content px-1 py-1 text-start text-body transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-popup-open:bg-surface-hover motion-reduce:transition-none",
+  "min-w-0 flex-1 rounded-detail px-1 py-1 text-start text-body transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-popup-open:bg-surface-hover motion-reduce:transition-none",
   {
     variants: {
       status: {
@@ -172,7 +172,7 @@ function TaskSection({
                 <h3 className="mb-1">
                   <button
                     type="button"
-                    className="rounded-content text-caption font-medium text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none"
+                    className="rounded-detail text-caption font-medium text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none"
                     aria-label={`${label}: open in Home`}
                     onClick={() => onOpenDate(localDayFromKey(filed.date))}
                   >

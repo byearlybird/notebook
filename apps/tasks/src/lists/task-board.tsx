@@ -48,7 +48,8 @@ export function TaskBoard({
   }
 
   return (
-    <div className="-mx-4 flex items-start gap-4 overflow-x-auto px-4 pb-2 lg:-mx-6 lg:px-6">
+    // grow, so the columns reach the bottom of the page and an empty one is still a drop target
+    <div className="-mx-4 flex grow gap-4 overflow-x-auto px-4 pb-2 lg:-mx-6 lg:px-6">
       {STATUSES.map((status) => (
         <BoardColumn
           key={status}
@@ -66,9 +67,12 @@ export function TaskBoard({
   );
 }
 
+// On desktop the columns share the board's width, down to a floor below which
+// it scrolls sideways, so the window shows every column rather than the first
+// few. Phones keep a wider floor: one column at a time, with the next peeking in.
 const columnVariants = cva(
-  "flex w-72 shrink-0 flex-col gap-2 rounded-content p-2 transition-colors duration-150 motion-reduce:transition-none",
-  { variants: { over: { true: "bg-surface-hover", false: "" } } },
+  "flex min-w-52 max-lg:min-w-72 flex-1 flex-col gap-2 rounded-content p-2 transition-colors duration-150 motion-reduce:transition-none",
+  { variants: { over: { true: "bg-surface-hover", false: "bg-surface-hover/50" } } },
 );
 
 function BoardColumn({

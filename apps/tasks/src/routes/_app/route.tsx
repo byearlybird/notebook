@@ -10,7 +10,7 @@ export const Route = createFileRoute("/_app")({
 function AppLayout() {
   const atHome = useMatch({ from: "/_app/", shouldThrow: false }) !== undefined;
   return (
-    <SplitView listLabel="Lists" list={<ListNav />} detailOpen={!atHome}>
+    <SplitView listLabel="Lists" list={<ListNav />} detailOpen={!atHome} listWidth="narrow">
       <Outlet />
     </SplitView>
   );

@@ -30,7 +30,7 @@ here rather than reaching for a raw value at a usage site.
 | Fill   | `accent-fill`                                                            |
 | Layer  | `vellum`, `vellum-flush`, `vellum-opaque`, `vellum-edge`                 |
 
-Every token also has a light value. No light amber reads both as text on the
+Every token also has a light value. No light accent reads both as text on the
 page and as a fill under `on-fill`, so fill with `accent-fill`, never `accent`.
 In light mode that fill reaches only 3:1 under `on-fill`, enough for icons and
 large text but not small text.
@@ -41,8 +41,10 @@ its own line-height, letter-spacing, and weight, so it needs no companion
 utilities.
 Two families: `font-sans` (Karla) for prose, labels and controls, and
 `font-display` (Bricolage Grotesque) for headings only. A list item's name is
-body text, not a heading, so `ListRow` sets it in Karla. Two radii:
-`rounded-content` and `rounded-control`.
+body text, not a heading, so `ListRow` sets it in Karla. Three radii:
+`rounded-content` for surfaces such as cards, sheets and menus, `rounded-detail`
+for small things inside them such as checkboxes and highlighted rows, and
+`rounded-control` for buttons and fields.
 
 The layers follow stationery, and `theme.css` says why by the tokens. Use the
 `vellum` and `vellum-flush` utilities for the material (tint and blur
@@ -53,9 +55,10 @@ The theme follows the system: dark by default, and a light palette when the
 system prefers light. There is no in-app switch.
 
 Each app has its own hue, set by `data-app` on `<html>`: Notebook keeps the
-default amber, `meals` is tomato, `workouts` cobalt and `tasks` violet. The
-hue replaces the accent tokens, and the neutrals lean toward it at the same
-lightness, so a component never needs to know which app it is in.
+default yellow (tangerine in light mode, where a yellow can't be read),
+`meals` is orange, `workouts` pink and `tasks` blue. The
+hue replaces only the accent tokens; the neutrals are plain greys in every app.
+A component never needs to know which app it is in.
 
 ## Primitives
 

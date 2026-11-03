@@ -24,7 +24,7 @@ function ComponentLinks({ current, onNavigate }: ComponentLinksProps) {
     <a
       key={preview.slug}
       aria-current={preview === current ? "page" : undefined}
-      className="rounded-content px-3 py-1.5 text-control text-text-muted transition-colors hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-[current=page]:bg-surface-hover aria-[current=page]:text-text"
+      className="rounded-detail px-3 py-1.5 text-control text-text-muted transition-colors hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-[current=page]:bg-surface-hover aria-[current=page]:text-text"
       href={`#${preview.slug}`}
       onClick={onNavigate}
     >

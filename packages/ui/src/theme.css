@@ -10,27 +10,28 @@
 @theme {
   /* The product palette is intentionally closed: use semantic tokens only. */
   --color-*: initial;
-  --color-bg: #161514;
+  --color-bg: #151515;
   /* What overlays dim the page with. Kept apart from `bg` so the backdrop
      stays darker than the page. */
-  --color-scrim: #0f0e0d;
-  --color-surface: #201e1b;
-  --color-surface-hover: #2a2724;
-  --color-border: #322e2b;
-  --color-border-strong: #494540;
-  --color-text-disabled: #605a54;
-  --color-text-muted: #9a948d;
-  --color-text: #e6e5e4;
+  --color-scrim: #0a0a0a;
+  --color-surface: #1f1f1e;
+  --color-surface-hover: #292929;
+  --color-border: #313130;
+  --color-border-strong: #494948;
+  --color-text-disabled: #5c5c5a;
+  --color-text-muted: #9b9a96;
+  --color-text: #f9f9f7;
 
-  --color-action: #e6e5e4;
-  --color-action-hover: #f2f2f1;
+  --color-action: #f9f9f7;
+  --color-action-hover: #ffffff;
 
-  --color-accent: #f5bb77;
-  --color-accent-hover: #f7c78f;
-  --color-accent-border: #644828;
-  /* Accent as a fill, carrying `on-fill`. It matches `accent` in the dark
-     palette; the light one needs a brighter fill than accent text can be. */
-  --color-accent-fill: #f5bb77;
+  --color-accent: #f6c16b;
+  --color-accent-hover: #ffd390;
+  --color-accent-border: #543e1a;
+  /* Accent as a fill, carrying `on-fill`, and for marks such as a done
+     habit's icon. It is `accent` in the dark palette; in light, accent text
+     has to be dark to read on the page, so the fill is a brighter tone. */
+  --color-accent-fill: var(--color-accent);
 
   --color-info: #69b5e5;
   --color-info-hover: #7fbfe8;
@@ -44,16 +45,16 @@
   --color-success-hover: #7bef90;
   --color-success-border: #266432;
 
-  --color-on-fill: #0b0a09;
-  --color-focus-ring: #f5bb77;
-  --color-fill-disabled: #201e1b;
+  --color-on-fill: #0b0b0b;
+  --color-focus-ring: var(--color-accent);
+  --color-fill-disabled: #1f1f1e;
 
   /* The stationery layers. Content sits on paper (`bg`), headers included;
      anything the content passes under or that floats over it is vellum,
      translucent and blurred. Everything else is flat, and only what sits
      above the page casts a shadow. */
   --color-vellum: color-mix(in oklab, var(--color-surface-hover) 72%, transparent);
-  --color-vellum-edge: rgb(255 244 230 / 0.12);
+  --color-vellum-edge: rgb(255 255 255 / 0.1);
   /* Vellum's tone where a scrim already hides the page (drawers, sheets), made
      opaque so a sticky row inside can match the panel exactly. */
   --color-vellum-opaque: color-mix(in oklab, var(--color-surface-hover) 72%, var(--color-bg));
@@ -107,7 +108,11 @@
   /* Overshoots a little and settles, for the press and focus swell (`pop`, `pop-field`). */
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
-  --radius-content: 2px;
+  /* Surfaces (cards, sheets, dialogs, menus) take `content`; what sits inside
+     one (checkboxes, calendar days, a highlighted row or menu item) takes
+     `detail`, since a surface's radius would turn a 20px box into a circle. */
+  --radius-content: 12px;
+  --radius-detail: 6px;
   --radius-control: 999px;
 
   /* `Thinking` and `Working`: lay the line down, rest a beat, then lift it from
@@ -148,28 +153,29 @@
   /* Light mode follows the system setting; there is no in-app switch. The
      roles invert: `action` turns ink-dark and `on-fill` paper-light, so the
      fills `on-fill` sits on (action, danger) are dark enough to carry light
-     text. Accent splits: deep amber for text, and a brighter `accent-fill`
-     that clears only 3:1 under `on-fill`, enough for icons and large text. */
+     text. Accent splits: dark for text, and a brighter `accent-fill` that
+     clears only 3:1 under `on-fill`, enough for icons and large text. A light
+     yellow can't do either, so Notebook's light accent is tangerine. */
   @media (prefers-color-scheme: light) {
     :root {
       color-scheme: light;
-      --color-bg: #f6f4f1;
-      --color-scrim: #4a4540;
+      --color-bg: #f9f9f7;
+      --color-scrim: #454543;
       --color-surface: #ffffff;
-      --color-surface-hover: #eeebe7;
-      --color-border: #e2ded9;
-      --color-border-strong: #c7c1ba;
-      --color-text-disabled: #aaa39b;
-      --color-text-muted: #69635c;
-      --color-text: #1f1d1b;
+      --color-surface-hover: #f0efec;
+      --color-border: #e9e8e5;
+      --color-border-strong: #c4c3bf;
+      --color-text-disabled: #b5b4b0;
+      --color-text-muted: #686762;
+      --color-text: #141413;
 
-      --color-action: #1f1d1b;
-      --color-action-hover: #3a3632;
+      --color-action: #141413;
+      --color-action-hover: #2e2e2c;
 
-      --color-accent: #a85a0a;
-      --color-accent-hover: #8f4c08;
-      --color-accent-border: #f0d2a8;
-      --color-accent-fill: #d8780b;
+      --color-accent: #a85412;
+      --color-accent-hover: #8f470f;
+      --color-accent-border: #fcd9c5;
+      --color-accent-fill: #e37215;
 
       --color-info: #1d6a9c;
       --color-info-hover: #175a85;
@@ -183,150 +189,62 @@
       --color-success-hover: #186a2d;
       --color-success-border: #bde2c6;
 
-      --color-on-fill: #fbfaf8;
-      --color-focus-ring: #a85a0a;
-      --color-fill-disabled: #eeebe7;
+      --color-on-fill: #fafaf8;
+      --color-fill-disabled: #f0efec;
 
       --color-vellum: color-mix(in oklab, var(--color-bg) 78%, transparent);
-      --color-vellum-edge: rgb(60 45 30 / 0.12);
+      --color-vellum-edge: rgb(0 0 0 / 0.08);
       --color-vellum-opaque: var(--color-bg);
-      --color-lift-shade: rgb(60 45 30 / 0.3);
+      --color-lift-shade: rgb(0 0 0 / 0.15);
     }
   }
 
   /* Each app other than Notebook carries its own hue, chosen by `data-app` on
-     `<html>`, so four apps on one home screen don't read as the same app. The
-     accent moves to the hue and the neutrals lean toward it: each is the
-     default token at the same OKLCH lightness, turned to the app's hue with its
-     chroma raised by 60%, so every contrast ratio holds within a few percent.
-     Notebook keeps the default amber. Meals' tomato sits under 20° of hue from
-     `danger`, the closest any accent comes to a status colour. Tasks' violet
-     takes the widest gap left, between Workouts' cobalt and `danger`. */
+     `<html>`, so four apps on one home screen don't read as the same app.
+     Only the accent moves to the hue; the neutrals stay grey in every app, so
+     the accent is the one place an app's colour shows. Notebook keeps the
+     default yellow, Meals is orange, Workouts pink and Tasks blue. Workouts'
+     pink leans to magenta and Tasks' blue to violet, away from `danger` and
+     `info`. In light mode Meals repeats Notebook's tangerine, since its dark
+     accent, set above with more specificity than `:root`, would win. */
   :root[data-app="meals"] {
-    --color-bg: #181413;
-    --color-scrim: #110d0c;
-    --color-surface: #231d1b;
-    --color-surface-hover: #2d2623;
-    --color-border: #352d2a;
-    --color-border-strong: #4e433f;
-    --color-text-disabled: #655853;
-    --color-text-muted: #a1918c;
-    --color-text: #e9e4e2;
-    --color-action: #e9e4e2;
-    --color-action-hover: #f6f1ef;
-    --color-fill-disabled: #231d1b;
-
-    --color-accent: #ff8c5d;
-    --color-accent-hover: #ffa079;
-    --color-accent-border: #6b3823;
-    --color-accent-fill: #ff8c5d;
-    --color-focus-ring: #ff8c5d;
+    --color-accent: #f89f5f;
+    --color-accent-hover: #f7b78d;
+    --color-accent-border: #5a3a24;
   }
 
   :root[data-app="workouts"] {
-    --color-bg: #141518;
-    --color-scrim: #0d0e11;
-    --color-surface: #1c1e23;
-    --color-surface-hover: #25282d;
-    --color-border: #2c2f35;
-    --color-border-strong: #42464f;
-    --color-text-disabled: #565b67;
-    --color-text-muted: #9095a2;
-    --color-text: #e3e5e9;
-    --color-action: #e3e5e9;
-    --color-action-hover: #f0f2f6;
-    --color-fill-disabled: #1c1e23;
-
-    --color-accent: #88a7fd;
-    --color-accent-hover: #9cb8ff;
-    --color-accent-border: #30406d;
-    --color-accent-fill: #88a7fd;
-    --color-focus-ring: #88a7fd;
+    --color-accent: #f7729a;
+    --color-accent-hover: #f592ad;
+    --color-accent-border: #682b3e;
   }
 
   :root[data-app="tasks"] {
-    --color-bg: #161417;
-    --color-scrim: #0f0d10;
-    --color-surface: #201d22;
-    --color-surface-hover: #2a262c;
-    --color-border: #312d33;
-    --color-border-strong: #49444c;
-    --color-text-disabled: #5f5864;
-    --color-text-muted: #99929e;
-    --color-text: #e6e4e8;
-    --color-action: #e6e4e8;
-    --color-action-hover: #f3f1f5;
-    --color-fill-disabled: #201d22;
-
-    --color-accent: #c692e6;
-    --color-accent-hover: #d1a6ec;
-    --color-accent-border: #513561;
-    --color-accent-fill: #c692e6;
-    --color-focus-ring: #c692e6;
+    --color-accent: #629ff5;
+    --color-accent-hover: #80b0f3;
+    --color-accent-border: #25436c;
   }
 
   @media (prefers-color-scheme: light) {
     :root[data-app="meals"] {
-      --color-bg: #f9f3f1;
-      --color-scrim: #4f433f;
-      --color-surface: #ffffff;
-      --color-surface-hover: #f2e9e7;
-      --color-border: #e7dcd8;
-      --color-border-strong: #cebeb9;
-      --color-text-disabled: #b1a09a;
-      --color-text-muted: #6f605b;
-      --color-text: #211c1b;
-      --color-action: #211c1b;
-      --color-action-hover: #3e3431;
-      --color-fill-disabled: #f2e9e7;
-
-      --color-accent: #b0451a;
-      --color-accent-hover: #98370c;
-      --color-accent-border: #f8c8b6;
-      --color-accent-fill: #e25c26;
-      --color-focus-ring: #b0451a;
+      --color-accent: #a85412;
+      --color-accent-hover: #8f470f;
+      --color-accent-border: #fcd9c5;
+      --color-accent-fill: #e37215;
     }
 
     :root[data-app="workouts"] {
-      --color-bg: #f2f4f9;
-      --color-scrim: #424650;
-      --color-surface: #ffffff;
-      --color-surface-hover: #e9ebf3;
-      --color-border: #dbdfe8;
-      --color-border-strong: #bdc2cf;
-      --color-text-disabled: #9ea4b3;
-      --color-text-muted: #5f6471;
-      --color-text: #1c1d21;
-      --color-action: #1c1d21;
-      --color-action-hover: #34373e;
-      --color-fill-disabled: #e9ebf3;
-
-      --color-accent: #3a58c3;
-      --color-accent-hover: #2e47a9;
-      --color-accent-border: #c6d4f6;
-      --color-accent-fill: #486be5;
-      --color-focus-ring: #3a58c3;
+      --color-accent: #ce1967;
+      --color-accent-hover: #b01358;
+      --color-accent-border: #fcd6de;
+      --color-accent-fill: #fc4f8d;
     }
 
     :root[data-app="tasks"] {
-      --color-bg: #f6f3f8;
-      --color-scrim: #49444d;
-      --color-surface: #ffffff;
-      --color-surface-hover: #eee9f1;
-      --color-border: #e2dde5;
-      --color-border-strong: #c6bfcb;
-      --color-text-disabled: #a9a0af;
-      --color-text-muted: #68616d;
-      --color-text: #1e1c20;
-      --color-action: #1e1c20;
-      --color-action-hover: #39353c;
-      --color-fill-disabled: #eee9f1;
-
-      --color-accent: #833da8;
-      --color-accent-hover: #6f2e90;
-      --color-accent-border: #dfcced;
-      --color-accent-fill: #9c4dc6;
-      --color-focus-ring: #833da8;
+      --color-accent: #1269d1;
+      --color-accent-hover: #0d58b3;
+      --color-accent-border: #d1e3fc;
+      --color-accent-fill: #4291fb;
     }
   }
 

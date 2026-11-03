@@ -28,16 +28,7 @@ const WEEKS_PER_PAGE = 8;
 
 const dayLabel = cva("py-0.5 text-center text-micro tabular-nums", {
   variants: {
-    today: {
-      true: "rounded-t-content bg-surface font-semibold text-accent",
-      false: "text-text-muted",
-    },
-  },
-});
-
-const laneCell = cva("flex h-7 items-center justify-center pointer-coarse:h-9 [&>svg]:size-4", {
-  variants: {
-    today: { true: "bg-surface", false: "" },
+    today: { true: "font-semibold text-accent", false: "text-text-muted" },
   },
 });
 
@@ -169,13 +160,25 @@ function WeekLanes({
   onToggle: (id: HabitID, dayKey: DayKey) => void;
 }) {
   const title = weekTitle(week.start, today);
+  const days = dateRange(week.start, 7);
+  const todayIndex = days.findIndex((date) => isSameDay(date, today));
   return (
     <section aria-label={title} className="border-b border-border pt-3 pb-3">
       <h2 className="mb-1 font-display text-label font-semibold">{title}</h2>
-      <div className="grid grid-cols-[1.25rem_repeat(7,minmax(0,1fr))_2rem] items-center gap-x-0.5 sm:grid-cols-[8rem_repeat(7,minmax(0,1fr))_2.5rem]">
+      <div className="relative isolate grid grid-cols-[1.25rem_repeat(7,minmax(0,1fr))_2rem] items-center gap-x-0.5 sm:grid-cols-[8rem_repeat(7,minmax(0,1fr))_2.5rem]">
+        {/* Today's column is one shape from its label to the last lane. Being
+            absolutely positioned, it takes no cell from the lanes, and with
+            no row given it spans the grid's full height. */}
+        {todayIndex === -1 ? null : (
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 -z-10 rounded-detail bg-surface"
+            style={{ gridColumn: `${todayIndex + 2} / span 1` }}
+          />
+        )}
         <span />
-        {dateRange(week.start, 7).map((date) => (
-          <span key={date.getTime()} className={dayLabel({ today: isSameDay(date, today) })}>
+        {days.map((date, index) => (
+          <span key={date.getTime()} className={dayLabel({ today: index === todayIndex })}>
             {date.toLocaleDateString(undefined, { weekday: "narrow" })} {date.getDate()}
           </span>
         ))}
@@ -205,9 +208,8 @@ function Lane({
         <span className="truncate max-sm:sr-only">{habit.name}</span>
       </span>
       {lane.days.map((day) => {
-        const isToday = isSameDay(day.date, today);
         if (day.state === "none") {
-          return <span key={day.dayKey} className={laneCell({ today: isToday })} />;
+          return <span key={day.dayKey} className="h-7 pointer-coarse:h-9" />;
         }
         return (
           <button
@@ -215,11 +217,7 @@ function Lane({
             type="button"
             aria-pressed={day.state === "done"}
             aria-label={`${habit.name}, ${formatCalendarDate(day.date, { weekday: true, now: today })}`}
-            className={laneCell({
-              today: isToday,
-              className:
-                "rounded-content transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none",
-            })}
+            className="flex h-7 items-center justify-center rounded-detail transition-colors pointer-coarse:h-9 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none [&>svg]:size-4"
             onClick={() => onToggle(habit.id, day.dayKey)}
           >
             {day.state === "done" ? (

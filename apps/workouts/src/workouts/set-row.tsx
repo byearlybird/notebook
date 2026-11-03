@@ -55,7 +55,9 @@ export function SetRow({
   return (
     <section className="flex items-center gap-3 py-2" aria-label={`Set ${setNumber}`}>
       <span className="w-5 shrink-0 font-semibold text-text-muted tabular-nums">{setNumber}</span>
-      <Field className="flex-1" disabled={isComplete}>
+      {/* Capped, so on a wide card the fields stay sized for a few digits;
+          SetRowLabels caps its headings the same so they line up */}
+      <Field className="max-w-28 flex-1" disabled={isComplete}>
         <Input
           aria-label="Reps"
           type="number"
@@ -65,7 +67,7 @@ export function SetRow({
           onChange={numberHandler(saveReps.call)}
         />
       </Field>
-      <Field className="flex-1" disabled={isComplete}>
+      <Field className="max-w-40 flex-1" disabled={isComplete}>
         <div className="flex items-center gap-2">
           <Input
             aria-label={`Weight (${weightUnit})`}
@@ -82,6 +84,7 @@ export function SetRow({
         </div>
       </Field>
       <ToggleButton
+        className="ms-auto"
         intent="primary"
         aria-label={`Set ${setNumber} complete`}
         pressed={isComplete}
@@ -98,9 +101,9 @@ export function SetRowLabels() {
   return (
     <div aria-hidden="true" className="flex gap-3 pb-2 text-label font-medium text-text-muted">
       <span className="w-5 shrink-0">Set</span>
-      <span className="flex-1 ps-4">Reps</span>
-      <span className="flex-1 ps-4">Weight</span>
-      <span className="w-10 shrink-0 text-center">Done</span>
+      <span className="max-w-28 flex-1 ps-4">Reps</span>
+      <span className="max-w-40 flex-1 ps-4">Weight</span>
+      <span className="ms-auto w-10 shrink-0 text-center">Done</span>
     </div>
   );
 }

@@ -17,7 +17,7 @@ import { formatWeek } from "../recaps/recap-week";
 const weekdayInitials = ["M", "T", "W", "T", "F", "S", "S"] as const;
 
 const dayCellVariants = cva(
-  "relative size-8 rounded-content max-lg:pointer-coarse:size-11 text-caption transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+  "relative size-8 rounded-detail max-lg:pointer-coarse:size-11 text-caption transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
   {
     variants: {
       selected: {
@@ -49,7 +49,7 @@ const dayCellVariants = cva(
 );
 
 const weekRowVariants = cva(
-  "group grid h-8 w-full grid-cols-7 rounded-content text-caption transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring max-lg:pointer-coarse:h-11",
+  "group grid h-8 w-full grid-cols-7 rounded-detail text-caption transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring max-lg:pointer-coarse:h-11",
   {
     variants: {
       selected: {
@@ -64,7 +64,7 @@ const weekRowVariants = cva(
 );
 
 // A day inside a week row; the row's `aria-pressed` restyles it on the fill.
-const weekDayVariants = cva("flex items-center justify-center rounded-content", {
+const weekDayVariants = cva("flex items-center justify-center rounded-detail", {
   variants: {
     today: {
       // Accent would vanish on a picked week's accent fill, so today's ring

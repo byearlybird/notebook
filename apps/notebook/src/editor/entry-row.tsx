@@ -313,7 +313,7 @@ export function EntryRow({
       data-tree-height={treeHeight}
       className="mt-1 -mx-2 first:mt-0"
     >
-      <div className="group relative flex items-start gap-2 rounded-content pl-2 transition-colors motion-reduce:transition-none [.drag-chosen>&]:bg-surface-hover">
+      <div className="group relative flex items-start gap-2 rounded-detail pl-2 transition-colors motion-reduce:transition-none [.drag-chosen>&]:bg-surface-hover">
         {/* A mouse's shortcut past the hold to drag, sitting in the gutter so the glyph lines up with the day's heading; touch has no hover to reveal it. */}
         <span
           aria-hidden

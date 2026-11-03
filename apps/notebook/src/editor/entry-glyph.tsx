@@ -70,7 +70,7 @@ export function TaskCheckbox({
       type="button"
       aria-label={TASK_CHECKBOX_LABEL[status]}
       aria-pressed={status !== "incomplete"}
-      className="relative mt-2 flex size-4 shrink-0 items-center justify-center rounded-content pointer-coarse:before:absolute pointer-coarse:before:-inset-y-2 pointer-coarse:before:-right-3 pointer-coarse:before:-left-1 text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+      className="relative mt-2 flex size-4 shrink-0 items-center justify-center rounded-detail pointer-coarse:before:absolute pointer-coarse:before:-inset-y-2 pointer-coarse:before:-right-3 pointer-coarse:before:-left-1 text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
       onMouseDown={(event) => event.preventDefault()}
       onClick={onToggle}
     >
@@ -98,7 +98,7 @@ export function FoldBullet({
       type="button"
       aria-expanded={!collapsed}
       aria-label={collapsed ? "Expand" : "Collapse"}
-      className="relative mt-2 flex size-4 shrink-0 items-center justify-center rounded-content pointer-coarse:before:absolute pointer-coarse:before:-inset-y-2 pointer-coarse:before:-right-3 pointer-coarse:before:-left-1 text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+      className="relative mt-2 flex size-4 shrink-0 items-center justify-center rounded-detail pointer-coarse:before:absolute pointer-coarse:before:-inset-y-2 pointer-coarse:before:-right-3 pointer-coarse:before:-left-1 text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
       onMouseDown={(event) => event.preventDefault()}
       onClick={onToggle}
     >

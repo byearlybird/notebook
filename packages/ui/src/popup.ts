@@ -10,7 +10,7 @@ export const popupVariants = cva(
 
 /** One row inside a popup. Highlight follows the keyboard as well as the pointer. */
 export const optionVariants = cva(
-  "flex min-h-9 cursor-default items-center gap-3 rounded-content px-3 text-control outline-none select-none data-disabled:text-text-disabled [&>svg]:size-4",
+  "flex min-h-9 cursor-default items-center gap-3 rounded-detail px-3 text-control outline-none select-none data-disabled:text-text-disabled [&>svg]:size-4",
   {
     variants: {
       intent: {

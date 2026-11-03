@@ -2,7 +2,6 @@ import { PlusIcon } from "@phosphor-icons/react";
 import { Button, ScrollArea, ScrollAreaViewport } from "@studio/ui";
 import { formatCalendarDate, localDayKey, parseDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import { cx } from "class-variance-authority";
 import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
 import type { Ref } from "react";
 import { DayHeader } from "./day-header";
@@ -39,9 +38,9 @@ export function WeekView({
   days: EntryDay[];
   today: Date;
   habitsByDay: Map<DayKey, DayHabit[]>;
-  /** Each week's recap, keyed by its Monday. */
   /** Each week's habit lanes, keyed by its Monday. */
   lanesByWeek: Map<DayKey, HabitLane[]>;
+  /** Each week's recap, keyed by its Monday. */
   recapsByWeek: Map<DayKey, Recap>;
   editing: Editing | null;
   actions: EntryAreaActions;
@@ -60,7 +59,6 @@ export function WeekView({
   const prependRequestedRef = useRef(false);
   const appendRequestedRef = useRef(false);
   const targetKey = localDayKey(scrollTarget);
-  const todayKey = localDayKey(today);
   const firstKey = days.at(0)?.key;
   const lastKey = days.at(-1)?.key;
 
@@ -160,7 +158,7 @@ export function WeekView({
       <ScrollArea className="flex-1">
         <ScrollAreaViewport
           ref={scrollerRef}
-          className="snap-y snap-proximity overscroll-contain [overflow-anchor:none] max-lg:pb-(--tab-bar-clearance)"
+          className="overscroll-contain [overflow-anchor:none] max-lg:pb-(--tab-bar-clearance)"
           onScroll={followScroll}
         >
           {days.map((day, index) => (
@@ -168,10 +166,6 @@ export function WeekView({
               <DayPane
                 sectionRef={day.key === targetKey ? targetRef : undefined}
                 day={day}
-                // Snapping to more days left too little room between snap points
-                // for a scroll to come to rest anywhere else. The jump target snaps
-                // too, or a jump to a day near today snaps back to today.
-                snaps={day.key === todayKey || day.key === targetKey}
                 habits={habitsByDay.get(day.key) ?? []}
                 editing={editing}
                 actions={actions}
@@ -244,7 +238,6 @@ function WeekRecap({
 function DayPane({
   sectionRef,
   day,
-  snaps,
   habits,
   editing,
   actions,
@@ -252,7 +245,6 @@ function DayPane({
 }: {
   sectionRef?: Ref<HTMLElement>;
   day: EntryDay;
-  snaps: boolean;
   habits: DayHabit[];
   editing: Editing | null;
   actions: EntryAreaActions;
@@ -263,13 +255,10 @@ function DayPane({
       ref={sectionRef}
       data-day-key={day.key}
       data-day-pane
-      // Spacing sits below the entries, never above the header: a pane snaps to
-      // its top edge, so anything above the header pushes it off the line the
-      // header is stuck on.
-      className={cx(
-        "mx-auto min-h-64 w-full max-w-3xl px-3 pb-10 last:min-h-full max-sm:pointer-coarse:px-5 sm:px-6",
-        snaps && "snap-start",
-      )}
+      // Spacing sits below the entries, never above the header: a jump puts a
+      // pane's top edge at the scroller's, so anything above the header pushes
+      // it off the line the header is stuck on.
+      className="mx-auto min-h-64 w-full max-w-3xl px-3 pb-10 last:min-h-full max-sm:pointer-coarse:px-5 sm:px-6"
     >
       <DayHeader
         date={day.date}
