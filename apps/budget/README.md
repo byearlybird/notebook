@@ -78,8 +78,15 @@ Sign-in codes print in the dev server's output. Routes are files in
 `src/routes/`, from which the router's Vite plugin generates the committed
 `src/routeTree.gen.ts`.
 
-## Before the first release
+## Deploying
 
-None of Budget's Cloudflare resources exist yet: create the `budget-accounts`
-D1 database, put its ID in `wrangler.jsonc`, and add `budget` to the deploy
-workflows, as Tasks' README describes.
+Budget deploys to `budget.byearlybird.com` on every merge to `main`, and pull
+requests get Previews backed by `budget-accounts-preview`. To release by hand,
+which also applies the database's migrations:
+
+```sh
+pnpm exec vp run --filter budget release
+```
+
+Sign-in codes come from `budget@byearlybird.com`, on the domain Notebook already
+onboarded for email.

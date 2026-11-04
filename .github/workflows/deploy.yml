@@ -26,7 +26,7 @@ jobs:
       # waiting for one that touches that app. Unchanged assets aren't re-uploaded.
       # Keep in step with APPS in preview.yml and preview-cleanup.yml.
       matrix:
-        app: [ui, ai, workouts, notebook, meals]
+        app: [ui, ai, workouts, notebook, meals, tasks, budget]
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

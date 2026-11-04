@@ -16,12 +16,16 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpaceObject"] }],
   // Accounts, sessions, sign-in codes and key bundles; the schema is @byearlybird/starling-server's.
-  // Releases apply its migrations. budget-accounts doesn't exist yet: its database_id goes here
-  // once it does (see the README's "Before the first release").
+  // Releases apply its migrations.
   "d1_databases": [
     {
       "binding": "ACCOUNTS",
       "database_name": "budget-accounts",
+      // Wrangler resolves this entry's database_id before it reads preview_database_id, so
+      // `d1 migrations apply --preview` fails without it even though it never touches this database
+      "database_id": "7790db9d-3087-4a53-93fe-2689df6571cc",
+      // budget-accounts-preview, so `d1 migrations apply --preview` reaches the Previews' database
+      "preview_database_id": "351500f2-b650-4425-adad-fb6ece5eea1a",
       "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
     },
   ],
@@ -31,6 +35,25 @@
   "routes": [{ "pattern": "budget.byearlybird.com", "custom_domain": true }],
   // One origin only: local data is tied to it, and the relay refuses requests from other origins
   "workers_dev": false,
+  // Gives Workers Previews (per-PR builds) their workers.dev URLs. A Worker's URL settings change
+  // on `wrangler deploy`, not `wrangler preview`.
+  "preview_urls": true,
+  // Previews get their own accounts database (budget-accounts-preview), and print sign-in codes to the Worker's logs instead of sending them.
+  "previews": {
+    "durable_objects": {
+      "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
+    },
+    "d1_databases": [
+      {
+        "binding": "ACCOUNTS",
+        "database_name": "budget-accounts-preview",
+        "database_id": "351500f2-b650-4425-adad-fb6ece5eea1a",
+        "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
+      },
+    ],
+    "send_email": [{ "name": "EMAIL" }],
+    "vars": { "SIGN_IN_EMAIL": "console", "EMAIL_FROM": "" },
+  },
   "env": {
     // `pnpm dev:budget`. Environments don't inherit bindings, so they are repeated here.
     "development": {

@@ -90,19 +90,15 @@ first, and sign-in codes print in the dev server's output. Run
 `wrangler.jsonc`. The dev server doesn't run the service worker, so test
 offline and install behaviour with `build` and `preview`.
 
-## Before the first release
+## Deploying
 
-Tasks would deploy to `tasks.byearlybird.com`. None of its Cloudflare
-resources exist yet:
+Tasks deploys to `tasks.byearlybird.com` on every merge to `main`, and pull
+requests get Previews backed by `tasks-accounts-preview`. To release by hand,
+which also applies the database's migrations:
 
-1. Create the `tasks-accounts` D1 database, and `tasks-accounts-preview` for
-   pull requests' Previews. Put the first's ID in `wrangler.jsonc`'s
-   `database_id`, and add a `previews` block and `preview_database_id` as
-   Meals' `wrangler.jsonc` has them.
-2. Release: `pnpm exec vp run --filter tasks release` builds, applies the
-   database's migrations and deploys.
-3. Add `tasks` to the app lists in `.github/workflows/deploy.yml`,
-   `preview.yml` and `preview-cleanup.yml`.
+```sh
+pnpm exec vp run --filter tasks release
+```
 
-Sign-in codes come from `tasks@byearlybird.com`, on the domain Notebook
-already onboarded for email.
+Sign-in codes come from `tasks@byearlybird.com`, on the domain Notebook already
+onboarded for email.
