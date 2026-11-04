@@ -1,3 +1,4 @@
+import { LoaderIcon, PlusIcon, WeightTildeIcon } from "lucide-react";
 import { StartWorkoutSheet } from "../routines/start-workout-sheet";
 import { SettingsButton } from "../settings/settings-button";
 import { WorkoutRow } from "./workout-row";
@@ -11,7 +12,6 @@ import { Page, PageCover, save, useLiveQuery } from "@studio/app";
 import { Button, EmptyState } from "@studio/ui";
 import { localDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import { BarbellIcon, PlusIcon, SpinnerIcon } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
@@ -49,19 +49,17 @@ export function TimelinePage() {
       }
     >
       {!workouts ? (
-        <SpinnerIcon className="mx-auto mt-30 animate-spin" />
+        <LoaderIcon className="mx-auto mt-30 animate-spin" />
       ) : workouts.length === 0 ? (
         <EmptyState
-          icon={BarbellIcon}
+          icon={WeightTildeIcon}
           title="No workouts yet."
-          detail="Tap the plus button to start one from your routines."
+          detail="Start one from your routines with the plus button."
         />
       ) : (
         days.map((day) => (
           <section key={day.key} className="flex flex-col gap-1">
-            <h2 className="font-display text-label font-medium text-text-muted">
-              {formatDay(day.date)}
-            </h2>
+            <h2 className="text-label font-medium text-text-muted">{formatDay(day.date)}</h2>
             <ul className="flex flex-col">
               {day.workouts.map((workout) => (
                 <li key={workout.id}>

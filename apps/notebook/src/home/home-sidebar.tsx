@@ -29,7 +29,7 @@ export function HomeSidebar({
   return (
     <aside
       aria-label="Calendar and pinned entries"
-      className="h-full w-85 shrink-0 overflow-y-auto border-l border-border bg-surface px-5 pt-4 pb-6 max-lg:hidden"
+      className="h-full w-85 shrink-0 overflow-y-auto border-l border-border px-5 pt-4 pb-6 max-lg:hidden"
     >
       <div className="mb-4">
         <HomeModeSwitch mode={mode} onChange={onModeChange} />

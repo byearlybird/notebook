@@ -22,7 +22,7 @@ export function Vertical() {
 export function FillsAColumn() {
   return (
     <div className="flex h-64 max-w-md flex-col rounded-content border border-border bg-surface">
-      <p className="shrink-0 border-b border-border px-5 py-3 font-display text-caption font-medium text-text-muted uppercase">
+      <p className="shrink-0 border-b border-border px-5 py-3 text-caption font-medium text-text-muted uppercase">
         Header stays put
       </p>
       <ScrollArea className="flex-1">

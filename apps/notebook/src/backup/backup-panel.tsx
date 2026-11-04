@@ -1,4 +1,4 @@
-import { DownloadSimpleIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import { DownloadIcon, UploadIcon } from "lucide-react";
 import { Button } from "@studio/ui";
 import { describeParseError, localDayKey, parseJSON } from "@studio/utils";
 import { useRef, useState } from "react";
@@ -73,7 +73,7 @@ export function BackupPanel() {
       </p>
       <div className="flex gap-2">
         <Button intent="secondary" size="sm" disabled={busy} onClick={() => void exportFile()}>
-          <DownloadSimpleIcon aria-hidden="true" />
+          <DownloadIcon aria-hidden="true" />
           Export
         </Button>
         <Button
@@ -82,7 +82,7 @@ export function BackupPanel() {
           disabled={busy}
           onClick={() => fileInput.current?.click()}
         >
-          <UploadSimpleIcon aria-hidden="true" />
+          <UploadIcon aria-hidden="true" />
           Import
         </Button>
         <input

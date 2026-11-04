@@ -1,14 +1,14 @@
-import { PushPinIcon, SpeakerSlashIcon, StarIcon } from "@phosphor-icons/react";
+import { PinIcon, StarIcon, VolumeXIcon } from "lucide-react";
 import { ToggleButton } from "@studio/ui";
 
 export function Intents() {
   return (
     <div className="flex flex-wrap items-center gap-3">
       <ToggleButton aria-label="Mute" defaultPressed>
-        <SpeakerSlashIcon />
+        <VolumeXIcon />
       </ToggleButton>
       <ToggleButton aria-label="Pin" defaultPressed intent="primary">
-        <PushPinIcon />
+        <PinIcon />
       </ToggleButton>
       <ToggleButton aria-label="Favourite" defaultPressed intent="accent">
         <StarIcon />

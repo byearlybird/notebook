@@ -1,9 +1,9 @@
+import { SettingsIcon } from "lucide-react";
 import { WeightUnitSelect } from "./weight-unit-select";
 import { WORKOUTS_APP } from "../db";
 import { getDefaultWeightUnit, setDefaultWeightUnit } from "./default-weight-unit";
 import { AccountPanel } from "@studio/app";
 import { Button, Drawer, DrawerCloseButton, DrawerPopup, DrawerTitle, Sheet } from "@studio/ui";
-import { GearIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
 /** Home's gear button and the settings sheet it opens, on phones; desktop has `SidebarSettings` */
@@ -17,7 +17,7 @@ export function SettingsButton() {
         <div className="flex flex-col gap-6">
           <DefaultWeightUnitSelect />
           <div className="flex flex-col gap-2">
-            <h3 className="font-display text-label font-medium text-text-muted">Account</h3>
+            <h3 className="text-label font-medium text-text-muted">Account</h3>
             <AccountPanel app={WORKOUTS_APP} />
           </div>
         </div>
@@ -61,7 +61,7 @@ function GearButton({ className, onClick }: { className?: string; onClick: () =>
       className={className}
       onClick={onClick}
     >
-      <GearIcon />
+      <SettingsIcon />
     </Button>
   );
 }

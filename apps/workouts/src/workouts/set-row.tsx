@@ -1,9 +1,9 @@
+import { CheckIcon } from "lucide-react";
 import type { WeightUnit } from "../set-units";
 import { useWorkoutsSpace } from "../db";
 import { save, useDebouncedSave } from "@studio/app";
 import type { WorkoutSet } from "./workout-schema";
 import { Field, Input, ToggleButton } from "@studio/ui";
-import { CheckIcon } from "@phosphor-icons/react";
 
 // Each write re-runs every live query over the sets, the timeline's whole history among them
 const SAVE_DELAY_MS = 400;

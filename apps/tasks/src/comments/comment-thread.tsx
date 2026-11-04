@@ -1,4 +1,4 @@
-import { ChatCircleIcon, DotsThreeIcon, TrashIcon } from "@phosphor-icons/react";
+import { EllipsisIcon, MessageCircleIcon, Trash2Icon } from "lucide-react";
 import { save } from "@studio/app";
 import { Button, Menu, MenuItem, MenuPopup, MenuTrigger, Textarea } from "@studio/ui";
 import { formatCalendarDate } from "@studio/utils";
@@ -23,7 +23,7 @@ export function CommentThread({ taskId }: { taskId: TaskID }) {
   return (
     <section aria-labelledby="comments-heading" className="flex flex-col gap-3">
       <div className="flex items-baseline gap-2">
-        <h2 id="comments-heading" className="font-display text-subhead">
+        <h2 id="comments-heading" className="text-subhead">
           Comments
         </h2>
         {comments && comments.length > 0 && (
@@ -67,7 +67,7 @@ export function CommentThread({ taskId }: { taskId: TaskID }) {
           }}
         />
         <Button type="submit" intent="secondary" size="sm" disabled={body.trim() === ""}>
-          <ChatCircleIcon />
+          <MessageCircleIcon />
           Comment
         </Button>
       </form>
@@ -92,11 +92,11 @@ function CommentItem({ comment, onDelete }: { comment: Comment; onDelete: () => 
           <MenuTrigger
             render={<Button intent="ghost" size="icon-sm" aria-label="Comment options" />}
           >
-            <DotsThreeIcon />
+            <EllipsisIcon />
           </MenuTrigger>
           <MenuPopup align="end">
             <MenuItem intent="danger" onClick={onDelete}>
-              <TrashIcon />
+              <Trash2Icon />
               Delete comment
             </MenuItem>
           </MenuPopup>

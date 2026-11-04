@@ -1,4 +1,4 @@
-import { CalendarDotIcon, CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
+import { Calendar1Icon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Button } from "@studio/ui";
 import {
   addMonths,
@@ -126,7 +126,7 @@ export function MonthCalendar({
   return (
     <section aria-label="Calendar">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-display text-body font-medium">{formatMonthYear(visibleMonth)}</h2>
+        <h2 className="text-body font-medium">{formatMonthYear(visibleMonth)}</h2>
         <div className="flex items-center gap-1">
           <Button
             aria-label="Previous month"
@@ -134,7 +134,7 @@ export function MonthCalendar({
             onClick={() => setVisibleMonth((month) => addMonths(month, -1))}
             size="icon-sm"
           >
-            <CaretLeftIcon aria-hidden="true" />
+            <ChevronLeftIcon aria-hidden="true" />
           </Button>
           <Button
             aria-label={unit === "week" ? "Go to this week" : "Go to today"}
@@ -146,7 +146,7 @@ export function MonthCalendar({
             }}
             size="icon-sm"
           >
-            <CalendarDotIcon aria-hidden="true" />
+            <Calendar1Icon aria-hidden="true" />
           </Button>
           <Button
             aria-label="Next month"
@@ -154,7 +154,7 @@ export function MonthCalendar({
             onClick={() => setVisibleMonth((month) => addMonths(month, 1))}
             size="icon-sm"
           >
-            <CaretRightIcon aria-hidden="true" />
+            <ChevronRightIcon aria-hidden="true" />
           </Button>
         </div>
       </div>

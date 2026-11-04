@@ -1,4 +1,4 @@
-import { ArrowLeftIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon } from "lucide-react";
 import { Button } from "@studio/ui";
 import type { ReactNode } from "react";
 import { useGoBack } from "./use-go-back";
@@ -27,10 +27,7 @@ export function PageHeader({ title, leading, actions, children }: PageHeaderProp
         {leading}
         {/* The h1 below names the page for assistive tech; this is its echo */}
         {title && (
-          <p
-            aria-hidden
-            className="min-w-0 flex-1 truncate font-display text-subhead appear-on-scroll"
-          >
+          <p aria-hidden className="min-w-0 flex-1 truncate text-subhead appear-on-scroll">
             {title}
           </p>
         )}
@@ -40,7 +37,7 @@ export function PageHeader({ title, leading, actions, children }: PageHeaderProp
           the header scrolls away; -mt-3 pulls the title back up from the
           page's gap to sit as close under the bar as it did inside one. */}
       <header className="-mt-3 flex flex-col gap-3">
-        {title && <h1 className="font-display text-title">{title}</h1>}
+        {title && <h1 className="text-title">{title}</h1>}
         {children}
       </header>
     </>

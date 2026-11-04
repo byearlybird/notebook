@@ -1,4 +1,4 @@
-import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
+import { SearchIcon, XIcon } from "lucide-react";
 import { Input, InputAction, InputGroup, InputIcon, Textarea } from "@studio/ui";
 
 export function Default() {
@@ -15,7 +15,7 @@ export function WithIcon() {
     <div className="max-w-sm">
       <InputGroup>
         <InputIcon>
-          <MagnifyingGlassIcon />
+          <SearchIcon />
         </InputIcon>
         <Input aria-label="Search" placeholder="Search" type="search" />
       </InputGroup>
@@ -28,7 +28,7 @@ export function WithAction() {
     <div className="grid max-w-sm gap-3">
       <InputGroup>
         <InputIcon>
-          <MagnifyingGlassIcon />
+          <SearchIcon />
         </InputIcon>
         <Input aria-label="Search" defaultValue="meeting notes" />
         <InputAction aria-label="Clear search">

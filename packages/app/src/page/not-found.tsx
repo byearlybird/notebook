@@ -1,4 +1,4 @@
-import { QuestionIcon } from "@phosphor-icons/react";
+import { CircleQuestionMarkIcon } from "lucide-react";
 import { EmptyState } from "@studio/ui";
 import { Page } from "./page";
 import { BackButton, PageHeader } from "./page-header";
@@ -12,7 +12,7 @@ export function NotFound() {
     <Page>
       <PageHeader title="Not found" leading={<BackButton fallbackHref="/" />} />
       <EmptyState
-        icon={QuestionIcon}
+        icon={CircleQuestionMarkIcon}
         title="This page doesn't exist."
         detail="It may have been deleted."
       />

@@ -1,5 +1,5 @@
+import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { Combobox as BaseCombobox } from "@base-ui/react/combobox";
-import { CaretDownIcon, CheckIcon } from "@phosphor-icons/react";
 import { cx } from "class-variance-authority";
 import { useState } from "react";
 
@@ -23,7 +23,7 @@ export function ComboboxInput(props: ComboboxInputProps) {
     <BaseCombobox.InputGroup render={<InputGroup />}>
       <BaseCombobox.Input {...props} render={<Input />} />
       <BaseCombobox.Trigger aria-label="Show options" render={<InputAction />}>
-        <CaretDownIcon />
+        <ChevronDownIcon />
       </BaseCombobox.Trigger>
     </BaseCombobox.InputGroup>
   );

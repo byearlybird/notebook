@@ -1,10 +1,13 @@
-import { CaretRightIcon, SparkleIcon } from "@phosphor-icons/react";
-import { Button, ScrollArea, ScrollAreaViewport, Working } from "@studio/ui";
+import { ChevronRightIcon, Rows3Icon, SparkleIcon } from "lucide-react";
+import { useLiveQuery } from "@studio/app";
+import { Button, EmptyState, ScrollArea, ScrollAreaViewport, Working } from "@studio/ui";
 import { addDays, dateRange, localDayFromKey, localDayKey, startOfWeek } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { EntryDay, EntryNode } from "@studio/notebook-core/entries/entry-model";
+import { readEarliestEntryDay } from "@studio/notebook-core/entries/entry-queries";
 import { useHomeEntries } from "../entries/use-home-entries";
+import { useNotebookSpace } from "../entries/use-notebook";
 import { HabitIcon } from "../habits/habit-icon";
 import { habitWeeks, laneCount } from "@studio/notebook-core/habits/habit-lanes";
 import type { HabitLane } from "@studio/notebook-core/habits/habit-lanes";
@@ -109,6 +112,11 @@ export function WeeksView({
     };
   }, [thisWeekKey, weekCount]);
   const { days } = useHomeEntries(dates);
+  // Null once read means nothing is written; undefined means it isn't read yet.
+  const earliestDay = useLiveQuery(useNotebookSpace(), readEarliestEntryDay, []);
+  const firstRead = dates[0];
+  const hasEarlier =
+    earliestDay != null && firstRead !== undefined && earliestDay < localDayKey(firstRead);
   const byDay = useDayHabits(dates);
   const recapsByWeek = useWeekRecaps(dates);
   const lanesByWeek = useMemo(
@@ -147,7 +155,7 @@ export function WeeksView({
           ref={viewportRef}
           className="overscroll-contain max-lg:pb-(--tab-bar-clearance)"
         >
-          <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-3 pt-2 pb-10 max-sm:pointer-coarse:px-5 sm:px-6">
+          <div className="flex w-full flex-col gap-3 px-4 pt-2 pb-10 lg:px-6">
             {writtenWeeks.map((week, index) => {
               // A run of empty weeks between two cards is one gap; those before
               // the newest card or after the oldest aren't between anything.
@@ -179,18 +187,27 @@ export function WeeksView({
                 </Fragment>
               );
             })}
-            <Button
-              intent="ghost"
-              size="sm"
-              className="self-center"
-              onClick={() => {
-                // Reading further back for itself, not for a pick still waiting to land.
-                setScrolledRequest(scrollRequest);
-                setWeekCount((count) => count + WEEKS_PER_PAGE);
-              }}
-            >
-              Earlier weeks
-            </Button>
+            {hasEarlier ? (
+              <Button
+                intent="ghost"
+                size="sm"
+                className="self-center"
+                onClick={() => {
+                  // Reading further back for itself, not for a pick still waiting to land.
+                  setScrolledRequest(scrollRequest);
+                  setWeekCount((count) => count + WEEKS_PER_PAGE);
+                }}
+              >
+                Earlier weeks
+              </Button>
+            ) : null}
+            {earliestDay === null ? (
+              <EmptyState
+                icon={Rows3Icon}
+                title="No weeks yet"
+                detail="Each week you write in gets a card here."
+              />
+            ) : null}
           </div>
         </ScrollAreaViewport>
       </ScrollArea>
@@ -227,9 +244,9 @@ function WeekCard({
       className={weekCardVariants({ selected })}
     >
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="flex flex-1 items-center gap-1.5 font-display text-subhead font-semibold">
+        <h2 className="flex flex-1 items-center gap-1.5 text-subhead font-semibold">
           {recap ? (
-            <SparkleIcon aria-hidden="true" weight="fill" className="size-3.5 text-accent" />
+            <SparkleIcon aria-hidden="true" fill="currentColor" className="size-3.5 text-accent" />
           ) : null}
           {week}
         </h2>
@@ -260,7 +277,7 @@ function WeekCard({
         </ul>
         <Button intent="ghost" size="sm" className="-my-1 -mr-2" onClick={onOpen}>
           Open
-          <CaretRightIcon aria-hidden="true" />
+          <ChevronRightIcon aria-hidden="true" />
         </Button>
       </footer>
     </article>

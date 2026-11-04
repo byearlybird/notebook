@@ -1,14 +1,14 @@
 import {
-  CheckCircleIcon,
-  DotsThreeVerticalIcon,
-  KanbanIcon,
-  ListBulletsIcon,
+  CircleCheckIcon,
+  EllipsisVerticalIcon,
   ListChecksIcon,
-  MagnifyingGlassIcon,
-  PencilSimpleIcon,
+  ListIcon,
+  PencilIcon,
   PlusIcon,
-  TrashIcon,
-} from "@phosphor-icons/react";
+  SearchIcon,
+  SquareKanbanIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { NotFound, Page, PageHeader, save, useLeaveDetail } from "@studio/app";
 import {
   Button,
@@ -115,7 +115,7 @@ export function TaskListPage({ list }: { list: TaskList }) {
   }
 
   return (
-    <Page className={view === "board" ? "max-w-none" : undefined}>
+    <Page>
       <PageHeader
         title={name}
         leading={backButton}
@@ -126,16 +126,16 @@ export function TaskListPage({ list }: { list: TaskList }) {
                 <MenuTrigger
                   render={<Button intent="ghost" size="icon" aria-label="Project options" />}
                 >
-                  <DotsThreeVerticalIcon />
+                  <EllipsisVerticalIcon />
                 </MenuTrigger>
                 <MenuPopup align="end">
                   <MenuItem onClick={() => setOpenDialog("edit-project")}>
-                    <PencilSimpleIcon />
+                    <PencilIcon />
                     Edit project
                   </MenuItem>
                   <MenuSeparator />
                   <MenuItem intent="danger" onClick={() => setOpenDialog("delete-project")}>
-                    <TrashIcon />
+                    <Trash2Icon />
                     Delete project
                   </MenuItem>
                 </MenuPopup>
@@ -157,7 +157,7 @@ export function TaskListPage({ list }: { list: TaskList }) {
         <div className="flex flex-wrap items-center gap-3">
           <InputGroup className="min-w-48 flex-1">
             <InputIcon>
-              <MagnifyingGlassIcon />
+              <SearchIcon />
             </InputIcon>
             <Input
               type="search"
@@ -184,10 +184,10 @@ export function TaskListPage({ list }: { list: TaskList }) {
               onValueChange={(value) => changeView(value === "board" ? "board" : "list")}
             >
               <SegmentedControlItem value="list" aria-label="List">
-                <ListBulletsIcon />
+                <ListIcon />
               </SegmentedControlItem>
               <SegmentedControlItem value="board" aria-label="Board">
-                <KanbanIcon />
+                <SquareKanbanIcon />
               </SegmentedControlItem>
             </SegmentedControl>
           </div>
@@ -289,13 +289,13 @@ function TagFilter({
 function NothingShown({ searched }: { searched: boolean }) {
   return searched ? (
     <EmptyState
-      icon={MagnifyingGlassIcon}
+      icon={SearchIcon}
       title="No matches."
       detail="Search looks in titles, descriptions and tags."
     />
   ) : (
     <EmptyState
-      icon={CheckCircleIcon}
+      icon={CircleCheckIcon}
       title="Nothing open."
       detail="Everything here is done. Show all to see it."
     />
@@ -344,7 +344,7 @@ function GroupHeader({
   return (
     <div className="flex items-baseline gap-2">
       {children}
-      <h2 className="font-display text-subhead">{title}</h2>
+      <h2 className="text-subhead">{title}</h2>
       <p className="text-caption font-medium text-text-muted tabular-nums">{count}</p>
       <span className="h-px flex-1 self-center bg-border" aria-hidden="true" />
     </div>

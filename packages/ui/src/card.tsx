@@ -71,7 +71,7 @@ export function CardHeader({ className, ...props }: CardHeaderProps) {
 export type CardTitleProps = ComponentPropsWithRef<"h3">;
 
 export function CardTitle({ className, ...props }: CardTitleProps) {
-  return <h3 {...props} className={cx("font-display text-subhead text-text", className)} />;
+  return <h3 {...props} className={cx("text-subhead text-text", className)} />;
 }
 
 export type CardContentProps = ComponentPropsWithRef<"div">;

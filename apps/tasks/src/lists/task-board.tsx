@@ -117,7 +117,7 @@ function BoardColumn({
     >
       <div className="flex items-center gap-2 px-1">
         <StatusIcon status={status} className="size-4" />
-        <h2 className="font-display text-subhead">{statusLabel(status)}</h2>
+        <h2 className="text-subhead">{statusLabel(status)}</h2>
         <p className="text-caption font-medium text-text-muted tabular-nums">{tasks.length}</p>
       </div>
       <ul className="flex min-h-16 flex-col gap-2">

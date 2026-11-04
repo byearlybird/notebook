@@ -1,5 +1,5 @@
+import { ChevronDownIcon } from "lucide-react";
 import { Card } from "@studio/ui";
-import { CaretDownIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { formatSetProgress } from "./completion";
 import { CompletionIcon } from "./completion-icon";
@@ -39,13 +39,10 @@ export function WorkoutExerciseCard({
             <CompletionIcon done={completeSets} total={setCount} />
           </span>
           <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="font-display text-subhead">{exerciseName}</span>
+            <span className="text-subhead">{exerciseName}</span>
             <span className="text-text-muted">{formatSetProgress(completeSets, setCount)}</span>
           </span>
-          <CaretDownIcon
-            size={16}
-            className="shrink-0 -rotate-90 text-text-muted transition-transform group-aria-expanded:rotate-0 motion-reduce:transition-none"
-          />
+          <ChevronDownIcon className="size-4 shrink-0 -rotate-90 text-text-muted transition-transform group-aria-expanded:rotate-0 motion-reduce:transition-none" />
         </button>
         {actions}
       </div>

@@ -1,3 +1,4 @@
+import { GripVerticalIcon } from "lucide-react";
 import type { WeightUnit } from "../set-units";
 import {
   closestCenter,
@@ -16,7 +17,6 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { DotsSixVerticalIcon } from "@phosphor-icons/react";
 import { cx } from "class-variance-authority";
 import { ExerciseItem } from "./exercise-item";
 import type { RoutineExerciseID } from "./routine-schema";
@@ -114,7 +114,7 @@ function SortableExercise({ exercise, onSelect }: { exercise: Exercise; onSelect
         {...attributes}
         {...listeners}
       >
-        <DotsSixVerticalIcon className="size-5" />
+        <GripVerticalIcon className="size-5" />
       </button>
       <div className="min-w-0 flex-1">
         <ExerciseItem

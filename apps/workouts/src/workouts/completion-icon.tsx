@@ -1,6 +1,7 @@
+import { CircleCheckSolidIcon } from "@studio/ui";
+import { CircleIcon, CircleMinusIcon } from "lucide-react";
 import { getCompletion } from "./completion";
 import { absurd } from "@studio/utils";
-import { CheckCircleIcon, CircleIcon, MinusCircleIcon } from "@phosphor-icons/react";
 
 type Props = {
   done: number;
@@ -12,9 +13,9 @@ export function CompletionIcon({ done, total }: Props) {
   const completion = getCompletion(done, total);
   switch (completion) {
     case "complete":
-      return <CheckCircleIcon weight="fill" className="text-accent" aria-label="Complete" />;
+      return <CircleCheckSolidIcon className="text-accent" aria-label="Complete" />;
     case "partial":
-      return <MinusCircleIcon className="text-accent" aria-label="In progress" />;
+      return <CircleMinusIcon className="text-accent" aria-label="In progress" />;
     case "none":
       return <CircleIcon className="text-text-muted" aria-label="Not started" />;
     default:

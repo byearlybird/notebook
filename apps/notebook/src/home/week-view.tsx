@@ -1,4 +1,4 @@
-import { PlusIcon } from "@phosphor-icons/react";
+import { PlusIcon } from "lucide-react";
 import { Button, ScrollArea, ScrollAreaViewport } from "@studio/ui";
 import { formatCalendarDate, localDayKey, parseDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
@@ -112,23 +112,14 @@ export function WeekView({
       const scroller = scrollerRef.current;
       if (!scroller) return;
 
-      const scrollerTop = scroller.getBoundingClientRect().top;
-      let closest: HTMLElement | null = null;
-      let closestDistance = Number.POSITIVE_INFINITY;
-      for (const section of scroller.querySelectorAll<HTMLElement>("[data-day-pane]")) {
-        const distance = Math.abs(section.getBoundingClientRect().top - scrollerTop);
-        if (distance < closestDistance) {
-          closest = section;
-          closestDistance = distance;
-        }
-      }
-
-      const dayKey = parseDayKey(closest?.dataset.dayKey, "day key");
+      // The anchor is the day whose header is stuck at the top, so the calendar names that day.
+      const anchor = anchorAt(scroller);
+      const dayKey = parseDayKey(anchor?.dayKey, "day key");
       const visibleDate = dayKey.ok
         ? days.find((day) => day.key === dayKey.value)?.date
         : undefined;
       if (visibleDate) onVisibleDateChange(visibleDate);
-      anchorRef.current = anchorAt(scroller);
+      anchorRef.current = anchor;
       extendNearEdges(scroller);
     });
   };
@@ -229,7 +220,7 @@ function WeekRecap({
   // Last in the scroller after the final Sunday, it takes over the room that
   // lets the last day scroll to the top.
   return (
-    <div className="mx-auto w-full max-w-3xl px-3 pb-10 last:min-h-full max-sm:pointer-coarse:px-5 sm:px-6">
+    <div className="w-full px-4 pb-10 last:min-h-full lg:px-6">
       <RecapSlot weekStart={weekStart} days={days} lanes={lanes} recap={recap} today={today} />
     </div>
   );
@@ -258,7 +249,7 @@ function DayPane({
       // Spacing sits below the entries, never above the header: a jump puts a
       // pane's top edge at the scroller's, so anything above the header pushes
       // it off the line the header is stuck on.
-      className="mx-auto min-h-64 w-full max-w-3xl px-3 pb-10 last:min-h-full max-sm:pointer-coarse:px-5 sm:px-6"
+      className="min-h-64 w-full px-4 pb-10 last:min-h-full lg:px-6"
     >
       <DayHeader
         date={day.date}
@@ -273,7 +264,7 @@ function DayPane({
                 aria-pressed={done}
                 onClick={() => onToggleHabit(habit.id, day.key)}
               >
-                <HabitIcon icon={habit.icon} filled={done} />
+                <HabitIcon icon={habit.icon} done={done} />
               </Button>
             ))}
             <Button

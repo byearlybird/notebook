@@ -1,16 +1,15 @@
 import {
-  CellSignalHighIcon,
-  CellSignalLowIcon,
-  CellSignalMediumIcon,
-  CheckCircleIcon,
+  CircleCheckIcon,
   CircleDashedIcon,
-  CircleHalfIcon,
   CircleIcon,
+  CircleXIcon,
   MinusIcon,
-  WarningIcon,
-  XCircleIcon,
-} from "@phosphor-icons/react";
-import type { Icon } from "@phosphor-icons/react";
+  SignalHighIcon,
+  SignalLowIcon,
+  SignalMediumIcon,
+} from "lucide-react";
+import { CircleHalfIcon, TriangleAlertSolidIcon } from "@studio/ui";
+import type { LucideIcon } from "lucide-react";
 import { absurd } from "@studio/utils";
 import { cx } from "class-variance-authority";
 import type { Priority, Status } from "./task";
@@ -21,7 +20,7 @@ export function StatusIcon({ status, className }: { status: Status; className?: 
   return <StatusMark aria-hidden className={cx("size-5 shrink-0", className, colour)} />;
 }
 
-function statusMark(status: Status): [Icon, string] {
+function statusMark(status: Status): [LucideIcon, string] {
   switch (status) {
     case "backlog":
       return [CircleDashedIcon, "text-text-muted"];
@@ -30,9 +29,9 @@ function statusMark(status: Status): [Icon, string] {
     case "in-progress":
       return [CircleHalfIcon, "text-accent"];
     case "done":
-      return [CheckCircleIcon, "text-success"];
+      return [CircleCheckIcon, "text-success"];
     case "canceled":
-      return [XCircleIcon, "text-text-disabled"];
+      return [CircleXIcon, "text-text-disabled"];
     default:
       return absurd(status);
   }
@@ -41,25 +40,19 @@ function statusMark(status: Status): [Icon, string] {
 /** A priority's mark: bars for low to high, a warning for urgent. Decoration, as `StatusIcon`. */
 export function PriorityIcon({ priority, className }: { priority: Priority; className?: string }) {
   const [PriorityMark, colour] = priorityMark(priority);
-  return (
-    <PriorityMark
-      aria-hidden
-      weight={priority === "urgent" ? "fill" : "regular"}
-      className={cx("size-4 shrink-0", className, colour)}
-    />
-  );
+  return <PriorityMark aria-hidden className={cx("size-4 shrink-0", className, colour)} />;
 }
 
-function priorityMark(priority: Priority): [Icon, string] {
+function priorityMark(priority: Priority): [LucideIcon, string] {
   switch (priority) {
     case "urgent":
-      return [WarningIcon, "text-danger"];
+      return [TriangleAlertSolidIcon, "text-danger"];
     case "high":
-      return [CellSignalHighIcon, ""];
+      return [SignalHighIcon, ""];
     case "medium":
-      return [CellSignalMediumIcon, ""];
+      return [SignalMediumIcon, ""];
     case "low":
-      return [CellSignalLowIcon, ""];
+      return [SignalLowIcon, ""];
     case "none":
       return [MinusIcon, "text-text-muted"];
     default:

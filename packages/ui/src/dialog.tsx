@@ -1,5 +1,5 @@
+import { XIcon } from "lucide-react";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
-import { XIcon } from "@phosphor-icons/react";
 import { cx } from "class-variance-authority";
 import type { ReactNode } from "react";
 
@@ -46,7 +46,7 @@ export function DialogTitle({ className, ...props }: DialogTitleProps) {
       {...props}
       className={
         // The end padding keeps a long title clear of `DialogCloseButton`.
-        cx("mb-2 pe-10 font-display text-heading text-text", className)
+        cx("mb-2 pe-10 text-heading text-text", className)
       }
     />
   );

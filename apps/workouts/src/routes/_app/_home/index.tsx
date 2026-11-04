@@ -1,5 +1,5 @@
+import { WeightTildeIcon } from "lucide-react";
 import { EmptyState } from "@studio/ui";
-import { BarbellIcon } from "@phosphor-icons/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Page } from "@studio/app";
 
@@ -12,7 +12,7 @@ function NoWorkoutOpen() {
   return (
     <Page>
       <EmptyState
-        icon={BarbellIcon}
+        icon={WeightTildeIcon}
         title="No workout open."
         detail="Pick one from the timeline to log it."
       />

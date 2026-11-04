@@ -24,6 +24,18 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["run", "dev:workouts"],
       "port": 1422
+    },
+    {
+      "name": "tasks",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["run", "dev:tasks"],
+      "port": 1424
+    },
+    {
+      "name": "budget",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["run", "dev:budget"],
+      "port": 1425
     }
   ]
 }

@@ -152,7 +152,7 @@ are their own records, not entries, so they never show in Tasks or Pinned and
 never go into a later recap of the same week.
 
 A Days / Weeks switch atop the sidebar, or the rows toggle in the top bar, folds Home to one
-card per week, newest first, eight weeks at a time (`src/home/weeks-view.tsx`):
+card per week, newest first, eight weeks at a time while older entries remain (`src/home/weeks-view.tsx`):
 the week's recap, or the offer of one, its tasks done and open, and each
 habit's days done. Only weeks with entries get a card; a run of empty weeks
 between two is a short dotted rule. While the weeks show, the calendar picks

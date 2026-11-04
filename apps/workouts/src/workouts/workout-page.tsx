@@ -1,3 +1,11 @@
+import {
+  EllipsisVerticalIcon,
+  InfoIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+  WeightTildeIcon,
+} from "lucide-react";
 import { InstructionsDrawer } from "../exercises/instructions-drawer";
 import { SetRow, SetRowLabels } from "./set-row";
 import { Toolbar } from "../page/toolbar";
@@ -10,6 +18,7 @@ import type { WorkoutExercise, WorkoutExerciseID, WorkoutID, WorkoutSet } from "
 import { NotFound, Page, PageHeader, save, useLeaveDetail, useLiveQuery } from "@studio/app";
 import {
   Button,
+  CircleCheckSolidIcon,
   EmptyState,
   Input,
   Menu,
@@ -25,15 +34,6 @@ import { useSheetSelection } from "../page/use-sheet-selection";
 import { totalTonnage } from "./tonnage";
 import { formatSetProgress, getCompletion } from "./completion";
 import { getDefaultWeightUnit } from "../settings/default-weight-unit";
-import {
-  BarbellIcon,
-  CheckCircleIcon,
-  DotsThreeVerticalIcon,
-  InfoIcon,
-  PencilSimpleIcon,
-  PlusIcon,
-  TrashIcon,
-} from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 
 /** One workout and the sets logged for each of its exercises. On desktop it opens beside the timeline. */
@@ -165,11 +165,11 @@ export function WorkoutPage({
             <MenuTrigger
               render={<Button intent="ghost" size="icon" aria-label="Workout options" />}
             >
-              <DotsThreeVerticalIcon />
+              <EllipsisVerticalIcon />
             </MenuTrigger>
             <MenuPopup align="end">
               <MenuItem intent="danger" onClick={() => save(confirmDelete())}>
-                <TrashIcon />
+                <Trash2Icon />
                 Delete
               </MenuItem>
             </MenuPopup>
@@ -192,9 +192,9 @@ export function WorkoutPage({
 
       {exercises?.length === 0 && (
         <EmptyState
-          icon={BarbellIcon}
+          icon={WeightTildeIcon}
           title="No exercises yet."
-          detail="Tap the plus button to add one."
+          detail="Add one with the plus button."
         />
       )}
       <section className="flex flex-col gap-4">
@@ -221,11 +221,11 @@ export function WorkoutPage({
                       <Button intent="ghost" size="icon" aria-label={`${exercise.name} options`} />
                     }
                   >
-                    <DotsThreeVerticalIcon />
+                    <EllipsisVerticalIcon />
                   </MenuTrigger>
                   <MenuPopup align="end">
                     <MenuItem onClick={() => edit.select(exercise.id)}>
-                      <PencilSimpleIcon />
+                      <PencilIcon />
                       Edit sets
                     </MenuItem>
                     {hasInstructions && (
@@ -235,7 +235,7 @@ export function WorkoutPage({
                       </MenuItem>
                     )}
                     <MenuItem intent="danger" onClick={() => save(confirmRemove(exercise))}>
-                      <TrashIcon />
+                      <Trash2Icon />
                       Remove
                     </MenuItem>
                   </MenuPopup>
@@ -344,7 +344,7 @@ function EditSetsSheet({
       {sets.map((set, idx) => (
         <div key={set.id} className="flex items-center gap-3">
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="font-display text-subhead">Set {idx + 1}</span>
+            <span className="text-subhead">Set {idx + 1}</span>
             <span className="text-text-muted">
               {set.count} reps × {set.weight} {set.weightUnit}
             </span>
@@ -365,7 +365,7 @@ function EditSetsSheet({
             disabled={sets.length === 1}
             onClick={() => save(space.delete("workoutSets", set.id))}
           >
-            <TrashIcon />
+            <Trash2Icon />
           </Button>
         </div>
       ))}
@@ -410,10 +410,8 @@ function AddExerciseSheet({
               >
                 {exercise.name}
                 {added && (
-                  <CheckCircleIcon
-                    size={20}
-                    weight="fill"
-                    className="shrink-0 text-accent"
+                  <CircleCheckSolidIcon
+                    className="size-5 shrink-0 text-accent"
                     aria-label="Added"
                   />
                 )}

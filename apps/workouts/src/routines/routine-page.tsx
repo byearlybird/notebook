@@ -1,3 +1,12 @@
+import {
+  ArrowRightIcon,
+  EllipsisVerticalIcon,
+  HistoryIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+  WeightTildeIcon,
+} from "lucide-react";
 import { ExerciseCatalogSheet } from "./exercise-catalog-sheet";
 import { ExerciseDrawer } from "./exercise-drawer";
 import { RoutineHistorySheet } from "./routine-history-sheet";
@@ -24,15 +33,6 @@ import { useSheetSelection } from "../page/use-sheet-selection";
 import { useStartWorkout } from "../workouts/use-start-workout";
 import { arrayMove } from "@dnd-kit/sortable";
 import { getDefaultWeightUnit } from "../settings/default-weight-unit";
-import {
-  ArrowRightIcon,
-  BarbellIcon,
-  ClockCounterClockwiseIcon,
-  DotsThreeVerticalIcon,
-  PencilSimpleIcon,
-  PlusIcon,
-  TrashIcon,
-} from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 
@@ -168,16 +168,16 @@ export function RoutinePage({
                 <MenuTrigger
                   render={<Button intent="ghost" size="icon" aria-label="Routine options" />}
                 >
-                  <DotsThreeVerticalIcon />
+                  <EllipsisVerticalIcon />
                 </MenuTrigger>
                 <MenuPopup align="end">
                   <MenuItem onClick={() => setOverlay("rename")}>
-                    <PencilSimpleIcon />
+                    <PencilIcon />
                     Rename
                   </MenuItem>
                   <MenuSeparator />
                   <MenuItem intent="danger" onClick={() => save(confirmDelete())}>
-                    <TrashIcon />
+                    <Trash2Icon />
                     Delete
                   </MenuItem>
                 </MenuPopup>
@@ -189,14 +189,14 @@ export function RoutinePage({
                 aria-label="Routine history"
                 onClick={() => setOverlay("history")}
               >
-                <ClockCounterClockwiseIcon />
+                <HistoryIcon />
               </Button>
               <Button
                 intent="secondary"
                 className="max-lg:hidden"
                 onClick={() => setOverlay("history")}
               >
-                <ClockCounterClockwiseIcon />
+                <HistoryIcon />
                 History
               </Button>
               <Button className="max-lg:hidden" onClick={() => save(start(routineId))}>
@@ -212,7 +212,7 @@ export function RoutinePage({
         <section className="flex flex-col gap-3">
           {routineExercises.length === 0 ? (
             <EmptyState
-              icon={BarbellIcon}
+              icon={WeightTildeIcon}
               title="No exercises yet."
               detail="Add some to build this routine."
             />

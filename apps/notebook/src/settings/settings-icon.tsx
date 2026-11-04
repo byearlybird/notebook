@@ -1,4 +1,4 @@
-import { GearIcon } from "@phosphor-icons/react";
+import { Settings } from "lucide-react";
 import { useAccountNeedsAttention } from "@studio/app";
 
 /**
@@ -9,7 +9,7 @@ export function SettingsIcon() {
   const needsAttention = useAccountNeedsAttention();
   return (
     <span className="relative flex [&>svg]:size-5">
-      <GearIcon />
+      <Settings />
       {needsAttention ? (
         <>
           <span

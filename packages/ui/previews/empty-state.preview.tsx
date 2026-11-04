@@ -1,5 +1,5 @@
+import { CookingPotIcon } from "lucide-react";
 import { EmptyState } from "@studio/ui";
-import { CookingPotIcon } from "@phosphor-icons/react";
 
 export function Default() {
   return (
@@ -7,7 +7,7 @@ export function Default() {
       <EmptyState
         icon={CookingPotIcon}
         title="No recipes yet."
-        detail="Tap the plus button to add one."
+        detail="Add one with the plus button."
       />
     </div>
   );

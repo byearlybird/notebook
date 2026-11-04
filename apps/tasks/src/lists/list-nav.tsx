@@ -1,10 +1,4 @@
-import {
-  FolderSimpleIcon,
-  GearIcon,
-  ListChecksIcon,
-  PlusIcon,
-  TrayIcon,
-} from "@phosphor-icons/react";
+import { FolderIcon, InboxIcon, ListChecksIcon, PlusIcon, SettingsIcon } from "lucide-react";
 import { AccountPanel, Page, PageCover, save } from "@studio/app";
 import { Button, InputDialog, Sheet, SidebarNav, SidebarNavItem } from "@studio/ui";
 import { Link, useMatchRoute, useNavigate } from "@tanstack/react-router";
@@ -52,7 +46,7 @@ export function ListNav() {
                   aria-haspopup="dialog"
                   onClick={() => setOpenDialog("settings")}
                 >
-                  <GearIcon aria-hidden="true" />
+                  <SettingsIcon aria-hidden="true" />
                 </Button>
               }
             />
@@ -84,6 +78,7 @@ export function ListNav() {
         title="New project"
         submitText="Create"
         placeholder="e.g. Kitchen remodel"
+        finalFocus={false}
         onSubmit={(name) => save(createProject(name))}
       />
     </div>
@@ -108,12 +103,12 @@ function ListLinks({
         <NavLabel count={openCounts.all}>All tasks</NavLabel>
       </SidebarNavItem>
       <SidebarNavItem active={!!matchRoute({ to: "/inbox" })} render={<Link to="/inbox" />}>
-        <TrayIcon />
+        <InboxIcon />
         <NavLabel count={openCounts.inbox}>Inbox</NavLabel>
       </SidebarNavItem>
 
       <div className="mt-5 mb-1 flex items-center justify-between ps-3">
-        <h2 className="font-display text-label font-medium text-text-muted">Projects</h2>
+        <h2 className="text-label font-medium text-text-muted">Projects</h2>
         <Button
           intent="ghost"
           size="icon-sm"
@@ -131,7 +126,7 @@ function ListLinks({
           active={!!matchRoute({ to: "/projects/$projectId", params: { projectId: project.id } })}
           render={<Link to="/projects/$projectId" params={{ projectId: project.id }} />}
         >
-          <FolderSimpleIcon />
+          <FolderIcon />
           <NavLabel count={openCounts.byProject.get(project.id) ?? 0}>{project.name}</NavLabel>
         </SidebarNavItem>
       ))}

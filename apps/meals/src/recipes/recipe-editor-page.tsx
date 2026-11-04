@@ -74,7 +74,7 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
   }
 
   return (
-    <Page>
+    <Page className="max-w-3xl">
       <PageHeader title="Edit recipe" leading={<DoneButton onClick={goBack} />} />
       <Field>
         <FieldLabel>Title</FieldLabel>

@@ -1,3 +1,4 @@
+import { CheckIcon, MinusIcon, SearchIcon } from "lucide-react";
 import type {
   DiscreteEquipment,
   DiscreteMuscle,
@@ -7,7 +8,6 @@ import type {
 import { useExerciseSearch } from "../exercises/use-exercise-search";
 import { useSheetSelection } from "../page/use-sheet-selection";
 import { Button, EmptyState, Input, Sheet } from "@studio/ui";
-import { CheckIcon, MagnifyingGlassIcon, MinusIcon } from "@phosphor-icons/react";
 import { ExerciseSelectFilters } from "../exercises/exercise-select-filters";
 import { ExerciseSelectList } from "../exercises/exercise-select-list";
 import { InstructionsDrawer } from "../exercises/instructions-drawer";
@@ -69,7 +69,7 @@ export function ExerciseCatalogSheet({
         </div>
         {search.filteredOptions.length === 0 && (
           <EmptyState
-            icon={MagnifyingGlassIcon}
+            icon={SearchIcon}
             title="No matches."
             detail="Try another search or clear the filters."
           />

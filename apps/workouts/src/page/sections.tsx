@@ -1,4 +1,4 @@
-import { HouseSimpleIcon, StackIcon } from "@phosphor-icons/react";
+import { HouseIcon, LayersIcon } from "lucide-react";
 import { linkOptions } from "@tanstack/react-router";
 
 /**
@@ -7,8 +7,8 @@ import { linkOptions } from "@tanstack/react-router";
  * pushed screen (a workout under Home, say) still counts as its section.
  */
 const sections = linkOptions([
-  { to: "/", layoutRouteId: "/_app/_home", label: "Home", icon: <HouseSimpleIcon /> },
-  { to: "/library", layoutRouteId: "/_app/_routines", label: "Routines", icon: <StackIcon /> },
+  { to: "/", layoutRouteId: "/_app/_home", label: "Home", icon: <HouseIcon /> },
+  { to: "/library", layoutRouteId: "/_app/_routines", label: "Routines", icon: <LayersIcon /> },
 ]);
 
 export { sections };

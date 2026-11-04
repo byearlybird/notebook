@@ -19,7 +19,7 @@ export function NavSidebar() {
   );
 
   return (
-    <SidebarNav className="h-full w-50 shrink-0 border-r border-border bg-surface px-3 pt-4 pb-6 max-lg:hidden">
+    <SidebarNav className="h-full w-60 shrink-0 border-r border-border bg-surface px-3 pt-4 pb-6 max-lg:hidden">
       <div className="flex flex-1 flex-col gap-1">{VIEW_TABS.map(item)}</div>
       <div className="border-t border-border pt-3">{item(SETTINGS_TAB)}</div>
     </SidebarNav>

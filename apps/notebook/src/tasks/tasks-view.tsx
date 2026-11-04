@@ -1,11 +1,11 @@
-import { save } from "@studio/app";
 import {
-  CalendarBlankIcon,
-  CheckCircleIcon,
+  CalendarIcon,
+  CircleCheckIcon,
+  CircleXIcon,
   ListChecksIcon,
-  TrashIcon,
-  XCircleIcon,
-} from "@phosphor-icons/react";
+  Trash2Icon,
+} from "lucide-react";
+import { save } from "@studio/app";
 import { EmptyState, Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "@studio/ui";
 import { formatCalendarDate, formatRelativeDay, isSameDay, localDayFromKey } from "@studio/utils";
 import { cva } from "class-variance-authority";
@@ -159,7 +159,7 @@ function TaskSection({
   return (
     <section aria-label={title}>
       <header className="sticky top-0 z-10 -mx-2 mb-1 flex items-baseline gap-2 vellum-flush px-2 py-2">
-        <h2 className="font-display text-heading font-semibold max-lg:text-subhead">{title}</h2>
+        <h2 className="text-subhead font-semibold">{title}</h2>
         {detail ? <p className="text-caption font-medium text-text-muted">{detail}</p> : null}
         <span className="h-px flex-1 self-center bg-border" aria-hidden="true" />
       </header>
@@ -221,22 +221,23 @@ function TaskRow({
           {parentText ? <span className="text-text-muted">{parentText} › </span> : null}
           {task.text}
         </MenuTrigger>
-        <MenuPopup>
+        {/* The trigger spans the row for its hit area; the menu needn't match its width. */}
+        <MenuPopup className="min-w-45!">
           <MenuItem onClick={() => setStatus("complete")}>
-            <CheckCircleIcon />
+            <CircleCheckIcon />
             {task.status === "complete" ? "Reopen task" : "Complete task"}
           </MenuItem>
           <MenuItem onClick={() => setStatus("cancelled")}>
-            <XCircleIcon />
+            <CircleXIcon />
             {task.status === "cancelled" ? "Reopen task" : "Cancel task"}
           </MenuItem>
           <MenuItem disabled={task.parentId !== null} onClick={() => onMoveToDate(task)}>
-            <CalendarBlankIcon />
+            <CalendarIcon />
             Move to date…
           </MenuItem>
           <MenuSeparator />
           <MenuItem intent="danger" disabled={hasChildren} onClick={() => onDelete(task)}>
-            <TrashIcon />
+            <Trash2Icon />
             Delete
           </MenuItem>
         </MenuPopup>

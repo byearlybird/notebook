@@ -1,13 +1,13 @@
-import { save } from "@studio/app";
 import {
-  ArrowClockwiseIcon,
-  CaretDownIcon,
+  ChevronDownIcon,
+  CircleAlertIcon,
   CopyIcon,
-  DotsThreeIcon,
+  EllipsisIcon,
+  RotateCwIcon,
   SparkleIcon,
-  TrashIcon,
-  WarningCircleIcon,
-} from "@phosphor-icons/react";
+  Trash2Icon,
+} from "lucide-react";
+import { save } from "@studio/app";
 import { Button, Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger, Working } from "@studio/ui";
 import { formatCalendarDate, localDayKey } from "@studio/utils";
 import { useId } from "react";
@@ -94,13 +94,17 @@ export function RecapSlot({
           className="group flex w-full items-center gap-1.5 rounded-detail text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
           onClick={() => save(setCollapsed(recap.id, !recap.collapsed))}
         >
-          <SparkleIcon aria-hidden="true" weight="fill" className="size-3.5 shrink-0 text-accent" />
+          <SparkleIcon
+            aria-hidden="true"
+            fill="currentColor"
+            className="size-3.5 shrink-0 text-accent"
+          />
           {/* Laid out as a day header is: the name, then its date, muted, on one baseline. */}
           <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
-            <span className="font-display text-subhead font-semibold">Weekly recap</span>
+            <span className="text-subhead font-semibold">Weekly recap</span>
             <span className="text-caption font-medium text-text-muted">{week}</span>
           </span>
-          <CaretDownIcon
+          <ChevronDownIcon
             aria-hidden="true"
             className="size-4 shrink-0 text-text-muted transition-transform duration-150 group-hover:text-text group-aria-expanded:rotate-180 motion-reduce:transition-none"
           />
@@ -125,11 +129,11 @@ export function RecapSlot({
                 />
               }
             >
-              <DotsThreeIcon weight="bold" />
+              <EllipsisIcon />
             </MenuTrigger>
             <MenuPopup align="end">
               <MenuItem onClick={request}>
-                <ArrowClockwiseIcon />
+                <RotateCwIcon />
                 Regenerate
               </MenuItem>
               <MenuItem onClick={() => void copyRecap(week, recap.summary)}>
@@ -138,7 +142,7 @@ export function RecapSlot({
               </MenuItem>
               <MenuSeparator />
               <MenuItem intent="danger" onClick={() => save(deleteRecap(weekKey))}>
-                <TrashIcon />
+                <Trash2Icon />
                 Delete
               </MenuItem>
             </MenuPopup>
@@ -159,7 +163,7 @@ export function RecapSlot({
 export function RecapFailure({ message }: { message: string }) {
   return (
     <p role="alert" className="flex items-center gap-1.5 text-caption text-text-muted">
-      <WarningCircleIcon aria-hidden="true" className="size-4 shrink-0 text-danger" />
+      <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0 text-danger" />
       {message}
     </p>
   );

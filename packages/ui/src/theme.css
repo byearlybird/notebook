@@ -1,7 +1,6 @@
+/* The optical-size build: Inter's opsz axis tightens it at heading sizes. */
+@import "@fontsource-variable/inter/opsz.css";
 @import "@fontsource-variable/karla";
-/* The optical-size build: headings run from label size to `text-display`, and
-   the opsz axis is what keeps Bricolage tight at the top and open at the foot. */
-@import "@fontsource-variable/bricolage-grotesque/opsz.css";
 @import "tailwindcss";
 
 /* The current page among links (`aria-current="page"`), e.g. a selected list item */
@@ -10,19 +9,19 @@
 @theme {
   /* The product palette is intentionally closed: use semantic tokens only. */
   --color-*: initial;
-  --color-bg: #151515;
+  --color-bg: #0a0a0a;
   /* What overlays dim the page with. Kept apart from `bg` so the backdrop
      stays darker than the page. */
-  --color-scrim: #0a0a0a;
-  --color-surface: #1f1f1e;
-  --color-surface-hover: #292929;
-  --color-border: #313130;
-  --color-border-strong: #494948;
-  --color-text-disabled: #5c5c5a;
-  --color-text-muted: #9b9a96;
-  --color-text: #f9f9f7;
+  --color-scrim: #000000;
+  --color-surface: #161616;
+  --color-surface-hover: #212121;
+  --color-border: #262626;
+  --color-border-strong: #404040;
+  --color-text-disabled: #525252;
+  --color-text-muted: #9a9a9a;
+  --color-text: #fafafa;
 
-  --color-action: #f9f9f7;
+  --color-action: #fafafa;
   --color-action-hover: #ffffff;
 
   --color-accent: #f6c16b;
@@ -45,9 +44,9 @@
   --color-success-hover: #7bef90;
   --color-success-border: #266432;
 
-  --color-on-fill: #0b0b0b;
+  --color-on-fill: #0a0a0a;
   --color-focus-ring: var(--color-accent);
-  --color-fill-disabled: #1f1f1e;
+  --color-fill-disabled: #161616;
 
   /* The stationery layers. Content sits on paper (`bg`), headers included;
      anything the content passes under or that floats over it is vellum,
@@ -69,9 +68,9 @@
   --shadow-lifted:
     0 2px 6px -2px var(--color-lift-shade), 0 22px 44px -12px var(--color-lift-shade);
 
-  --font-sans: "Karla Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display:
-    "Bricolage Grotesque Variable", "Karla Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Only for the "<App> by Early Bird" wordmark, the one place the brand shows. */
+  --font-wordmark: "Karla Variable", ui-sans-serif, system-ui, sans-serif;
 
   --text-display: 3rem;
   --text-display--line-height: 1.05;
@@ -159,18 +158,18 @@
   @media (prefers-color-scheme: light) {
     :root {
       color-scheme: light;
-      --color-bg: #f9f9f7;
-      --color-scrim: #454543;
+      --color-bg: #fafafa;
+      --color-scrim: #444444;
       --color-surface: #ffffff;
-      --color-surface-hover: #f0efec;
-      --color-border: #e9e8e5;
-      --color-border-strong: #c4c3bf;
-      --color-text-disabled: #b5b4b0;
-      --color-text-muted: #686762;
-      --color-text: #141413;
+      --color-surface-hover: #f0f0f0;
+      --color-border: #e8e8e8;
+      --color-border-strong: #c4c4c4;
+      --color-text-disabled: #b4b4b4;
+      --color-text-muted: #676767;
+      --color-text: #141414;
 
-      --color-action: #141413;
-      --color-action-hover: #2e2e2c;
+      --color-action: #141414;
+      --color-action-hover: #2e2e2e;
 
       --color-accent: #a85412;
       --color-accent-hover: #8f470f;
@@ -189,8 +188,8 @@
       --color-success-hover: #186a2d;
       --color-success-border: #bde2c6;
 
-      --color-on-fill: #fafaf8;
-      --color-fill-disabled: #f0efec;
+      --color-on-fill: #fafafa;
+      --color-fill-disabled: #f0f0f0;
 
       --color-vellum: color-mix(in oklab, var(--color-bg) 78%, transparent);
       --color-vellum-edge: rgb(0 0 0 / 0.08);

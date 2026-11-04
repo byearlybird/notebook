@@ -1,4 +1,4 @@
-import { TagIcon } from "@phosphor-icons/react";
+import { TagIcon } from "lucide-react";
 import { Badge } from "@studio/ui";
 import type { Project } from "../projects/project";
 import { PriorityIcon } from "../tasks/task-icons";

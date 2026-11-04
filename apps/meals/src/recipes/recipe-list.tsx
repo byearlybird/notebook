@@ -1,11 +1,11 @@
 import {
-  ClipboardTextIcon,
+  ClipboardListIcon,
   CookingPotIcon,
-  GearIcon,
-  MagnifyingGlassIcon,
   PlusIcon,
+  SearchIcon,
+  SettingsIcon,
   TagIcon,
-} from "@phosphor-icons/react";
+} from "lucide-react";
 import {
   Button,
   EmptyState,
@@ -70,7 +70,7 @@ export function RecipeList() {
                     aria-haspopup="dialog"
                     onClick={() => setOpenDialog("settings")}
                   >
-                    <GearIcon aria-hidden="true" />
+                    <SettingsIcon aria-hidden="true" />
                   </Button>
                   <Button
                     intent="ghost"
@@ -79,7 +79,7 @@ export function RecipeList() {
                     aria-haspopup="dialog"
                     onClick={() => setOpenDialog("import-recipe")}
                   >
-                    <ClipboardTextIcon />
+                    <ClipboardListIcon />
                   </Button>
                   <Button
                     intent="ghost"
@@ -97,7 +97,7 @@ export function RecipeList() {
         >
           <InputGroup>
             <InputIcon>
-              <MagnifyingGlassIcon />
+              <SearchIcon />
             </InputIcon>
             <Input
               type="search"
@@ -127,6 +127,7 @@ export function RecipeList() {
         title="New recipe"
         submitText="Create"
         placeholder="e.g. Weeknight tomato pasta"
+        finalFocus={false}
         onSubmit={(title) => save(create(title))}
       />
       <ImportRecipeDialog
@@ -145,7 +146,7 @@ function RecipeRows({ recipes, search }: { recipes: Recipe[] | undefined; search
       <EmptyState
         icon={CookingPotIcon}
         title="No recipes yet."
-        detail="Tap the plus button to add one."
+        detail="Add one with the plus button."
       />
     );
   }
@@ -153,7 +154,7 @@ function RecipeRows({ recipes, search }: { recipes: Recipe[] | undefined; search
   if (matches.length === 0) {
     return (
       <EmptyState
-        icon={MagnifyingGlassIcon}
+        icon={SearchIcon}
         title="No matches."
         detail="Search looks in titles, descriptions, ingredients and tags."
       />

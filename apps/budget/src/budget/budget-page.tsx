@@ -1,4 +1,4 @@
-import { CaretLeftIcon, CaretRightIcon, PlusIcon, WalletIcon } from "@phosphor-icons/react";
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, WalletIcon } from "lucide-react";
 import { Page, PageCover, save } from "@studio/app";
 import { Button, Card, EmptyState, InputDialog } from "@studio/ui";
 import { useNavigate } from "@tanstack/react-router";
@@ -32,7 +32,6 @@ export function BudgetPage({ month }: { month: MonthKey }) {
 
   return (
     <Page
-      className="lg:max-w-none"
       cover={
         <>
           {/* Contents, so the cover's bar still sticks to the page rather than to this wrapper */}
@@ -132,35 +131,35 @@ function MonthSwitcher({ month, className }: { month: MonthKey; className: strin
         aria-label="Previous month"
         onClick={() => show(addMonth(month, -1))}
       >
-        <CaretLeftIcon />
+        <ChevronLeftIcon />
       </Button>
       {/* A fixed width on desktop, so the arrows stay put from month to month */}
-      <h2 className="font-display text-heading lg:w-48 lg:text-center">{formatMonth(month)}</h2>
+      <h2 className="text-heading lg:w-48 lg:text-center">{formatMonth(month)}</h2>
       <Button
         intent="secondary"
         size="icon"
         aria-label="Next month"
         onClick={() => show(addMonth(month, 1))}
       >
-        <CaretRightIcon />
+        <ChevronRightIcon />
       </Button>
     </div>
   );
 }
 
-/** Desktop's header in place of the large title: which month is showing, and the way to others. */
+/** Desktop's header: the title, which month is showing, and the way to others. */
 function MonthBar({ month }: { month: MonthKey }) {
   const show = useShowMonth();
   const today = currentMonth();
   return (
     <div className="sticky top-0 z-20 flex items-center gap-4 border-b border-border vellum-flush px-6 py-3 max-lg:hidden">
-      <h1 className="sr-only">Budget</h1>
-      <MonthSwitcher month={month} className="flex items-center gap-1" />
+      <h1 className="flex-1 text-title">Budget</h1>
       {month !== today && (
         <Button intent="secondary" onClick={() => show(today)}>
           Today
         </Button>
       )}
+      <MonthSwitcher month={month} className="flex items-center gap-1" />
     </div>
   );
 }
@@ -185,8 +184,8 @@ function MonthCard({ budget }: { budget: MonthBudget }) {
   ];
   return (
     <Card className="gap-1 p-5">
-      <span className="font-display text-label font-medium text-text-muted">Ready to assign</span>
-      <span className="font-display text-title text-accent tabular-nums">
+      <span className="text-label font-medium text-text-muted">Ready to assign</span>
+      <span className="text-title text-accent tabular-nums">
         {formatMoney(budget.readyToAssignMilli)}
       </span>
       {budget.readyToAssignMilli < 0 && (
@@ -243,7 +242,7 @@ function CategoryGroup({
         )}
       >
         <span className="flex min-w-0 items-center gap-1">
-          <h2 className="truncate font-display text-subhead">{horizonLabel(horizon)}</h2>
+          <h2 className="truncate text-subhead">{horizonLabel(horizon)}</h2>
           <Button
             intent="ghost"
             size="icon-sm"

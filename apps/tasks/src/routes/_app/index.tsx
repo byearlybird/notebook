@@ -1,4 +1,4 @@
-import { ListChecksIcon } from "@phosphor-icons/react";
+import { ListChecksIcon } from "lucide-react";
 import { Page } from "@studio/app";
 import { EmptyState } from "@studio/ui";
 import { createFileRoute } from "@tanstack/react-router";

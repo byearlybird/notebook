@@ -1,6 +1,6 @@
+import { FunnelIcon } from "lucide-react";
 import type { DiscreteEquipment, DiscreteMuscle, Equipment, Muscle } from "./exercise-schema";
 import { Button, Checkbox, Sheet } from "@studio/ui";
-import { FunnelIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
 type Props = {
@@ -35,7 +35,7 @@ export function ExerciseSelectFilters({
         aria-label={count > 0 ? `Filters (${count})` : "Filter exercises"}
         onClick={() => setOpen(true)}
       >
-        <FunnelIcon weight={count > 0 ? "fill" : "bold"} />
+        <FunnelIcon fill={count > 0 ? "currentColor" : "none"} />
       </Button>
 
       <Sheet
@@ -93,7 +93,7 @@ export function ExerciseSelectFilters({
 function FilterGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <fieldset className="flex flex-col gap-3">
-      <legend className="mb-3 font-display text-subhead text-accent">{title}</legend>
+      <legend className="mb-3 text-subhead text-accent">{title}</legend>
       <div className="grid grid-cols-2 gap-x-4 gap-y-3">{children}</div>
     </fieldset>
   );

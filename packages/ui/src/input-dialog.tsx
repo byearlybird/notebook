@@ -9,6 +9,7 @@ import {
   DialogPopup,
   DialogTitle,
 } from "./dialog";
+import type { DialogPopupProps } from "./dialog";
 import { Input } from "./input";
 
 export interface InputDialogProps {
@@ -21,15 +22,17 @@ export interface InputDialogProps {
   onSubmit: (value: string) => void;
   defaultValue?: string;
   placeholder?: string;
+  /** Pass `false` when submitting navigates away, so focus stays off the button that opened it. */
+  finalFocus?: DialogPopupProps["finalFocus"];
 }
 
 /** A dialog that asks for one line of text, such as a name, and closes on submit. */
-export function InputDialog({ open, onOpenChange, title, ...props }: InputDialogProps) {
+export function InputDialog({ open, onOpenChange, title, finalFocus, ...props }: InputDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogPopup initialFocus={inputRef}>
+      <DialogPopup initialFocus={inputRef} finalFocus={finalFocus}>
         <DialogCloseButton />
         <DialogTitle>{title}</DialogTitle>
         {/* Mounted only while open, so each open starts from defaultValue */}
@@ -52,7 +55,7 @@ function InputDialogForm({
   label,
   inputRef,
   onDone,
-}: Omit<InputDialogProps, "open" | "onOpenChange" | "title"> & {
+}: Omit<InputDialogProps, "open" | "onOpenChange" | "title" | "finalFocus"> & {
   label: string;
   inputRef: RefObject<HTMLInputElement | null>;
   onDone: () => void;

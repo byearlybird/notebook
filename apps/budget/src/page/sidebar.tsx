@@ -1,4 +1,4 @@
-import { ArrowsClockwiseIcon, PlusIcon } from "@phosphor-icons/react";
+import { PlusIcon, RefreshCwIcon } from "lucide-react";
 import { AccountPanel } from "@studio/app";
 import { SidebarNav, SidebarNavItem } from "@studio/ui";
 import { Link, useLocation } from "@tanstack/react-router";
@@ -32,7 +32,7 @@ export function Sidebar() {
   }));
 
   return (
-    <aside className="flex w-72 shrink-0 flex-col border-r border-border pt-5 pb-6">
+    <aside className="flex w-60 shrink-0 flex-col border-r border-border pt-5 pb-6">
       {/* Padded on every side, so the scrolling list doesn't clip the ring around the current item */}
       <SidebarNav className="min-h-0 flex-1 gap-1 overflow-y-auto px-4 py-1">
         {sections.map((section) => (
@@ -99,9 +99,7 @@ function AccountGroup({
           render={<Link to="/accounts/$accountId" params={{ accountId: account.id }} />}
         >
           <span className="min-w-0 truncate">{account.name}</span>
-          {account.bank && (
-            <ArrowsClockwiseIcon aria-label="Bank sync" className="size-3.5 shrink-0" />
-          )}
+          {account.bank && <RefreshCwIcon aria-label="Bank sync" className="size-3.5 shrink-0" />}
           <span className={cx("ms-auto tabular-nums", balanceMilli < 0 && "text-danger")}>
             {formatMoney(balanceMilli)}
           </span>

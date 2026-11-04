@@ -7,7 +7,7 @@ const listColumnVariants = cva(
   {
     variants: {
       detailOpen: { true: "max-lg:hidden", false: "" },
-      listWidth: { wide: "lg:w-96", narrow: "lg:w-64" },
+      listWidth: { wide: "lg:w-96", narrow: "lg:w-60" },
     },
   },
 );

@@ -1,5 +1,5 @@
+import { XIcon } from "lucide-react";
 import { Drawer as BaseDrawer } from "@base-ui/react/drawer";
-import { XIcon } from "@phosphor-icons/react";
 import { cva, cx } from "class-variance-authority";
 import { createContext, use } from "react";
 
@@ -98,7 +98,7 @@ export function DrawerTitle({ className, ...props }: DrawerTitleProps) {
       {...props}
       className={
         // The end padding keeps a long title clear of `DrawerCloseButton`.
-        cx("pe-10 font-display text-heading text-text", className)
+        cx("pe-10 text-heading text-text", className)
       }
     />
   );

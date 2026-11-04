@@ -4,8 +4,9 @@ import type { ReactNode } from "react";
 /**
  * A screen, or on desktop one column of it. The document never scrolls (see
  * @studio/ui's theme), so each page owns its scrolling: the outer element
- * scrolls, keeping its scrollbar at the edge, while the content inside keeps a
- * readable width. `className` styles that content column.
+ * scrolls, keeping its scrollbar at the edge. The content fills the width and
+ * starts at the same left edge on every page; `className` styles it, and a page
+ * of long lines or form fields caps its own width there.
  *
  * On phones the content clears `--bottom-bar-height`, which each app declares
  * as its tallest bottom bar plus the safe area, so no page has to pad for its
@@ -30,7 +31,7 @@ export function Page({
       {cover}
       <div
         className={cx(
-          "mx-auto flex w-full max-w-3xl grow flex-col gap-5 px-4 pb-[calc(var(--bottom-bar-height)+1.5rem)] lg:px-6 lg:pb-6",
+          "flex w-full grow flex-col gap-5 px-4 pb-[calc(var(--bottom-bar-height)+1.5rem)] lg:px-6 lg:pb-6",
           cover !== undefined && "pt-5",
           className,
         )}
@@ -53,14 +54,14 @@ export function PageCover({ title, actions }: { title: string; actions?: ReactNo
         {/* The h1 below names the page for assistive tech; this is its echo */}
         <p
           aria-hidden
-          className="mr-auto h-10 min-w-0 flex-1 truncate font-display text-subhead leading-10 appear-on-scroll"
+          className="mr-auto h-10 min-w-0 flex-1 truncate text-subhead leading-10 appear-on-scroll"
         >
           {title}
         </p>
         {actions}
       </div>
       <div className="px-4 pt-1 pb-6 lg:px-6">
-        <h1 className="mx-auto max-w-3xl font-display text-title font-extrabold">{title}</h1>
+        <h1 className="text-title">{title}</h1>
       </div>
     </>
   );

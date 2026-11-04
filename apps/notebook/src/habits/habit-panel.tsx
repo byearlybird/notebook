@@ -1,6 +1,6 @@
+import { ArchiveIcon } from "lucide-react";
 import { save } from "@studio/app";
-import { ArchiveIcon } from "@phosphor-icons/react";
-import { Button, Input, ToggleGroup, ToggleGroupItem } from "@studio/ui";
+import { Button, Input, isCoarsePointer, ToggleGroup, ToggleGroupItem } from "@studio/ui";
 import { useState } from "react";
 import { useHabitActions } from "../entries/use-notebook";
 import { HabitIcon } from "./habit-icon";
@@ -68,6 +68,8 @@ export function HabitPanel() {
             aria-label="New habit"
             placeholder="New habit"
             maxLength={60}
+            // Not on touch, where opening the drawer to archive would raise the keyboard.
+            autoFocus={!isCoarsePointer()}
             value={name}
             onChange={(event) => setName(event.target.value)}
           />

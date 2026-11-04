@@ -1,10 +1,10 @@
-import { CalendarCheckIcon, HouseSimpleIcon, ListChecksIcon } from "@phosphor-icons/react";
+import { CalendarCheckIcon, HouseIcon, ListChecksIcon } from "lucide-react";
 import { linkOptions } from "@tanstack/react-router";
 import { SettingsIcon } from "../settings/settings-icon";
 
 /** The tabs for the notebook's own views: the tab bar on a phone, the sidebar's nav on a wide screen. */
 export const VIEW_TABS = linkOptions([
-  { to: "/", label: "Home", icon: <HouseSimpleIcon /> },
+  { to: "/", label: "Home", icon: <HouseIcon /> },
   { to: "/tasks", label: "Tasks", icon: <ListChecksIcon /> },
   { to: "/habits", label: "Habits", icon: <CalendarCheckIcon /> },
 ]);

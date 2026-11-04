@@ -33,7 +33,7 @@ export function DayHeader({ date, action }: { date: Date; action?: ReactNode }) 
 
   return (
     <header className="sticky top-0 z-10 -mx-2 mb-1 flex items-baseline gap-2 vellum-flush px-2 py-2">
-      <h2 className="font-display text-heading font-semibold max-lg:text-subhead">
+      <h2 className="text-subhead font-semibold">
         <span className="max-lg:hidden">{full.primary}</span>
         <span className="lg:hidden">{compact.primary}</span>
       </h2>

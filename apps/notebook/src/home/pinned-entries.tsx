@@ -1,4 +1,4 @@
-import { PlusIcon } from "@phosphor-icons/react";
+import { PlusIcon } from "lucide-react";
 import { Button } from "@studio/ui";
 import { useEffect, useEffectEvent, useId } from "react";
 import { EntryArea } from "../editor/entry-area";
@@ -24,10 +24,7 @@ export function PinnedEntries({ nodes, today }: PinnedEntriesProps) {
   return (
     <section aria-labelledby={headingId}>
       <header className="mb-1 flex items-center gap-2 py-2">
-        <h2
-          id={headingId}
-          className="font-display text-caption font-medium text-text-muted uppercase"
-        >
+        <h2 id={headingId} className="text-caption font-medium text-text-muted uppercase">
           Pinned
         </h2>
         <span className="h-px flex-1 bg-border" aria-hidden="true" />

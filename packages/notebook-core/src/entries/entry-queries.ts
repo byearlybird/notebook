@@ -45,6 +45,14 @@ export async function readHomeRows(
   return rows.sort(compareEntries);
 }
 
+/** The earliest day with an entry, or null with none written. */
+export async function readEarliestEntryDay(
+  tx: ReadTransaction<typeof collections>,
+): Promise<DayKey | null> {
+  const [earliest] = await tx.query("entries", { orderBy: { field: "date" }, limit: 1 });
+  return earliest?.date ?? null;
+}
+
 /** Each of dates, in order, with the trees rooted on it among rows. */
 export function homeDays(rows: Entry[], dates: Date[]): EntryDay[] {
   const span = daySpan(dates);

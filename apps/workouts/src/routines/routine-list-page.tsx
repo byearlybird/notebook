@@ -1,9 +1,10 @@
+import { LayersIcon, PlusIcon } from "lucide-react";
 import { RoutineRow } from "./routine-row";
 import { useWorkoutsSpace } from "../db";
 import { readRoutinesInfo } from "./routine-queries";
 import { Page, PageCover, save, useLiveQuery } from "@studio/app";
 import { Button, EmptyState, InputDialog } from "@studio/ui";
-import { PlusIcon, StackIcon } from "@phosphor-icons/react";
+import { SettingsButton } from "../settings/settings-button";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -30,23 +31,26 @@ export function RoutineListPage() {
         <PageCover
           title="Routines"
           actions={
-            <Button
-              intent="ghost"
-              size="icon"
-              aria-label="Create a routine"
-              onClick={() => setShowCreate(true)}
-            >
-              <PlusIcon />
-            </Button>
+            <>
+              <SettingsButton />
+              <Button
+                intent="ghost"
+                size="icon"
+                aria-label="Create a routine"
+                onClick={() => setShowCreate(true)}
+              >
+                <PlusIcon />
+              </Button>
+            </>
           }
         />
       }
     >
       {routines?.length === 0 ? (
         <EmptyState
-          icon={StackIcon}
+          icon={LayersIcon}
           title="No routines yet."
-          detail="Tap the plus button to add one."
+          detail="Add one with the plus button."
         />
       ) : (
         <ul className="flex flex-col">
@@ -68,6 +72,7 @@ export function RoutineListPage() {
         title="Create a routine"
         submitText="Create"
         placeholder="e.g. Upper body"
+        finalFocus={false}
         onSubmit={(name) => save(createRoutine(name))}
       />
     </Page>

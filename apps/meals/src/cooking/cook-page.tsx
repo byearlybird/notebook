@@ -1,4 +1,4 @@
-import { CheckIcon, SunIcon } from "@phosphor-icons/react";
+import { CheckIcon, SunIcon } from "lucide-react";
 import { Checkbox } from "@studio/ui";
 import { cva } from "class-variance-authority";
 import { SectionHeader } from "../page/section-header";
@@ -44,7 +44,8 @@ function Checklist({ recipe, onFinish }: { recipe: Recipe; onFinish: () => void 
     saveCookingProgress(recipe.id, withChecked(progress, list, index, checked));
 
   return (
-    <Page className="gap-7">
+    // Centred: cooking fills the window, with no sidebar for a left edge to line up with
+    <Page className="mx-auto max-w-3xl gap-7">
       <PageHeader
         title={displayTitle(recipe)}
         leading={<DoneButton onClick={onFinish} />}
@@ -139,7 +140,7 @@ function ChecklistRow({ checked, onCheckedChange, number, children }: ChecklistR
         <>
           <Checkbox className="sr-only" checked={checked} onCheckedChange={onCheckedChange} />
           <span aria-hidden="true" className={stepMark({ checked })}>
-            {checked ? <CheckIcon weight="bold" className="size-3.5" /> : number}
+            {checked ? <CheckIcon className="size-3.5" /> : number}
           </span>
         </>
       )}

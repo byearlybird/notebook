@@ -1,27 +1,17 @@
 import { PageCover } from "@studio/app";
 import { ScrollArea, ScrollAreaViewport } from "@studio/ui";
-import { cva } from "class-variance-authority";
-import type { VariantProps } from "class-variance-authority";
+import { cx } from "class-variance-authority";
 import type { ReactNode } from "react";
 
-const column = cva(
-  "mx-auto flex w-full grow flex-col px-3 pb-10 max-sm:pointer-coarse:px-5 max-lg:pt-5 max-lg:pb-(--tab-bar-clearance) sm:px-6",
-  {
-    variants: {
-      width: { wide: "max-w-3xl", narrow: "max-w-xl" },
-    },
-    defaultVariants: { width: "wide" },
-  },
-);
-
 /**
- * A tab other than Home: on a narrow screen a large title under a bar of
- * actions, then its content in a column that scrolls clear of the tab bar. `className` styles the column, for its gaps.
+ * A tab other than Home: its title and actions, then its content across the
+ * pane, scrolling clear of the tab bar. A narrow screen has `PageCover`'s large
+ * title under a bar of actions; a wide one, a row above the content.
+ * `className` styles the content, for its gaps and width.
  */
 export function TabPage({
   title,
   actions,
-  width,
   className,
   children,
 }: {
@@ -29,7 +19,7 @@ export function TabPage({
   actions?: ReactNode;
   className?: string;
   children?: ReactNode;
-} & VariantProps<typeof column>) {
+}) {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg lg:h-full">
       {/* The same band as Home's, so a heading lands level with the sidebar's; WeekView says why. */}
@@ -41,7 +31,13 @@ export function TabPage({
           <div className="contents lg:hidden">
             <PageCover title={title} actions={actions} />
           </div>
-          <div className={column({ width, className })}>{children}</div>
+          <div className="flex w-full grow flex-col px-4 pb-10 max-lg:pt-5 max-lg:pb-(--tab-bar-clearance) lg:px-6">
+            <header className="mb-2 flex min-h-10 items-center gap-2 max-lg:hidden">
+              <h1 className="flex-1 text-title">{title}</h1>
+              {actions}
+            </header>
+            <div className={cx("flex grow flex-col", className)}>{children}</div>
+          </div>
         </ScrollAreaViewport>
       </ScrollArea>
     </div>

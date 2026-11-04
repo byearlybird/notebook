@@ -1,5 +1,5 @@
+import { CalendarCheckIcon, SlidersHorizontalIcon } from "lucide-react";
 import { save } from "@studio/app";
-import { CalendarCheckIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
 import { Button, DrawerCloseButton, EmptyState, Sheet, useIsDesktop } from "@studio/ui";
 import {
   addDays,
@@ -78,24 +78,12 @@ export function HabitsView() {
     <TabPage
       title="Habits"
       actions={
-        <Button
-          intent="ghost"
-          size="icon"
-          aria-label="Manage habits"
-          aria-haspopup="dialog"
-          onClick={openManage}
-        >
-          <SlidersHorizontalIcon aria-hidden="true" />
-        </Button>
-      }
-    >
-      <header className="flex items-center gap-2 py-2 max-lg:hidden">
-        <h1 className="flex-1 font-display text-heading font-semibold">Habits</h1>
         <Button intent="ghost" size="sm" aria-haspopup="dialog" onClick={openManage}>
           <SlidersHorizontalIcon aria-hidden="true" />
           Manage
         </Button>
-      </header>
+      }
+    >
       {shownHabits.size > 0 ? (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-3 sm:hidden">
           {[...shownHabits.values()].map((habit) => (
@@ -164,7 +152,7 @@ function WeekLanes({
   const todayIndex = days.findIndex((date) => isSameDay(date, today));
   return (
     <section aria-label={title} className="border-b border-border pt-3 pb-3">
-      <h2 className="mb-1 font-display text-label font-semibold">{title}</h2>
+      <h2 className="mb-1 text-label font-semibold">{title}</h2>
       <div className="relative isolate grid grid-cols-[1.25rem_repeat(7,minmax(0,1fr))_2rem] items-center gap-x-0.5 sm:grid-cols-[8rem_repeat(7,minmax(0,1fr))_2.5rem]">
         {/* Today's column is one shape from its label to the last lane. Being
             absolutely positioned, it takes no cell from the lanes, and with
@@ -221,7 +209,7 @@ function Lane({
             onClick={() => onToggle(habit.id, day.dayKey)}
           >
             {day.state === "done" ? (
-              <HabitIcon icon={habit.icon} filled />
+              <HabitIcon icon={habit.icon} done />
             ) : (
               <span aria-hidden="true" className="size-1 rounded-full bg-border-strong" />
             )}

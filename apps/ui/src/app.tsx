@@ -1,4 +1,4 @@
-import { ListIcon, SquaresFourIcon } from "@phosphor-icons/react";
+import { LayoutGridIcon, MenuIcon } from "lucide-react";
 import { Button, Drawer, DrawerPopup, DrawerTitle, DrawerTrigger, EmptyState } from "@studio/ui";
 import { useState, useSyncExternalStore } from "react";
 
@@ -51,12 +51,12 @@ export function App() {
 
       {/* Below md the sidebar gives way to a bar with the component's name and a picker. */}
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-surface py-2 ps-4 pe-2 md:hidden">
-        <p aria-hidden className="truncate font-display text-heading text-text">
+        <p aria-hidden className="truncate text-heading text-text">
           {current?.title}
         </p>
         <Drawer side="bottom" open={pickerOpen} onOpenChange={setPickerOpen}>
           <DrawerTrigger render={<Button aria-label="Components" intent="ghost" size="icon" />}>
-            <ListIcon />
+            <MenuIcon />
           </DrawerTrigger>
           <DrawerPopup>
             <DrawerTitle>Components</DrawerTitle>
@@ -75,7 +75,7 @@ export function App() {
         {current ? (
           <div className="mx-auto max-w-3xl">
             {/* The bar already shows the name on small screens. */}
-            <h1 className="font-display text-title text-text max-md:sr-only">{current.title}</h1>
+            <h1 className="text-title text-text max-md:sr-only">{current.title}</h1>
             {current.stories.map(({ Component, name, title }) => (
               <section
                 key={name}
@@ -84,7 +84,7 @@ export function App() {
               >
                 <h2
                   id={`story-${name}`}
-                  className="font-display text-caption font-medium text-text-muted uppercase"
+                  className="text-caption font-medium text-text-muted uppercase"
                 >
                   {title}
                 </h2>
@@ -98,7 +98,7 @@ export function App() {
         ) : (
           <div className="flex min-h-full flex-col">
             <EmptyState
-              icon={SquaresFourIcon}
+              icon={LayoutGridIcon}
               title="No previews yet."
               detail={
                 <>

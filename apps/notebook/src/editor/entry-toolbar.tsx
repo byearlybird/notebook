@@ -1,19 +1,19 @@
 import {
-  ArrowsInLineVerticalIcon,
-  ArrowsOutLineVerticalIcon,
-  CalendarBlankIcon,
-  CheckCircleIcon,
+  CalendarIcon,
   CheckIcon,
+  CircleCheckIcon,
+  CircleXIcon,
   CopyIcon,
-  CircleHalfIcon,
-  NoteIcon,
-  PushPinIcon,
-  PushPinSlashIcon,
-  TextIndentIcon,
-  TextOutdentIcon,
-  TrashIcon,
-  XCircleIcon,
-} from "@phosphor-icons/react";
+  FoldVerticalIcon,
+  ListIndentDecreaseIcon,
+  ListIndentIncreaseIcon,
+  PinIcon,
+  PinOffIcon,
+  StickyNoteIcon,
+  Trash2Icon,
+  UnfoldVerticalIcon,
+} from "lucide-react";
+import { CircleCheckSolidIcon, CircleHalfIcon, CircleXSolidIcon } from "@studio/ui";
 import { isCoarsePointer, ToggleGroup, ToggleGroupItem, TooltipProvider } from "@studio/ui";
 import { cva } from "class-variance-authority";
 import { useEffect, useRef, useState } from "react";
@@ -125,12 +125,12 @@ export function EntryToolbar({
         >
           <ToolTooltip tool="note" label="Note">
             <ToggleGroupItem aria-label="Note" value="note">
-              <NoteIcon />
+              <StickyNoteIcon />
             </ToggleGroupItem>
           </ToolTooltip>
           <ToolTooltip tool="task" label="Task">
             <ToggleGroupItem aria-label="Task" value="task">
-              <CheckCircleIcon />
+              <CircleCheckIcon />
             </ToggleGroupItem>
           </ToolTooltip>
           <ToolTooltip tool="mood" label="Mood">
@@ -142,10 +142,10 @@ export function EntryToolbar({
         <Divider />
         <ScrollingActions>
           <ToolButton tool="outdent" label="Outdent" onClick={onOutdent}>
-            <TextOutdentIcon />
+            <ListIndentDecreaseIcon />
           </ToolButton>
           <ToolButton tool="indent" label="Indent" onClick={onIndent}>
-            <TextIndentIcon />
+            <ListIndentIncreaseIcon />
           </ToolButton>
           {/* The label says what a press does, as the shortcut in its tooltip does. */}
           <ToolButton
@@ -153,7 +153,7 @@ export function EntryToolbar({
             label={collapsed ? "Unfold children" : "Fold children"}
             onClick={onSetCollapsed && (() => onSetCollapsed(!collapsed))}
           >
-            {collapsed ? <ArrowsOutLineVerticalIcon /> : <ArrowsInLineVerticalIcon />}
+            {collapsed ? <UnfoldVerticalIcon /> : <FoldVerticalIcon />}
           </ToolButton>
           <ToolButton
             tool="pin"
@@ -161,14 +161,14 @@ export function EntryToolbar({
             aria-pressed={pinned}
             onClick={onTogglePinned}
           >
-            {pinned ? <PushPinSlashIcon /> : <PushPinIcon />}
+            {pinned ? <PinOffIcon /> : <PinIcon />}
           </ToolButton>
           <ToolButton tool="moveToDate" label="Move to date" onClick={tools.onMoveToDate}>
-            <CalendarBlankIcon />
+            <CalendarIcon />
           </ToolButton>
           <CopyButton onCopy={tools.onCopy} />
           <ToolButton tool="delete" label="Delete" onClick={onDelete}>
-            <TrashIcon />
+            <Trash2Icon />
           </ToolButton>
         </ScrollingActions>
         {extra ? (
@@ -186,7 +186,7 @@ export function EntryToolbar({
               aria-pressed={content.status === "complete"}
               onClick={() => onToggleStatus("complete")}
             >
-              <CheckCircleIcon weight={content.status === "complete" ? "fill" : "regular"} />
+              {content.status === "complete" ? <CircleCheckSolidIcon /> : <CircleCheckIcon />}
             </ToolButton>
             <ToolButton
               tool="cancel"
@@ -194,7 +194,7 @@ export function EntryToolbar({
               aria-pressed={content.status === "cancelled"}
               onClick={() => onToggleStatus("cancelled")}
             >
-              <XCircleIcon weight={content.status === "cancelled" ? "fill" : "regular"} />
+              {content.status === "cancelled" ? <CircleXSolidIcon /> : <CircleXIcon />}
             </ToolButton>
           </>
         ) : null}
