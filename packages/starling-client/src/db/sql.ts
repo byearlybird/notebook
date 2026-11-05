@@ -16,13 +16,15 @@ import type { Expression, QueryScalar } from "./query";
 /**
  * The engine's tables, one statement each, as `exec` runs one at a time. `confirmed.value` is the
  * server-confirmed value of a record with pending mutations: SQL NULL while unknown, `'null'` once
- * deleted, otherwise its JSON. `meta` holds the sync state in its row `sync`.
+ * deleted, otherwise its JSON. `versions` holds the relay's version of each record's confirmed
+ * value, by label, the base of its next push. `meta` holds the sync state in its row `sync`.
  */
 export const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS records (collection TEXT NOT NULL, id TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (collection, id)) STRICT, WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS deleted (collection TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (collection, id)) STRICT, WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS confirmed (collection TEXT NOT NULL, id TEXT NOT NULL, value TEXT, PRIMARY KEY (collection, id)) STRICT, WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS outbox (mutation_id INTEGER PRIMARY KEY, epoch INTEGER NOT NULL, mutations TEXT NOT NULL) STRICT",
+  "CREATE TABLE IF NOT EXISTS versions (label TEXT PRIMARY KEY, version INTEGER NOT NULL) STRICT, WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID",
 ] as const;
 

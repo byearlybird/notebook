@@ -1,16 +1,19 @@
 import { openDatabase } from "@byearlybird/sqlite";
 import type { Database } from "@byearlybird/sqlite";
 import type { JsonObject } from "./storage";
-import type { MutationEnvelope } from "@byearlybird/starling-protocol/sync";
+import type { PushedRecord } from "@byearlybird/starling-protocol/sync";
 import * as ids from "@byearlybird/starling-protocol/test-utils";
-import { encryptPayload } from "./encryption";
+import { nextVersion } from "@byearlybird/starling-protocol/ids";
+import type { MutationID } from "@byearlybird/starling-protocol/ids";
+import { encryptRecord, labelRecord, newLabelKey } from "./encryption";
 import type { AccountKey } from "./encryption";
 import { afterEach } from "vite-plus/test";
 import { collection, createDB, s } from "./database";
 import type { DB, Infer } from "./database";
 import { getEntity, readSyncMeta } from "./state";
 import type { EntityValue, Mutation } from "./state";
-import type { SyncPort } from "./sync";
+import { receiveAsPull, recordKey, recordTargets, recordWrites } from "./sync";
+import type { DecodedRow, SyncPort } from "./sync";
 
 export const create = (entityID: string, value: JsonObject, collection = "notes"): Mutation => ({
   kind: "create",
@@ -46,23 +49,45 @@ export const on =
     if (changed.has(collection)) callback();
   };
 
-/** Applies mutations as the next entries of the server log, each its own transaction, as if another device made them. */
-export function receive(db: SyncPort, ...mutations: (Mutation | undefined)[]): Promise<boolean> {
-  return receiveTransactions(db, ...mutations.map((mutation) => mutation && [mutation]));
+/** Labels for records that `receive` and `acknowledge` write; they never reach a relay. */
+const localLabelKey = await newLabelKey();
+export const localLabel = (collection: string, entityID: string) =>
+  labelRecord(localLabelKey, collection, entityID);
+
+/**
+ * Applies mutations as another device's writes, each its own push: the record's whole value,
+ * replayed over its confirmed one, at the next version. A mutation that leaves its record unknown
+ * writes nothing. Returns false once a pull would not apply.
+ */
+export async function receive(db: SyncPort, ...mutations: Mutation[]): Promise<boolean> {
+  for (const mutation of mutations)
+    if (!(await receiveAsPull(db, localLabelKey, mutation))) return false;
+  return true;
 }
-/** Applies transactions as the next entries of the server log; undefined stands for an invalid one. */
-async function receiveTransactions(
-  db: SyncPort,
-  ...transactions: (Mutation[] | undefined)[]
-): Promise<boolean> {
-  const { cursor } = await db.getSyncPosition();
-  return db.applyPull({
-    from: cursor,
-    cursor: ids.seq(cursor + transactions.length),
-    transactions: transactions.map((mutations) =>
-      mutations ? { kind: "mutations", mutations } : { kind: "invalid" },
-    ),
-  });
+
+/**
+ * Applies a pull that confirms this device's transactions up to `mutationID`, as the relay would
+ * once it applied their push: their records' values, at the next versions.
+ */
+export async function acknowledge(db: SyncPort, mutationID: MutationID): Promise<boolean> {
+  const pending = (await db.readPendingTransactions(Number.MAX_SAFE_INTEGER)).filter(
+    (transaction) => transaction.mutationID <= mutationID,
+  );
+  const targets = await recordTargets(pending, localLabelKey);
+  const { records } = await db.readConfirmed(targets);
+  const { cursor: from } = await db.getSyncPosition();
+  let cursor = from;
+  const rows: DecodedRow[] = [];
+  for (const write of recordWrites(pending, (collection, entityID) =>
+    records.get(recordKey(collection, entityID))!,
+  )) {
+    if (write.kind === "check") continue;
+    cursor = nextVersion(cursor);
+    const { collection, entityID, value } = write;
+    const label = await localLabel(collection, entityID);
+    rows.push({ kind: "record", label, version: cursor, collection, entityID, value });
+  }
+  return db.applyPull({ from, cursor, acknowledged: mutationID, rows });
 }
 
 /** Everything a client shows, for comparing clients after they converge. */
@@ -149,6 +174,7 @@ export function inspectStorage(storage: Database) {
         deleted: await tx.exec("SELECT * FROM deleted ORDER BY collection, id"),
         confirmed: await tx.exec("SELECT * FROM confirmed ORDER BY collection, id"),
         outbox: await tx.exec("SELECT * FROM outbox ORDER BY mutation_id"),
+        versions: await tx.exec("SELECT * FROM versions ORDER BY label"),
         meta: await tx.exec("SELECT * FROM meta ORDER BY key"),
       })),
   };
@@ -162,24 +188,39 @@ export async function testAccountKey(): Promise<AccountKey> {
       "encrypt",
       "decrypt",
     ]),
+    labelKey: await newLabelKey(),
   };
 }
 
-/** A transaction from another device, encrypted as `deviceID` would send it to `spaceID`; `text` is its payload before encryption. */
+/**
+ * A record write from another device, encrypted as `deviceID` would push it to `spaceID`; `text`
+ * is its payload before encryption, and `base` the version it writes over.
+ */
 export async function sealed(
   key: AccountKey,
-  place: { spaceID: string; deviceID: string; mutationID: number; epoch?: number },
+  place: {
+    spaceID: string;
+    deviceID: string;
+    mutationID: number;
+    epoch?: number;
+    collection: string;
+    entityID: string;
+    base?: number;
+  },
   text: string,
-): Promise<MutationEnvelope> {
+): Promise<PushedRecord> {
+  const label = await labelRecord(key.labelKey, place.collection, place.entityID);
   const context = {
     spaceID: ids.spaceID(place.spaceID),
+    label,
     deviceID: ids.deviceID(place.deviceID),
     mutationID: ids.mutationID(place.mutationID),
     epoch: ids.epoch(place.epoch ?? 1),
   };
   return {
-    mutationID: context.mutationID,
-    epoch: context.epoch,
-    ...(await encryptPayload(key, text, context)),
+    kind: "write",
+    label,
+    base: ids.version(place.base ?? 0),
+    ...(await encryptRecord(key, text, context)),
   };
 }

@@ -57,7 +57,7 @@ switch (error.kind) {
 
 ## Branded types
 
-IDs, log positions and other validated values that are easy to mix up carry a type-only brand, so a swap fails the build instead of corrupting data, or sync, silently.
+IDs, versions and other validated values that are easy to mix up carry a type-only brand, so a swap fails the build instead of corrupting data, or sync, silently.
 
 ```ts
 export type EntryID = Branded<string, "EntryID">;

@@ -6,8 +6,10 @@ import type { StorageDescriptor } from "./storage";
 import { createSyncClient } from "./sync-client";
 import type { SyncClient, SyncStatus } from "./sync-client";
 import type { Mutation } from "./state";
-import { newSpaceID, nextSeq } from "@byearlybird/starling-protocol/ids";
+import { newSpaceID } from "@byearlybird/starling-protocol/ids";
+import { newLabelKey } from "./encryption";
 import type { AccountKey } from "./encryption";
+import { receiveAsPull } from "./sync";
 import { listeners } from "@studio/utils";
 
 export type SpaceOptions<S extends Definitions> = {
@@ -60,7 +62,7 @@ export type TestSpace<S extends Definitions = Definitions> = Space<S> & {
    * transaction each. Nothing checks them against the collections' schemas, as
    * nothing checks pulled changes, so a test can store a record as an older
    * app version wrote it, or a damaged one, and see what the app makes of it.
-   * The changes take log positions no relay holds, so it rejects for a space
+   * The changes take versions no relay holds, so it rejects for a space
    * that has started sync, and binds the data to a space no relay holds, so it
    * never syncs afterwards: `startSync` rejects with a SpaceMismatchError.
    */
@@ -125,6 +127,7 @@ function spaceOf<S extends Definitions>(db: DB<S>, relay: Relay): Opened<S> {
   let closed = false;
   // The space `receive` bound this data to, which no relay holds.
   let receivedInto: SpaceID | undefined;
+  let labelKey: CryptoKey | undefined;
 
   async function start(startedAt: number, accountKey: AccountKey, spaceID: SpaceID): Promise<void> {
     // Does nothing for the space the data already synced with, and rejects for another.
@@ -169,7 +172,7 @@ function spaceOf<S extends Definitions>(db: DB<S>, relay: Relay): Opened<S> {
       await running.sync.sync();
     },
     async hasPendingChanges() {
-      return (await port.readPendingTransactions(0, 1)).length > 0;
+      return (await port.readPendingTransactions(1)).length > 0;
     },
     async close() {
       closed = true;
@@ -181,21 +184,19 @@ function spaceOf<S extends Definitions>(db: DB<S>, relay: Relay): Opened<S> {
     if (closed) throw new Error("The space is closed");
     if (running || starting) throw new Error("receive only works on a space that never syncs");
     if (!changes.length) return;
-    const { spaceID, cursor } = await port.getSyncPosition();
+    const { spaceID } = await port.getSyncPosition();
     if (spaceID !== null && spaceID !== receivedInto)
       throw new Error("receive only works on a space that never synced");
-    // The changes take made-up log positions, so the data is bound to a space no relay
+    // The changes take made-up versions, so the data is bound to a space no relay
     // holds: startSync then rejects with a SpaceMismatchError, even once storage reopens.
     receivedInto ??= newSpaceID();
     await port.bindSpace(receivedInto);
-    let end = cursor;
-    for (let i = 0; i < changes.length; i++) end = nextSeq(end);
-    const applied = await port.applyPull({
-      from: cursor,
-      cursor: end,
-      transactions: changes.map((mutation) => ({ kind: "mutations", mutations: [mutation] })),
-    });
-    if (!applied) throw new Error("receive overlapped another; await each call in turn");
+    // The space never syncs, so its labels need only be its own.
+    labelKey ??= await newLabelKey();
+    for (const change of changes) {
+      if (!(await receiveAsPull(port, labelKey, change)))
+        throw new Error("receive overlapped another; await each call in turn");
+    }
   }
 
   return { space, receive };

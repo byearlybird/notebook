@@ -1,11 +1,12 @@
 import { expect, test } from "vite-plus/test";
 import {
   newKeyID,
-  nextSeq,
+  nextVersion,
   parseCiphertext,
   parseEpoch,
   parseKeyID,
-  parseSeq,
+  parseLabel,
+  parseVersion,
   parseSpaceID,
   MAX_PAYLOAD_BYTES,
 } from "./ids";
@@ -14,8 +15,8 @@ test("a value parses to itself, branded, or fails saying why", () => {
   expect(parseSpaceID("space-1")).toEqual({ ok: true, value: "space-1" });
   for (const bad of ["", 7, null, "x".repeat(129)])
     expect(parseSpaceID(bad)).toEqual({ ok: false, error: { kind: "invalid", label: "space ID" } });
-  expect(parseSeq(0)).toEqual({ ok: true, value: 0 });
-  expect(parseSeq(-1, "head")).toEqual({
+  expect(parseVersion(0)).toEqual({ ok: true, value: 0 });
+  expect(parseVersion(-1, "head")).toEqual({
     ok: false,
     error: { kind: "too-small", label: "head", min: 0 },
   });
@@ -26,12 +27,14 @@ test("a value parses to itself, branded, or fails saying why", () => {
     error: { kind: "too-large" },
   });
   expect(parseKeyID(newKeyID())).toMatchObject({ ok: true });
-  for (const bad of ["", "has space", "x".repeat(65)])
+  for (const bad of ["", "has space", "x".repeat(65)]) {
     expect(parseKeyID(bad)).toMatchObject({ ok: false });
+    expect(parseLabel(bad)).toMatchObject({ ok: false });
+  }
 });
 
 test("new values pass their own checks", () => {
-  const start = parseSeq(0);
-  if (!start.ok) throw new Error("Expected a position");
-  expect(nextSeq(start.value)).toBe(1);
+  const start = parseVersion(0);
+  if (!start.ok) throw new Error("Expected a version");
+  expect(nextVersion(start.value)).toBe(1);
 });

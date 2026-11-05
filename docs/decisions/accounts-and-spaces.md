@@ -7,7 +7,7 @@ Apps should work without an account, and sign-up should take as little as possib
 ## Decision
 
 - **Sign-in is an emailed six-digit code.** The first sign-in creates the account. Sessions are opaque tokens, stored as hashes: in an HttpOnly, SameSite=Lax cookie for browsers, or, for clients without a browser's cookies such as a CLI, given to the client by a separate route (`auth/token`) and sent as a bearer token. Browsers never get the token where scripts can read it. Codes expire, allow five guesses, and are rate limited per email and per IP (`CF-Connecting-IP`).
-- **Each account has one space, and only that account syncs it.** A space is the unit of ordering, access and encryption: one log, one local database, one key. The relay knows nothing about accounts; the server checks that a session owns the space a request names and refuses others.
+- **Each account has one space, and only that account syncs it.** A space is the unit of ordering, access and encryption: one record store, one local database, one key. The relay knows nothing about accounts; the server checks that a session owns the space a request names and refuses others.
 - **The client session names the space.** It asks the server's `me` for the account's space once per start and passes it to `startSync(accountKey, spaceID)`; a database bound to another space rejects with a `SpaceMismatchError`, handled in one place.
 - **Signing out deletes local data,** so no device holds another account's data. Data made before signing in waits in the outbox and joins the account that signs in.
 

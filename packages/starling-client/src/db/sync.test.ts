@@ -1,63 +1,65 @@
 import { describe, expect, test } from "vite-plus/test";
 import { testRelay } from "@byearlybird/starling-server/test-utils";
 import type { TestRelay } from "@byearlybird/starling-server/test-utils";
+import { readState, on, reopenDB, sealed, testAccountKey, testDB } from "./test-utils";
+import type { TestDB } from "./test-utils";
 import {
-  create,
-  sealed,
-  testAccountKey,
-  readState,
-  receive,
-  on,
-  reopenDB,
-  testDB,
-} from "./test-utils";
-import { decodePull, encodePending, sendablePending, SyncUpdateRequiredError } from "./sync";
-import type { SyncPort } from "./sync";
+  encodePush,
+  planPush,
+  recordKey,
+  RecordTooLargeError,
+  recordTargets,
+  SyncUpdateRequiredError,
+} from "./sync";
+import { createSyncClient } from "./sync-client";
+import type { SyncTransport } from "./sync-client";
 import type { AccountKey } from "./encryption";
 import * as ids from "@byearlybird/starling-protocol/test-utils";
 
-/** The space ID payloads are encoded for; the test relay's spaces never see it. */
+/** The space ID payloads are encrypted for; the test relay's spaces never see it. */
 const SPACE = ids.spaceID("test-space");
 const accountKey = await testAccountKey();
 
-/**
- * One sync round against a relay without HTTP: push everything pending, then
- * pull to the head. Like the HTTP client, it stops once the log needs a newer epoch.
- */
-async function syncWith(
+/** Sync requests straight to a relay, without HTTP; `pageSize` overrides the client's. */
+const relayTransport = (relay: TestRelay, pageSize?: number): SyncTransport => ({
+  push: (request) => relay.push(request),
+  pull: ({ deviceID, after, limit }) => relay.pull(deviceID, after, pageSize ?? limit),
+});
+
+/** One sync attempt, as the sync client makes it: push and pull until nothing is pending. */
+function syncWith(
   relay: TestRelay,
-  db: SyncPort,
-  key: AccountKey = accountKey,
-  spaceID = SPACE,
+  db: TestDB,
+  { key = accountKey, pageSize }: { key?: AccountKey; pageSize?: number } = {},
 ): Promise<void> {
-  const { deviceID, epoch } = await db.getSyncPosition();
-  const sendable = sendablePending(
-    await db.readPendingTransactions(0, Number.MAX_SAFE_INTEGER),
-    epoch,
-  );
-  const { pending } = sendable;
-  const pushed = pending.length
-    ? await relay.push(deviceID, await encodePending(pending, { spaceID, deviceID, epoch }, key))
-    : undefined;
-  let hasMore = true;
-  while (hasMore) {
-    const pull = await relay.pull(deviceID, (await db.getSyncPosition()).cursor);
-    const decoded = await decodePull(pull, { spaceID, epoch }, key);
-    await db.applyPull(decoded);
-    if (decoded.requiredEpoch) throw new SyncUpdateRequiredError(epoch, decoded.requiredEpoch);
-    hasMore = pull.hasMore;
-  }
-  if (pushed && pushed.epoch > epoch) throw new SyncUpdateRequiredError(epoch, pushed.epoch);
-  if (sendable.requiredEpoch) throw new SyncUpdateRequiredError(epoch, sendable.requiredEpoch);
+  const transport = relayTransport(relay, pageSize);
+  return createSyncClient(db, { spaceID: SPACE, transport, accountKey: key, locks: false }).sync();
 }
 
-describe("server-ordered convergence", () => {
+/** A push from another device, writing whole records over the versions given. */
+async function pushFrom(
+  relay: TestRelay,
+  device: { deviceID: string; mutationID: number; epoch?: number },
+  records: { collection?: string; entityID: string; base?: number; text: string }[],
+) {
+  const sealedRecords = await Promise.all(
+    records.map(({ collection = "notes", entityID, base, text }) =>
+      sealed(accountKey, { spaceID: SPACE, ...device, collection, entityID, base }, text),
+    ),
+  );
+  return relay.push({ ...device, epoch: device.epoch ?? 1, records: sealedRecords });
+}
+/** The relay's latest version. */
+const head = async (relay: TestRelay) => (await relay.pull("observer", 0)).cursor;
+const recordText = (entityID: string, value: unknown, collection = "notes") =>
+  JSON.stringify({ collection, entityID, value });
+
+describe("convergence through the record store", () => {
   async function clients(count: number) {
     const relay = await testRelay();
     const dbs = await Promise.all(Array.from({ length: count }, async () => (await testDB()).db));
     const syncAll = async () => {
-      for (let round = 0; round < 2; round++)
-        for (const db of dbs) await syncWith(relay, db["~sync"]);
+      for (let round = 0; round < 2; round++) for (const db of dbs) await syncWith(relay, db);
     };
     return { relay, dbs, syncAll };
   }
@@ -81,7 +83,7 @@ describe("server-ordered convergence", () => {
     expect(await second!.get("notes", "a")).toEqual(await first!.get("notes", "a"));
   });
 
-  test("concurrent edits to the same field resolve to the later one in server order", async () => {
+  test("concurrent edits to the same field resolve to the later write", async () => {
     const {
       relay,
       dbs: [first, second],
@@ -91,17 +93,16 @@ describe("server-ordered convergence", () => {
     await syncAll();
     await first!.update("notes", "a", { title: "From first" });
     await second!.update("notes", "a", { title: "From second", score: 2 });
-    // Second reaches the server first, so first's edit is later and wins the title.
-    await syncWith(relay, second!["~sync"]);
+    // Second writes first, so first's push is stale, rebases and writes later, winning the title.
+    await syncWith(relay, second!);
     expect(await second!.get("notes", "a")).toEqual({ id: "a", title: "From second", score: 2 });
-    await syncWith(relay, first!["~sync"]);
-    // First's pending edit rebases on top of second's, without flickering back.
+    await syncWith(relay, first!);
     expect(await first!.get("notes", "a")).toEqual({ id: "a", title: "From first", score: 2 });
     await syncAll();
     expect(await second!.get("notes", "a")).toEqual({ id: "a", title: "From first", score: 2 });
   });
 
-  test("deletion wins over a concurrent update in either server order", async () => {
+  test("deletion wins over a concurrent update in either order", async () => {
     for (const deleterFirst of [true, false]) {
       const {
         relay,
@@ -113,7 +114,7 @@ describe("server-ordered convergence", () => {
       await deleter!.delete("notes", "a");
       await editor!.update("notes", "a", { title: "Late edit" });
       for (const db of deleterFirst ? [deleter!, editor!] : [editor!, deleter!])
-        await syncWith(relay, db["~sync"]);
+        await syncWith(relay, db);
       await syncAll();
       for (const db of [deleter!, editor!]) {
         expect(await db.get("notes", "a")).toBeUndefined();
@@ -125,70 +126,52 @@ describe("server-ordered convergence", () => {
     }
   });
 
-  test("a retried push does not duplicate mutations", async () => {
+  test("a push whose answer was lost is never applied twice", async () => {
     const {
       relay,
       dbs: [first, second],
     } = await clients(2);
     await first!.insert("notes", { id: "a", title: "A", score: 1 });
-    await first!.update("notes", "a", { score: 2 });
-    const { deviceID } = await first!["~sync"].getSyncPosition();
-    const envelopes = await encodePending(
-      await first!["~sync"].readPendingTransactions(0, 10),
+    await first!.increment("notes", "a", { score: 2 });
+    const port = first!["~sync"];
+    const { deviceID } = await port.getSyncPosition();
+    const pending = await port.readPendingTransactions(10);
+    const targets = await recordTargets(pending, accountKey.labelKey);
+    const { records } = await port.readConfirmed(targets);
+    const labels = new Map(targets.map((t) => [recordKey(t.collection, t.entityID), t.label]));
+    const request = await encodePush(
+      planPush(pending, (c, id) => records.get(recordKey(c, id))!, Infinity),
+      (c, id) => labels.get(recordKey(c, id))!,
       { spaceID: SPACE, deviceID, epoch: ids.epoch(1) },
       accountKey,
     );
-    expect(await relay.push(deviceID, envelopes)).toEqual({
-      lastMutationID: 2,
-      head: 2,
-      appended: 2,
-      epoch: ids.epoch(1),
-    });
-    // The reply was lost; the client retries the same and a later batch.
-    await first!.update("notes", "a", { score: 3 });
-    const retried = await encodePending(
-      await first!["~sync"].readPendingTransactions(0, 10),
-      { spaceID: SPACE, deviceID, epoch: ids.epoch(1) },
-      accountKey,
-    );
-    expect(await relay.push(deviceID, retried)).toEqual({
-      lastMutationID: 3,
-      head: 3,
-      appended: 1,
-      epoch: ids.epoch(1),
-    });
-    expect(await relay.push(deviceID, retried)).toEqual({
-      lastMutationID: 3,
-      head: 3,
-      appended: 0,
-      epoch: ids.epoch(1),
-    });
-    await syncWith(relay, first!["~sync"]);
-    await syncWith(relay, second!["~sync"]);
-    expect((await relay.pull("observer", 0)).entries.map(({ mutationID }) => mutationID)).toEqual([
-      1, 2, 3,
-    ]);
-    expect(await second!.get("notes", "a")).toEqual({ id: "a", title: "A", score: 3 });
-    expect(await first!["~sync"].readPendingTransactions(0, 10)).toEqual([]);
+    expect(await relay.push(request)).toEqual({ kind: "applied", head: 1 });
+    // The answer was lost; the client retries the same push, then makes another change.
+    expect(await relay.push(request)).toEqual({ kind: "applied", head: 1 });
+    await first!.increment("notes", "a", { score: 10 });
+    await syncWith(relay, first!);
+    await syncWith(relay, second!);
+    expect(await second!.get("notes", "a")).toEqual({ id: "a", title: "A", score: 13 });
+    expect(await first!.get("notes", "a")).toEqual({ id: "a", title: "A", score: 13 });
+    expect(await port.readPendingTransactions(10)).toEqual([]);
   });
 
-  test("a long-offline client catches up by replaying the log and keeps its pending edits", async () => {
+  test("a long-offline client catches up past many pages in one commit and keeps its pending edits", async () => {
     const {
       relay,
       dbs: [online, offline],
     } = await clients(2);
     await online!.insert("notes", { id: "shared", title: "Shared", done: false });
     await online!.insert("notes", { id: "doomed", title: "Doomed" });
-    await syncWith(relay, online!["~sync"]);
-    await syncWith(relay, offline!["~sync"]);
-    // Offline edits while the other client keeps working, past several pull pages.
+    await syncWith(relay, online!);
+    await syncWith(relay, offline!);
     await offline!.update("notes", "shared", { done: true });
     await offline!.insert("notes", { id: "offline", title: "Made offline" });
     for (let i = 0; i < 1200; i++)
       await online!.insert("notes", { id: `n${i}`, title: `Note ${i}` });
     await online!.update("notes", "shared", { title: "Renamed online" });
     await online!.delete("notes", "doomed");
-    await syncWith(relay, online!["~sync"]);
+    await syncWith(relay, online!);
 
     let notified = 0;
     offline!.subscribe(
@@ -196,9 +179,10 @@ describe("server-ordered convergence", () => {
         notified++;
       }),
     );
-    await syncWith(relay, offline!["~sync"]);
-    expect(notified).toBeGreaterThan(1);
-    await syncWith(relay, online!["~sync"]);
+    await syncWith(relay, offline!);
+    // One commit for everything pulled, then one more for the pull confirming its own push.
+    expect(notified).toBeLessThanOrEqual(2);
+    await syncWith(relay, online!);
     expect(await offline!.get("notes", "shared")).toEqual({
       id: "shared",
       title: "Renamed online",
@@ -210,10 +194,42 @@ describe("server-ordered convergence", () => {
     );
     expect(await offline!.query("notes")).toHaveLength(1202);
     expect(await readState(online!)).toEqual(await readState(offline!));
-    expect(await offline!["~sync"].readPendingTransactions(0, 10)).toEqual([]);
+    expect(await offline!["~sync"].readPendingTransactions(10)).toEqual([]);
   });
 
-  test("invalid transactions are skipped whole, the same way on every client", async () => {
+  test("a transaction shows whole even when a later write moves one of its records past a page", async () => {
+    const {
+      relay,
+      dbs: [writer, reader, other],
+      syncAll,
+    } = await clients(3);
+    await writer!.insert("notes", { id: "a", title: "A" });
+    await writer!.insert("notes", { id: "b", title: "B" });
+    await syncAll();
+    // One transaction moves both; then another device writes b again, moving it to the head.
+    await writer!.transaction(async (tx) => {
+      await tx.update("notes", "a", { title: "A moved" });
+      await tx.update("notes", "b", { title: "B moved" });
+    });
+    await syncWith(relay, writer!);
+    await syncWith(relay, other!);
+    await other!.update("notes", "b", { done: true });
+    await syncWith(relay, other!);
+
+    // Each read starts at its commit, before sync can apply anything more.
+    const seen: Promise<unknown>[] = [];
+    reader!.subscribe(on("notes", () => seen.push(reader!.query("notes"))));
+    // One record a page: applied page by page, a would move before b.
+    await syncWith(relay, reader!, { pageSize: 1 });
+    expect(await Promise.all(seen)).toEqual([
+      [
+        { id: "a", title: "A moved" },
+        { id: "b", title: "B moved", done: true },
+      ],
+    ]);
+  });
+
+  test("an invalid record is skipped the same way on every client, and its record can still be written", async () => {
     const {
       relay,
       dbs: [first, second],
@@ -221,66 +237,52 @@ describe("server-ordered convergence", () => {
     } = await clients(2);
     await first!.insert("notes", { id: "a", title: "A" });
     await syncAll();
-    const pushRaw = async (text: string, mutationID: number) =>
-      relay.push("broken-device", [
-        await sealed(accountKey, { spaceID: SPACE, deviceID: "broken-device", mutationID }, text),
+    // A broken device writes a over its version, with payloads no client can use.
+    for (const [mutationID, text] of [
+      [1, "not json"],
+      [2, recordText("a", [])],
+      [3, recordText("b", { title: "Under a's label" })],
+    ] as const) {
+      await pushFrom(relay, { deviceID: "broken", mutationID }, [
+        { entityID: "a", base: await head(relay), text },
       ]);
-    const tx = (...mutations: unknown[]) => JSON.stringify({ mutations });
-    await pushRaw("not json", 1);
-    await pushRaw(tx({ kind: "update", collection: "notes", entityID: "a", value: [] }), 2);
-    await pushRaw(
-      JSON.stringify({
-        v: 99,
-        mutations: [
-          { kind: "update", collection: "notes", entityID: "a", value: { title: "Future" } },
-        ],
-      }),
-      3,
-    );
-    await pushRaw(tx(), 4);
-    // One invalid mutation discards its whole transaction, including the valid one before it.
-    await pushRaw(
-      tx(
-        { kind: "create", collection: "notes", entityID: "b", value: { title: "Half" } },
-        { kind: "update", collection: "notes", entityID: "a" },
-      ),
-      5,
-    );
-    await pushRaw(
-      tx({ kind: "update", collection: "notes", entityID: "a", value: { title: "Valid" } }),
-      6,
-    );
+    }
     await syncAll();
-    expect(await first!.query("notes")).toEqual([{ id: "a", title: "Valid" }]);
+    expect(await first!.query("notes")).toEqual([{ id: "a", title: "A" }]);
     expect(await readState(second!)).toEqual(await readState(first!));
-    expect((await first!["~sync"].getSyncPosition()).cursor).toBe(7);
+    // Every client keeps the broken write's version, so a push over it is not stale.
+    await second!.update("notes", "a", { title: "Fixed" });
+    await syncAll();
+    expect(await first!.get("notes", "a")).toEqual({ id: "a", title: "Fixed" });
+    expect((await relay.pull("observer", 0)).records).toHaveLength(1);
   });
 
-  test("a transaction travels as one log entry and applies whole on other clients", async () => {
+  test("a record that a rebase grows past the limit is not sent, until a write elsewhere shrinks it", async () => {
     const {
       relay,
-      dbs: [writer, reader],
+      dbs: [first, second],
       syncAll,
     } = await clients(2);
-    await writer!.insert("notes", { id: "a", title: "A", done: false });
+    await first!.insert("notes", { id: "a", title: "Original" });
     await syncAll();
-    const { head } = await relay.push("probe", []);
-    await writer!.transaction(async (tx) => {
-      await tx.update("notes", "a", { done: true });
-      await tx.insert("notes", { id: "b", title: "B" });
-      await tx.delete("notes", "a");
-    });
-    await syncWith(relay, writer!["~sync"]);
-    expect((await relay.push("probe", [])).head).toBe(head + 1);
-    // Even a one-entry page carries the whole transaction.
-    const { deviceID, cursor } = await reader!["~sync"].getSyncPosition();
-    const page = await relay.pull(deviceID, cursor, 1);
-    expect(
-      await reader!["~sync"].applyPull(
-        await decodePull(page, { spaceID: SPACE, epoch: ids.epoch(1) }, accountKey),
-      ),
-    ).toBe(true);
-    expect(await reader!.query("notes")).toEqual([{ id: "b", title: "B" }]);
+    // Each fits on its own, about 667 KB once encrypted, but not both in one record.
+    await first!.update("notes", "a", { title: "x".repeat(500_000) });
+    await second!.update("notes", "a", { status: "y".repeat(500_000) });
+    await syncWith(relay, first!);
+    const tooLarge = await syncWith(relay, second!).catch((error: unknown) => error);
+    expect(tooLarge).toBeInstanceOf(RecordTooLargeError);
+    expect(tooLarge).toMatchObject({ collection: "notes", entityID: "a" });
+    expect(await second!.get("notes", "a")).toMatchObject({ title: "x".repeat(500_000) });
+
+    await first!.update("notes", "a", { title: "Short" });
+    await syncWith(relay, first!);
+    await syncAll();
+    for (const db of [first!, second!])
+      expect(await db.get("notes", "a")).toEqual({
+        id: "a",
+        title: "Short",
+        status: "y".repeat(500_000),
+      });
   });
 
   test("field removals sync, and a concurrent update to another field survives", async () => {
@@ -292,25 +294,20 @@ describe("server-ordered convergence", () => {
     await first!.insert("notes", { id: "a", title: "A", done: true, score: 1 });
     await syncAll();
     await second!.update("notes", "a", { score: 2 });
-    // Another client removes a field first in server order.
-    const removal = {
-      mutations: [
-        { kind: "update", collection: "notes", entityID: "a", value: {}, unset: ["done"] },
-      ],
-    };
-    await relay.push("remover", [
-      await sealed(
-        accountKey,
-        { spaceID: SPACE, deviceID: "remover", mutationID: 1 },
-        JSON.stringify(removal),
-      ),
+    // Another device writes the record first, without a field.
+    await pushFrom(relay, { deviceID: "remover", mutationID: 1 }, [
+      {
+        entityID: "a",
+        base: await head(relay),
+        text: recordText("a", { id: "a", title: "A", score: 1 }),
+      },
     ]);
     await syncAll();
     for (const db of [first!, second!])
       expect(await db.get("notes", "a")).toEqual({ id: "a", title: "A", score: 2 });
   });
 
-  test("concurrent increments all count, and a set orders with them by the log", async () => {
+  test("concurrent increments all count, and a set orders with them by write", async () => {
     const {
       relay,
       dbs: [first, second],
@@ -323,7 +320,7 @@ describe("server-ordered convergence", () => {
     await syncAll();
     for (const db of [first!, second!]) expect((await db.get("notes", "a"))?.score).toBe(12);
 
-    // The first device pushes first each round, so its write comes first in the log
+    // The first device pushes first each round, so the second's change writes over it.
     await first!.update("notes", "a", { score: 100 });
     await second!.increment("notes", "a", { score: 1 });
     await syncAll();
@@ -333,12 +330,8 @@ describe("server-ordered convergence", () => {
     await second!.update("notes", "a", { score: 50 });
     await syncAll();
     for (const db of [first!, second!]) expect((await db.get("notes", "a"))?.score).toBe(50);
-
-    // Only transactions holding an increment need the newer format, which older clients stop at
-    const formats = (await relay.pull("observer", 0)).entries.map((entry) =>
-      entry.kind === "entry" ? entry.format : undefined,
-    );
-    expect(formats).toEqual([1, 2, 2, 1, 2, 2, 1]);
+    // The relay holds one row for the record, whatever its history.
+    expect((await relay.pull("observer", 0)).records).toHaveLength(1);
   });
 
   test("an unknown payload format stops the pull without changing local data", async () => {
@@ -346,30 +339,14 @@ describe("server-ordered convergence", () => {
       relay,
       dbs: [db],
     } = await clients(1);
-    await relay.push("future-device", [
-      { mutationID: 1, epoch: 1, format: 7, keyID: "k", payload: "opaque" },
-    ]);
-    const pull = await relay.pull((await db!["~sync"].getSyncPosition()).deviceID, 0);
-    await expect(
-      decodePull(pull, { spaceID: SPACE, epoch: ids.epoch(1) }, accountKey),
-    ).rejects.toThrow("Unsupported payload format");
+    await relay.push({
+      deviceID: "future-device",
+      mutationID: 1,
+      epoch: 1,
+      records: [{ kind: "write", label: "x", base: 0, format: 7, keyID: "k", payload: "opaque" }],
+    });
+    await expect(syncWith(relay, db!)).rejects.toThrow("Unsupported payload format");
     expect((await db!["~sync"].getSyncPosition()).cursor).toBe(0);
-  });
-
-  test("pulls notify changed collections once and unchanged pulls notify nothing", async () => {
-    const { db } = await testDB();
-    const notifications: string[] = [];
-    db.subscribe(on("notes", () => notifications.push("notes")));
-    db.subscribe(on("tasks", () => notifications.push("tasks")));
-    await receive(
-      db["~sync"],
-      create("a", { title: "A" }),
-      create("b", { title: "B" }),
-      create("t", { title: "T" }, "tasks"),
-    );
-    expect(notifications).toEqual(["notes", "tasks"]);
-    await receive(db["~sync"], create("a", { title: "Duplicate ID" }), undefined);
-    expect(notifications).toEqual(["notes", "tasks"]);
   });
 
   test("the relay holds only ciphertext, which clients with the key read", async () => {
@@ -377,15 +354,16 @@ describe("server-ordered convergence", () => {
     const { db: first } = await testDB();
     const { db: second } = await testDB();
     await first.insert("notes", { id: "secret", title: "Top secret" });
-    await syncWith(relay, first["~sync"]);
-    await syncWith(relay, second["~sync"]);
+    await syncWith(relay, first);
+    await syncWith(relay, second);
     expect(await second.get("notes", "secret")).toEqual({ id: "secret", title: "Top secret" });
-    const [entry] = (await relay.pull("observer", 0)).entries;
-    expect(entry).toMatchObject({ format: 1, keyID: accountKey.keyID });
-    expect(JSON.stringify(entry)).not.toContain("secret");
+    const [row] = (await relay.pull("observer", 0)).records;
+    expect(row).toMatchObject({ format: 3, keyID: accountKey.keyID });
+    expect(JSON.stringify(row)).not.toContain("secret");
+    expect(JSON.stringify(row)).not.toContain("notes");
     // A client with another key stops instead of skipping what it cannot read.
     const { db: stranger } = await testDB();
-    await expect(syncWith(relay, stranger["~sync"], await testAccountKey())).rejects.toThrow(
+    await expect(syncWith(relay, stranger, { key: await testAccountKey() })).rejects.toThrow(
       "cannot decrypt",
     );
     expect((await stranger["~sync"].getSyncPosition()).cursor).toBe(0);
@@ -402,31 +380,29 @@ describe("schema epochs", () => {
     const { db: idle } = await testDB();
     const { db: current } = await testDB(epochTwo);
     await old.insert("notes", { id: "a", title: "A", status: "done" });
-    await syncWith(relay, old["~sync"]);
+    await old.insert("notes", { id: "b", title: "B", status: "open" });
+    await syncWith(relay, old);
     // Newer clients read older data.
-    await syncWith(relay, current["~sync"]);
+    await syncWith(relay, current);
     expect(await current.get("notes", "a")).toEqual({ id: "a", title: "A", status: "done" });
 
     await current.update("notes", "a", { title: "Renamed", done: false });
-    await syncWith(relay, current["~sync"]);
+    await syncWith(relay, current);
     await old.update("notes", "a", { status: "open" });
     // The relay refuses the older client's write, which stays pending and visible locally.
-    await expect(syncWith(relay, old["~sync"])).rejects.toThrow(SyncUpdateRequiredError);
+    await expect(syncWith(relay, old)).rejects.toThrow(SyncUpdateRequiredError);
     expect(await old.get("notes", "a")).toEqual({ id: "a", title: "A", status: "open" });
-    expect(await old["~sync"].readPendingTransactions(0, 10)).toHaveLength(1);
-    // An older client with nothing to send applies the log up to the first newer entry, then stops.
-    await expect(syncWith(relay, idle["~sync"])).rejects.toMatchObject({
-      epoch: 1,
-      requiredEpoch: 2,
-    });
-    expect(await idle.get("notes", "a")).toEqual({ id: "a", title: "A", status: "done" });
-    expect((await idle["~sync"].getSyncPosition()).cursor).toBe(1);
+    expect(await old["~sync"].readPendingTransactions(10)).toHaveLength(1);
+    // An older client with nothing to send applies nothing from a pull holding a newer record.
+    await expect(syncWith(relay, idle)).rejects.toMatchObject({ epoch: 1, requiredEpoch: 2 });
+    expect(await idle.query("notes")).toEqual([]);
+    expect((await idle["~sync"].getSyncPosition()).cursor).toBe(0);
 
     // After updating, the pending write goes through and every client converges.
     await old.close();
     const updated = await reopenDB(name, epochTwo);
-    await syncWith(relay, updated["~sync"]);
-    await syncWith(relay, current["~sync"]);
+    await syncWith(relay, updated);
+    await syncWith(relay, current);
     expect(await updated.get("notes", "a")).toEqual({
       id: "a",
       title: "Renamed",
@@ -435,12 +411,6 @@ describe("schema epochs", () => {
     });
     expect(await current.get("notes", "a")).toEqual(await updated.get("notes", "a"));
   });
-
-  /** The epoch of each log entry, read by a device that sent none of them. */
-  const loggedEpochs = async (relay: TestRelay) =>
-    (await relay.pull("observer", 0)).entries.map((entry) =>
-      "epoch" in entry ? entry.epoch : undefined,
-    );
 
   test("a handle on an older epoch never sends changes another handle made on a newer epoch", async () => {
     const relay = await testRelay();
@@ -451,59 +421,24 @@ describe("schema epochs", () => {
     await old.insert("notes", { id: "a", title: "A", status: "open" });
     await updated.insert("notes", { id: "b", title: "B", done: true });
     await old.insert("notes", { id: "c", title: "C", status: "done" });
-    expect((await old["~sync"].readPendingTransactions(0, 10)).map(({ epoch }) => epoch)).toEqual([
+    expect((await old["~sync"].readPendingTransactions(10)).map(({ epoch }) => epoch)).toEqual([
       1, 2, 1,
     ]);
+    const epochs = async () => (await relay.pull("observer", 0)).records.map(({ epoch }) => epoch);
 
     // The older handle sends what came before the newer change, then stops.
-    await expect(syncWith(relay, old["~sync"])).rejects.toMatchObject({
-      epoch: 1,
-      requiredEpoch: 2,
-    });
-    expect(await loggedEpochs(relay)).toEqual([1]);
+    await expect(syncWith(relay, old)).rejects.toMatchObject({ epoch: 1, requiredEpoch: 2 });
+    expect(await epochs()).toEqual([1]);
     // The newer handle sends the rest on its epoch, the older change included.
-    await syncWith(relay, updated["~sync"]);
-    expect(await loggedEpochs(relay)).toEqual([1, 2, 2]);
-    expect(await updated["~sync"].readPendingTransactions(0, 10)).toEqual([]);
-    await syncWith(relay, reader["~sync"]);
+    await syncWith(relay, updated);
+    expect(await epochs()).toEqual([1, 2, 2]);
+    expect(await updated["~sync"].readPendingTransactions(10)).toEqual([]);
+    await syncWith(relay, reader);
     expect((await reader.query("notes")).map(({ id, done }) => ({ id, done }))).toEqual([
       { id: "a", done: undefined },
       { id: "b", done: true },
       { id: "c", done: undefined },
     ]);
-  });
-
-  test("a pull page stops before the first entry from a newer epoch", async () => {
-    const relay = await testRelay();
-    const { db } = await testDB();
-    const payload = (entityID: string) =>
-      JSON.stringify({ mutations: [create(entityID, { title: entityID })] });
-    await relay.push("other", [
-      await sealed(accountKey, { spaceID: SPACE, deviceID: "other", mutationID: 1 }, payload("a")),
-      await sealed(
-        accountKey,
-        { spaceID: SPACE, deviceID: "other", mutationID: 2, epoch: 3 },
-        payload("b"),
-      ),
-    ]);
-    const pull = await relay.pull((await db["~sync"].getSyncPosition()).deviceID, 0);
-    expect(pull.epoch).toBe(3);
-    const decoded = await decodePull(pull, { spaceID: SPACE, epoch: ids.epoch(1) }, accountKey);
-    expect(decoded).toMatchObject({ from: 0, cursor: 1, requiredEpoch: 3 });
-    expect(decoded.transactions).toHaveLength(1);
-    // A client on that epoch or later reads the whole page.
-    expect(
-      await decodePull(pull, { spaceID: SPACE, epoch: ids.epoch(3) }, accountKey),
-    ).toMatchObject({
-      cursor: 2,
-      transactions: [
-        expect.objectContaining({ kind: "mutations" }),
-        expect.objectContaining({ kind: "mutations" }),
-      ],
-    });
-    expect(
-      (await decodePull(pull, { spaceID: SPACE, epoch: ids.epoch(3) }, accountKey)).requiredEpoch,
-    ).toBeUndefined();
   });
 });
 
@@ -514,22 +449,22 @@ describe("storage compatibility", () => {
     const { db: second } = await testDB();
     await first.insert("notes", { id: "😀", title: "Original", done: false });
     await second.insert("notes", {
-      id: "\u00e9",
+      id: "é",
       title: "Accented",
       object: { b: 2, a: null },
     });
-    await syncWith(relay, first["~sync"]);
-    await syncWith(relay, second["~sync"]);
-    await syncWith(relay, first["~sync"]);
+    await syncWith(relay, first);
+    await syncWith(relay, second);
+    await syncWith(relay, first);
     await first.update("notes", "😀", { title: "Edited" });
     await second.update("notes", "😀", { done: true });
     await first.insert("notes", { id: "deleted", title: "Gone" });
     await first.delete("notes", "deleted");
-    await syncWith(relay, first["~sync"]);
-    await syncWith(relay, second["~sync"]);
-    await syncWith(relay, first["~sync"]);
+    await syncWith(relay, first);
+    await syncWith(relay, second);
+    await syncWith(relay, first);
     expect(await first.query("notes")).toEqual<unknown>([
-      { id: "\u00e9", title: "Accented", object: { a: null, b: 2 } },
+      { id: "é", title: "Accented", object: { a: null, b: 2 } },
       { id: "😀", title: "Edited", done: true },
     ]);
     expect(await second.query("notes")).toEqual(await first.query("notes"));

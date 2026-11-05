@@ -29,5 +29,11 @@ export const BUDGET_APP: AppIdentity = { name: "Budget", data: "budget" };
 
 /** Opens the budget on this device, which syncs once the user signs in and unlocks it. */
 export function openBudget(): Promise<BudgetClient> {
-  return openClient({ name: "budget", collections, storage: sqliteStorage({ name: "budget" }) });
+  // A new file since sync moved to the record store, so devices start empty; the log-era
+  // `budget.sqlite3` is left as it was (docs/decisions/record-store.md).
+  return openClient({
+    name: "budget",
+    collections,
+    storage: sqliteStorage({ name: "budget-records" }),
+  });
 }

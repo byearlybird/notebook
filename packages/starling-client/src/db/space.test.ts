@@ -36,27 +36,28 @@ function serial<T>(call: () => Promise<T>): Promise<T> {
 
 const s1 = ids.spaceID("s1");
 
-/** A relay whose sync goes to the real test relay, one log per space. */
+/** A relay whose sync goes to the real test relay, one space each. */
 async function fakeRelay() {
-  const logs = new Map<string, Promise<TestRelay>>();
-  const log = (spaceID: string) => {
-    if (!logs.has(spaceID))
-      logs.set(
+  const spaces = new Map<string, Promise<TestRelay>>();
+  const spaceFor = (spaceID: string) => {
+    if (!spaces.has(spaceID))
+      spaces.set(
         spaceID,
         serial(() => testRelay()),
       );
-    return logs.get(spaceID)!;
+    return spaces.get(spaceID)!;
   };
   const feeds = new Set<(message: FeedMessage) => void>();
   const relay: Relay = {
-    async push({ spaceID, deviceID, mutations }) {
-      const space = await log(spaceID);
-      const result = await serial(() => space.push(deviceID, mutations));
-      if (result.appended) for (const feed of feeds) feed({ kind: "head", head: result.head });
+    async push(request) {
+      const space = await spaceFor(request.spaceID);
+      const result = await serial(() => space.push(request));
+      if (result.kind === "applied")
+        for (const feed of feeds) feed({ kind: "head", head: result.head });
       return result;
     },
     async pull({ spaceID, deviceID, after, limit }) {
-      const space = await log(spaceID);
+      const space = await spaceFor(spaceID);
       return serial(() => space.pull(deviceID, after, limit));
     },
     events(_spaceID, onMessage, onConnection) {
@@ -67,7 +68,7 @@ async function fakeRelay() {
       };
     },
   };
-  return { relay, log };
+  return { relay, spaceFor };
 }
 
 async function eventually(condition: () => boolean | Promise<boolean>) {
@@ -163,7 +164,7 @@ test("data that synced with one space never syncs with another", async () => {
 });
 
 test("the relay receives only ciphertext", async () => {
-  const { relay, log } = await fakeRelay();
+  const { relay, spaceFor } = await fakeRelay();
   const a = await openSpace({ relay, storage: await reopenableStorage(), collections });
   const b = await openSpace({ relay, storage: await reopenableStorage(), collections });
   try {
@@ -171,10 +172,10 @@ test("the relay receives only ciphertext", async () => {
     await a.startSync(accountKey, s1);
     await b.startSync(accountKey, s1);
     await eventually(async () => (await b.get("todos", "t1")) !== undefined);
-    const { entries } = await serial(async () => (await log("s1")).pull("observer", 0));
-    expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({ format: 1, keyID: accountKey.keyID });
-    expect(JSON.stringify(entries)).not.toContain("secret");
+    const { records } = await serial(async () => (await spaceFor("s1")).pull("observer", 0));
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ format: 3, keyID: accountKey.keyID });
+    expect(JSON.stringify(records)).not.toContain("secret");
   } finally {
     await a.close();
     await b.close();

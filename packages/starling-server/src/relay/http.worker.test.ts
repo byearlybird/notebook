@@ -57,18 +57,18 @@ function testRelay(basePath?: string) {
       get,
       post: send,
       push: (spaceID: string, payload = "opaque") =>
-        send("/relay/sync/push", { spaceID, deviceID: email, mutations: [{ ...opaque, payload }] }),
+        send("/relay/sync/push", pushBody(spaceID, email, [{ ...opaque, payload }])),
       pull: (spaceID: string) => get(`/relay/sync/pull?space=${spaceID}&device=${email}&after=0`),
     };
   }
   return { serve, request, post, as };
 }
 
-/** The length of a space's log, read as an outside observer. */
-async function logLength(spaceID: string) {
+/** How many records a space holds, read as an outside observer. */
+async function recordCount(spaceID: string) {
   const result = await env.SPACES.getByName(spaceID).pull(valid(parsePull("observer", 0, 1000)));
-  if (result.kind !== "page") throw new Error("Expected a page of the log");
-  return result.page.cursor;
+  if (result.kind !== "page") throw new Error("Expected a page of records");
+  return result.page.records.length;
 }
 
 /** Listens to a space's change feed, collecting what it sends. */
@@ -89,65 +89,58 @@ async function listen(response: Response) {
 }
 
 const opaque = {
-  mutationID: 1,
-  epoch: 1,
+  kind: "write",
+  label: "record-1",
+  base: 0,
   format: 1,
   keyID: "key-1",
   payload: "8a1f…ciphertext…not json",
 };
+/** A push from a device's first transaction. */
+const pushBody = (spaceID: string, deviceID: string, records: unknown[]) => ({
+  spaceID,
+  deviceID,
+  mutationID: 1,
+  epoch: 1,
+  records,
+});
 const status = async (response: Promise<Response>) => (await response).status;
 
 test("the relay refuses pushes with plaintext payloads", async () => {
   const ada = testRelay().as("ada@example.com");
   const spaceID = ada.spaceID;
-  const plaintext = {
-    ...opaque,
-    mutationID: 2,
-    format: 1,
-    keyID: null,
-    payload: '{"mutations":[]}',
-  };
-  const refused = await ada.post("/relay/sync/push", {
-    spaceID,
-    deviceID: "device",
-    mutations: [opaque, plaintext],
-  });
+  const plaintext = { ...opaque, label: "record-2", keyID: null, payload: '{"value":{}}' };
+  const refused = await ada.post(
+    "/relay/sync/push",
+    pushBody(spaceID, "device", [opaque, plaintext]),
+  );
   expect(refused.status).toBe(400);
   expect(await refused.json()).toEqual({ error: "Invalid key ID: payloads must be encrypted" });
-  expect(await logLength(spaceID)).toBe(0);
-  expect(
-    await status(
-      ada.post("/relay/sync/push", { spaceID, deviceID: "device", mutations: [opaque] }),
-    ),
-  ).toBe(200);
-  expect(await logLength(spaceID)).toBe(1);
+  expect(await recordCount(spaceID)).toBe(0);
+  expect(await status(ada.post("/relay/sync/push", pushBody(spaceID, "device", [opaque])))).toBe(
+    200,
+  );
+  expect(await recordCount(spaceID)).toBe(1);
 });
 
 test("the server stores payloads it cannot read and rejects only invalid requests", async () => {
   const ada = testRelay().as("ada@example.com");
   const spaceID = ada.spaceID;
 
-  const accepted = await ada.post("/relay/sync/push", {
-    spaceID,
-    deviceID: "device",
-    mutations: [opaque],
-  });
-  expect(await accepted.json()).toEqual({ lastMutationID: 1, epoch: 1 });
+  const accepted = await ada.post("/relay/sync/push", pushBody(spaceID, "device", [opaque]));
+  expect(await accepted.json()).toEqual({ kind: "applied", head: 1 });
   const pull = await ada.get(`/relay/sync/pull?space=${spaceID}&device=other&after=0`);
   expect(pull.headers.get("cache-control")).toBe("no-store");
-  expect((await pull.json<{ entries: unknown[] }>()).entries).toEqual([
-    { kind: "entry", seq: 1, deviceID: "device", ...opaque },
+  const { kind: _, base: __, ...stored } = opaque;
+  expect((await pull.json<{ records: unknown[] }>()).records).toEqual([
+    { ...stored, version: 1, deviceID: "device", mutationID: 1, epoch: 1 },
   ]);
 
   for (const body of [
     { spaceID, deviceID: "device" },
-    {
-      spaceID,
-      deviceID: "device",
-      mutations: [{ ...opaque, mutationID: 3, payload: { not: "a string" } }],
-    },
-    { spaceID, mutations: [] },
-    { deviceID: "device", mutations: [] },
+    pushBody(spaceID, "device", [{ ...opaque, payload: { not: "a string" } }]),
+    { ...pushBody(spaceID, "device", [opaque]), deviceID: undefined },
+    { ...pushBody(spaceID, "device", [opaque]), spaceID: undefined },
   ])
     expect(await status(ada.post("/relay/sync/push", body))).toBe(400);
   expect(await status(ada.get("/relay/sync/push", { method: "POST", body: "not json" }))).toBe(400);
@@ -161,7 +154,7 @@ test("the server stores payloads it cannot read and rejects only invalid request
       await status(ada.get(`/relay/sync/pull?space=${spaceID}&device=device&after=${after}`)),
     ).toBe(400);
   expect(await status(ada.get(`/relay/sync/events?space=${spaceID}`))).toBe(426);
-  expect(await logLength(spaceID)).toBe(1);
+  expect(await recordCount(spaceID)).toBe(1);
 });
 
 test("paths outside the routes are left to the app, and unknown paths and methods under them are refused", async () => {
@@ -184,11 +177,7 @@ test("paths outside the routes are left to the app, and unknown paths and method
 
 test("signed out, every sync route refuses with a 401", async () => {
   const { request, post } = testRelay();
-  expect(
-    await status(
-      post("/relay/sync/push", { spaceID: "any", deviceID: "device", mutations: [opaque] }),
-    ),
-  ).toBe(401);
+  expect(await status(post("/relay/sync/push", pushBody("any", "device", [opaque])))).toBe(401);
   expect(await status(request("/relay/sync/pull?space=any&device=device&after=0"))).toBe(401);
 });
 
@@ -204,7 +193,7 @@ test("a user syncs only their personal space", async () => {
       grace.get(`/relay/sync/events?space=${ada.spaceID}`, { headers: { upgrade: "websocket" } }),
     ),
   ).toBe(403);
-  expect(await logLength(ada.spaceID)).toBe(1);
+  expect(await recordCount(ada.spaceID)).toBe(1);
 });
 
 test("the change feed announces each push's new head", async () => {
@@ -225,17 +214,58 @@ test("the change feed announces each push's new head", async () => {
   }
 });
 
+test("records sync for the space's own user, announcing each write", async () => {
+  const relay = testRelay();
+  const ada = relay.as("ada@example.com");
+  const grace = relay.as("grace@example.com");
+  const id = ada.spaceID;
+  const write = {
+    kind: "write",
+    label: "r1",
+    base: 0,
+    format: 1,
+    keyID: "key-1",
+    payload: "opaque",
+  };
+  const body = (records: unknown[]) => ({
+    spaceID: id,
+    deviceID: "ada-phone",
+    mutationID: 1,
+    epoch: 1,
+    records,
+  });
+  const feed = await listen(
+    await ada.get(`/relay/sync/events?space=${id}`, { headers: { upgrade: "websocket" } }),
+  );
+  try {
+    const { keyID: _, ...plaintext } = write;
+    expect(await status(ada.post("/relay/sync/push", body([plaintext])))).toBe(400);
+    expect(await status(grace.post("/relay/sync/push", body([write])))).toBe(403);
+    const pushed = await ada.post("/relay/sync/push", body([write]));
+    expect(await pushed.json()).toEqual({ kind: "applied", head: 1 });
+    expect(await feed.received(1)).toEqual([{ kind: "head", head: 1 }]);
+
+    const pull = `/relay/sync/pull?space=${id}&device=ada-phone&after=0`;
+    expect(await status(grace.get(pull))).toBe(403);
+    const page = await (await ada.get(pull)).json();
+    expect(page).toMatchObject({ from: 0, cursor: 1, acknowledged: 1, records: [{ label: "r1" }] });
+    expect(await status(ada.get(pull.replace("after=0", "after=2")))).toBe(400);
+  } finally {
+    feed.close();
+  }
+});
+
 test("posts from other sites are refused before they reach the space", async () => {
   const ada = testRelay().as("ada@example.com");
   const request = (site: string) =>
     ada.get("/relay/sync/push", {
       method: "POST",
       headers: { "content-type": "application/json", "sec-fetch-site": site },
-      body: JSON.stringify({ spaceID: ada.spaceID, deviceID: "device", mutations: [opaque] }),
+      body: JSON.stringify(pushBody(ada.spaceID, "device", [opaque])),
     });
   expect(await status(request("cross-site"))).toBe(403);
   expect(await status(request("same-site"))).toBe(403);
-  expect(await logLength(ada.spaceID)).toBe(0);
+  expect(await recordCount(ada.spaceID)).toBe(0);
   expect(await status(request("same-origin"))).toBe(200);
 });
 
@@ -244,11 +274,9 @@ test("a base path goes in front of relay/, below which every route stays", async
   const ada = relay.as("ada@example.com");
   expect(
     await status(
-      relay.post(
-        "/sync/relay/sync/push",
-        { spaceID: ada.spaceID, deviceID: "device", mutations: [opaque] },
-        { "x-test-user": ada.email },
-      ),
+      relay.post("/sync/relay/sync/push", pushBody(ada.spaceID, "device", [opaque]), {
+        "x-test-user": ada.email,
+      }),
     ),
   ).toBe(200);
   for (const path of ["/relay/sync/push", "/sync/sync/push"])

@@ -209,17 +209,6 @@ test("a version 2 file, from before recaps, imports with none", async () => {
   expect(backup.entries).toHaveLength(2);
 });
 
-test("an export doesn't carry the period a week entry was converted from", async () => {
-  await writeSample();
-  const [groceries] = await space.query("entries");
-  // As `pinWeekEntries` leaves a converted week entry.
-  await space.update("entries", groceries!.id, { period: "day" });
-
-  const { backup } = await exportNotebook(space);
-
-  expect(backup.entries.every((entry) => !("period" in entry))).toBe(true);
-});
-
 test("an older file's moods import as notes", async () => {
   await writeSample();
   const { backup } = await exportNotebook(space);

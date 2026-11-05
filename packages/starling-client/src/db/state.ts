@@ -1,7 +1,13 @@
 import { absurd, Err, isRecord, Ok } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import { parseMutationID } from "@byearlybird/starling-protocol/ids";
-import type { DeviceID, Epoch, MutationID, Seq, SpaceID } from "@byearlybird/starling-protocol/ids";
+import type {
+  DeviceID,
+  Epoch,
+  MutationID,
+  SpaceID,
+  Version,
+} from "@byearlybird/starling-protocol/ids";
 import type { Row, SqlValue, Transaction } from "@byearlybird/sqlite";
 import type { Sql } from "./sql";
 import { canonicalJSON } from "./storage";
@@ -75,56 +81,24 @@ function parseDocument(value: unknown): Result<JsonObject, ParseError> {
   }
 }
 
-/** Validates untrusted mutation content; fails for a mutation every client must skip. */
-export function parseMutation(input: unknown): Result<Mutation, ParseError> {
-  if (!isRecord(input)) return Err({ kind: "invalid", label: "mutation" });
-  const { kind, collection, entityID, value } = input;
+/** A record as a payload carries it: its collection, its ID, and its whole value, null once deleted. */
+export type RecordPayload = { collection: string; entityID: string; value: JsonObject | null };
+
+/** Validates a decrypted payload; fails for one every client must skip. */
+export function parseRecordPayload(input: unknown): Result<RecordPayload, ParseError> {
+  if (!isRecord(input)) return Err({ kind: "invalid", label: "record" });
+  const { collection, entityID, value } = input;
   if (
     typeof collection !== "string" ||
     typeof entityID !== "string" ||
     !isWellFormed(collection) ||
     !isWellFormed(entityID)
   )
-    return Err({ kind: "invalid", label: "mutation" });
-  if (kind === "delete") return Ok({ kind, collection, entityID });
-  if (kind === "increment") return parseIncrement(collection, entityID, value);
-  if (kind !== "create" && kind !== "update") return Err({ kind: "invalid", label: "mutation" });
+    return Err({ kind: "invalid", label: "record" });
+  if (value === null) return Ok({ collection, entityID, value: null });
   const document = parseDocument(value);
-  if (!document.ok) return document;
-  if (kind === "create") return Ok({ kind, collection, entityID, value: document.value });
-  const { unset } = input;
-  if (unset === undefined) return Ok({ kind, collection, entityID, value: document.value });
-  // A field is either set or removed, never both, and is named once.
-  if (
-    !Array.isArray(unset) ||
-    !unset.length ||
-    !unset.every((field) => typeof field === "string" && !Object.hasOwn(document.value, field)) ||
-    new Set(unset).size !== unset.length
-  )
-    return Err({ kind: "invalid", label: "unset fields" });
-  return Ok({ kind, collection, entityID, value: document.value, unset: [...unset] });
+  return document.ok ? Ok({ collection, entityID, value: document.value }) : document;
 }
-
-/** An increment's amounts: at least one, each a finite number. */
-function parseIncrement(
-  collection: string,
-  entityID: string,
-  value: unknown,
-): Result<Mutation, ParseError> {
-  if (!isRecord(value)) return Err({ kind: "invalid", label: "increment" });
-  const amounts = Object.entries(value);
-  if (!amounts.length || !amounts.every(([, amount]) => isFiniteNumber(amount)))
-    return Err({ kind: "invalid", label: "increment" });
-  return Ok({
-    kind: "increment",
-    collection,
-    entityID,
-    value: Object.fromEntries(amounts) as Record<string, number>,
-  });
-}
-
-const isFiniteNumber = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value);
 
 /**
  * The deterministic merge rule. Creation only applies to unknown IDs, updates
@@ -273,13 +247,13 @@ export const sameValue = (left: EntityValue, right: EntityValue) =>
 
 /**
  * `spaceID` is the server space this database syncs with, null until it first
- * syncs; `cursor` is a position in its log.
+ * syncs; `cursor` is the version of its records this database has pulled to.
  */
 export type SyncMeta = {
   spaceID: SpaceID | null;
   deviceID: DeviceID;
   nextMutationID: MutationID;
-  cursor: Seq;
+  cursor: Version;
 };
 export async function readSyncMeta(tx: Transaction): Promise<SyncMeta> {
   const [row] = await tx.exec("SELECT value FROM meta WHERE key = 'sync'");

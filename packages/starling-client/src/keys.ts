@@ -110,13 +110,15 @@ export function indexedDBDeviceKeys(name: string): DeviceKeys {
         !isRecord(value) ||
         typeof value.userID !== "string" ||
         !isRecord(value.key) ||
-        !(value.key.key instanceof CryptoKey)
+        !(value.key.key instanceof CryptoKey) ||
+        // Keys kept before records had labels: the device unlocks again to derive one.
+        !(value.key.labelKey instanceof CryptoKey)
       )
         return null;
       const keyID = parseKeyID(value.key.keyID);
-      return keyID.ok
-        ? { userID: value.userID, key: { keyID: keyID.value, key: value.key.key } }
-        : null;
+      if (!keyID.ok) return null;
+      const { key, labelKey } = value.key;
+      return { userID: value.userID, key: { keyID: keyID.value, key, labelKey } };
     },
     async write(key) {
       await request((store) => store.put(key, RECORD), await open(), "readwrite");

@@ -10,8 +10,8 @@ export function openNotebook(): Promise<NotebookClient> {
   return openClient({
     name: "notebook",
     collections,
-    // 2 dropped moods: a client on 1 could keep writing them.
-    epoch: 2,
-    storage: sqliteStorage({ name: "notebook" }),
+    // A new file since sync moved to the record store, so devices start empty; the log-era
+    // `notebook.sqlite3` is left as it was (docs/decisions/record-store.md).
+    storage: sqliteStorage({ name: "notebook-records" }),
   });
 }

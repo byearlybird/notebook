@@ -1,56 +1,62 @@
+import { describeParseError } from "@studio/utils";
 import { expect, test } from "vite-plus/test";
-import { parseEntry, parseFeedMessage, parsePullResponse, parsePushResponse } from "./sync";
-import { deviceID, seq } from "./test-utils";
+import { MAX_PUSH_BYTES, parsePullPage, parsePush } from "./sync";
+import { version } from "./test-utils";
 
-const own = deviceID("own");
-const envelope = { mutationID: 1, epoch: 1, format: 1, keyID: "key-1", payload: "opaque" };
-const page = (fields: object = {}) => ({
-  from: 0,
-  cursor: 2,
-  hasMore: false,
-  epoch: 1,
-  entries: [],
-  ...fields,
+const write = (label: string, payload = "ciphertext") => ({
+  kind: "write",
+  label,
+  base: 0,
+  format: 1,
+  keyID: "key-1",
+  payload,
+});
+const push = (records: unknown[]) => ({ deviceID: "d", mutationID: 1, epoch: 1, records });
+const refusal = (body: Record<string, unknown>) => {
+  const result = parsePush(body);
+  return result.ok ? undefined : describeParseError(result.error);
+};
+
+test("a push names each record once, encrypted, within the push's size", () => {
+  expect(parsePush(push([write("a"), { kind: "check", label: "b", base: 3 }])).ok).toBe(true);
+  expect(refusal(push([]))).toBe("Invalid pushed records");
+  expect(refusal(push([write("a"), { kind: "check", label: "a", base: 0 }]))).toMatch(
+    "name a record twice",
+  );
+  const { keyID: _, ...plaintext } = write("a");
+  expect(refusal(push([plaintext]))).toMatch("must be encrypted");
+  expect(refusal(push([write("not a label!")]))).toBe("Invalid record label");
+  const big = "x".repeat(1 << 20);
+  const many = Array.from({ length: MAX_PUSH_BYTES / big.length + 1 }, (_, i) =>
+    write(`r${i}`, big),
+  );
+  expect(refusal(push(many))).toMatch("A push can be at most");
 });
 
-test("a pull page parses when it starts where the client asked, with entries of known kinds", () => {
-  const entries = [
-    { kind: "entry", seq: 1, deviceID: "other", ...envelope },
-    { kind: "own-entry", seq: 2, deviceID: "own", mutationID: 4 },
-  ];
-  expect(parsePullResponse(page({ entries }), { deviceID: own, after: seq(0) })).toEqual({
-    ok: true,
-    value: page({ entries }),
+test("a page must start where the pull asked and follow versions to its cursor", () => {
+  const record = (version: number) => ({
+    label: `r${version}`,
+    version,
+    deviceID: "d",
+    mutationID: 1,
+    epoch: 1,
+    format: 1,
+    keyID: "key-1",
+    payload: "ciphertext",
   });
-  for (const bad of [
-    page({ from: 1 }),
-    page({ cursor: -1 }),
-    page({ epoch: 0 }),
-    page({ entries: {} }),
-    page({ entries: [{ seq: 1, deviceID: "other", ...envelope }] }),
-    page({ entries: [{ kind: "entry", seq: 1, deviceID: "other", ...envelope, payload: 5 }] }),
-    // Only the caller's own entries come without payloads.
-    page({ entries: [{ kind: "own-entry", seq: 1, deviceID: "other", mutationID: 1 }] }),
-  ])
-    expect(parsePullResponse(bad, { deviceID: own, after: seq(0) })).toMatchObject({ ok: false });
-});
-
-test("log entries, push answers and feed messages parse", () => {
-  expect(parseEntry({ kind: "entry", seq: 1, deviceID: "other", ...envelope })).toMatchObject({
-    ok: true,
-    value: { kind: "entry", seq: 1 },
+  const page = (records: unknown[], fields: Record<string, unknown> = {}) => ({
+    from: 2,
+    cursor: 4,
+    hasMore: false,
+    epoch: 1,
+    acknowledged: 0,
+    records,
+    ...fields,
   });
-  expect(
-    parseEntry({ kind: "entry", seq: 1, deviceID: "other", ...envelope, keyID: null }),
-  ).toEqual({ ok: false, error: { kind: "unencrypted" } });
-  expect(parsePushResponse({ lastMutationID: 0, epoch: 2 })).toEqual({
-    ok: true,
-    value: { lastMutationID: 0, epoch: 2 },
-  });
-  expect(parsePushResponse({ lastMutationID: 0, epoch: 0 })).toMatchObject({ ok: false });
-  expect(parseFeedMessage({ kind: "head", head: 3 })).toEqual({
-    ok: true,
-    value: { kind: "head", head: 3 },
-  });
-  expect(parseFeedMessage({ type: "head", head: 3 })).toMatchObject({ ok: false });
+  expect(parsePullPage(page([record(3), record(4)]), { after: version(2) }).ok).toBe(true);
+  expect(parsePullPage(page([record(3), record(4)]), { after: version(1) }).ok).toBe(false);
+  expect(parsePullPage(page([record(4), record(3)]), { after: version(2) }).ok).toBe(false);
+  expect(parsePullPage(page([record(2), record(4)]), { after: version(2) }).ok).toBe(false);
+  expect(parsePullPage(page([record(3)]), { after: version(2) }).ok).toBe(false);
+  expect(parsePullPage(page([], { cursor: 2 }), { after: version(2) }).ok).toBe(true);
 });

@@ -57,7 +57,14 @@ function testWorker() {
   };
 }
 
-const envelope = { mutationID: 1, epoch: 1, format: 1, keyID: "key-1", payload: "opaque" };
+/** A device's first push, of one encrypted record. */
+const pushBody = (spaceID: string) => ({
+  spaceID,
+  deviceID: "device",
+  mutationID: 1,
+  epoch: 1,
+  records: [{ kind: "write", label: "r1", base: 0, format: 3, keyID: "key-1", payload: "opaque" }],
+});
 
 test("signing in with an emailed code opens the account's own space and nothing else", async () => {
   const { request, post, signIn, restore } = testWorker();
@@ -72,13 +79,13 @@ test("signing in with an emailed code opens the account's own space and nothing 
     expect(await (await request("/relay/me")).json()).toEqual({ me: null });
 
     const push = (spaceID: string, cookie?: string) =>
-      post("/relay/sync/push", { spaceID, deviceID: "device", mutations: [envelope] }, { cookie });
+      post("/relay/sync/push", pushBody(spaceID), { cookie });
     const pull = (spaceID: string, cookie?: string) =>
       request(`/relay/sync/pull?space=${spaceID}&device=other&after=0`, { cookie });
     expect((await push(ada.account.spaceID)).status).toBe(401);
     expect((await push(ada.account.spaceID, ada.cookie)).status).toBe(200);
     expect(
-      (await (await pull(ada.account.spaceID, ada.cookie)).json<{ entries: unknown[] }>()).entries,
+      (await (await pull(ada.account.spaceID, ada.cookie)).json<{ records: unknown[] }>()).records,
     ).toHaveLength(1);
 
     const grace = await signIn("grace@example.com");
@@ -90,8 +97,8 @@ test("signing in with an emailed code opens the account's own space and nothing 
         .status,
     ).toBe(403);
     expect(
-      (await (await pull(grace.account.spaceID, grace.cookie)).json<{ entries: unknown[] }>())
-        .entries,
+      (await (await pull(grace.account.spaceID, grace.cookie)).json<{ records: unknown[] }>())
+        .records,
     ).toEqual([]);
 
     expect(
@@ -119,15 +126,7 @@ test("clients without cookies exchange a code for a token, which works as a bear
     }>();
     const bearer = { headers: { authorization: `Bearer ${sessionToken}` } };
     expect(await (await request("/relay/me", bearer)).json()).toEqual({ me: account });
-    expect(
-      (
-        await post(
-          "/relay/sync/push",
-          { spaceID: account.spaceID, deviceID: "device", mutations: [envelope] },
-          bearer,
-        )
-      ).status,
-    ).toBe(200);
+    expect((await post("/relay/sync/push", pushBody(account.spaceID), bearer)).status).toBe(200);
     expect((await post("/relay/auth/token", { email, code })).status).toBe(400);
 
     await post("/relay/auth/sign-out", {}, bearer);

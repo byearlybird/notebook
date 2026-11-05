@@ -1,13 +1,22 @@
 import {
-  parsePullResponse,
-  parsePushResponse,
-  MAX_PAYLOAD_BYTES,
+  MAX_PUSH_BYTES,
+  parsePullPage,
+  parsePushResult,
 } from "@byearlybird/starling-protocol/sync";
-import type { FeedMessage } from "@byearlybird/starling-protocol/sync";
-import type { DeviceID, Epoch, MutationID, Seq, SpaceID } from "@byearlybird/starling-protocol/ids";
+import type { FeedMessage, PushRequest } from "@byearlybird/starling-protocol/sync";
+import type { DeviceID, Epoch, Label, SpaceID, Version } from "@byearlybird/starling-protocol/ids";
 import { absurd, isCount, listeners, orThrow } from "@studio/utils";
-import { decodePull, encodePending, sendablePending, SyncUpdateRequiredError } from "./sync";
-import type { MutationEnvelope, PullResponse, SyncPort } from "./sync";
+import {
+  decodePage,
+  encodePush,
+  oversizedPush,
+  planPush,
+  recordKey,
+  recordTargets,
+  sendablePending,
+  SyncUpdateRequiredError,
+} from "./sync";
+import type { ConfirmedRecord, DecodedRow, RecordTooLargeError, SyncPort } from "./sync";
 import type { AccountKey } from "./encryption";
 import { abortable } from "./abortable";
 import { retryDelayMs } from "./retry";
@@ -21,25 +30,27 @@ const DEFAULT_SYNC_TIMEOUT_MS = 15_000;
 const MAX_RETRY_DELAY_MS = 60_000;
 const PUSH_BATCH = 500;
 /**
- * Request bodies stay near this size; a single larger transaction still goes alone. One payload's
- * worth, so each request fits its deadline on a slow uplink: a request that cannot is retried
- * whole, and would keep the attempt from ever pulling.
+ * Pushes stay near this much payload; a single larger transaction still goes alone. A sixteenth of
+ * the relay's limit, so each request fits its deadline on a slow uplink: a request that cannot is
+ * retried whole, and would keep the attempt from ever pulling.
  */
-const PUSH_BATCH_BYTES = MAX_PAYLOAD_BYTES;
+const PUSH_BATCH_BYTES = MAX_PUSH_BYTES / 16;
 const PULL_LIMIT = 500;
+/**
+ * Stale pushes in a row before an attempt gives up and retries later. Each means another device
+ * wrote one of the same records first; one person's devices rarely race that often.
+ */
+const MAX_STALE_PUSHES = 5;
 
 /** Moves sync requests for one of the server's spaces. Results are untrusted: `syncOnce` checks them. */
 export interface SyncTransport {
-  push(
-    request: { spaceID: SpaceID; deviceID: DeviceID; mutations: MutationEnvelope[] },
-    signal: AbortSignal,
-  ): Promise<unknown>;
+  push(request: PushRequest & { spaceID: SpaceID }, signal: AbortSignal): Promise<unknown>;
   pull(
-    request: { spaceID: SpaceID; deviceID: DeviceID; after: Seq; limit: number },
+    request: { spaceID: SpaceID; deviceID: DeviceID; after: Version; limit: number },
     signal: AbortSignal,
   ): Promise<unknown>;
   /**
-   * Calls `onMessage` when the server announces new entries in the log, and
+   * Calls `onMessage` when the server announces new writes to the space, and
    * reports whether the feed is connected.
    * Returns a function that disconnects. Without it, background sync only polls.
    */
@@ -48,22 +59,6 @@ export interface SyncTransport {
     onMessage: (message: FeedMessage) => void,
     onConnection: (connected: boolean) => void,
   ): () => void;
-}
-
-/** Splits envelopes, in order, into request-sized groups. */
-function* bySize(envelopes: MutationEnvelope[]): Generator<MutationEnvelope[]> {
-  let group: MutationEnvelope[] = [];
-  let bytes = 0;
-  for (const envelope of envelopes) {
-    if (group.length && bytes + envelope.payload.length > PUSH_BATCH_BYTES) {
-      yield group;
-      group = [];
-      bytes = 0;
-    }
-    group.push(envelope);
-    bytes += envelope.payload.length;
-  }
-  if (group.length) yield group;
 }
 
 type AttemptOptions = {
@@ -87,11 +82,21 @@ type AttemptContext = {
 };
 
 /**
- * Pushes pending local transactions in batches. Returns the newer epoch the
- * outbox or the relay holds changes from, if any; this client's changes from
- * then on stay pending until it updates.
+ * What one push did. `done`: nothing was left to send, short of changes from the newer
+ * `requiredEpoch`. `pushed`: the relay holds the push; `more` says pending transactions are
+ * left. `stale`: another device wrote a record first, or another handle moved the outbox on, so
+ * the client pulls and pushes again. `outdated`: the space is on the newer `epoch`.
  */
-async function pushPending({
+type PushOutcome =
+  | { readonly kind: "done"; readonly requiredEpoch?: Epoch }
+  | { readonly kind: "pushed"; readonly more: boolean; readonly requiredEpoch?: Epoch }
+  | { readonly kind: "stale" }
+  | { readonly kind: "outdated"; readonly epoch: Epoch }
+  /** The first transaction outgrew what the relay accepts once rebased; nothing was sent. */
+  | { readonly kind: "too-large"; readonly error: RecordTooLargeError };
+
+/** Pushes the pending transactions from the first, as many as fit one push. */
+async function pushOnce({
   node,
   transport,
   spaceID,
@@ -100,36 +105,67 @@ async function pushPending({
   accountKey,
   signal,
   restartDeadline,
-}: AttemptContext): Promise<Epoch | undefined> {
-  let after: MutationID | 0 = 0;
-  for (;;) {
-    const read = await abortable(() => node.readPendingTransactions(after, PUSH_BATCH), signal);
-    const { pending, requiredEpoch } = sendablePending(read, epoch);
-    const last = pending.at(-1);
-    if (!last) return requiredEpoch;
-    const envelopes = await abortable(
-      () => encodePending(pending, { spaceID, deviceID, epoch }, accountKey),
-      signal,
-    );
-    for (const mutations of bySize(envelopes)) {
-      restartDeadline();
-      const pushed = orThrow(
-        parsePushResponse(
-          await abortable(() => transport.push({ spaceID, deviceID, mutations }, signal), signal),
-        ),
-        "Invalid sync push response",
-      );
-      if (pushed.epoch > epoch) return pushed.epoch;
+}: AttemptContext): Promise<PushOutcome> {
+  const read = await abortable(() => node.readPendingTransactions(PUSH_BATCH), signal);
+  const { pending, requiredEpoch } = sendablePending(read, epoch);
+  const first = pending[0];
+  if (!first)
+    return requiredEpoch === undefined ? { kind: "done" } : { kind: "done", requiredEpoch };
+  const targets = await abortable(() => recordTargets(pending, accountKey.labelKey), signal);
+  const { records, firstPending } = await abortable(() => node.readConfirmed(targets), signal);
+  if (firstPending !== first.mutationID) return { kind: "stale" };
+  const labels = new Map<string, Label>();
+  for (const { collection, entityID, label } of targets)
+    labels.set(recordKey(collection, entityID), label);
+  // Every record the transactions touch was read, so a missing one is a bug.
+  const found = <T>(map: Map<string, T>, collection: string, entityID: string): T => {
+    const value = map.get(recordKey(collection, entityID));
+    if (value === undefined) throw new Error(`Record ${entityID} in ${collection} was not read`);
+    return value;
+  };
+  const batch = planPush(
+    pending,
+    (collection, entityID): ConfirmedRecord => found(records, collection, entityID),
+    PUSH_BATCH_BYTES,
+  );
+  const tooLarge = oversizedPush(batch.writes);
+  if (tooLarge) return { kind: "too-large", error: tooLarge };
+  const request = await abortable(
+    () =>
+      encodePush(
+        batch,
+        (collection, entityID) => found(labels, collection, entityID),
+        { spaceID, deviceID, epoch },
+        accountKey,
+      ),
+    signal,
+  );
+  restartDeadline();
+  const result = orThrow(
+    parsePushResult(await abortable(() => transport.push({ spaceID, ...request }, signal), signal)),
+    "Invalid sync push response",
+  );
+  switch (result.kind) {
+    case "applied": {
+      const more = batch.transactions.length < pending.length || read.length === PUSH_BATCH;
+      return requiredEpoch === undefined
+        ? { kind: "pushed", more }
+        : { kind: "pushed", more, requiredEpoch };
     }
-    if (requiredEpoch !== undefined || read.length < PUSH_BATCH) return requiredEpoch;
-    after = last.mutationID;
+    case "stale":
+      return { kind: "stale" };
+    case "outdated":
+      return { kind: "outdated", epoch: result.epoch };
+    default:
+      return absurd(result);
   }
 }
 
 /**
- * Pulls and applies the log page by page until the relay has no more. Throws
- * SyncUpdateRequiredError, after applying a page, once it holds changes from a
- * newer epoch.
+ * Pulls page by page to the relay's head, then applies everything at once: a record written again
+ * during the pull moves to a later page, so applying page by page could show part of a
+ * transaction. Throws SyncUpdateRequiredError, applying nothing, once a page holds a record from
+ * a newer epoch.
  */
 async function pullUntilCaughtUp({
   node,
@@ -141,34 +177,75 @@ async function pullUntilCaughtUp({
   signal,
   restartDeadline,
 }: AttemptContext): Promise<void> {
-  let pull: PullResponse;
-  do {
+  const { cursor: from } = await abortable(() => node.getSyncPosition(), signal);
+  const rows = new Map<Label, DecodedRow>();
+  let after = from;
+  for (;;) {
     restartDeadline();
-    const { cursor } = await abortable(() => node.getSyncPosition(), signal);
     const body = await abortable(
-      () => transport.pull({ spaceID, deviceID, after: cursor, limit: PULL_LIMIT }, signal),
+      () => transport.pull({ spaceID, deviceID, after, limit: PULL_LIMIT }, signal),
       signal,
     );
-    pull = orThrow(
-      parsePullResponse(body, { deviceID, after: cursor }),
-      "Invalid sync pull response",
-    );
-    // Nothing new: skip the write transaction.
-    if (!pull.entries.length) continue;
-    const decoded = await abortable(() => decodePull(pull, { spaceID, epoch }, accountKey), signal);
+    const page = orThrow(parsePullPage(body, { after }), "Invalid sync pull response");
+    const decoded = await abortable(() => decodePage(page, { spaceID, epoch }, accountKey), signal);
+    if (decoded.kind === "newer-epoch") throw new SyncUpdateRequiredError(epoch, decoded.epoch);
+    for (const row of decoded.rows) rows.set(row.label, row);
+    after = page.cursor;
+    if (page.hasMore) continue;
     signal.throwIfAborted();
     // Once applying starts, drain its atomic commit rather than abandoning it.
-    await node.applyPull(decoded);
-    // Changes this client can read still apply before it stops.
-    if (decoded.requiredEpoch) throw new SyncUpdateRequiredError(epoch, decoded.requiredEpoch);
-  } while (pull.hasMore);
+    await node.applyPull({
+      from,
+      cursor: after,
+      acknowledged: page.acknowledged,
+      rows: [...rows.values()],
+    });
+    return;
+  }
 }
 
 /**
- * One sync attempt: binds the database to the space on its first, pushes pending
- * local transactions, then pulls the log until caught up. Throws
- * SyncUpdateRequiredError, after applying everything this client can read, once
- * the log holds changes from a newer schema epoch.
+ * Pushes and pulls until nothing is pending: each push is followed by a pull, which confirms
+ * it or, for a stale one, brings what the next push builds on.
+ */
+async function pushAndPull(context: AttemptContext): Promise<void> {
+  let tooLarge = false;
+  for (let stale = 0; ;) {
+    const pushed = await pushOnce(context);
+    await pullUntilCaughtUp(context);
+    switch (pushed.kind) {
+      case "done":
+        if (pushed.requiredEpoch !== undefined)
+          throw new SyncUpdateRequiredError(context.epoch, pushed.requiredEpoch);
+        return;
+      case "pushed":
+        stale = 0;
+        if (pushed.more) continue;
+        if (pushed.requiredEpoch !== undefined)
+          throw new SyncUpdateRequiredError(context.epoch, pushed.requiredEpoch);
+        return;
+      case "stale":
+        if (++stale >= MAX_STALE_PUSHES)
+          throw new Error(`Sync lost ${stale} pushes in a row to other writes; it will try again`);
+        continue;
+      case "outdated":
+        throw new SyncUpdateRequiredError(context.epoch, pushed.epoch);
+      // Pulled anyway, so this device still sees other writes; once one may have shrunk the
+      // record, push again before giving up.
+      case "too-large":
+        if (tooLarge) throw pushed.error;
+        tooLarge = true;
+        continue;
+      default:
+        return absurd(pushed);
+    }
+  }
+}
+
+/**
+ * One sync attempt: binds the database to the space on its first, then pushes pending local
+ * transactions and pulls the relay's records until nothing is pending. Throws
+ * SyncUpdateRequiredError once the space holds changes from a newer schema epoch.
  */
 async function syncOnce(
   node: SyncPort,
@@ -196,7 +273,7 @@ async function syncOnce(
       epoch,
     } = await abortable(() => node.getSyncPosition(), signal);
     if (boundSpaceID !== spaceID) await abortable(() => node.bindSpace(spaceID), signal);
-    const context: AttemptContext = {
+    await pushAndPull({
       node,
       transport,
       spaceID,
@@ -205,10 +282,7 @@ async function syncOnce(
       accountKey,
       signal,
       restartDeadline,
-    };
-    const requiredEpoch = await pushPending(context);
-    await pullUntilCaughtUp(context);
-    if (requiredEpoch !== undefined) throw new SyncUpdateRequiredError(epoch, requiredEpoch);
+    });
   } finally {
     clearTimeout(timer);
     callerSignal.removeEventListener("abort", cancel);

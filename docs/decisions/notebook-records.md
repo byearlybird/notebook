@@ -20,7 +20,7 @@ Entries used to be filed under a day or a week (`period`). Every entry is now fi
 
 - **What people kept in a week was meant to stay in view.** A week's entries disappeared from the sidebar once you scrolled into the next week; a pin lasts until you take it off.
 - **One filing.** Every query, move and sort key compared `period` as well as `date`. With days alone, an entry's place is its day, its parent and its rank.
-- **Cost:** converting old week entries needs each child's root, which a function over one record can't see, so it is an ordinary write the app runs on opening. App versions from before pins don't show entries written since, until they update.
+- **Cost:** converting old week entries needs each child's root, which a function over one record can't see. The app converted stored ones on opening until the move to the record store started every device empty ([record-store](record-store.md)); now only a version 1 backup holds them, and importing it pins them.
 
 ## Recaps are their own records
 

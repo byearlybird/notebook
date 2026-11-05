@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { applyMutation, parseMutation, validateDocument } from "./state";
+import { applyMutation, validateDocument } from "./state";
 import type { EntityValue, Mutation } from "./state";
 import { canonicalJSON } from "./storage";
 import { create, increment, remove, update } from "./test-utils";
@@ -95,47 +95,7 @@ test("canonical JSON preserves structure, null and arrays, with order-independen
   expect(validateDocument({ z: 1, a: { y: 2, x: 3 } })).toEqual({ a: { x: 3, y: 2 }, z: 1 });
 });
 
-test("invalid mutations fail to parse so every client skips them", () => {
-  expect(
-    parseMutation({ kind: "update", collection: "notes", entityID: "a", value: { title: "OK" } }),
-  ).toEqual({ ok: true, value: update("a", { title: "OK" }) });
-  expect(
-    parseMutation({ kind: "delete", collection: "notes", entityID: "a", value: "ignored" }),
-  ).toEqual({ ok: true, value: remove("a") });
-  expect(
-    parseMutation({
-      kind: "update",
-      collection: "notes",
-      entityID: "a",
-      value: {},
-      unset: ["done"],
-    }),
-  ).toEqual({ ok: true, value: { ...update("a", {}), unset: ["done"] } });
-  expect(
-    parseMutation({ kind: "increment", collection: "notes", entityID: "a", value: { score: -2 } }),
-  ).toEqual({ ok: true, value: increment("a", { score: -2 }) });
-  for (const input of [
-    null,
-    [],
-    "create",
-    { kind: "rename", collection: "notes", entityID: "a" },
-    { kind: "create", collection: 1, entityID: "a", value: {} },
-    { kind: "create", collection: "notes", entityID: "a" },
-    { kind: "update", collection: "notes", entityID: "a", value: [] },
-    { kind: "update", collection: "notes", entityID: null, value: {} },
-    { kind: "delete", collection: "notes", entityID: "\ud800" },
-    { kind: "delete", collection: "\udc00", entityID: "a" },
-    { kind: "update", collection: "notes", entityID: "a", value: {}, unset: [] },
-    { kind: "update", collection: "notes", entityID: "a", value: {}, unset: [1] },
-    { kind: "update", collection: "notes", entityID: "a", value: {}, unset: ["done", "done"] },
-    { kind: "update", collection: "notes", entityID: "a", value: { done: true }, unset: ["done"] },
-    { kind: "increment", collection: "notes", entityID: "a", value: {} },
-    { kind: "increment", collection: "notes", entityID: "a", value: { score: "1" } },
-    { kind: "increment", collection: "notes", entityID: "a", value: { score: null } },
-    { kind: "increment", collection: "notes", entityID: "a", value: [1] },
-    { kind: "increment", collection: "notes", entityID: "a" },
-  ])
-    expect(parseMutation(input)).toMatchObject({ ok: false, error: { kind: "invalid" } });
+test("canonical JSON refuses values JSON cannot hold", () => {
   const cycle: Record<string, unknown> = {};
   cycle.self = cycle;
   // The last is a sparse array, whose holes JSON can't hold.

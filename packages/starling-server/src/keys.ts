@@ -9,7 +9,7 @@ import type { User } from "@byearlybird/starling-protocol/account";
 // open. A new key also gives the account a new, empty space and deletes the
 // old one: what the earlier key encrypted can never be read again, such as
 // after a forgotten passphrase, and devices still bound to the old space stop
-// syncing instead of mixing keys in one log.
+// syncing instead of mixing keys in one space.
 
 /** The largest bundle the server stores, in UTF-8 bytes; real ones are a few hundred. */
 const MAX_BUNDLE_BYTES = 4096;
@@ -47,7 +47,7 @@ function parseBundle(value: unknown): Result<{ keyID: KeyID; json: string }, Par
 
 type KeysOptions = {
   db: D1Database;
-  /** Deletes a space's whole log, once the account has moved to a new one. */
+  /** Deletes a space's records, once the account has moved to a new one. */
   deleteSpace: (spaceID: SpaceID) => Promise<void>;
   nowMs?: () => number;
 };

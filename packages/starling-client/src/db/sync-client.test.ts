@@ -33,22 +33,35 @@ const newDB = async () => {
 const localState = async (db: Awaited<ReturnType<typeof newDB>>) => ({
   todos: await db.query("todos"),
   position: await db["~sync"].getSyncPosition(),
-  pending: await db["~sync"].readPendingTransactions(0, 100),
+  pending: await db["~sync"].readPendingTransactions(100),
 });
 const todo = (id: string, title = id) => ({ id, title, completed: false });
 const accountKey = await testAccountKey();
-/** Another device's transaction creating a todo, as it would send it to "space". */
-const remoteCreate = (mutationID: number, id: string, epoch = 1) =>
-  sealed(
-    accountKey,
-    { spaceID: "space", deviceID: "remote", mutationID, epoch },
-    JSON.stringify({
-      mutations: [{ kind: "create", collection: "todos", entityID: id, value: todo(id) }],
-    }),
-  );
-/** The epochs of the relay's log, read by a device that sent none of it. */
+/** Another device's push creating a todo in "space". */
+const remoteCreate = async (relay: TestRelay, mutationID: number, id: string, epoch = 1) =>
+  relay.push({
+    deviceID: "remote",
+    mutationID,
+    epoch,
+    records: [
+      await sealed(
+        accountKey,
+        {
+          spaceID: "space",
+          deviceID: "remote",
+          mutationID,
+          epoch,
+          collection: "todos",
+          entityID: id,
+        },
+        JSON.stringify({ collection: "todos", entityID: id, value: todo(id) }),
+      ),
+    ],
+  });
+/** The epochs of the relay's records, in version order. */
 const loggedEpochs = async (relay: TestRelay) =>
-  (await relay.pull("observer", 0)).entries.map((entry) => "epoch" in entry && entry.epoch);
+  (await relay.pull("observer", 0)).records.map(({ epoch }) => epoch);
+/** How many records the relay holds. */
 const logged = async (relay: TestRelay) => (await loggedEpochs(relay)).length;
 
 type LinkState = "online" | "offline" | "hanging";
@@ -67,10 +80,12 @@ function connector(relay: TestRelay) {
       if (link.state === "hanging") await new Promise<void>((resolve) => hanging.push(resolve));
     }
     const transport: SyncTransport = {
-      push: async ({ deviceID, mutations }) => {
+      // The relay's parser leaves out the space ID, which the route reads.
+      push: async (request) => {
         await reach();
-        const result = await relay.push(deviceID, mutations);
-        if (result.appended) for (const feed of feeds) feed({ kind: "head", head: result.head });
+        const result = await relay.push(request);
+        if (result.kind === "applied")
+          for (const feed of feeds) feed({ kind: "head", head: result.head });
         return result;
       },
       pull: async ({ deviceID, after, limit }) => {
@@ -134,6 +149,18 @@ test("the first sync binds the database to its space, and a database bound to an
   }
 });
 
+/** A record as a pull returns it, before its payload is checked. */
+const remoteRow = {
+  label: "label-1",
+  version: 1,
+  deviceID: "x",
+  mutationID: 1,
+  epoch: 1,
+  format: 3,
+  keyID: accountKey.keyID,
+  payload: "opaque",
+};
+
 test("invalid transport results reject without changing local data", async () => {
   const { transport } = await connect();
   const db = await newDB();
@@ -151,38 +178,15 @@ test("invalid transport results reject without changing local data", async () =>
       { ...transport, push: async () => "accepted" },
       { ...transport, push: async () => ({ epoch: 0 }) },
       { ...transport, pull: async () => [] },
-      pullReturning({ entries: {} }),
+      { ...transport, push: async () => ({ kind: "applied" }) },
+      pullReturning({ records: {} }),
       pullReturning({ from: 7 }),
       pullReturning({ cursor: -1 }),
-      pullReturning({
-        entries: [
-          {
-            kind: "entry",
-            seq: 1,
-            deviceID: "x",
-            mutationID: 1,
-            epoch: 1,
-            format: 1,
-            keyID: accountKey.keyID,
-            payload: 5,
-          },
-        ],
-      }),
-      pullReturning({
-        entries: [
-          {
-            seq: 1,
-            deviceID: "x",
-            mutationID: 1,
-            epoch: 1,
-            format: 1,
-            keyID: accountKey.keyID,
-            payload: "opaque",
-          },
-        ],
-      }),
-      // Only our own entries may omit their payload.
-      pullReturning({ entries: [{ kind: "own-entry", seq: 1, deviceID: "x", mutationID: 1 }] }),
+      pullReturning({ acknowledged: -1 }),
+      pullReturning({ cursor: 1, records: [{ ...remoteRow, payload: 5 }] }),
+      pullReturning({ cursor: 1, records: [{ ...remoteRow, label: undefined }] }),
+      // A page ends at its last record.
+      pullReturning({ cursor: 2, records: [remoteRow] }),
     ]) {
       await expect(
         createSyncClient(db, {
@@ -211,19 +215,21 @@ test("a hanging request times out even when the transport ignores cancellation, 
         accountKey,
         spaceID: ids.spaceID("space"),
         transport: link.transport,
-        timeoutMs: 10,
+        // The deadline runs from the attempt's start, so it must outlast the local reads and
+        // encryption before the request, or the attempt times out before anything hangs.
+        timeoutMs: 250,
       }).sync(),
     ).rejects.toThrow("Sync attempt timed out");
+    expect(link.requests).toBe(1);
     link.release();
     await eventually(async () => (await logged(relay)) === 1);
-    expect(link.requests).toBe(1);
     expect(await localState(db)).toEqual(before);
     await createSyncClient(db, {
       accountKey,
       spaceID: ids.spaceID("space"),
       transport: link.transport,
     }).sync();
-    expect(await db["~sync"].readPendingTransactions(0, 10)).toEqual([]);
+    expect(await db["~sync"].readPendingTransactions(10)).toEqual([]);
   } finally {
     await db.close();
   }
@@ -231,7 +237,7 @@ test("a hanging request times out even when the transport ignores cancellation, 
 
 test("the deadline applies to each request, so an attempt of several requests may outlast it", async () => {
   const relay = await testRelay();
-  await relay.push("remote", [await remoteCreate(1, "remote")]);
+  await remoteCreate(relay, 1, "remote");
   const link = connector(relay)();
   const slow = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   const db = await newDB();
@@ -255,12 +261,10 @@ test("the deadline applies to each request, so an attempt of several requests ma
   }
 });
 
-test("a newer epoch in the log stops sync after applying what this client can read, and later syncs make no request", async () => {
+test("a newer epoch in the space stops sync, applying nothing, and later syncs make no request", async () => {
   const relay = await testRelay();
-  await relay.push(
-    "remote",
-    await Promise.all([remoteCreate(1, "readable"), remoteCreate(2, "newer", 2)]),
-  );
+  await remoteCreate(relay, 1, "readable");
+  await remoteCreate(relay, 2, "newer", 2);
   const link = connector(relay)();
   const db = await newDB();
   const client = createSyncClient(db, {
@@ -272,9 +276,9 @@ test("a newer epoch in the log stops sync after applying what this client can re
     await db.insert("todos", todo("local"));
     await expect(client.sync()).rejects.toMatchObject({ epoch: 1, requiredEpoch: 2 });
     expect(client.status.kind).toBe("update-required");
-    // The refused change stays pending, and only the entry before the newer epoch applied.
-    expect(await db["~sync"].readPendingTransactions(0, 10)).toHaveLength(1);
-    expect((await db.query("todos")).map(({ id }) => id)).toEqual(["local", "readable"]);
+    // The refused change stays pending, and nothing from the pull applied.
+    expect(await db["~sync"].readPendingTransactions(10)).toHaveLength(1);
+    expect((await db.query("todos")).map(({ id }) => id)).toEqual(["local"]);
     const requests = link.requests;
     await expect(client.sync()).rejects.toBeInstanceOf(SyncUpdateRequiredError);
     expect(link.requests).toBe(requests);
@@ -285,7 +289,7 @@ test("a newer epoch in the log stops sync after applying what this client can re
 
 test("background sync stops once an update is required, even when restarted, and local use continues", async () => {
   const relay = await testRelay();
-  await relay.push("remote", [await remoteCreate(1, "newer", 2)]);
+  await remoteCreate(relay, 1, "newer", 2);
   const link = connector(relay)();
   const db = await newDB();
   const client = createSyncClient(db, {
@@ -409,7 +413,7 @@ test("a running client syncs when the change feed announces another client's pus
 
 test("stopping cancels a hanging attempt and a queued one, and nothing they fetched is applied", async () => {
   const relay = await testRelay();
-  await relay.push("remote", [await remoteCreate(1, "late")]);
+  await remoteCreate(relay, 1, "late");
   const link = connector(relay)();
   link.state = "hanging";
   const db = await newDB();
@@ -548,13 +552,7 @@ test("one client per shared storage syncs, the others share its status, and one 
 
 test("a leader on an out-of-date epoch hands over to a newer client, and older followers learn they must update", async () => {
   const relay = await testRelay();
-  await relay.push("newer-device", [
-    await sealed(
-      accountKey,
-      { spaceID: "space", deviceID: "newer-device", mutationID: 1, epoch: 2 },
-      JSON.stringify({ mutations: [] }),
-    ),
-  ]);
+  await remoteCreate(relay, 1, "from-newer", 2);
   const connectTo = connector(relay);
   const locks = fakeLocks();
   const [old, newer, otherOld] = await tabs(3, [1, 2, 1]);
@@ -569,7 +567,7 @@ test("a leader on an out-of-date epoch hands over to a newer client, and older f
   const [oldClient, newerClient, otherOldClient] = clients;
   const stops: (() => void)[] = [];
   try {
-    // The old client leads first, finds a newer epoch in the log, and resigns.
+    // The old client leads first, finds a newer epoch in the space, and resigns.
     stops.push(oldClient!.start());
     await eventually(() => oldClient!.status.kind === "update-required");
     stops.push(newerClient!.start(), otherOldClient!.start());
@@ -616,13 +614,7 @@ test("without a lock manager, every started client leads", async () => {
 
 test("a newer client waiting behind an out-of-date leader takes over when it resigns", async () => {
   const relay = await testRelay();
-  await relay.push("newer-device", [
-    await sealed(
-      accountKey,
-      { spaceID: "space", deviceID: "newer-device", mutationID: 1, epoch: 2 },
-      JSON.stringify({ mutations: [] }),
-    ),
-  ]);
+  await remoteCreate(relay, 1, "from-newer", 2);
   const connectTo = connector(relay);
   const locks = fakeLocks();
   const [old, newer, otherOld] = await tabs(3, [1, 2, 1]);

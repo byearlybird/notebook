@@ -92,7 +92,7 @@ test offline behaviour with `build` and `preview`.
   loaded once by `src/exercises/exercise-data.ts` and referenced by id.
 - **Sync**: end-to-end encrypted, through the Worker in `worker/index.ts`
   (`@byearlybird/starling-server`), which serves sign-in, key bundles and sync
-  under `/relay/`. Each account's log lives in a SQLite-backed Durable Object,
+  under `/relay/`. Each account's records live in a SQLite-backed Durable Object,
   and accounts in the `workouts-accounts` D1 database, whose schema ships with
   the server package. Signed out, everything works locally; signing in joins
   what the device made to the account. The account panel (from `@studio/app`,

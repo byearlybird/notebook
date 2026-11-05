@@ -22,22 +22,25 @@ import {
   applyPull,
   bindSpace,
   initializeSyncState,
+  readConfirmed,
   readPendingTransactions,
   readSyncPosition,
+  recordKey,
+  findOversize,
 } from "./sync";
-import type { DecodedPull, SyncPort, SyncPosition } from "./sync";
+import type { ConfirmedRead, DecodedPull, RecordTarget, SyncPort, SyncPosition } from "./sync";
 import { checkPatch, isSchema, SchemaError } from "./schema";
 import type { Infer, Input, Schema } from "./schema";
 import { watch } from "./watch";
 import type { Watchable } from "./watch";
-import { MAX_PAYLOAD_BYTES } from "@byearlybird/starling-protocol/sync";
-import { FIRST_EPOCH, nextMutationID, parseEpoch } from "@byearlybird/starling-protocol/ids";
-import type { Epoch, MutationID, SpaceID } from "@byearlybird/starling-protocol/ids";
-import { maxPlaintextBytes } from "./encryption";
-
-const utf8 = new TextEncoder();
-/** The largest transaction that still fits the relay's payload limit once encrypted. */
-const MAX_TRANSACTION_BYTES = maxPlaintextBytes(MAX_PAYLOAD_BYTES);
+import { MAX_PUSH_BYTES } from "@byearlybird/starling-protocol/sync";
+import {
+  FIRST_EPOCH,
+  MAX_PAYLOAD_BYTES,
+  nextMutationID,
+  parseEpoch,
+} from "@byearlybird/starling-protocol/ids";
+import type { Epoch, SpaceID } from "@byearlybird/starling-protocol/ids";
 
 /** What a collection holds and how its records are identified. */
 export interface CollectionDefinition<
@@ -188,6 +191,7 @@ export function createDB<const S extends Definitions>({
     getSyncPosition: engine.getSyncPosition,
     bindSpace: engine.bindSpace,
     readPendingTransactions: engine.readPendingTransactions,
+    readConfirmed: engine.readConfirmed,
     applyPull: engine.applyPull,
   };
   const { read, definitionOf } = engine;
@@ -452,10 +456,10 @@ function createEngine({
       epoch,
     }),
     bindSpace: (spaceID: SpaceID): Promise<void> => run(() => bindSpace(storage, spaceID)),
-    readPendingTransactions: (
-      after: MutationID | 0,
-      limit: number,
-    ): Promise<PendingTransaction[]> => run(() => readPendingTransactions(storage, after, limit)),
+    readPendingTransactions: (limit: number): Promise<PendingTransaction[]> =>
+      run(() => readPendingTransactions(storage, limit)),
+    readConfirmed: (targets: readonly RecordTarget[]): Promise<ConfirmedRead> =>
+      run(() => readConfirmed(storage, targets)),
     applyPull: (pull: DecodedPull): Promise<boolean> =>
       run(async () => {
         const { applied, changedCollections } = await applyPull(storage, pull);
@@ -554,6 +558,8 @@ async function runDBTransaction<Result>(
     const meta = await readSyncMeta(state);
     // The transaction's mutations travel to the server as one outbox entry.
     const mutations: Mutation[] = [];
+    // The value each record this transaction changes ends with, by record.
+    const written = new Map<string, { collection: string; entityID: string; value: EntityValue }>();
 
     // `check` runs at the call, validating the write and copying its values with `validateDocument`,
     // so the caller cannot change them while the write waits; its errors also enter the queue and
@@ -595,6 +601,7 @@ async function runDBTransaction<Result>(
           // The first pending mutation of an entity keeps its confirmed value for rebasing.
           if (confirmed === false) statements.push(confirmedEntry(collection, entityID, current));
           mutations.push(mutation);
+          written.set(recordKey(collection, entityID), { collection, entityID, value: next });
           await execAll(state, statements);
           changedCollections.add(collection);
           return result;
@@ -637,14 +644,7 @@ async function runDBTransaction<Result>(
     const result = await run(transactionalDB);
     await queue.finish();
     if (mutations.length) {
-      // The relay refuses an oversized transaction for good, and its sync would
-      // retry forever, so it fails here, where the app made it. Measured before
-      // encryption, which grows it by a third.
-      const payloadBytes = utf8.encode(JSON.stringify({ mutations })).byteLength;
-      if (payloadBytes > MAX_TRANSACTION_BYTES)
-        throw new RangeError(
-          `This transaction's changes take ${payloadBytes} bytes; a transaction can sync at most ${MAX_TRANSACTION_BYTES}`,
-        );
+      checkSyncable(written.values());
       const mutationID = meta.nextMutationID;
       await execAll(state, [
         insertOutbox(mutationID, { epoch, mutations }),
@@ -657,6 +657,25 @@ async function runDBTransaction<Result>(
     await queue.finish().catch(() => {});
     throw error;
   }
+}
+
+/**
+ * The relay refuses an oversized record or push for good, and sync would retry forever, so a
+ * transaction that makes one fails here, where the app made it. A record travels whole, and a
+ * transaction's records travel in one push.
+ */
+function checkSyncable(
+  written: Iterable<{ collection: string; entityID: string; value: EntityValue }>,
+): void {
+  const oversize = findOversize(written);
+  if (!oversize) return;
+  if (oversize.kind === "record")
+    throw new RangeError(
+      `Record ${oversize.entityID} in ${oversize.collection} takes ${oversize.length} bytes once encrypted; a record can sync at most ${MAX_PAYLOAD_BYTES}`,
+    );
+  throw new RangeError(
+    `This transaction's records take ${oversize.length} bytes once encrypted; a transaction can sync at most ${MAX_PUSH_BYTES}`,
+  );
 }
 
 export type { QueryOptions, CountOptions, OrderBy, RecordState } from "./query";

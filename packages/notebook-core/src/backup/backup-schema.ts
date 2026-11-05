@@ -12,9 +12,8 @@ import {
 import type { ParseError, Result } from "@studio/utils";
 import { ENTRY_KINDS, parseEntryID, TASK_STATUSES } from "../entries/entry-schema";
 import type { Entry } from "../entries/entry-schema";
-import type { StoredEntry } from "../db";
 import { withContent } from "../entries/entry-model";
-import { pinnedWeekPlacements } from "../entries/pin-week-entries";
+import { pinnedWeekPlacements } from "./pin-week-entries";
 import { HABIT_ICONS, parseHabitID } from "../habits/habit-schema";
 import type { Habit, HabitCompletion } from "../habits/habit-schema";
 import { parseRecapID } from "../recaps/recap-schema";
@@ -38,6 +37,9 @@ export type NotebookBackup = {
 
 /** Where a version 1 file filed an entry, before pins replaced weeks. */
 const ENTRY_PERIODS = ["day", "week"] as const;
+
+/** An entry as a file holds it: a version 1 file's keeps its `period`. */
+type StoredEntry = Entry & { readonly period?: (typeof ENTRY_PERIODS)[number] };
 
 /** The kinds a file's entry can have: moods, which earlier versions kept, read as notes. */
 const FILE_ENTRY_KINDS = [...ENTRY_KINDS, "mood"] as const;
@@ -107,8 +109,8 @@ function parseFiling(
 }
 
 /**
- * A file's entries as they're kept now: week entries pinned, as `pinWeekEntries`
- * turns stored ones, and each copied field by field, which leaves `period` behind.
+ * A file's entries as they're kept now: week entries pinned, and each copied
+ * field by field, which leaves `period` behind.
  */
 function withWeekEntriesPinned(rows: StoredEntry[]): Entry[] {
   const placements = pinnedWeekPlacements(rows.filter((row) => row.period === "week"));
@@ -178,8 +180,7 @@ function keepParsed<T>(
  * export never writes a file its own import refuses. A row that doesn't parse,
  * such as an entry stored without a valid kind, is left out and listed rather
  * than failing the whole export: one bad record shouldn't stop the rest being
- * saved. Parsing also copies each record field by field, so a converted week
- * entry's leftover `period` stays behind.
+ * saved.
  */
 export function backupFromStored(rows: {
   entries: readonly unknown[];

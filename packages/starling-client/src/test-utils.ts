@@ -126,14 +126,14 @@ export function fakeAccounts(session: User | null | undefined, account = ada) {
 }
 
 /**
- * The relay. Its log stays empty, so pushed changes stay pending; the test
- * reads what was sent from `pushed`. `offline` fails every call as the network would.
+ * The relay. It holds no records and acknowledges nothing, so pushed changes stay pending; the
+ * test reads what was sent from `pushed`. `offline` fails every call as the network would.
  */
 export function fakeRelay() {
   const state = {
-    /** How many mutations each space was sent. */
+    /** How many records each space was sent. */
     pushed: new Map<string, number>(),
-    /** The schema epoch the relay answers pushes with. */
+    /** The space's schema epoch: pushes from an earlier one are refused. */
     epoch: 1,
     offline: false,
     feeds: new Map<string, (message: FeedMessage) => void>(),
@@ -142,19 +142,15 @@ export function fakeRelay() {
     if (state.offline) throw new TypeError("Failed to fetch");
   };
   const relay = {
-    push: vi.fn<Relay["push"]>(async ({ spaceID, mutations }) => {
+    push: vi.fn<Relay["push"]>(async ({ spaceID, records, epoch }) => {
       reach();
-      state.pushed.set(spaceID, (state.pushed.get(spaceID) ?? 0) + mutations.length);
-      return {
-        lastMutationID: mutations.at(-1)!.mutationID,
-        head: 0,
-        appended: 0,
-        epoch: state.epoch,
-      };
+      if (epoch < state.epoch) return { kind: "outdated", epoch: state.epoch };
+      state.pushed.set(spaceID, (state.pushed.get(spaceID) ?? 0) + records.length);
+      return { kind: "applied", head: 0 };
     }),
     pull: vi.fn<Relay["pull"]>(async ({ after }) => {
       reach();
-      return { from: after, cursor: after, hasMore: false, epoch: 1, entries: [] };
+      return { from: after, cursor: after, hasMore: false, epoch: 1, acknowledged: 0, records: [] };
     }),
     events(spaceID, onMessage, onConnection) {
       state.feeds.set(spaceID, onMessage);

@@ -69,10 +69,9 @@ export const syncRoutes: Record<string, Route<RelayContext>> = {
     async POST(context) {
       const request = await syncBody(context);
       if (request instanceof Response) return request;
-      const push = parsePush(request.body.deviceID, request.body.mutations);
+      const push = parsePush(request.body);
       if (!push.ok) return invalid(push.error);
-      const { lastMutationID, epoch } = await request.space.push(push.value);
-      return { lastMutationID, epoch };
+      return request.space.push(push.value);
     },
   },
   "sync/pull": {
@@ -87,7 +86,7 @@ export const syncRoutes: Record<string, Route<RelayContext>> = {
         case "page":
           return result.page;
         case "cursor-ahead":
-          return failure(400, "Cursor is ahead of the space's log");
+          return failure(400, "Cursor is ahead of the space's records");
         default:
           return absurd(result);
       }

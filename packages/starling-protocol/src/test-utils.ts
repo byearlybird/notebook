@@ -3,9 +3,10 @@ import {
   parseDeviceID,
   parseEpoch,
   parseKeyID,
+  parseLabel,
   parseMutationID,
-  parseSeq,
   parseSpaceID,
+  parseVersion,
 } from "./ids";
 import { describeParseError } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
@@ -21,7 +22,8 @@ export function valid<T>(result: Result<T, ParseError>): T {
 export const spaceID = (value: string) => valid(parseSpaceID(value));
 export const deviceID = (value: string) => valid(parseDeviceID(value));
 export const keyID = (value: string) => valid(parseKeyID(value));
-export const seq = (value: number) => valid(parseSeq(value));
+export const label = (value: string) => valid(parseLabel(value));
+export const version = (value: number) => valid(parseVersion(value));
 export const mutationID = (value: number) => valid(parseMutationID(value));
 export const epoch = (value: number) => valid(parseEpoch(value));
 export const ciphertext = (value: string) => valid(parseCiphertext(value));

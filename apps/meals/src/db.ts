@@ -18,5 +18,11 @@ export const MEALS_APP: AppIdentity = { name: "Meals", data: "recipes" };
 
 /** Opens the recipes on this device, which sync once the user signs in and unlocks them. */
 export function openMeals(): Promise<MealsClient> {
-  return openClient({ name: "meals", collections, storage: sqliteStorage({ name: "meals" }) });
+  // A new file since sync moved to the record store, so devices start empty; the log-era
+  // `meals.sqlite3` is left as it was (docs/decisions/record-store.md).
+  return openClient({
+    name: "meals",
+    collections,
+    storage: sqliteStorage({ name: "meals-records" }),
+  });
 }

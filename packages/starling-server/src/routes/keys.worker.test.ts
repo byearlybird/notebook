@@ -47,11 +47,11 @@ async function signedIn(email: string) {
   }
 }
 
-/** How many entries a space's log holds, read as an outside observer. */
-async function logLength(spaceID: string) {
+/** How many records a space holds, read as an outside observer. */
+async function recordCount(spaceID: string) {
   const result = await env.SPACES.getByName(spaceID).pull(valid(parsePull("observer", 0, 1000)));
-  if (result.kind !== "page") throw new Error("Expected a page of the log");
-  return result.page.entries.length;
+  if (result.kind !== "page") throw new Error("Expected a page of records");
+  return result.page.records.length;
 }
 
 const bundle = (keyID: string, salt = "c2FsdA") => ({
@@ -97,7 +97,7 @@ test("a new key moves the account to a new space and deletes the old one's data,
   expect(changed.spaceID).toBe(setUp.spaceID);
   expect(await (await ada.readKey()).json()).toEqual({ bundle: bundle("k1", "bmV3") });
 
-  // Changing the passphrase keeps the space's log.
+  // Changing the passphrase keeps the space's records.
   const push = (spaceID: string) =>
     exports.default.fetch(new URL("/relay/sync/push", "http://localhost"), {
       method: "POST",
@@ -105,17 +105,21 @@ test("a new key moves the account to a new space and deletes the old one's data,
       body: JSON.stringify({
         spaceID,
         deviceID: "d",
-        mutations: [{ mutationID: 1, epoch: 1, format: 1, keyID: "k1", payload: "ciphertext" }],
+        mutationID: 1,
+        epoch: 1,
+        records: [
+          { kind: "write", label: "r1", base: 0, format: 3, keyID: "k1", payload: "ciphertext" },
+        ],
       }),
     });
   expect((await push(setUp.spaceID)).status).toBe(200);
-  expect(await logLength(setUp.spaceID)).toBe(1);
+  expect(await recordCount(setUp.spaceID)).toBe(1);
 
-  // Resetting encryption starts a new space and deletes the old one's log.
+  // Resetting encryption starts a new space and deletes the old one's records.
   const { account: reset } = await (
     await ada.saveKey({ bundle: bundle("k2"), replaces: "k1" })
   ).json<{ account: User }>();
-  expect(await logLength(setUp.spaceID)).toBe(0);
+  expect(await recordCount(setUp.spaceID)).toBe(0);
   expect(reset.spaceID).not.toBe(setUp.spaceID);
   expect((await ada.me()).spaceID).toBe(reset.spaceID);
   const row = await env.ACCOUNTS.prepare("SELECT key_id FROM account_keys WHERE user_id = ?")
@@ -153,7 +157,9 @@ test("the relay refuses plaintext payloads", async () => {
       body: JSON.stringify({
         spaceID: ada.account.spaceID,
         deviceID: "d",
-        mutations: [{ mutationID, epoch: 1, format: keyID ? 2 : 1, keyID, payload: "{}" }],
+        mutationID,
+        epoch: 1,
+        records: [{ kind: "write", label: "r1", base: 0, format: 3, keyID, payload: "{}" }],
       }),
     });
   expect((await push(1, null)).status).toBe(400);

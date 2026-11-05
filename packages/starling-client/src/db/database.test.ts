@@ -9,6 +9,8 @@ import {
   testDB,
   on,
   receive,
+  acknowledge,
+  localLabel,
   create,
   update,
   increment,
@@ -254,20 +256,27 @@ describe("transactions", () => {
     });
 
     expect(
-      (await db["~sync"].readPendingTransactions(0, 10)).map(({ mutationID, mutations }) => [
+      (await db["~sync"].readPendingTransactions(10)).map(({ mutationID, mutations }) => [
         mutationID,
         mutations.map(({ entityID }) => entityID),
       ]),
     ).toEqual([[1, ["first", "second"]]]);
   });
 
-  test("a transaction too large to sync is rejected and changes nothing", async () => {
+  test("a record or transaction too large to sync is rejected and changes nothing", async () => {
     const { storage, db } = await testDB();
     const before = await inspectStorage(storage).dump();
     // 600,000 characters, but 1.2 MB in UTF-8: over the limit only when measured in bytes.
     await expect(db.insert("notes", { id: "big", title: "é".repeat(600_000) })).rejects.toThrow(
-      "a transaction can sync at most",
+      "a record can sync at most",
     );
+    // Each record fits, but a transaction's records travel in one push.
+    await expect(
+      db.transaction(async (tx) => {
+        for (let i = 0; i < 40; i++)
+          await tx.insert("notes", { id: `n${i}`, title: "x".repeat(500_000) });
+      }),
+    ).rejects.toThrow("a transaction can sync at most");
     expect(await inspectStorage(storage).dump()).toEqual(before);
   });
 
@@ -334,7 +343,7 @@ describe("transactions", () => {
       db.insert("notes", { id: "b", title: "B" }),
     ]);
     expect(
-      (await db["~sync"].readPendingTransactions(0, 10)).map(({ mutationID }) => mutationID),
+      (await db["~sync"].readPendingTransactions(10)).map(({ mutationID }) => mutationID),
     ).toEqual([1, 2]);
     const reopened = await reopenDB(name);
     expect(await reopened.query("notes")).toEqual([
@@ -385,9 +394,7 @@ describe("transactions", () => {
     await expect(db.update("notes", "missing", {})).rejects.toThrow("does not exist");
     await db.update("notes", "a", { title: "A", done: true });
     expect(
-      (await db["~sync"].readPendingTransactions(ids.mutationID(1), 10)).map(
-        ({ mutations }) => mutations,
-      ),
+      (await db["~sync"].readPendingTransactions(10)).slice(1).map(({ mutations }) => mutations),
     ).toEqual([[update("a", { done: true })]]);
   });
 
@@ -410,9 +417,7 @@ describe("transactions", () => {
     );
     await expect(db.increment("notes", "missing", { score: 1 })).rejects.toThrow("does not exist");
     expect(
-      (await db["~sync"].readPendingTransactions(ids.mutationID(1), 10)).map(
-        ({ mutations }) => mutations,
-      ),
+      (await db["~sync"].readPendingTransactions(10)).slice(1).map(({ mutations }) => mutations),
     ).toEqual([[increment("a", { score: 5 })], [increment("a", { score: -2 })]]);
   });
 
@@ -436,27 +441,31 @@ describe("transactions", () => {
     // A remote edit to another field rebases under the pending local edit.
     await receive(db["~sync"], update("a", { title: "Remote 2", done: true }));
     expect(await db.get("notes", "a")).toEqual({ id: "a", title: "Local", done: true });
+    // The relay applied our own transactions; they leave the outbox.
+    await acknowledge(db["~sync"], ids.mutationID(2));
     const { cursor } = await db["~sync"].getSyncPosition();
-    // The server returns our own transactions by ID; they leave the outbox.
-    await db["~sync"].applyPull({
-      from: cursor,
-      cursor: ids.seq(cursor + 2),
-      transactions: [
-        { kind: "outbox", mutationID: ids.mutationID(1) },
-        { kind: "outbox", mutationID: ids.mutationID(2) },
-      ],
-    });
     expect(await inspectStorage(storage).getEntity("a")).toEqual({
       value: { title: "Local", done: true },
       confirmed: false,
     });
     expect(await inspectStorage(storage).countPending()).toBe(0);
-    expect(await receive(db["~sync"])).toBe(true);
+    expect(await receive(db["~sync"], remove("b"))).toBe(true);
+    // A pull from where the cursor was changes nothing.
     expect(
       await db["~sync"].applyPull({
         from: cursor,
-        cursor: ids.seq(cursor + 1),
-        transactions: [{ kind: "mutations", mutations: [remove("a")] }],
+        cursor: ids.version(cursor + 1),
+        acknowledged: 0,
+        rows: [
+          {
+            kind: "record",
+            label: await localLabel("notes", "a"),
+            version: ids.version(cursor + 1),
+            collection: "notes",
+            entityID: "a",
+            value: null,
+          },
+        ],
       }),
     ).toBe(false);
     expect(await db.get("notes", "a")).toEqual({ id: "a", title: "Local", done: true });
@@ -941,7 +950,7 @@ describe("storage compatibility", () => {
     ]);
     await reopened.update("notes", "a", { title: "After restart" });
     expect(
-      (await reopened["~sync"].readPendingTransactions(0, 10)).map(({ mutationID }) => mutationID),
+      (await reopened["~sync"].readPendingTransactions(10)).map(({ mutationID }) => mutationID),
     ).toEqual([1, 2]);
   });
 
@@ -953,7 +962,7 @@ describe("storage compatibility", () => {
       second.insert("notes", { id: "b", title: "Second" }),
     ]);
     expect(
-      (await db["~sync"].readPendingTransactions(0, 10)).map(({ mutationID }) => mutationID),
+      (await db["~sync"].readPendingTransactions(10)).map(({ mutationID }) => mutationID),
     ).toEqual([1, 2]);
   });
 });

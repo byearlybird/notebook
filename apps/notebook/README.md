@@ -136,15 +136,12 @@ places. Only a top-level entry is pinned, and its nested entries come with it;
 nesting an entry unpins it. Pin or unpin from the toolbar, or drag an entry
 into Pinned; `+` there adds a pinned entry to today.
 
-Pins replaced entries filed under a week. On opening, the app pins any left
-from before on the day each was created (`packages/notebook-core/src/entries/pin-week-entries.ts`;
+Pins replaced entries filed under a week. A backup from before imports each
+one pinned on the day it was created (`packages/notebook-core/src/backup/pin-week-entries.ts`;
 why in `docs/decisions/notebook-records.md`).
 
-Moods are gone too. On opening, the app turns any left from before into notes,
-keeping their text and place (`packages/notebook-core/src/entries/moods-to-notes.ts`),
-and a backup's moods import as notes. The notebook's sync epoch is 2 since,
-so a device still on a version with moods stops syncing until it updates
-rather than writing new ones.
+Moods are gone too: a backup's moods import as notes, keeping their text and
+place.
 
 ### Weekly recaps
 
@@ -270,7 +267,7 @@ pnpm exec vp run --filter notebook preview
   asks before reloading into a new version. The dev server doesn't run the service worker, so test
   offline and install behaviour with `build` and `preview`.
 - The Worker (`worker/index.ts`) serves Starling's routes under `/relay/`:
-  sign-in, key bundles and sync. Each account's log lives in a SQLite-backed
+  sign-in, key bundles and sync. Each account's records live in a SQLite-backed
   Durable Object, and accounts in a D1 database whose schema ships with
   `@byearlybird/starling-server`. The relay accepts writes only from its own
   origin, so the app and the Worker share `notebook.byearlybird.com`.

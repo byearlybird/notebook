@@ -3,41 +3,33 @@ import * as ids from "@byearlybird/starling-protocol/test-utils";
 import {
   changePassphrase,
   createAccountKey,
-  decryptPayload,
-  ENCRYPTED_FORMAT,
-  INCREMENT_FORMAT,
-  encryptPayload,
-  maxPlaintextBytes,
+  decryptRecord,
+  encryptedLength,
+  encryptRecord,
+  labelRecord,
   parseKeyBundle,
   PBKDF2_ITERATIONS,
+  RECORD_FORMAT,
   unlockAccountKey,
   UnknownKeyError,
   WrongPassphraseError,
 } from "./encryption";
-import type { AccountKey, EncryptedPayload, PayloadContext } from "./encryption";
+import type { AccountKey, EncryptedPayload, RecordContext } from "./encryption";
 
 const passphrase = "correct horse battery staple";
 const fast = { iterations: 1000 };
-const context: PayloadContext = {
+const context: RecordContext = {
   spaceID: ids.spaceID("space-1"),
+  label: ids.label("label-1"),
   deviceID: ids.deviceID("device-1"),
   mutationID: ids.mutationID(7),
   epoch: ids.epoch(1),
 };
-const payload = {
-  mutations: [
-    {
-      kind: "create" as const,
-      collection: "notes",
-      entityID: "a",
-      value: { id: "a", title: "Top secret" },
-    },
-  ],
-};
+const payload = { collection: "notes", entityID: "a", value: { id: "a", title: "Top secret" } };
 const encode = (key: AccountKey, value: unknown = payload, at = context) =>
-  encryptPayload(key, JSON.stringify(value), at);
+  encryptRecord(key, JSON.stringify(value), at);
 const decode = async (key: AccountKey, envelope: EncryptedPayload, at = context) => {
-  const text = await decryptPayload(key, envelope, at);
+  const text = await decryptRecord(key, envelope, at);
   return text === undefined ? undefined : (JSON.parse(text) as unknown);
 };
 
@@ -149,19 +141,20 @@ describe("payload encryption", () => {
   test("payloads are unreadable without the key and decode with it", async () => {
     const { key } = await createAccountKey(passphrase, "user-1", fast);
     const encoded = await encode(key);
-    expect(encoded).toMatchObject({ format: ENCRYPTED_FORMAT, keyID: key.keyID });
+    expect(encoded).toMatchObject({ format: RECORD_FORMAT, keyID: key.keyID });
     expect(encoded.payload).toMatch(/^[A-Za-z0-9_-]+$/);
     expect(encoded.payload).not.toContain("secret");
     expect(await decode(key, encoded)).toEqual(payload);
-    // A fresh IV each time, so equal transactions look different.
+    // A fresh IV each time, so equal records look different.
     expect((await encode(key)).payload).not.toBe(encoded.payload);
   });
 
-  test("a payload moved to another place in the log, or altered, decodes as invalid", async () => {
+  test("a payload moved to another record or write, or altered, decodes as invalid", async () => {
     const { key } = await createAccountKey(passphrase, "user-1", fast);
     const encoded = await encode(key);
     for (const moved of [
       { spaceID: ids.spaceID("space-2") },
+      { label: ids.label("label-2") },
       { deviceID: ids.deviceID("device-2") },
       { mutationID: ids.mutationID(8) },
       { epoch: ids.epoch(2) },
@@ -184,29 +177,37 @@ describe("payload encryption", () => {
     const { key: other } = await createAccountKey(passphrase, "user-1", fast);
     const fromOther = await encode(other);
     await expect(decode(key, fromOther)).rejects.toBeInstanceOf(UnknownKeyError);
-    const plaintext = {
-      format: 3,
-      keyID: key.keyID,
-      payload: ids.ciphertext(JSON.stringify(payload)),
-    };
-    await expect(decode(key, plaintext)).rejects.toThrow("Unsupported payload format: 3");
+    // The log's formats, and any later one, stop decoding too.
+    for (const format of [1, 2, 4]) {
+      const unknown = { ...(await encode(key)), format };
+      await expect(decode(key, unknown)).rejects.toThrow(`Unsupported payload format: ${format}`);
+    }
   });
 
-  test("a payload's format is bound to it, so one relabelled with another decodes as invalid", async () => {
+  test("a record encrypts to the length it predicts", async () => {
     const { key } = await createAccountKey(passphrase, "user-1", fast);
-    const encoded = await encryptPayload(key, JSON.stringify(payload), context, INCREMENT_FORMAT);
-    expect(encoded.format).toBe(INCREMENT_FORMAT);
-    expect(await decode(key, encoded)).toEqual(payload);
-    expect(await decode(key, { ...encoded, format: ENCRYPTED_FORMAT })).toBeUndefined();
+    for (const length of [0, 1, 2, 3, 3071]) {
+      const encoded = await encryptRecord(key, "x".repeat(length), context);
+      expect(encoded.payload.length).toBe(encryptedLength(length));
+    }
   });
 
-  test("the largest transaction still fits the payload limit once encrypted", async () => {
-    const { key } = await createAccountKey(passphrase, "user-1", fast);
-    const limit = 4096;
-    const wrapper = JSON.stringify({ mutations: [{ title: "" }] }).length;
-    const largest = { mutations: [{ title: "x".repeat(maxPlaintextBytes(limit) - wrapper) }] };
-    expect(JSON.stringify(largest).length).toBe(maxPlaintextBytes(limit));
-    const encoded = await encode(key, largest);
-    expect(encoded.payload.length).toBeLessThanOrEqual(limit);
+  test("labels name each record alike on every device of an account, and differently for any other", async () => {
+    const { key, bundle } = await createAccountKey(passphrase, "user-1", fast);
+    const label = await labelRecord(key.labelKey, "notes", "a");
+    expect(label).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    // Another device unlocks the same bundle, after a passphrase change too.
+    const changed = await changePassphrase(bundle, {
+      userID: "user-1",
+      currentPassphrase: passphrase,
+      newPassphrase: "another long passphrase",
+      ...fast,
+    });
+    const unlocked = await unlockAccountKey(changed, "another long passphrase", "user-1");
+    expect(await labelRecord(unlocked.labelKey, "notes", "a")).toBe(label);
+    expect(await labelRecord(key.labelKey, "tasks", "a")).not.toBe(label);
+    expect(await labelRecord(key.labelKey, "notes", "b")).not.toBe(label);
+    const { key: other } = await createAccountKey(passphrase, "user-1", fast);
+    expect(await labelRecord(other.labelKey, "notes", "a")).not.toBe(label);
   });
 });

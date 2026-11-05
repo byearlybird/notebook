@@ -1,6 +1,11 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, test, vi } from "vite-plus/test";
-import { createAccountKey, unlockAccountKey, WrongPassphraseError } from "./db/encryption";
+import {
+  createAccountKey,
+  RECORD_FORMAT,
+  unlockAccountKey,
+  WrongPassphraseError,
+} from "./db/encryption";
 import { memorySessionCache } from "./accounts";
 import type { SavedSession } from "./accounts";
 import { memoryDeviceKeys } from "./keys";
@@ -43,10 +48,13 @@ test("a signed-in device holding the account's key syncs its personal space, sen
     expect(accounts.current).toHaveBeenCalledTimes(1);
     await client.space.insert("notes", { id: "n1", body: "Crash on launch" });
     await waitFor(() => state.pushed.has("space-ada"));
-    const sent = relay.push.mock.calls.flatMap(([{ mutations }]) => mutations);
+    const sent = relay.push.mock.calls.flatMap(([{ records }]) => records);
     expect(
       sent.every(
-        ({ format, keyID }) => format === 1 && keyID === accountKeys[ada.userID]!.key.keyID,
+        (record) =>
+          record.kind === "write" &&
+          record.format === RECORD_FORMAT &&
+          record.keyID === accountKeys[ada.userID]!.key.keyID,
       ),
     ).toBe(true);
     expect(JSON.stringify(sent)).not.toContain("Crash on launch");

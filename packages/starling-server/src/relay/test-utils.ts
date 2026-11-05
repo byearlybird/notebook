@@ -10,7 +10,7 @@ import type {
   PushRequest,
   PushResult,
 } from "@byearlybird/starling-protocol/sync";
-import { absurd } from "@studio/utils";
+import { absurd, isRecord } from "@studio/utils";
 import { valid } from "@byearlybird/starling-protocol/test-utils";
 
 // Tests in Node that need a relay use the real one: the relay's test Worker
@@ -49,15 +49,17 @@ type SpaceStub = {
 
 /**
  * A new space, called as the Worker calls it: client input goes through the
- * protocol's parsers first, and a cursor ahead of the log rejects, as the HTTP
+ * protocol's parsers first, and a cursor ahead of its records rejects, as the HTTP
  * route refuses it.
  */
 export async function testRelay() {
   const env = (await worker.getEnv()) as { SPACES: { getByName(name: string): SpaceStub } };
   const relay = env.SPACES.getByName(crypto.randomUUID());
   return {
-    async push(deviceID: unknown, mutations: unknown) {
-      return relay.push(valid(parsePush(deviceID, mutations)));
+    /** Pushes records, with `body` holding what a client posts; the route reads its space ID. */
+    async push(body: unknown) {
+      if (!isRecord(body)) throw new TypeError("A push is an object");
+      return relay.push(valid(parsePush(body)));
     },
     async pull(deviceID: unknown, after: unknown, limit?: unknown) {
       const result = await relay.pull(valid(parsePull(deviceID, after, limit)));
@@ -65,7 +67,7 @@ export async function testRelay() {
         case "page":
           return result.page;
         case "cursor-ahead":
-          throw new Error(`Cursor is ahead of the space's log, whose head is ${result.head}`);
+          throw new Error(`Cursor is ahead of the space's records, whose head is ${result.head}`);
         default:
           return absurd(result);
       }

@@ -4,7 +4,7 @@ import {
   entityChanges,
   execAll,
   getEntities,
-  parseMutation,
+  parseRecordPayload,
   readOutbox,
   readSyncMeta,
   removeConfirmed,
@@ -16,24 +16,43 @@ import type {
   Mutation,
   MutationGroup,
   PendingTransaction,
-  StoredEntity,
+  RecordPayload,
   SyncMeta,
 } from "./state";
-import type { MutationEnvelope, PullResponse } from "@byearlybird/starling-protocol/sync";
-import { absurd, Err, isRecord, parseArray } from "@studio/utils";
-import type { ParseError, Result } from "@studio/utils";
-import { FIRST_MUTATION_ID, LOG_START, newDeviceID } from "@byearlybird/starling-protocol/ids";
-import type { DeviceID, Epoch, MutationID, Seq, SpaceID } from "@byearlybird/starling-protocol/ids";
+import { MAX_PUSH_BYTES } from "@byearlybird/starling-protocol/sync";
+import type {
+  PullPage,
+  PushedRecord,
+  PushRequest,
+  StoredRecord,
+} from "@byearlybird/starling-protocol/sync";
+import {
+  FIRST_MUTATION_ID,
+  MAX_PAYLOAD_BYTES,
+  newDeviceID,
+  nextVersion,
+  UNWRITTEN,
+} from "@byearlybird/starling-protocol/ids";
+import type {
+  DeviceID,
+  Epoch,
+  Label,
+  MutationID,
+  SpaceID,
+  Version,
+} from "@byearlybird/starling-protocol/ids";
 import type { Database, Transaction } from "@byearlybird/sqlite";
 import type { Sql } from "./sql";
-import { decryptPayload, ENCRYPTED_FORMAT, encryptPayload, INCREMENT_FORMAT } from "./encryption";
-import type { PayloadFormat } from "./encryption";
+import { decryptRecord, encryptedLength, encryptRecord, labelRecord } from "./encryption";
 import type { AccountKey } from "./encryption";
+import type { JsonObject } from "./storage";
 
-// The relay owns the wire format; the database re-exports it as part of its sync API.
-export type { MutationEnvelope, PullResponse };
+// Sync through the relay's record store (docs/decisions/record-store.md): the relay keeps each
+// record's current value and the version that wrote it. A push writes whole records over the
+// versions they were computed from, which the relay checks, so every write lands on the value it
+// was computed from, as each transaction in a log folds onto the state before it.
 
-/** The space's log holds changes from a newer schema epoch, so this client must update before it syncs again. */
+/** The space holds changes from a newer schema epoch, so this client must update before it syncs again. */
 export class SyncUpdateRequiredError extends Error {
   readonly epoch: Epoch;
   readonly requiredEpoch: Epoch;
@@ -59,8 +78,23 @@ export class SpaceMismatchError extends Error {
   }
 }
 
-/** A payload's contents before encryption: a transaction's mutations. */
-export type MutationPayload = { mutations: Mutation[] };
+/**
+ * A pending transaction outgrew what the relay accepts once rebased: commits check a record's
+ * value as it stood then, but another device's fields plus this one's can together exceed it. The
+ * relay would refuse the push for good, so it is not sent: sync still pulls, and the outbox waits
+ * behind it until a write elsewhere shrinks the record.
+ */
+export class RecordTooLargeError extends Error {
+  readonly collection: string | undefined;
+  readonly entityID: string | undefined;
+
+  constructor(message: string, record?: { collection: string; entityID: string }) {
+    super(message);
+    this.collection = record?.collection;
+    this.entityID = record?.entityID;
+    this.name = "RecordTooLargeError";
+  }
+}
 
 export function parseJSON(text: string | undefined): unknown {
   if (text === undefined) return undefined;
@@ -70,21 +104,6 @@ export function parseJSON(text: string | undefined): unknown {
     return undefined;
   }
 }
-
-/**
- * A transaction's mutations. It applies whole or not at all: one invalid
- * mutation makes every client skip all of it, and so does having none.
- */
-export function parseMutationPayload(value: unknown): Result<Mutation[], ParseError> {
-  if (!isRecord(value)) return Err({ kind: "invalid", label: "payload" });
-  const mutations = parseArray(value.mutations, parseMutation, "payload");
-  if (mutations.ok && !mutations.value.length) return Err({ kind: "invalid", label: "payload" });
-  return mutations;
-}
-
-/** A decrypted payload's mutations, or an invalid transaction that every client skips. */
-const pulled = (mutations: Result<Mutation[], ParseError>): PulledTransaction =>
-  mutations.ok ? { kind: "mutations", mutations: mutations.value } : { kind: "invalid" };
 
 /**
  * The pending transactions a client on `epoch` may send: everything before the
@@ -102,98 +121,298 @@ export function sendablePending(
     : { pending: pending.slice(0, newer), requiredEpoch: pending[newer]!.epoch };
 }
 
-/** The newest format a transaction needs: only one with increments needs `INCREMENT_FORMAT`. */
-function payloadFormat(mutations: readonly Mutation[]): PayloadFormat {
-  return mutations.some((mutation) => mutation.kind === "increment")
-    ? INCREMENT_FORMAT
-    : ENCRYPTED_FORMAT;
+/** One key per record, for maps of records across collections. */
+export const recordKey = (collection: string, entityID: string): string =>
+  JSON.stringify([collection, entityID]);
+
+/** Groups mutations by entity, keeping their order. */
+function groupByEntity(mutations: Iterable<Mutation>): Map<string, MutationGroup> {
+  const groups = new Map<string, MutationGroup>();
+  for (const mutation of mutations) {
+    const key = recordKey(mutation.collection, mutation.entityID);
+    const group = groups.get(key);
+    if (group) group.push(mutation);
+    else groups.set(key, [mutation]);
+  }
+  return groups;
 }
 
-/** Payloads are encrypted just before they leave the client. */
-export function encodePending(
+/** What the relay last confirmed of a record: the version that wrote it and its value. */
+export type ConfirmedRecord = { version: Version; value: EntityValue };
+/**
+ * What a push asks of one record: to write its whole new value, computed over the confirmed one at
+ * version `base`, or only to check it is still at `base`, for a record the push leaves as it was.
+ * Either fails the push once the record has moved past `base`, so a push applies only to the
+ * values it was computed from, even those it does not change.
+ */
+export type RecordWrite =
+  | {
+      readonly kind: "write";
+      readonly collection: string;
+      readonly entityID: string;
+      readonly base: Version;
+      readonly value: JsonObject | null;
+    }
+  | {
+      readonly kind: "check";
+      readonly collection: string;
+      readonly entityID: string;
+      readonly base: Version;
+    };
+/** A record as a pull returns it: its whole value as the write at `version` left it. */
+export type PulledRecord = {
+  collection: string;
+  entityID: string;
+  version: Version;
+  value: JsonObject | null;
+};
+
+/** A value after mutations, applied in order. */
+export function replay(value: EntityValue, mutations: Iterable<Mutation>): EntityValue {
+  let next = value;
+  for (const mutation of mutations) next = applyMutation(next, mutation);
+  return next;
+}
+
+/**
+ * What carries pending transactions to the relay, all applying together: each record they touch,
+ * with its mutations replayed over its confirmed value. A record they leave as it was, such as one
+ * only updated before anyone created it, is only checked.
+ */
+export function recordWrites(
+  transactions: readonly PendingTransaction[],
+  confirmedOf: (collection: string, entityID: string) => ConfirmedRecord,
+): RecordWrite[] {
+  const writes: RecordWrite[] = [];
+  const mutations = transactions.flatMap((transaction) => transaction.mutations);
+  for (const group of groupByEntity(mutations).values()) {
+    const [{ collection, entityID }] = group;
+    const { version, value } = confirmedOf(collection, entityID);
+    const next = replay(value, group);
+    if (next === undefined || sameValue(value, next))
+      writes.push({ kind: "check", collection, entityID, base: version });
+    else writes.push({ kind: "write", collection, entityID, base: version, value: next });
+  }
+  return writes;
+}
+
+/** A record's payload before encryption. */
+const recordPayload = (collection: string, entityID: string, value: JsonObject | null) =>
+  JSON.stringify({ collection, entityID, value } satisfies RecordPayload);
+const utf8 = new TextEncoder();
+/** How long a record's payload is once encrypted. */
+export const recordPayloadLength = (
+  collection: string,
+  entityID: string,
+  value: JsonObject | null,
+) => encryptedLength(utf8.encode(recordPayload(collection, entityID, value)).byteLength);
+
+/**
+ * The longest run of pending transactions, from the first, whose writes fit `maxBytes` of
+ * payload, and those writes; always at least the first transaction, however large, which its
+ * commit kept within what the relay accepts.
+ */
+export function planPush(
   pending: readonly PendingTransaction[],
-  { spaceID, deviceID, epoch }: { spaceID: SpaceID; deviceID: DeviceID; epoch: Epoch },
-  key: AccountKey,
-): Promise<MutationEnvelope[]> {
+  confirmedOf: (collection: string, entityID: string) => ConfirmedRecord,
+  maxBytes: number,
+): { transactions: PendingTransaction[]; writes: RecordWrite[] } {
+  // Each record's value so far, and the payload length it would take.
+  const values = new Map<string, { value: EntityValue; length: number }>();
+  let total = 0;
+  let count = 0;
+  for (const { mutations } of pending) {
+    const changed = new Map<string, { value: EntityValue; length: number }>();
+    let next = total;
+    for (const [key, group] of groupByEntity(mutations)) {
+      const [{ collection, entityID }] = group;
+      const before = changed.get(key) ?? values.get(key);
+      const value = replay(before ? before.value : confirmedOf(collection, entityID).value, group);
+      const length = value === undefined ? 0 : recordPayloadLength(collection, entityID, value);
+      next += length - (before?.length ?? 0);
+      changed.set(key, { value, length });
+    }
+    if (count > 0 && next > maxBytes) break;
+    for (const [key, entry] of changed) values.set(key, entry);
+    total = next;
+    count++;
+  }
+  const transactions = pending.slice(0, count);
+  return { transactions, writes: recordWrites(transactions, confirmedOf) };
+}
+
+/**
+ * What a pull to the relay's head changes. The relay applied this device's transactions up to
+ * `acknowledged`, so they leave the outbox; the records they wrote are among the pulled ones,
+ * since each was written after the cursor. The rest stay pending, by record.
+ */
+export function settleOutbox(
+  outbox: readonly PendingTransaction[],
+  acknowledged: MutationID | 0,
+): { confirmedOutbox: MutationID[]; pending: Map<string, MutationGroup> } {
+  const confirmedOutbox: MutationID[] = [];
+  const stillPending: Mutation[] = [];
+  for (const { mutationID, mutations } of outbox) {
+    if (mutationID <= acknowledged) confirmedOutbox.push(mutationID);
+    else stillPending.push(...mutations);
+  }
+  return { confirmedOutbox, pending: groupByEntity(stillPending) };
+}
+
+/**
+ * A record after a pull: the pulled value becomes its confirmed one, unless this device already
+ * holds that version or a later one, and its pending mutations replay on top to give the visible one.
+ */
+export function rebaseRecord(
+  confirmed: ConfirmedRecord,
+  pulled: PulledRecord | undefined,
+  pending: readonly Mutation[],
+): { confirmed: ConfirmedRecord; visible: EntityValue } {
+  const next =
+    pulled && pulled.version > confirmed.version
+      ? { version: pulled.version, value: pulled.value }
+      : confirmed;
+  return { confirmed: next, visible: replay(next.value, pending) };
+}
+
+/** A record as the relay names it. */
+export type RecordTarget = { collection: string; entityID: string; label: Label };
+
+/** Every record that pending transactions touch, with its label under `labelKey`. */
+export function recordTargets(
+  pending: readonly PendingTransaction[],
+  labelKey: CryptoKey,
+): Promise<RecordTarget[]> {
+  const records = groupByEntity(pending.flatMap((transaction) => transaction.mutations)).values();
   return Promise.all(
-    pending.map(async ({ mutationID, mutations }) => ({
-      mutationID,
-      epoch,
-      ...(await encryptPayload(
-        key,
-        JSON.stringify({ mutations } satisfies MutationPayload),
-        { spaceID, deviceID, mutationID, epoch },
-        payloadFormat(mutations),
-      )),
+    [...records].map(async ([{ collection, entityID }]) => ({
+      collection,
+      entityID,
+      label: await labelRecord(labelKey, collection, entityID),
     })),
   );
 }
 
+/** What the relay refuses for good among records sent in one push: one too large once encrypted, or all of them. */
+export type Oversize =
+  | { kind: "record"; collection: string; entityID: string; length: number }
+  | { kind: "push"; length: number };
+
 /**
- * Payloads are decrypted only after they arrive. Invalid transactions, and ones
- * that fail authentication, decode to undefined. Each entry must come after the
- * last. The page stops before the first entry from a newer epoch than `epoch`,
- * which this client must not interpret; the result then names that epoch in
- * `requiredEpoch`.
+ * The one size rule, so a commit (checking its records as it leaves them) and a push (checking
+ * them once rebased) never disagree about what the relay accepts.
  */
-export async function decodePull(
-  pull: PullResponse,
+export function findOversize(
+  records: Iterable<{ collection: string; entityID: string; value: EntityValue }>,
+): Oversize | undefined {
+  let total = 0;
+  for (const { collection, entityID, value } of records) {
+    if (value === undefined) continue;
+    const length = recordPayloadLength(collection, entityID, value);
+    if (length > MAX_PAYLOAD_BYTES) return { kind: "record", collection, entityID, length };
+    total += length;
+  }
+  return total > MAX_PUSH_BYTES ? { kind: "push", length: total } : undefined;
+}
+
+/** Why the relay would refuse a push of `writes` for good, if it would. */
+export function oversizedPush(writes: readonly RecordWrite[]): RecordTooLargeError | undefined {
+  const oversize = findOversize(writes.filter((write) => write.kind === "write"));
+  if (!oversize) return undefined;
+  if (oversize.kind === "record")
+    return new RecordTooLargeError(
+      `Record ${oversize.entityID} in ${oversize.collection} takes ${oversize.length} bytes once encrypted after merging other devices' changes; a record can sync at most ${MAX_PAYLOAD_BYTES}`,
+      oversize,
+    );
+  return new RecordTooLargeError(
+    `A transaction's records take ${oversize.length} bytes once encrypted after merging other devices' changes; a push can carry at most ${MAX_PUSH_BYTES}`,
+  );
+}
+
+/** Encrypts a push's writes; it carries every transaction up to its last. */
+export async function encodePush(
+  { transactions, writes }: { transactions: readonly PendingTransaction[]; writes: RecordWrite[] },
+  labelOf: (collection: string, entityID: string) => Label,
+  { spaceID, deviceID, epoch }: { spaceID: SpaceID; deviceID: DeviceID; epoch: Epoch },
+  key: AccountKey,
+): Promise<PushRequest> {
+  const last = transactions.at(-1);
+  if (!last) throw new Error("A push carries at least one transaction");
+  const { mutationID } = last;
+  const records = await Promise.all(
+    writes.map(async (write): Promise<PushedRecord> => {
+      const label = labelOf(write.collection, write.entityID);
+      if (write.kind === "check") return { kind: "check", label, base: write.base };
+      const text = recordPayload(write.collection, write.entityID, write.value);
+      const sealed = await encryptRecord(key, text, {
+        spaceID,
+        label,
+        deviceID,
+        mutationID,
+        epoch,
+      });
+      return { kind: "write", label, base: write.base, ...sealed };
+    }),
+  );
+  return { deviceID, mutationID, epoch, records };
+}
+
+/**
+ * A pulled row once decrypted: the record it holds, or an invalid one, whose payload failed
+ * authentication or does not name the record its label does. Every client skips an invalid row's
+ * value but keeps its version, so pushes to its record still build on the relay's latest.
+ */
+export type DecodedRow =
+  | ({ readonly kind: "record"; readonly label: Label } & PulledRecord)
+  | { readonly kind: "invalid"; readonly label: Label; readonly version: Version };
+
+async function decodeRow(
+  row: StoredRecord,
+  spaceID: SpaceID,
+  key: AccountKey,
+): Promise<DecodedRow> {
+  const { label, version, deviceID, mutationID, epoch } = row;
+  const invalid: DecodedRow = { kind: "invalid", label, version };
+  const text = await decryptRecord(key, row, { spaceID, label, deviceID, mutationID, epoch });
+  const payload = parseRecordPayload(parseJSON(text));
+  if (!payload.ok) return invalid;
+  const { collection, entityID, value } = payload.value;
+  if ((await labelRecord(key.labelKey, collection, entityID)) !== label) return invalid;
+  return { kind: "record", label, version, collection, entityID, value };
+}
+
+/**
+ * A pull page decrypted, or the newer epoch one of its records was written in, which this client
+ * must not interpret. Throws for a payload format it cannot read yet, and for a key it does not hold.
+ */
+export async function decodePage(
+  page: PullPage,
   { spaceID, epoch }: { spaceID: SpaceID; epoch: Epoch },
   key: AccountKey,
-): Promise<DecodedPull> {
-  let cursor = pull.from;
-  let requiredEpoch: Epoch | undefined;
-  const decoders: (() => Promise<PulledTransaction[]>)[] = [];
-  page: for (const entry of pull.entries) {
-    switch (entry.kind) {
-      case "entry": {
-        if (entry.seq <= cursor) throw new TypeError("A log entry is out of place");
-        if (entry.epoch > epoch) {
-          requiredEpoch = entry.epoch;
-          break page;
-        }
-        const context = {
-          spaceID,
-          deviceID: entry.deviceID,
-          mutationID: entry.mutationID,
-          epoch: entry.epoch,
-        };
-        decoders.push(async () => [
-          pulled(parseMutationPayload(parseJSON(await decryptPayload(key, entry, context)))),
-        ]);
-        cursor = entry.seq;
-        break;
-      }
-      case "own-entry":
-        if (entry.seq <= cursor) throw new TypeError("A log entry is out of place");
-        decoders.push(async () => [{ kind: "outbox", mutationID: entry.mutationID }]);
-        cursor = entry.seq;
-        break;
-      default:
-        return absurd(entry);
-    }
-  }
-  const decoded: DecodedPull = {
-    from: pull.from,
-    cursor,
-    transactions: (await Promise.all(decoders.map((decode) => decode()))).flat(),
+): Promise<
+  | { readonly kind: "rows"; readonly rows: DecodedRow[] }
+  | { readonly kind: "newer-epoch"; readonly epoch: Epoch }
+> {
+  const newer = page.records.find((record) => record.epoch > epoch);
+  if (newer) return { kind: "newer-epoch", epoch: newer.epoch };
+  return {
+    kind: "rows",
+    rows: await Promise.all(page.records.map((row) => decodeRow(row, spaceID, key))),
   };
-  if (requiredEpoch) decoded.requiredEpoch = requiredEpoch;
-  return decoded;
 }
 
 /** Gives new storage its sync state. Storage that holds data but no sync state was not this database's. */
 export async function initializeSyncState(tx: Transaction): Promise<void> {
   if ((await tx.exec("SELECT 1 FROM meta WHERE key = 'sync'")).length) return;
   const [held] = await tx.exec(
-    "SELECT EXISTS (SELECT 1 FROM records) OR EXISTS (SELECT 1 FROM deleted) OR EXISTS (SELECT 1 FROM outbox) AS held",
+    "SELECT EXISTS (SELECT 1 FROM records) OR EXISTS (SELECT 1 FROM deleted) OR EXISTS (SELECT 1 FROM outbox) OR EXISTS (SELECT 1 FROM versions) AS held",
   );
   if (held!.held) throw new Error("Expected empty storage for a new database");
   const meta: SyncMeta = {
     spaceID: null,
     deviceID: newDeviceID(),
     nextMutationID: FIRST_MUTATION_ID,
-    cursor: LOG_START,
+    cursor: UNWRITTEN,
   };
   await execAll(tx, [writeSyncMeta(meta)]);
 }
@@ -205,8 +424,14 @@ export async function initializeSyncState(tx: Transaction): Promise<void> {
 export type SyncPosition = {
   spaceID: SpaceID | null;
   deviceID: DeviceID;
-  cursor: Seq;
+  cursor: Version;
   epoch: Epoch;
+};
+/** What the relay last confirmed of some records, and the outbox's first transaction, read together. */
+export type ConfirmedRead = {
+  /** By `recordKey`. */
+  records: Map<string, ConfirmedRecord>;
+  firstPending: MutationID | undefined;
 };
 export interface SyncPort {
   /** Names the storage that other handles, such as other tabs, share; sync clients on one name elect a leader. */
@@ -218,153 +443,189 @@ export interface SyncPort {
    * the same space does nothing, and binding to another throws.
    */
   bindSpace(spaceID: SpaceID): Promise<void>;
-  /** Unacknowledged local transactions after `after`, in the order they were made. */
-  readPendingTransactions(after: MutationID | 0, limit: number): Promise<PendingTransaction[]>;
+  /** The first `limit` unacknowledged local transactions, in the order they were made. */
+  readPendingTransactions(limit: number): Promise<PendingTransaction[]>;
+  /**
+   * The confirmed value and version of each target, read with the outbox's first transaction, so a
+   * push can tell whether a pull elsewhere moved the outbox on since it read it.
+   */
+  readConfirmed(targets: readonly RecordTarget[]): Promise<ConfirmedRead>;
   /** Applies a decoded pull atomically. Returns false, changing nothing, if the cursor has moved on since `from`. */
   applyPull(pull: DecodedPull): Promise<boolean>;
 }
 /**
- * An incoming transaction: its decoded mutations, or an invalid one every
- * client skips; or one of our own outbox transactions, which the server has now
- * confirmed.
+ * A pull to the relay's head, from `from` to `cursor`, ready to apply: each record written since,
+ * once, and the device's last mutation ID the relay applied, read with the last page.
  */
-type PulledTransaction =
-  | { readonly kind: "mutations"; readonly mutations: Mutation[] }
-  | { readonly kind: "invalid" }
-  | { readonly kind: "outbox"; readonly mutationID: MutationID };
-/** A pull ready to apply, from `from` to `cursor`. */
 export type DecodedPull = {
-  from: Seq;
-  cursor: Seq;
-  transactions: PulledTransaction[];
-  requiredEpoch?: Epoch;
+  from: Version;
+  cursor: Version;
+  acknowledged: MutationID | 0;
+  rows: DecodedRow[];
 };
+
+/**
+ * Applies a mutation the way another device's write of it would arrive in a pull: its record's
+ * whole value, replayed over the confirmed one, at the next version, labelled under `labelKey`. A
+ * mutation that leaves its record unknown writes nothing. Returns false, changing nothing, if a
+ * pull moved the cursor on meanwhile.
+ */
+export async function receiveAsPull(
+  port: SyncPort,
+  labelKey: CryptoKey,
+  mutation: Mutation,
+): Promise<boolean> {
+  const { collection, entityID } = mutation;
+  const label = await labelRecord(labelKey, collection, entityID);
+  const { cursor } = await port.getSyncPosition();
+  const { records } = await port.readConfirmed([{ collection, entityID, label }]);
+  const value = replay(records.get(recordKey(collection, entityID))?.value, [mutation]);
+  if (value === undefined) return true;
+  const version = nextVersion(cursor);
+  return port.applyPull({
+    from: cursor,
+    cursor: version,
+    acknowledged: 0,
+    rows: [{ kind: "record", label, version, collection, entityID, value }],
+  });
+}
 
 export async function readPendingTransactions(
   storage: Database,
-  after: MutationID | 0,
   limit: number,
 ): Promise<PendingTransaction[]> {
   const rows = await storage.exec(
-    "SELECT mutation_id, epoch, mutations FROM outbox WHERE mutation_id > ? ORDER BY mutation_id LIMIT ?",
-    [after, limit],
+    "SELECT mutation_id, epoch, mutations FROM outbox ORDER BY mutation_id LIMIT ?",
+    [limit],
   );
   return rows.map(readOutbox);
 }
 
-/** Groups mutations by entity, keeping their order. */
-function groupByEntity(mutations: Iterable<Mutation>): Map<string, MutationGroup> {
-  const groups = new Map<string, MutationGroup>();
-  for (const mutation of mutations) {
-    const key = JSON.stringify([mutation.collection, mutation.entityID]);
-    const group = groups.get(key);
-    if (group) group.push(mutation);
-    else groups.set(key, [mutation]);
-  }
-  return groups;
+/** The local versions of records by label; a record without one has never been confirmed. */
+async function readVersions(
+  tx: Transaction,
+  labels: readonly Label[],
+): Promise<Map<Label, Version>> {
+  if (!labels.length) return new Map();
+  const rows = await tx.exec(
+    "SELECT label, version FROM versions WHERE label IN (SELECT value FROM json_each(?))",
+    [JSON.stringify(labels)],
+  );
+  // Only this database writes the table, from labels and versions it parsed.
+  return new Map(rows.map((row) => [row.label as Label, row.version as Version]));
 }
 
-/** One record a pull changes: the log's mutations advance its confirmed value, then its still-pending ones replay on top. */
-type RecordRebase = {
+export function readConfirmed(
+  storage: Database,
+  targets: readonly RecordTarget[],
+): Promise<ConfirmedRead> {
+  return storage.transaction(async (tx) => {
+    const versions = await readVersions(
+      tx,
+      targets.map(({ label }) => label),
+    );
+    const records = new Map<string, ConfirmedRecord>();
+    for (const { target, value, confirmed } of await getEntities(tx, targets)) {
+      records.set(recordKey(target.collection, target.entityID), {
+        version: versions.get(target.label) ?? UNWRITTEN,
+        // Without pending mutations, the visible value is the confirmed one.
+        value: confirmed === false ? value : confirmed,
+      });
+    }
+    const [first] = await tx.exec(
+      "SELECT mutation_id, epoch, mutations FROM outbox ORDER BY mutation_id LIMIT 1",
+    );
+    return { records, firstPending: first && readOutbox(first).mutationID };
+  });
+}
+
+/** A record a pull changes: its pulled row, if it has one, and its pending mutations. */
+type PullTarget = {
   collection: string;
   entityID: string;
-  incoming: Mutation[];
-  pending: Mutation[];
+  label: Label | undefined;
+  pulled: PulledRecord | undefined;
 };
-/** What a pull changes, decided before reading any record: the outbox entries it confirms, and the records it rebases. */
-type PullPlan = { confirmedOutbox: MutationID[]; records: RecordRebase[] };
-
-function planPull(
-  outbox: ReadonlyMap<MutationID, Mutation[]>,
-  transactions: readonly PulledTransaction[],
-): PullPlan {
-  const incoming: Mutation[] = [];
-  let acknowledged: MutationID | 0 = 0;
-  for (const transaction of transactions) {
-    switch (transaction.kind) {
-      case "outbox": {
-        const mutations = outbox.get(transaction.mutationID);
-        if (!mutations)
-          throw new Error(`Own transaction ${transaction.mutationID} is missing from the outbox`);
-        acknowledged = transaction.mutationID;
-        incoming.push(...mutations);
-        break;
-      }
-      case "mutations":
-        incoming.push(...transaction.mutations);
-        break;
-      case "invalid":
-        break;
-      default:
-        return absurd(transaction);
-    }
-  }
-  // The server keeps each device's order, so everything up to our last mutation in this page is confirmed.
-  const confirmedOutbox: MutationID[] = [];
-  const stillPending: Mutation[] = [];
-  for (const [mutationID, mutations] of outbox) {
-    if (mutationID <= acknowledged) confirmedOutbox.push(mutationID);
-    else stillPending.push(...mutations);
-  }
-  const pending = groupByEntity(stillPending);
-
-  const records = new Map<string, RecordRebase>();
-  for (const [key, group] of groupByEntity(incoming)) {
-    const [{ collection, entityID }] = group;
-    records.set(key, { collection, entityID, incoming: group, pending: pending.get(key) ?? [] });
-  }
-  return { confirmedOutbox, records: [...records.values()] };
-}
-
-/** The statements that move each record to its rebased value, and the collections whose visible records change. */
-function rebase(records: readonly (StoredEntity & { target: RecordRebase })[]): {
-  statements: Sql[];
-  changedCollections: Set<string>;
-} {
-  const statements: Sql[] = [];
-  const changedCollections = new Set<string>();
-  for (const { target, value: current, confirmed: storedConfirmed } of records) {
-    const { collection, entityID } = target;
-    // Without pending mutations, the visible value is the confirmed one.
-    let confirmed = storedConfirmed === false ? current : storedConfirmed;
-    for (const mutation of target.incoming) confirmed = applyMutation(confirmed, mutation);
-    let next: EntityValue = confirmed;
-    for (const mutation of target.pending) next = applyMutation(next, mutation);
-    if (target.pending.length) statements.push(confirmedEntry(collection, entityID, confirmed));
-    else if (storedConfirmed !== false) statements.push(removeConfirmed(collection, entityID));
-    if (sameValue(current, next)) continue;
-    statements.push(...entityChanges(collection, entityID, current, next));
-    changedCollections.add(collection);
-  }
-  return { statements, changedCollections };
-}
 
 /**
- * Rebases local state onto the server log. For each affected entity the
- * confirmed value advances through the incoming mutations in order, then the
- * remaining pending mutations replay on top to give the visible value. Our own
- * transactions in the log leave the outbox. Transactions arrive whole, so a
- * pull never shows part of one.
+ * Rebases local state onto the relay's records. Each pulled record's value becomes its confirmed
+ * one, and its pending mutations replay on top to give the visible value. Our own transactions the
+ * relay applied leave the outbox. The pull reaches the relay's head, so it shows every transaction
+ * whole.
  */
 export function applyPull(
   storage: Database,
   pull: DecodedPull,
 ): Promise<{ applied: boolean; changedCollections: Set<string> }> {
   return storage.transaction(async (tx) => {
+    const changedCollections = new Set<string>();
     const meta = await readSyncMeta(tx);
-    if (meta.cursor !== pull.from) return { applied: false, changedCollections: new Set<string>() };
-
-    const outbox = new Map<MutationID, Mutation[]>();
-    for (const row of await tx.exec(
-      "SELECT mutation_id, epoch, mutations FROM outbox ORDER BY mutation_id",
-    )) {
-      const { mutationID, mutations } = readOutbox(row);
-      outbox.set(mutationID, mutations);
+    if (meta.cursor !== pull.from) return { applied: false, changedCollections };
+    // Most pulls, such as each idle sync attempt's, bring nothing and acknowledge nothing new:
+    // skip scanning the outbox and writing the unchanged cursor.
+    if (!pull.rows.length && pull.cursor === meta.cursor) {
+      const acknowledged = await tx.exec("SELECT 1 FROM outbox WHERE mutation_id <= ? LIMIT 1", [
+        pull.acknowledged,
+      ]);
+      if (!acknowledged.length) return { applied: true, changedCollections };
     }
-    const plan = planPull(outbox, pull.transactions);
-    const { statements, changedCollections } = rebase(await getEntities(tx, plan.records));
+
+    const outbox = (
+      await tx.exec("SELECT mutation_id, epoch, mutations FROM outbox ORDER BY mutation_id")
+    ).map(readOutbox);
+    const { confirmedOutbox, pending } = settleOutbox(outbox, pull.acknowledged);
+    const targets = new Map<string, PullTarget>();
+    // Records our acknowledged transactions wrote are pulled too; these only lose their pending copy.
+    for (const { mutationID, mutations } of outbox) {
+      if (mutationID > pull.acknowledged) break;
+      for (const { collection, entityID } of mutations)
+        targets.set(recordKey(collection, entityID), {
+          collection,
+          entityID,
+          label: undefined,
+          pulled: undefined,
+        });
+    }
+    for (const row of pull.rows) {
+      if (row.kind !== "record") continue;
+      const { collection, entityID, label } = row;
+      targets.set(recordKey(collection, entityID), { collection, entityID, label, pulled: row });
+    }
+    const versions = await readVersions(
+      tx,
+      pull.rows.map(({ label }) => label),
+    );
+
+    const statements: Sql[] = [];
+    for (const { target, value: current, confirmed: stored } of await getEntities(tx, [
+      ...targets.values(),
+    ])) {
+      const { collection, entityID, label, pulled } = target;
+      const key = recordKey(collection, entityID);
+      const recordPending = pending.get(key) ?? [];
+      // A record with no pulled row keeps its confirmed value, whatever its version.
+      const version = label === undefined ? UNWRITTEN : (versions.get(label) ?? UNWRITTEN);
+      const confirmed = {
+        version,
+        // Without pending mutations, the visible value is the confirmed one.
+        value: stored === false ? current : stored,
+      };
+      const next = rebaseRecord(confirmed, pulled, recordPending);
+      if (recordPending.length)
+        statements.push(confirmedEntry(collection, entityID, next.confirmed.value));
+      else if (stored !== false) statements.push(removeConfirmed(collection, entityID));
+      if (sameValue(current, next.visible)) continue;
+      statements.push(...entityChanges(collection, entityID, current, next.visible));
+      changedCollections.add(collection);
+    }
+    for (const { label, version } of pull.rows)
+      if (version > (versions.get(label) ?? UNWRITTEN))
+        statements.push({
+          sql: "INSERT OR REPLACE INTO versions VALUES (?, ?)",
+          params: [label, version],
+        });
     await execAll(tx, [
-      ...plan.confirmedOutbox.map((mutationID) => ({
+      ...confirmedOutbox.map((mutationID) => ({
         sql: "DELETE FROM outbox WHERE mutation_id = ?",
         params: [mutationID],
       })),

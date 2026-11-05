@@ -5,286 +5,297 @@ import { SpaceObject } from "./space";
 import { parsePull, parsePush } from "@byearlybird/starling-protocol/sync";
 import { valid } from "@byearlybird/starling-protocol/test-utils";
 
+// A space's object (docs/decisions/record-store.md), called as the Worker calls it, with input
+// through the protocol's parsers first.
+
 type SpaceStub = DurableObjectStub<SpaceObject>;
-/** A new, empty space. */
 const newSpace = (): SpaceStub => env.SPACES.getByName(crypto.randomUUID());
-/** Pushes as a client does: through the parser, then to the space's object. */
-const push = (space: SpaceStub, deviceID: unknown, mutations: unknown) =>
-  space.push(valid(parsePush(deviceID, mutations)));
-/** Reads a page as a client does, failing the test if the cursor is ahead of the log. */
-async function readPage(space: SpaceStub, deviceID: unknown, after: unknown, limit?: unknown) {
+
+type Pushed = { label: string; base: number; payload?: string };
+/** A push of writes, or checks for records without a payload. */
+function push(
+  space: SpaceStub,
+  deviceID: string,
+  mutationID: number,
+  records: Pushed[],
+  epoch = 1,
+) {
+  const pushed = records.map(({ label, base, payload }) =>
+    payload === undefined
+      ? { kind: "check", label, base }
+      : { kind: "write", label, base, format: 1, keyID: "key-1", payload },
+  );
+  return space.push(valid(parsePush({ deviceID, mutationID, epoch, records: pushed })));
+}
+async function readPage(space: SpaceStub, deviceID: string, after: number, limit?: number) {
   const result = await space.pull(valid(parsePull(deviceID, after, limit)));
   if (result.kind !== "page") throw new Error(`Expected a page, not ${result.kind}`);
   return result.page;
 }
-const envelope = (mutationID: number, payload = `payload-${mutationID}`) => ({
-  mutationID,
-  epoch: 1,
-  format: 1,
-  keyID: "key-1",
-  payload,
-});
-/** An entry another device pushed, as a pull returns it. */
-const entry = (seq: number, deviceID: string, mutationID: number) => ({
-  kind: "entry",
-  seq,
-  deviceID,
-  ...envelope(mutationID),
-});
+/** Each pulled record's label, version and payload. */
+const rows = async (space: SpaceStub, after = 0) =>
+  (await readPage(space, "observer", after)).records.map(({ label, version, payload }) => ({
+    label,
+    version,
+    payload,
+  }));
 
-test("the relay never reads payload contents", async () => {
+test("a push writes its records at consecutive versions, and a pull returns them with their writer", async () => {
   const space = newSpace();
-  // Not JSON, JSON that is not a mutation, and bytes that look like ciphertext.
-  const payloads = ["\u0000not json {", JSON.stringify({ op: "explode" }), "q83vEjRWeJA=", ""];
-  const parse = vi.spyOn(JSON, "parse");
-  try {
-    await push(
-      space,
-      "device",
-      payloads.map((payload, index) => ({
-        mutationID: index + 1,
-        epoch: 1,
-        format: 1,
-        keyID: "key-7",
-        payload,
-      })),
-    );
-    const page = await readPage(space, "other", 0);
-    expect(page.entries.map((entry) => "payload" in entry && entry.payload)).toEqual(payloads);
-    for (const [argument] of parse.mock.calls) expect(payloads).not.toContain(argument);
-  } finally {
-    parse.mockRestore();
-  }
-});
+  expect(
+    await push(space, "a", 1, [
+      { label: "r1", base: 0, payload: "one" },
+      { label: "r2", base: 0, payload: "two" },
+    ]),
+  ).toEqual({ kind: "applied", head: 2 });
 
-test("the log can be read past entries too large to return in one page", async () => {
-  const space = newSpace();
-  // 40 MB of payloads: more than workerd returns from one call.
-  for (let id = 1; id <= 40; id++) await push(space, "a", [envelope(id, "x".repeat(1_000_000))]);
-  let page = await readPage(space, "b", 0);
-  let read = page.entries.length;
-  while (page.hasMore) {
-    page = await readPage(space, "b", page.cursor);
-    read += page.entries.length;
-  }
-  expect(read).toBe(40);
-});
-
-test("pushes append in order and skip repeated mutation IDs", async () => {
-  const space = newSpace();
-  expect(await push(space, "a", [envelope(1), envelope(2)])).toEqual({
-    lastMutationID: 2,
-    head: 2,
-    appended: 2,
-    epoch: 1,
-  });
-  expect(await push(space, "b", [envelope(1)])).toEqual({
-    lastMutationID: 1,
-    head: 3,
-    appended: 1,
-    epoch: 1,
-  });
-  expect(await push(space, "a", [envelope(2), envelope(3)])).toEqual({
-    lastMutationID: 3,
-    head: 4,
-    appended: 1,
-    epoch: 1,
-  });
-  const page = await readPage(space, "b", 0, 2);
-  expect(page).toMatchObject({ from: 0, cursor: 2, hasMore: true });
-  expect(page.entries).toEqual([entry(1, "a", 1), entry(2, "a", 2)]);
-  // A device's own entries come back without payloads.
-  expect((await readPage(space, "a", 0, 2)).entries).toEqual([
-    { kind: "own-entry", seq: 1, deviceID: "a", mutationID: 1 },
-    { kind: "own-entry", seq: 2, deviceID: "a", mutationID: 2 },
+  const page = await readPage(space, "a", 0);
+  expect(page).toMatchObject({ from: 0, cursor: 2, hasMore: false, epoch: 1, acknowledged: 1 });
+  expect(page.records).toEqual([
+    {
+      label: "r1",
+      version: 1,
+      deviceID: "a",
+      mutationID: 1,
+      epoch: 1,
+      format: 1,
+      keyID: "key-1",
+      payload: "one",
+    },
+    expect.objectContaining({ label: "r2", version: 2, payload: "two" }),
   ]);
-  expect(await readPage(space, "b", 2)).toMatchObject({ cursor: 4, hasMore: false });
-  expect(await space.pull(valid(parsePull("a", 5)))).toEqual({ kind: "cursor-ahead", head: 4 });
+  expect((await readPage(space, "b", 0)).acknowledged).toBe(0);
 });
 
-test("invalid pushes and pulls are refused before they reach a space", () => {
-  for (const bad of [
-    [envelope(2), envelope(2)],
-    [envelope(0)],
-    [{ ...envelope(5), payload: 1 }],
-    [{ ...envelope(5), format: 0 }],
-    [{ ...envelope(5), keyID: 3 }],
-    [{ ...envelope(5), keyID: null }],
-    [{ ...envelope(5), keyID: "" }],
-    {},
-  ]) {
-    expect(parsePush("a", bad)).toMatchObject({ ok: false });
-  }
-  expect(parsePush("a", [envelope(2), envelope(2)])).toEqual({
-    ok: false,
-    error: { kind: "out-of-order", label: "mutation IDs" },
-  });
-  expect(parsePush("a", [{ ...envelope(5), keyID: "" }])).toEqual({
-    ok: false,
-    error: { kind: "unencrypted" },
-  });
-  expect(parsePush("", [envelope(5)])).toEqual({
-    ok: false,
-    error: { kind: "invalid", label: "device ID" },
-  });
-  expect(parsePush("a", [{ ...envelope(4), epoch: 0 }])).toEqual({
-    ok: false,
-    error: { kind: "too-small", label: "epoch", min: 1 },
-  });
-  expect(parsePush("c", [{ mutationID: 1, format: 1, keyID: "key-1", payload: "" }])).toMatchObject(
-    { ok: false, error: { label: "epoch" } },
-  );
-  expect(parsePull("a", -1)).toMatchObject({ ok: false, error: { label: "cursor" } });
-  expect(parsePull("a", 0, 0)).toMatchObject({ ok: false, error: { label: "limit" } });
-  expect(parsePull("a", 0, 5000)).toEqual({
-    ok: true,
-    value: { deviceID: "a", after: 0, limit: 1000 },
-  });
+test("rewriting a record replaces its row, so the space holds one row per record", async () => {
+  const space = newSpace();
+  await push(space, "a", 1, [
+    { label: "r1", base: 0, payload: "one" },
+    { label: "r2", base: 0, payload: "two" },
+  ]);
+  await push(space, "b", 1, [{ label: "r1", base: 1, payload: "one again" }]);
+
+  expect(await rows(space)).toEqual([
+    { label: "r2", version: 2, payload: "two" },
+    { label: "r1", version: 3, payload: "one again" },
+  ]);
+  expect(await rows(space, 2)).toEqual([{ label: "r1", version: 3, payload: "one again" }]);
 });
 
-test("each space has its own log, starting empty at epoch one", async () => {
-  const [first, second] = [newSpace(), newSpace()];
-  expect(await push(first, "a", [envelope(1), { ...envelope(2), epoch: 2 }])).toEqual({
-    lastMutationID: 2,
-    head: 2,
-    appended: 2,
+test("a push naming a record past its base writes nothing, even for a record that only needed checking", async () => {
+  const space = newSpace();
+  await push(space, "a", 1, [
+    { label: "r1", base: 0, payload: "one" },
+    { label: "r2", base: 0, payload: "two" },
+  ]);
+
+  // r1 moved on to version 1, so the write to r3 must not land either.
+  expect(
+    await push(space, "b", 1, [
+      { label: "r1", base: 0, payload: "stale" },
+      { label: "r3", base: 0, payload: "three" },
+    ]),
+  ).toEqual({ kind: "stale" });
+  expect(
+    await push(space, "b", 1, [
+      { label: "r2", base: 0 },
+      { label: "r3", base: 0, payload: "x" },
+    ]),
+  ).toEqual({
+    kind: "stale",
+  });
+  expect(await rows(space)).toEqual([
+    { label: "r1", version: 1, payload: "one" },
+    { label: "r2", version: 2, payload: "two" },
+  ]);
+  expect((await readPage(space, "b", 0)).acknowledged).toBe(0);
+
+  // Checks that hold let the writes beside them land.
+  expect(
+    await push(space, "b", 1, [
+      { label: "r2", base: 2 },
+      { label: "r9", base: 0 },
+      { label: "r3", base: 0, payload: "three" },
+    ]),
+  ).toEqual({ kind: "applied", head: 3 });
+});
+
+test("a retried push writes nothing, whatever its bases", async () => {
+  const space = newSpace();
+  await push(space, "a", 2, [{ label: "r1", base: 0, payload: "one" }]);
+  await evictDurableObject(space);
+
+  // The same push again, and an earlier one that arrives late.
+  expect(await push(space, "a", 2, [{ label: "r1", base: 0, payload: "one" }])).toEqual({
+    kind: "applied",
+    head: 1,
+  });
+  expect(await push(space, "a", 1, [{ label: "r2", base: 0, payload: "late" }])).toEqual({
+    kind: "applied",
+    head: 1,
+  });
+  expect(await rows(space)).toEqual([{ label: "r1", version: 1, payload: "one" }]);
+});
+
+test("a push from an earlier epoch than the space's latest write is refused", async () => {
+  const space = newSpace();
+  await push(space, "a", 1, [{ label: "r1", base: 0, payload: "one" }], 2);
+  expect(await push(space, "b", 1, [{ label: "r2", base: 0, payload: "old" }], 1)).toEqual({
+    kind: "outdated",
     epoch: 2,
   });
-  // The same device and mutation IDs start afresh in another space, at its own epoch.
-  expect(await push(second, "a", [envelope(1)])).toEqual({
-    lastMutationID: 1,
-    head: 1,
-    appended: 1,
-    epoch: 1,
+  expect(await push(space, "b", 1, [{ label: "r2", base: 0, payload: "new" }], 3)).toEqual({
+    kind: "applied",
+    head: 2,
   });
-  expect((await readPage(second, "b", 0)).entries).toEqual([entry(1, "a", 1)]);
-  expect(await readPage(newSpace(), "b", 0)).toEqual({
-    from: 0,
-    cursor: 0,
-    hasMore: false,
-    epoch: 1,
-    entries: [],
-  });
+  expect((await readPage(space, "b", 0)).epoch).toBe(3);
 });
 
-test("the log persists when its object restarts, and a space of another schema version is rejected", async () => {
+test("pages follow versions, stopping at their limit or their payload size", async () => {
   const space = newSpace();
-  await push(space, "a", [envelope(1), envelope(2)]);
-  await evictDurableObject(space);
-  expect(await push(space, "a", [envelope(2), envelope(3)])).toEqual({
-    lastMutationID: 3,
-    head: 3,
-    appended: 1,
-    epoch: 1,
-  });
-  expect(
-    (await readPage(space, "b", 0)).entries.map((entry) => "payload" in entry && entry.payload),
-  ).toEqual(["payload-1", "payload-2", "payload-3"]);
+  for (let i = 1; i <= 5; i++)
+    await push(space, "a", i, [{ label: `r${i}`, base: 0, payload: `p${i}` }]);
 
+  const first = await readPage(space, "b", 0, 2);
+  expect(first).toMatchObject({ from: 0, cursor: 2, hasMore: true });
+  const last = await readPage(space, "b", 4, 2);
+  expect(last).toMatchObject({ from: 4, cursor: 5, hasMore: false });
+  expect(await readPage(space, "b", 5)).toMatchObject({ cursor: 5, hasMore: false, records: [] });
+  await expect(space.pull(valid(parsePull("b", 6)))).resolves.toEqual({
+    kind: "cursor-ahead",
+    head: 5,
+  });
+
+  // Payloads near the largest come a page each, but every one can be read.
+  const large = newSpace();
+  const big = "x".repeat(1_000_000);
+  for (let i = 1; i <= 3; i++)
+    await push(large, "a", i, [{ label: `r${i}`, base: 0, payload: big }]);
+  const sizes = [];
+  for (let after = 0, more = true; more;) {
+    const page = await readPage(large, "b", after);
+    sizes.push(page.records.length);
+    after = page.cursor;
+    more = page.hasMore;
+  }
+  expect(sizes).toEqual([2, 1]);
+});
+
+test("a space from before the record store starts empty, and one of an unknown schema version is rejected", async () => {
+  for (const version of [1, 2, 3]) {
+    const space = newSpace();
+    await push(space, "a", 1, [{ label: "r1", base: 0, payload: "one" }]);
+    await runInDurableObject(space, (_instance, state) => {
+      // As those versions held it: a log, and compaction's tables in version 1.
+      state.storage.sql.exec("CREATE TABLE log (seq INTEGER PRIMARY KEY, payload TEXT)");
+      state.storage.sql.exec("INSERT INTO log VALUES (1, 'old')");
+      if (version === 1) state.storage.sql.exec("CREATE TABLE segments (x)");
+      state.storage.sql.exec("UPDATE relay_schema SET version = ?", version);
+      new SpaceObject(state, env);
+      const tables = state.storage.sql
+        .exec<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'")
+        .toArray()
+        .map(({ name }) => name);
+      expect(tables).not.toContain("log");
+      expect(tables).not.toContain("segments");
+    });
+    expect(await rows(space)).toEqual([]);
+    expect((await readPage(space, "a", 0)).acknowledged).toBe(0);
+    expect(await push(space, "a", 1, [{ label: "r1", base: 0, payload: "again" }])).toEqual({
+      kind: "applied",
+      head: 1,
+    });
+  }
+
+  const space = newSpace();
+  await push(space, "a", 1, [{ label: "r1", base: 0, payload: "one" }]);
+  await evictDurableObject(space);
+  expect(await rows(space)).toEqual([{ label: "r1", version: 1, payload: "one" }]);
   await runInDurableObject(space, (_instance, state) => {
     state.storage.sql.exec("UPDATE relay_schema SET version = 99");
     expect(() => new SpaceObject(state, env)).toThrow("schema version 99");
   });
 });
 
-test("deleting a space removes its whole log", async () => {
-  const space = newSpace();
-  await push(space, "a", [envelope(1), envelope(2)]);
-  await space.destroy();
-  expect(await readPage(space, "b", 0)).toEqual({
-    from: 0,
-    cursor: 0,
-    hasMore: false,
-    epoch: 1,
-    entries: [],
-  });
-  // The deletion lasts after a restart, and the empty space keeps working.
-  await evictDurableObject(space);
-  expect(await readPage(space, "b", 0)).toEqual({
-    from: 0,
-    cursor: 0,
-    hasMore: false,
-    epoch: 1,
-    entries: [],
-  });
-  expect(await push(space, "a", [envelope(1)])).toEqual({
-    lastMutationID: 1,
+test("each space has its own records, devices and epoch, starting empty at epoch one", async () => {
+  const [first, second] = [newSpace(), newSpace()];
+  await push(first, "a", 1, [{ label: "r1", base: 0, payload: "one" }], 2);
+  // The same device, mutation ID and label start afresh in another space, at its own epoch.
+  expect(await push(second, "a", 1, [{ label: "r1", base: 0, payload: "other" }])).toEqual({
+    kind: "applied",
     head: 1,
-    appended: 1,
+  });
+  expect(await readPage(second, "b", 0)).toMatchObject({ epoch: 1, cursor: 1 });
+  expect(await readPage(newSpace(), "b", 0)).toEqual({
+    from: 0,
+    cursor: 0,
+    hasMore: false,
     epoch: 1,
+    acknowledged: 0,
+    records: [],
   });
 });
 
-test("epochs never decrease along the log, and older pushes are refused whole", async () => {
+test("deleting a space removes its records, lastingly, and the empty space keeps working", async () => {
   const space = newSpace();
-  const at = (mutationID: number, epoch: number) => ({ ...envelope(mutationID), epoch });
-  expect(await push(space, "a", [at(1, 1), at(2, 2)])).toEqual({
-    lastMutationID: 2,
-    head: 2,
-    appended: 2,
-    epoch: 2,
+  await push(space, "a", 1, [{ label: "r1", base: 0, payload: "one" }]);
+  await space.destroy();
+  await evictDurableObject(space);
+  expect(await readPage(space, "a", 0)).toMatchObject({ cursor: 0, acknowledged: 0, records: [] });
+  expect(await push(space, "a", 1, [{ label: "r1", base: 0, payload: "again" }])).toEqual({
+    kind: "applied",
+    head: 1,
   });
-  // A device still on epoch 1 appends nothing and learns the epoch it needs.
-  expect(await push(space, "b", [at(1, 2), at(2, 1)])).toEqual({
-    lastMutationID: 0,
-    head: 2,
-    appended: 0,
-    epoch: 2,
-  });
-  expect(await push(space, "b", [at(1, 1)])).toEqual({
-    lastMutationID: 0,
-    head: 2,
-    appended: 0,
-    epoch: 2,
-  });
-  // Entries the relay already holds are skipped, whatever epoch a retry carries.
-  expect(await push(space, "a", [at(2, 1), at(3, 3)])).toEqual({
-    lastMutationID: 3,
-    head: 3,
-    appended: 1,
-    epoch: 3,
-  });
-  const page = await readPage(space, "b", 0);
-  expect(page.epoch).toBe(3);
-  expect(page.entries.map((entry) => "epoch" in entry && entry.epoch)).toEqual([1, 2, 3]);
 });
 
-test("a space from before compaction was removed opens once it drops compaction's tables, unless it compacted", async () => {
-  const compactionTables = [
-    "devices",
-    "segments",
-    "segment_parts",
-    "segment_devices",
-    "compaction_job",
-    "compaction_uploads",
-  ];
-  const asVersionOne = (state: DurableObjectState) => {
-    for (const table of compactionTables) state.storage.sql.exec(`CREATE TABLE ${table} (x)`);
-    state.storage.sql.exec("UPDATE relay_schema SET version = 1");
-  };
-  const tables = (state: DurableObjectState) =>
-    state.storage.sql
-      .exec<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'")
-      .toArray()
-      .map(({ name }) => name);
-
+test("the relay never reads payload contents", async () => {
   const space = newSpace();
-  await push(space, "a", [envelope(1)]);
-  await runInDurableObject(space, (_instance, state) => {
-    asVersionOne(state);
-    new SpaceObject(state, env);
-    expect(tables(state)).not.toContain("segments");
-  });
-  expect(await push(space, "a", [envelope(1), envelope(2)])).toMatchObject({
-    lastMutationID: 2,
-    head: 2,
-  });
+  // Not JSON, JSON that is not a record, and bytes that look like ciphertext.
+  const payloads = ["\u0000not json {", JSON.stringify({ op: "explode" }), "q83vEjRWeJA="];
+  const parse = vi.spyOn(JSON, "parse");
+  try {
+    await push(
+      space,
+      "device",
+      1,
+      payloads.map((payload, index) => ({ label: `r${index}`, base: 0, payload })),
+    );
+    expect((await rows(space)).map(({ payload }) => payload)).toEqual(payloads);
+    for (const [argument] of parse.mock.calls) expect(payloads).not.toContain(argument);
+  } finally {
+    parse.mockRestore();
+  }
+});
 
-  const compacted = newSpace();
-  await push(compacted, "a", [envelope(1)]);
-  await runInDurableObject(compacted, (_instance, state) => {
-    asVersionOne(state);
-    state.storage.sql.exec("INSERT INTO segments (x) VALUES (1)");
-    expect(() => new SpaceObject(state, env)).toThrow("compacted segments");
+test("invalid pushes and pulls are refused before they reach a space", () => {
+  const write = { kind: "write", label: "r1", base: 0, format: 1, keyID: "key-1", payload: "x" };
+  const body = (fields: Record<string, unknown>) => ({
+    deviceID: "a",
+    mutationID: 1,
+    epoch: 1,
+    records: [write],
+    ...fields,
+  });
+  for (const bad of [
+    { deviceID: "" },
+    { mutationID: 0 },
+    { epoch: 0 },
+    { records: [] },
+    { records: {} },
+    { records: [{ ...write, base: -1 }] },
+    { records: [{ ...write, format: 0 }] },
+    { records: [{ ...write, payload: 1 }] },
+    { records: [{ ...write, kind: "delete" }] },
+  ])
+    expect(parsePush(body(bad))).toMatchObject({ ok: false });
+  expect(parsePush(body({ records: [{ ...write, keyID: "" }] }))).toEqual({
+    ok: false,
+    error: { kind: "unencrypted" },
+  });
+  expect(parsePull("a", -1)).toMatchObject({ ok: false, error: { label: "cursor" } });
+  expect(parsePull("a", 0, 0)).toMatchObject({ ok: false, error: { label: "limit" } });
+  expect(parsePull("a", 0, 5000)).toEqual({
+    ok: true,
+    value: { deviceID: "a", after: 0, limit: 1000 },
   });
 });

@@ -23,5 +23,11 @@ export const TASKS_APP: AppIdentity = { name: "Tasks", data: "projects and tasks
 
 /** Opens the projects and tasks on this device, which sync once the user signs in and unlocks them. */
 export function openTasks(): Promise<TasksClient> {
-  return openClient({ name: "tasks", collections, storage: sqliteStorage({ name: "tasks" }) });
+  // A new file since sync moved to the record store, so devices start empty; the log-era
+  // `tasks.sqlite3` is left as it was (docs/decisions/record-store.md).
+  return openClient({
+    name: "tasks",
+    collections,
+    storage: sqliteStorage({ name: "tasks-records" }),
+  });
 }

@@ -4,14 +4,19 @@ import type { Branded, ParseError, Result } from "@studio/utils";
 // Each Starling brand (docs/decisions/code-conventions.md) is created here, by
 // the function that checks it or makes a new one, and nowhere else.
 
-/** A space: one sync log. */
+/** A space: one account's synced records. */
 export type SpaceID = Branded<string, "SpaceID">;
-/** A device, or a database on one, that pushes to a space's log. */
+/** A device, or a database on one, that pushes to a space. */
 export type DeviceID = Branded<string, "DeviceID">;
 /** The account key that encrypts a payload. */
 export type KeyID = Branded<string, "KeyID">;
-/** A position in a space's log: 0 before its first entry, then each entry's sequence number. */
-export type Seq = Branded<number, "Seq">;
+/** A record as the relay knows it: an opaque name, base64url, that the client derives from its collection and ID. */
+export type Label = Branded<string, "Label">;
+/**
+ * When the relay last wrote a record: 0 for one it has never held, then the space's count of
+ * record writes at that write, so later writes have higher versions.
+ */
+export type Version = Branded<number, "Version">;
 /** One of a device's transactions, numbered from 1 in the order it made them. */
 export type MutationID = Branded<number, "MutationID">;
 /** A schema compatibility epoch, from 1. */
@@ -34,8 +39,15 @@ export function parseKeyID(value: unknown): Result<KeyID, ParseError> {
     : Err({ kind: "invalid", label: "key ID" });
 }
 
-export function parseSeq(value: unknown, label = "cursor"): Result<Seq, ParseError> {
-  return isCount(value, 0) ? Ok(value as Seq) : Err({ kind: "too-small", label, min: 0 });
+/** A label: base64url of at most 64 characters, as an HMAC-SHA-256 encodes to 43. */
+export function parseLabel(value: unknown): Result<Label, ParseError> {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value)
+    ? Ok(value as Label)
+    : Err({ kind: "invalid", label: "record label" });
+}
+
+export function parseVersion(value: unknown, label = "version"): Result<Version, ParseError> {
+  return isCount(value, 0) ? Ok(value as Version) : Err({ kind: "too-small", label, min: 0 });
 }
 
 export function parseMutationID(value: unknown): Result<MutationID, ParseError> {
@@ -51,9 +63,9 @@ export function parseEpoch(value: unknown): Result<Epoch, ParseError> {
 }
 
 /**
- * The largest payload, one client transaction, in UTF-8 bytes. A log row in
- * Durable Object SQLite holds at most 2 MB, and one entry must download within a
- * sync attempt's deadline on a slow connection.
+ * The largest payload, one record, in UTF-8 bytes. A row in Durable Object
+ * SQLite holds at most 2 MB, and one record must download within a sync
+ * attempt's deadline on a slow connection.
  */
 export const MAX_PAYLOAD_BYTES = 1 << 20;
 const utf8 = new TextEncoder();
@@ -67,14 +79,14 @@ export function parseCiphertext(value: unknown): Result<Ciphertext, ParseError> 
   return Ok(value as Ciphertext);
 }
 
-/** The start of every log, before its first entry. */
-export const LOG_START = 0 as Seq;
-/** The epoch of a log that has no entries yet. */
+/** The version of a record the relay has never held. */
+export const UNWRITTEN = 0 as Version;
+/** The epoch of a space that has no records yet. */
 export const FIRST_EPOCH = 1 as Epoch;
 /** A device's first mutation ID. */
 export const FIRST_MUTATION_ID = 1 as MutationID;
 
-export const nextSeq = (seq: Seq): Seq => (seq + 1) as Seq;
+export const nextVersion = (version: Version): Version => (version + 1) as Version;
 export const nextMutationID = (mutationID: MutationID): MutationID =>
   (mutationID + 1) as MutationID;
 

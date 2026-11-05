@@ -1,97 +1,54 @@
 import { DurableObject } from "cloudflare:workers";
 import type {
   FeedMessage,
-  LogEntry,
-  OwnLogEntry,
   PullRequest,
   PullResult,
   PushRequest,
   PushResult,
+  StoredRecord,
 } from "@byearlybird/starling-protocol/sync";
-import { FIRST_EPOCH, LOG_START, nextSeq } from "@byearlybird/starling-protocol/ids";
-import type {
-  Ciphertext,
-  DeviceID,
-  Epoch,
-  KeyID,
-  MutationID,
-  Seq,
-} from "@byearlybird/starling-protocol/ids";
+import { FIRST_EPOCH, nextVersion, UNWRITTEN } from "@byearlybird/starling-protocol/ids";
+import type { DeviceID, Epoch, MutationID, Version } from "@byearlybird/starling-protocol/ids";
 
-// The relay orders opaque payloads and never reads them. It uses only envelope
-// metadata: sequence numbers, device and mutation IDs, schema epochs, formats and key IDs.
-// Each space is its own object, and the object does not know who may use it; the Worker decides that.
-// The Worker parses client input with `@byearlybird/starling-protocol/sync` first, so the object
-// only receives trusted values and never throws over bad requests.
+// The relay keeps each record's latest encrypted value (docs/decisions/record-store.md) and never
+// reads it. It uses only envelope metadata: record labels and versions, device and mutation IDs,
+// schema epochs, formats and key IDs. Each space is its own object, and the object does not know
+// who may use it; the Worker decides that. The Worker parses client input with
+// `@byearlybird/starling-protocol/sync` first, so the object only receives trusted values and
+// never throws over bad requests.
 
-// Bump whenever the schema changes, and add a migration from the previous
-// version: a space of any other version fails to open, so existing spaces would be
-// unreadable until one exists.
-const SCHEMA_VERSION = 2;
-// The head and epoch are the last entry's. Epochs never decrease along the
-// log, so the last one is also the highest. The version lives in a table
-// because Durable Objects do not allow `PRAGMA user_version`.
-const LOG_TABLE = `CREATE TABLE log (
-  seq INTEGER PRIMARY KEY,
-  device_id TEXT NOT NULL,
-  mutation_id INTEGER NOT NULL,
-  epoch INTEGER NOT NULL,
-  format INTEGER NOT NULL,
-  key_id TEXT NOT NULL,
-  payload TEXT NOT NULL,
-  UNIQUE (device_id, mutation_id)
-) STRICT`;
-// Spaces made before Starling dropped files also hold a `blobs` table, which
-// nothing reads, so it needs no new version.
+// Bump whenever the schema changes, and decide what a space of the previous version becomes: a
+// space of any version this relay does not know fails to open.
+const SCHEMA_VERSION = 4;
+// One row per record, holding its latest write. Versions count writes across the space, so the
+// highest is the head, and the latest write's epoch is the space's: a push from an earlier epoch
+// is refused, so epochs never decrease along versions. `devices` holds each device's last
+// mutation ID the relay applied, so a retried push writes nothing. The schema version lives in a
+// table because Durable Objects do not allow `PRAGMA user_version`.
 const SCHEMA = [
-  LOG_TABLE,
+  `CREATE TABLE records (
+    label TEXT PRIMARY KEY,
+    version INTEGER NOT NULL UNIQUE,
+    device_id TEXT NOT NULL,
+    mutation_id INTEGER NOT NULL,
+    epoch INTEGER NOT NULL,
+    format INTEGER NOT NULL,
+    key_id TEXT NOT NULL,
+    payload TEXT NOT NULL
+  ) STRICT`,
+  "CREATE TABLE devices (device_id TEXT PRIMARY KEY, mutation_id INTEGER NOT NULL) STRICT, WITHOUT ROWID",
   "CREATE TABLE relay_schema (version INTEGER NOT NULL) STRICT",
   `INSERT INTO relay_schema (version) VALUES (${SCHEMA_VERSION})`,
 ];
-// Version 1 held compaction's tables. A space that compacted lost the entries
-// its segments replaced, so it cannot become version 2; one that never did
-// keeps its whole log and only drops the tables.
-const COMPACTION_TABLES = [
-  "devices",
-  "segments",
-  "segment_parts",
-  "segment_devices",
-  "compaction_job",
-  "compaction_uploads",
-];
-// A pull page stops adding entries once its payloads exceed this many UTF-16
+// A pull page stops adding records once their payloads exceed this many UTF-16
 // code units. Bounding pages by count alone let them outgrow workerd's 32 MiB
 // limit on RPC results, and every pull from that point on failed.
 const PAGE_PAYLOAD_LENGTH = 2 << 20;
 
-// Rows hold only what the relay wrote after parsing it, so they carry the brands of the values they store.
-type LogRow = {
-  seq: Seq;
-  device_id: DeviceID;
-  mutation_id: MutationID;
-  epoch: Epoch;
-  format: number;
-  key_id: KeyID;
-  payload: Ciphertext;
-};
-/** A log row as a pull reads it, without the payloads of the caller's own entries. */
-type PulledLogRow = Omit<LogRow, "payload"> & { payload: Ciphertext | null };
-
-/** A log row as a pull sends it. */
-const logEntry = (row: LogRow): LogEntry => ({
-  kind: "entry",
-  seq: row.seq,
-  deviceID: row.device_id,
-  mutationID: row.mutation_id,
-  epoch: row.epoch,
-  format: row.format,
-  keyID: row.key_id,
-  payload: row.payload,
-});
 /**
- * Whether a pull page holding `count` entries, whose payloads total `length`
+ * Whether a pull page holding `count` records, whose payloads total `length`
  * UTF-16 code units, has room for one more with `itemLength`. A page always
- * has room for one, so the log can always be read past any entry.
+ * has room for one, so a space can always be read past any record.
  */
 function hasRoom(count: number, length: number, itemLength: number, pageSize: number): boolean {
   if (count >= pageSize) return false;
@@ -99,10 +56,10 @@ function hasRoom(count: number, length: number, itemLength: number, pageSize: nu
 }
 
 /**
- * A space: one ordered log in a SQLite-backed Durable Object, addressed by the space ID.
+ * A space: its records in a SQLite-backed Durable Object, addressed by the space ID.
  * Push and pull are RPC, taking input already parsed by `parsePush` and
- * `parsePull` from `@byearlybird/starling-protocol/sync`. `fetch` accepts the log's change feed, a WebSocket that is told
- * the new head whenever a push appends.
+ * `parsePull` from `@byearlybird/starling-protocol/sync`. `fetch` accepts the space's change feed, a WebSocket that is told
+ * the new head whenever a push writes.
  */
 // The relay reads no bindings, so it takes whatever env the app's Worker has.
 export class SpaceObject extends DurableObject<unknown> {
@@ -124,8 +81,12 @@ export class SpaceObject extends DurableObject<unknown> {
       const { version } = this.sql
         .exec<{ version: number }>("SELECT version FROM relay_schema")
         .one();
-      if (version === 1) {
-        this.migrateFromCompaction();
+      // Versions 1 and 2 held the log, and 3 the log beside a record store no client wrote to
+      // yet. No client reads the log any more, so such a space starts empty, as each app's
+      // storage file does (docs/decisions/record-store.md).
+      if (version < SCHEMA_VERSION) {
+        this.dropTables();
+        this.createSchema();
         return;
       }
       if (version !== SCHEMA_VERSION)
@@ -139,20 +100,18 @@ export class SpaceObject extends DurableObject<unknown> {
     for (const statement of SCHEMA) this.sql.exec(statement);
   }
 
-  private migrateFromCompaction() {
-    const { count } = this.sql
-      .exec<{ count: number }>("SELECT count(*) AS count FROM segments")
-      .one();
-    if (count > 0)
-      throw new Error(
-        `This space holds ${count} compacted segments, which this relay no longer reads; delete the space and sync again from a device`,
-      );
-    for (const table of COMPACTION_TABLES) this.sql.exec(`DROP TABLE ${table}`);
-    this.sql.exec("UPDATE relay_schema SET version = ?", SCHEMA_VERSION);
+  /** Drops every table the relay made, leaving the ones SQLite and Durable Objects keep for themselves. */
+  private dropTables() {
+    const tables = this.sql
+      .exec<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\'",
+      )
+      .toArray();
+    for (const { name } of tables) this.sql.exec(`DROP TABLE "${name}"`);
   }
 
   /**
-   * Deletes the space's whole log, such as when its account's key is replaced
+   * Deletes the space's records, such as when its account's key is replaced
    * and what it encrypted can never be read again. Closes its change feeds; the
    * space is empty afterwards.
    */
@@ -162,52 +121,69 @@ export class SpaceObject extends DurableObject<unknown> {
     this.ctx.storage.transactionSync(() => this.createSchema());
   }
 
-  private tail(): { seq: Seq; epoch: Epoch } {
+  /** The latest write's version and epoch: the space's head and epoch. */
+  private tail(): { version: Version; epoch: Epoch } {
     const last = this.sql
-      .exec<{ seq: Seq; epoch: Epoch }>("SELECT seq, epoch FROM log ORDER BY seq DESC LIMIT 1")
+      .exec<{
+        version: Version;
+        epoch: Epoch;
+      }>("SELECT version, epoch FROM records ORDER BY version DESC LIMIT 1")
       .toArray()[0];
-    return last ?? { seq: LOG_START, epoch: FIRST_EPOCH };
+    return last ?? { version: UNWRITTEN, epoch: FIRST_EPOCH };
+  }
+
+  private lastMutation(device: DeviceID): MutationID | 0 {
+    const row = this.sql
+      .exec<{
+        mutation_id: MutationID;
+      }>("SELECT mutation_id FROM devices WHERE device_id = ?", device)
+      .toArray()[0];
+    return row?.mutation_id ?? 0;
   }
 
   /**
-   * Appends a device's mutations to the log in order. Mutation IDs must increase; IDs the
-   * device already pushed are skipped, so retrying a push never duplicates it.
-   * Epochs never decrease along the log: a push with a new entry from an
-   * earlier epoch than the log has reached appends nothing, and the returned
-   * `epoch` tells the client to update.
+   * Applies a push's records together, or none of them. A push ending at a mutation ID the device
+   * already pushed is a retry, which writes nothing. One from an earlier epoch than the space's is
+   * refused, and so is one naming a record that has moved past its base. Writes take consecutive
+   * versions after the head; checks only had to hold.
    */
-  async push({ deviceID: device, envelopes }: PushRequest): Promise<PushResult> {
+  async push({ deviceID: device, mutationID, epoch, records }: PushRequest): Promise<PushResult> {
+    let wrote = false;
     const result = this.ctx.storage.transactionSync((): PushResult => {
-      let { seq: head, epoch } = this.tail();
-      let lastMutationID: MutationID | 0 =
-        this.sql
-          .exec<{ mutation_id: MutationID | null }>(
-            "SELECT max(mutation_id) AS mutation_id FROM log WHERE device_id = ?",
-            device,
-          )
-          .one().mutation_id ?? 0;
-      const fresh = envelopes.filter(({ mutationID }) => mutationID > lastMutationID);
-      for (const envelope of fresh) {
-        if (envelope.epoch < epoch) return { lastMutationID, head, appended: 0, epoch };
-        epoch = envelope.epoch;
+      const tail = this.tail();
+      if (mutationID <= this.lastMutation(device)) return { kind: "applied", head: tail.version };
+      if (epoch < tail.epoch) return { kind: "outdated", epoch: tail.epoch };
+      for (const { label, base } of records) {
+        const current = this.sql
+          .exec<{ version: Version }>("SELECT version FROM records WHERE label = ?", label)
+          .toArray()[0];
+        if ((current?.version ?? UNWRITTEN) !== base) return { kind: "stale" };
       }
-      for (const { mutationID, epoch, format, keyID, payload } of fresh) {
-        head = nextSeq(head);
+      let head = tail.version;
+      for (const record of records) {
+        if (record.kind === "check") continue;
+        head = nextVersion(head);
         this.sql.exec(
-          "INSERT INTO log (seq, device_id, mutation_id, epoch, format, key_id, payload) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          "INSERT OR REPLACE INTO records (label, version, device_id, mutation_id, epoch, format, key_id, payload) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+          record.label,
           head,
           device,
           mutationID,
           epoch,
-          format,
-          keyID,
-          payload,
+          record.format,
+          record.keyID,
+          record.payload,
         );
+        wrote = true;
       }
-      lastMutationID = fresh.at(-1)?.mutationID ?? lastMutationID;
-      return { lastMutationID, head, appended: fresh.length, epoch };
+      this.sql.exec(
+        "INSERT OR REPLACE INTO devices (device_id, mutation_id) VALUES (?, ?)",
+        device,
+        mutationID,
+      );
+      return { kind: "applied", head };
     });
-    if (result.appended) this.announce({ kind: "head", head: result.head });
+    if (wrote && result.kind === "applied") this.announce({ kind: "head", head: result.head });
     return result;
   }
 
@@ -217,53 +193,33 @@ export class SpaceObject extends DurableObject<unknown> {
   }
 
   /**
-   * Returns the log's entries after `after`, as many as fit a page. The
-   * caller's own entries come without payloads, since it already holds them.
+   * The records written after `after`, in version order, as many as fit a page, with the device's
+   * last applied mutation ID read at the same moment.
    */
-  async pull({ deviceID: device, after: from, limit: pageSize }: PullRequest): Promise<PullResult> {
-    const { seq: head, epoch } = this.tail();
-    if (from > head) return { kind: "cursor-ahead", head };
-    const { entries, hasMore } = this.pullLog(device, from, pageSize);
-    const cursor = entries.at(-1)?.seq ?? from;
-    return { kind: "page", page: { from, cursor, hasMore, epoch, entries } };
-  }
-
-  /**
-   * Log entries after `after`, as many as a page has room for. The caller's
-   * own come without payloads, which are never loaded.
-   */
-  private pullLog(
-    device: DeviceID,
-    after: Seq,
-    pageSize: number,
-  ): { entries: (LogEntry | OwnLogEntry)[]; hasMore: boolean } {
+  async pull({ deviceID: device, after, limit }: PullRequest): Promise<PullResult> {
+    const { version: head, epoch } = this.tail();
+    if (after > head) return { kind: "cursor-ahead", head };
     // One extra row tells whether another page follows.
-    const rows = this.sql.exec<PulledLogRow>(
-      "SELECT seq, device_id, mutation_id, epoch, format, key_id, CASE WHEN device_id = ? THEN NULL ELSE payload END AS payload FROM log WHERE seq > ? ORDER BY seq LIMIT ?",
-      device,
+    // Rows hold only what the relay wrote after parsing it, so they carry the brands of the values they store.
+    const rows = this.sql.exec<StoredRecord>(
+      "SELECT label, version, device_id AS deviceID, mutation_id AS mutationID, epoch, format, key_id AS keyID, payload FROM records WHERE version > ? ORDER BY version LIMIT ?",
       after,
-      pageSize + 1,
+      limit + 1,
     );
-    const entries: (LogEntry | OwnLogEntry)[] = [];
+    const records: StoredRecord[] = [];
     let payloadLength = 0;
+    let hasMore = false;
     for (const row of rows) {
-      const length = row.payload?.length ?? 0;
-      if (!hasRoom(entries.length, payloadLength, length, pageSize))
-        return { entries, hasMore: true };
-      payloadLength += length;
-      // The payload column is never null, so only the caller's own entries come without one.
-      entries.push(
-        row.payload === null
-          ? {
-              kind: "own-entry",
-              seq: row.seq,
-              deviceID: row.device_id,
-              mutationID: row.mutation_id,
-            }
-          : logEntry({ ...row, payload: row.payload }),
-      );
+      if (!hasRoom(records.length, payloadLength, row.payload.length, limit)) {
+        hasMore = true;
+        break;
+      }
+      payloadLength += row.payload.length;
+      records.push(row);
     }
-    return { entries, hasMore: false };
+    const cursor = records.at(-1)?.version ?? after;
+    const acknowledged = this.lastMutation(device);
+    return { kind: "page", page: { from: after, cursor, hasMore, epoch, acknowledged, records } };
   }
 
   override async fetch(request: Request): Promise<Response> {

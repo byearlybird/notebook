@@ -80,7 +80,7 @@ Users sign in with a six-digit code emailed to them; there are no passwords. The
 Every payload is encrypted on the client ([encryption](../../docs/decisions/encryption.md)); the relay refuses plaintext. The server keeps each account's key bundle, which only the user's passphrase opens, and never sees the passphrase or the key.
 
 - **Conditional in SQL:** a save applies only if the account's current key ID is `replaces`, so two devices setting up at once cannot both win.
-- **A new key ID means a new space.** The same batch gives the account a new space ID, then the old space's log is deleted, since nothing could decrypt them; devices still bound to the old space get a `SpaceMismatchError` instead of mixing keys in one log. Saving the same key ID, after a passphrase change, keeps the space. The deletion is not retried: if it fails after the account has moved, what is left stays unreadable.
+- **A new key ID means a new space.** The same batch gives the account a new space ID, then the old space's records are deleted, since nothing could decrypt them; devices still bound to the old space get a `SpaceMismatchError` instead of mixing keys in one space. Saving the same key ID, after a passphrase change, keeps the space. The deletion is not retried: if it fails after the account has moved, what is left stays unreadable.
 - The server checks only the bundle's key ID and size (4 KB); the rest is the client's.
 
 ## Tests

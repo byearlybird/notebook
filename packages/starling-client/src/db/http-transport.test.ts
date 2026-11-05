@@ -130,7 +130,7 @@ test("subsequent syncs converge when writes happen during synchronization", asyn
   try {
     await first.insert("todos", todo("before", "Before exchange"));
     await sync(first, spaceID);
-    expect(await first["~sync"].readPendingTransactions(0, 10)).toHaveLength(1);
+    expect(await first["~sync"].readPendingTransactions(10)).toHaveLength(1);
 
     await sync(first, spaceID);
     await sync(second, spaceID);
