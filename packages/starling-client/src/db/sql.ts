@@ -29,8 +29,6 @@ export const SCHEMA = [
 export type Sql = { sql: string; params: SqlValue[] };
 
 export type Order = { field: string; direction: "asc" | "desc" };
-/** Where a sorted page ended: its last record's sort value and entity ID. */
-export type SortPosition = readonly [value: QueryScalar, id: string];
 
 /** The records a read or count covers: one collection's, matching a condition. */
 export type RecordFilter = {
@@ -40,14 +38,12 @@ export type RecordFilter = {
   condition: Expression | undefined;
 };
 
-/** A read of one collection's records, continuing after the last record of an earlier page. */
+/** A read of one collection's records, in entity-ID order unless `order` sorts them. */
 export type RecordQuery = RecordFilter & {
+  order: Order | undefined;
   /** At most this many rows; every match when undefined. */
   limit: number | undefined;
-} & (
-    | { order: undefined; after: string | undefined }
-    | { order: Order; after: SortPosition | undefined }
-  );
+};
 
 /** The `WHERE` terms that select a filter's records, binding into `params`. */
 function filterTerms(filter: RecordFilter, params: SqlValue[]) {
@@ -62,19 +58,11 @@ function filterTerms(filter: RecordFilter, params: SqlValue[]) {
 export function selectRecords(query: RecordQuery): Sql {
   const params: SqlValue[] = [];
   const { where, field } = filterTerms(query, params);
-  let orderBy: string;
-  if (query.order === undefined) {
-    if (query.after !== undefined) {
-      where.push("id > ?");
-      params.push(query.after);
-    }
-    orderBy = "id";
-  } else {
-    const { direction } = query.order;
+  let orderBy = "id";
+  if (query.order !== undefined) {
     const sorted = field(query.order.field);
-    const descending = direction === "desc" ? " DESC" : "";
+    const descending = query.order.direction === "desc" ? " DESC" : "";
     where.push(`${sorted.rank} IS NOT NULL`);
-    if (query.after) where.push(continuation(sorted, direction, query.after, params));
     orderBy = `${sorted.rank}${descending}, ${sorted.value}${descending}, id${descending}`;
   }
   let limit = "";
@@ -86,13 +74,6 @@ export function selectRecords(query: RecordQuery): Sql {
     sql: `SELECT id, value FROM records WHERE ${where.join(" AND ")} ORDER BY ${orderBy}${limit}`,
     params,
   };
-}
-
-/** Counts the records a filter matches, in one `count` column. */
-export function countRecords(filter: RecordFilter): Sql {
-  const params: SqlValue[] = [];
-  const { where } = filterTerms(filter, params);
-  return { sql: `SELECT COUNT(*) AS count FROM records WHERE ${where.join(" AND ")}`, params };
 }
 
 /**
@@ -112,43 +93,22 @@ export function countRecordsBy(filter: RecordFilter, fieldName: string): Sql {
   };
 }
 
-/** The records that sort after `position`, or before it when descending. */
-function continuation(
-  field: FieldSql,
-  direction: Order["direction"],
-  [value, id]: SortPosition,
-  params: SqlValue[],
-): string {
-  const operator = direction === "desc" ? "<" : ">";
-  // Null and each boolean are alone in their rank, so the entity ID breaks the tie. The value is
-  // left out of the comparison there too, since SQL NULL compares as unknown.
-  if (value === null || typeof value === "boolean") {
-    params.push(id);
-    return `(${field.rank}, id) ${operator} (${rankOf(value)}, ?)`;
-  }
-  const placeholder = bind(value, params);
-  params.push(id);
-  return `(${field.rank}, ${field.value}, id) ${operator} (${rankOf(value)}, ${placeholder}, ?)`;
-}
-
 /**
- * A field as SQL: its JSON type, its type in the engine's sort order (NULL when it holds no single
- * value), its value, its value as JSON text, and its JSON path in `records.value`.
+ * A field as SQL: its type in the engine's sort order (NULL when it holds no single value), its
+ * value, and its value as JSON text.
  */
-type FieldSql = { type: string; rank: string; value: string; json: string; path: string };
+type FieldSql = { rank: string; value: string; json: string };
 
 function jsonField(name: string): FieldSql {
   if (name.includes('"')) throw new TypeError(`Field names may not hold a double quote: ${name}`);
   const path = `'$."${name.replaceAll("'", "''")}"'`;
   const type = `json_type(value, ${path})`;
   return {
-    type,
     rank:
       `CASE ${type} WHEN 'null' THEN 0 WHEN 'false' THEN 1 WHEN 'true' THEN 2 ` +
       `WHEN 'integer' THEN 3 WHEN 'real' THEN 3 WHEN 'text' THEN 4 END`,
     value: `json_extract(value, ${path})`,
     json: `value -> ${path}`,
-    path,
   };
 }
 
@@ -156,13 +116,7 @@ function jsonField(name: string): FieldSql {
  * The key field: always the entity ID, which is text. Its rank is written as an expression, since
  * ORDER BY reads a bare integer as a column number.
  */
-const keyField: FieldSql = {
-  type: "'text'",
-  rank: "(4 + 0)",
-  value: "id",
-  json: "json_quote(id)",
-  path: "'$'",
-};
+const keyField: FieldSql = { rank: "(4 + 0)", value: "id", json: "json_quote(id)" };
 
 function rankOf(value: QueryScalar): number {
   if (value === null) return 0;
@@ -185,11 +139,6 @@ function bind(value: string | number, params: SqlValue[]): string {
   return "?";
 }
 
-function equals(field: FieldSql, value: QueryScalar, params: SqlValue[]): string {
-  if (value === null || typeof value === "boolean") return `${field.rank} = ${rankOf(value)}`;
-  return `(${field.rank} = ${rankOf(value)} AND ${field.value} = ${bind(value, params)})`;
-}
-
 const rangeOperators = { lt: "<", lte: "<=", gt: ">", gte: ">=" } as const;
 
 function compile(
@@ -203,38 +152,20 @@ function compile(
       const joined = condition.conditions.map((child) => compile(child, field, params));
       return `(${joined.join(` ${condition.kind.toUpperCase()} `)})`;
     }
-    case "eq":
-      return equals(field(condition.field), condition.value, params);
-    case "ne": {
-      const target = field(condition.field);
-      return `(${target.rank} IS NOT NULL AND NOT ${equals(target, condition.value, params)})`;
+    case "eq": {
+      const { rank, value } = field(condition.field);
+      const rankMatches = `${rank} = ${rankOf(condition.value)}`;
+      // Null and each boolean are alone in their rank, so the rank alone decides.
+      if (condition.value === null || typeof condition.value === "boolean") return rankMatches;
+      return `(${rankMatches} AND ${value} = ${bind(condition.value, params)})`;
     }
     case "lt":
     case "lte":
     case "gt":
     case "gte": {
       const { rank, value } = field(condition.field);
-      // The parser only lets strings and finite numbers through.
-      const placeholder = bind(condition.value as string | number, params);
+      const placeholder = bind(condition.value, params);
       return `(${rank} = ${rankOf(condition.value)} AND ${value} ${rangeOperators[condition.kind]} ${placeholder})`;
-    }
-    case "has": {
-      const { type, path } = field(condition.field);
-      const { value } = condition;
-      let member: string;
-      if (value === null) member = "each.type = 'null'";
-      else if (typeof value === "boolean") member = `each.type = '${value}'`;
-      else if (typeof value === "number")
-        member = `each.type IN ('integer', 'real') AND each.atom = ${bind(value, params)}`;
-      else member = `each.type = 'text' AND each.atom = ${bind(value, params)}`;
-      // Qualified, as json_each has a `value` column of its own.
-      return `(${type} = 'array' AND EXISTS (SELECT 1 FROM json_each(records.value, ${path}) AS each WHERE ${member}))`;
-    }
-    case "contains": {
-      const { type, value } = field(condition.field);
-      // The parser lowercases the text, so only the record's value is lowered here.
-      params.push(String(condition.value));
-      return `(${type} = 'text' AND instr(unicode_lower(${value}), ?) > 0)`;
     }
     default:
       return absurd(condition);

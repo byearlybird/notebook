@@ -3,8 +3,6 @@ type Reads = {
   get(collection: string, ...rest: unknown[]): Promise<unknown>;
   state(collection: string, ...rest: unknown[]): Promise<unknown>;
   query(collection: string, ...rest: unknown[]): Promise<unknown>;
-  queryPage(collection: string, ...rest: unknown[]): Promise<unknown>;
-  count(collection: string, ...rest: unknown[]): Promise<unknown>;
   countBy(collection: string, ...rest: unknown[]): Promise<unknown>;
 };
 
@@ -82,14 +80,6 @@ export function watch<Tx extends Reads, Data>(
       query: (collection, ...rest) => {
         used.add(collection);
         return tx.query(collection, ...rest);
-      },
-      queryPage: (collection, ...rest) => {
-        used.add(collection);
-        return tx.queryPage(collection, ...rest);
-      },
-      count: (collection, ...rest) => {
-        used.add(collection);
-        return tx.count(collection, ...rest);
       },
       countBy: (collection, ...rest) => {
         used.add(collection);

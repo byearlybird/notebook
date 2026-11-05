@@ -29,10 +29,10 @@ test("⌥⌘ and a number sets the kind, read from the digit key since ⌥ chang
     kind: "setKind",
     entryKind: "task",
   });
-  const windowsMood = press("3", { code: "Digit3", ctrlKey: true, altKey: true });
-  expect(commandFor(windowsMood, caret("ab|c"), "task")).toEqual({
+  const windowsNote = press("1", { code: "Digit1", ctrlKey: true, altKey: true });
+  expect(commandFor(windowsNote, caret("ab|c"), "task")).toEqual({
     kind: "setKind",
-    entryKind: "mood",
+    entryKind: "note",
   });
 });
 
@@ -85,9 +85,8 @@ test("a shortcut's hint is written as each platform's menus write it", () => {
   expect(shortcutLabel(SHORTCUTS.note, false)).toBe("Ctrl+Alt+1");
 });
 
-test("Backspace at the very start of a task or mood clears its kind", () => {
+test("Backspace at the very start of a task clears its kind", () => {
   expect(commandFor(press("Backspace"), caret("|call"), "task")).toEqual({ kind: "clearKind" });
-  expect(commandFor(press("Backspace"), caret("|calm"), "mood")).toEqual({ kind: "clearKind" });
 });
 
 test("Backspace at the very start of a note joins it to the row above", () => {

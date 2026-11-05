@@ -55,16 +55,14 @@ Values must be JSON, and records are read exactly as stored: there is no migrati
 - **The epoch protects breaking changes.** Every pushed transaction carries the client's `epoch` (1 by default). Raise it only when clients on an earlier epoch cannot safely keep writing, such as after a rename. Adding a field or a collection needs no new epoch: updates merge per field, so older clients never erase fields they do not know.
 - **Older clients pause sync, not the app.** Epochs never decrease along the log: the relay refuses pushes from an earlier epoch than it has seen, and a pull stops before the first entry from a newer one. The client applies everything it can read, then sync reports `update-required`. Local reads and writes keep working, and pending writes push once the app updates. Pending changes record the epoch that made them, so with two app versions open in tabs of one browser, the older tab never sends the newer tab's changes.
 
-## Reads and bounded pages
+## Reads
 
-`space.query("todos", options)` returns the matching records in **entity-ID order**: every match, or the first `limit` of them. `where` is plain data: each field maps to the value it must equal, or to operators it must meet: `ne`, `lt`, `lte`, `gt`, `gte`, `has` for an array field holding a value, and `contains` for a string field containing some text, ignoring case. Every condition in one object must hold; an array of objects matches records meeting any one of them:
+`space.query("todos", options)` returns the matching records in **entity-ID order**: every match, or the first `limit` of them. `where` is plain data: each field maps to the value it must equal, or to ranges it must fall in: `lt`, `lte`, `gt` and `gte`. Every condition in one object must hold; an array of objects matches records meeting any one of them:
 
 ```ts
 const completed = await space.query("todos", { where: { completed: true } });
 await space.query("todos", { where: { listID, dueDate: { gte: today, lt: nextWeek } } });
-await space.query("todos", {
-  where: [{ tags: { has: "urgent" } }, { title: { contains: "asap" } }],
-});
+await space.query("todos", { where: [{ status: "todo" }, { status: "doing" }] });
 ```
 
 A condition the database does not know, such as a misspelled operator, an empty `where`, or a field set to `undefined`, rejects with a `TypeError` rather than matching more than asked.
@@ -94,54 +92,34 @@ switch (state.kind) {
 }
 ```
 
-Missing fields never match, including `ne`. Equality distinguishes null from missing. Range comparisons require values of the same type, string or number. Records hold their key field and nothing else from the database, and conditions and sorts on the key field see the record's ID, as reads do.
-
-To read in pages, `space.queryPage` takes the same options plus a required `limit`, and returns `{ data, cursor }`. Pass the returned cursor to continue:
-
-```ts
-let cursor: QueryCursor | null = null;
-do {
-  const page = await space.queryPage("todos", {
-    limit: 25,
-    where,
-    cursor,
-  });
-  renderPage(page.data);
-  cursor = page.cursor;
-} while (cursor);
-```
-
-A cursor means at least one more match follows, and a null cursor means there are none. Keep the same `where` and order when resuming; the limit can change. Each page is its own read, so later pages see current data rather than a snapshot.
+Missing fields never match. Equality distinguishes null from missing. Range comparisons require values of the same type, string or number. Records hold their key field and nothing else from the database, and conditions and sorts on the key field see the record's ID, as reads do.
 
 ### Ordering
 
 Pass `orderBy` to sort by one field, ascending by default:
 
 ```ts
-const page = await space.queryPage("todos", {
+const latest = await space.query("todos", {
   where: { listID },
   orderBy: { field: "createdAt", direction: "desc" },
   limit: 25,
-  cursor,
 });
 ```
 
 - **Order:** by the field's value, then by entity ID, both in the chosen direction. Values of different types sort null, false, true, numbers, then strings; strings and entity IDs compare as UTF-8 bytes, not by locale, which orders characters from U+E000 to U+FFFF after those beyond U+FFFF.
 - **Records without a single value in the field are left out**, including ones holding an object or array.
-- **Cursors are positions, not offsets:** a cursor holds the last record's sort value and ID, and the next page starts after them, so inserts and deletes between pages never cause skips or duplicates. A record whose own sort value changes while you page may be skipped or seen twice.
-- **Cost:** a query is one SQL statement that reads the collection's records, so it costs about the same whatever the `where`, and a page asks SQLite for `limit + 1` rows. There are no indexes: at app scale a scan is cheap.
+- **Cost:** a query is one SQL statement that reads the collection's records, so it costs about the same whatever the `where`, and a limit stops SQLite after that many rows. There are no indexes: at app scale a scan is cheap.
 
 ### Counts
 
-`space.count("todos", { where })` counts the matching records without reading them, and `space.countBy("todos", field, { where })` counts them by one field's value, as a `Map` from value to count. Both take the same `where` as `query`, and nothing else:
+`space.countBy("todos", field, { where })` counts the matching records by one field's value without reading them, as a `Map` from value to count. It takes the same `where` as `query`, and nothing else:
 
 ```ts
-const open = await space.count("todos", { where: { completed: false } });
 const openByList = await space.countBy("todos", "listID", { where: { completed: false } });
 openByList.get(listID) ?? 0;
 ```
 
-Groups follow the same rules as conditions: null and a missing field are apart, and values of different types, such as `1`, `"1"` and `true`, never share a group. Records without a single value in the field, missing it or holding an object or array, count under `undefined`, so the counts always sum to `count` with the same `where`. A count costs what a query does, but reads no records into JavaScript.
+Groups follow the same rules as conditions: null and a missing field are apart, and values of different types, such as `1`, `"1"` and `true`, never share a group. Records without a single value in the field, missing it or holding an object or array, count under `undefined`, so the counts always sum to the number of matches. A count costs what a query does, but reads no records into JavaScript.
 
 ## Increments
 
@@ -236,8 +214,8 @@ await space.hasPendingChanges(); // whether local changes still wait for the rel
 | `database.ts`            | Collection definitions and handles, and the engine under them: initialization, shutdown, transactions, writes, and subscriptions |
 | `schema.ts`              | `s`, the schema constructors; checking a value against a schema, as a Standard Schema; and `SchemaError`                         |
 | `state.ts`               | Mutations and the merge rule, validation, persisted entities, the outbox, and sync metadata                                      |
-| `query.ts`               | Parsing `where` and cursors, running a query's SQL, and document assembly                                                        |
-| `sql.ts`                 | The engine's tables, and compiling a query to SQL with its keyset continuation                                                   |
+| `query.ts`               | Parsing `where` and order, running a query's SQL, and document assembly                                                          |
+| `sql.ts`                 | The engine's tables, and compiling a query to SQL                                                                                |
 | `storage.ts`             | `StorageDescriptor`, canonical serialization, and the transaction queue                                                          |
 | `storage-sqlite.ts`      | `sqliteStorage` and `memoryStorage`                                                                                              |
 | `storage-bun.ts`         | `bunStorage`, for Bun                                                                                                            |
@@ -268,7 +246,7 @@ Live and deleted records are separate tables, so queries read live documents dir
 ### Following an operation
 
 - **Write:** a transaction opens one storage write transaction and runs its operations one at a time. Each operation validates and copies its input, fills an insert's defaults and checks it against the collection's schema, reads the visible entity, checks the fields a patch changes against the variant of the record it makes, writes the next visible value, and records a mutation. Updates record only fields that change; an update that changes nothing writes nothing. The first pending mutation of an entity saves its confirmed value. At the end, the transaction's mutations become one outbox entry, and affected collections notify after commit.
-- **Read:** a read parses the filter and cursor and compiles them to one `SELECT` over `records` (`sql.ts`): conditions read fields with `json_extract` and `json_type`, a sort orders by the field's type rank, value and ID, and a cursor adds a keyset condition after its position. It asks for `limit + 1` rows, so a cursor comes back only when another match follows.
+- **Read:** a read parses the filter and order and compiles them to one `SELECT` over `records` (`sql.ts`): conditions read fields with `json_extract` and `json_type`, and a sort orders by the field's type rank, value and ID.
 - **Sync:** pushing encodes each outbox transaction into one envelope. Decoding a pulled page cuts it before the first entry from a newer epoch. Applying the page is one write transaction: our own transactions in it leave the outbox, each affected entity's confirmed value advances through the incoming mutations, its remaining pending mutations replay on top to give the visible value. The affected entities are read in one statement, over a JSON list of them.
 - **Open:** opening creates the tables if absent; empty storage gets sync metadata with a new device ID, and later opens reuse it.
 
@@ -333,7 +311,6 @@ Tests run on SQLite in memory. `test-utils.ts` shares setup, inspection and muta
 ### Queries (`query.ts`)
 
 - Records can be filtered using combined equality and range conditions
-- Records can be filtered by whether an array field holds a value, and by whether a text field contains some text regardless of case
 - Filters are plain data, and one the database cannot read rejects rather than matching more records than asked
 - Queries return application data in a predictable order
 - Callers can retrieve a record by its entity key without searching unrelated records
@@ -343,19 +320,17 @@ Tests run on SQLite in memory. `test-utils.ts` shares setup, inspection and muta
 - Enumerating visible records does not examine deleted entities
 - Missing fields remain distinct from fields containing null when filtering
 - Queries can limit result size while using memory efficiently
-- Paged queries can be continued without skips or duplicates when the data is unchanged, and return a continuation only when another match follows
-- Each read returns consistent data, while later pages can reflect subsequent changes
-- Invalid queries and incompatible continuations are rejected
+- Each read returns consistent data
+- Invalid queries are rejected
 - Results can be sorted by one field, ascending or descending, with ties in entity-key order; records without a single value in that field are excluded
-- Sorted results can be paged by position, so changes between pages never cause skips or duplicates of unchanged records
-- Filters and sorts run in SQLite, so a query reads at most one row past its page; filters and sorts on the key field see the entity ID
-- Matching records can be counted, in total or by one field's value, in SQLite without reading them; groups keep null, missing and differently typed values apart, and sum to the total
+- Filters, sorts and limits run in SQLite, so a limited query reads no rows past its limit; filters and sorts on the key field see the entity ID
+- Matching records can be counted by one field's value, in SQLite without reading them; groups keep null, missing and differently typed values apart, and sum to the number of matches
 
 ### Storage (`storage*.ts`, `sql.ts`)
 
 - Records live in SQLite, opened through a storage descriptor that does no I/O until opened, so it can open again
 - Writes within a transaction either all succeed or leave stored data unchanged, and transactions run one at a time
-- Text, numbers, bigints, null and binary values round-trip, and `unicode_lower` lowers text beyond ASCII
+- Text, numbers, bigints, null and binary values round-trip
 - Persistent storage retains data across restarts and is shared by every tab, while in-memory databases stay isolated
 - Storage that other handles can open names itself, so handles can tell each other about changes
 - Deleting storage empties it for every handle, so signing out removes the records from every tab

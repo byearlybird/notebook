@@ -17,7 +17,7 @@ import type {
 } from "@studio/notebook-core/entries/entry-model";
 import { parseEntryID } from "@studio/notebook-core/entries/entry-schema";
 import type { Entry, EntryID, EntryKind } from "@studio/notebook-core/entries/entry-schema";
-import { FoldBullet, MoodMark, NoteBullet, TaskCheckbox } from "./entry-glyph";
+import { FoldBullet, NoteBullet, TaskCheckbox } from "./entry-glyph";
 import { copyEntry } from "./entry-copy";
 import { EntryRow } from "./entry-row";
 import type { EntryTools } from "./entry-keys";
@@ -377,13 +377,11 @@ function glyphFor(
   if (node.children.length > 0) {
     return (
       <FoldBullet
-        kind={content.kind}
         collapsed={collapsed}
         onToggle={() => save(actions.setCollapsed(node.id, !collapsed))}
       />
     );
   }
-  if (content.kind === "mood") return <MoodMark />;
   return <NoteBullet />;
 }
 

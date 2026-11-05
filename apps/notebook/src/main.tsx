@@ -2,6 +2,7 @@ import { mountApp } from "@studio/app/mount";
 import { createRouter } from "@tanstack/react-router";
 import "./index.css";
 import { NOTEBOOK_APP, openNotebook } from "./db";
+import { moodsToNotes } from "@studio/notebook-core/entries/moods-to-notes";
 import { pinWeekEntries } from "@studio/notebook-core/entries/pin-week-entries";
 import { routeTree } from "./routeTree.gen";
 
@@ -31,6 +32,11 @@ mountApp({
     // Sunday. If it fails they show there unpinned, and the next open retries.
     await pinWeekEntries(client.space).catch((error: unknown) => {
       console.error("Could not pin the notebook's week entries", error);
+    });
+    // Before the first render too, since the views no longer know a mood. If it
+    // fails, the next open retries.
+    await moodsToNotes(client.space).catch((error: unknown) => {
+      console.error("Could not turn the notebook's moods into notes", error);
     });
     return client;
   },

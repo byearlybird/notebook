@@ -36,10 +36,6 @@ function connect(file: string): BunDatabase {
   connection.run("PRAGMA locking_mode = EXCLUSIVE");
   connection.run("PRAGMA journal_mode = WAL");
   connection.run("PRAGMA synchronous = NORMAL");
-  // The engine's case-insensitive `contains`; SQLite's own `lower` knows ASCII only.
-  connection.function("unicode_lower", { deterministic: true }, (text: SqlValue) =>
-    typeof text === "string" ? text.toLowerCase() : text,
-  );
   return connection;
 }
 

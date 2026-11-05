@@ -89,7 +89,6 @@ export const SHORTCUTS = {
   // ⌘⌥ and a number changes a block's type in Google Docs and Notion.
   note: { key: "1", mod: true, shift: false, alt: true },
   task: { key: "2", mod: true, shift: false, alt: true },
-  mood: { key: "3", mod: true, shift: false, alt: true },
   outdent: { key: "Tab", mod: false, shift: true, alt: false },
   indent: { key: "Tab", mod: false, shift: false, alt: false },
   // Workflowy's and Logseq's. They take ⌘↑ and ⌘↓ from the textarea, where ⌥↑ and ⌥↓ still reach the ends.
@@ -175,7 +174,6 @@ function enterCommand({ text, start, end }: Caret): EditorCommand {
 function toolCommand(press: KeyPress, caret: Caret, kind: EntryKind): EditorCommand | null {
   if (matches(press, SHORTCUTS.note)) return { kind: "setKind", entryKind: "note" };
   if (matches(press, SHORTCUTS.task)) return { kind: "setKind", entryKind: "task" };
-  if (matches(press, SHORTCUTS.mood)) return { kind: "setKind", entryKind: "mood" };
   if (matches(press, SHORTCUTS.outdent)) return { kind: "outdent" };
   if (matches(press, SHORTCUTS.indent)) return { kind: "indent" };
   if (matches(press, SHORTCUTS.fold)) return { kind: "setCollapsed", collapsed: true };
@@ -205,8 +203,8 @@ export function commandFor(press: KeyPress, caret: Caret, kind: EntryKind): Edit
   // start of a row, ready for the capital it expects there.
   if (press.key === "Backspace" && isPlainKey(press, true)) {
     if (caret.start !== 0 || caret.end !== 0) return { kind: "native" };
-    // Like a list marker: backspacing into it removes the checkbox or half
-    // circle first, and only then joins the row to the one above.
+    // Like a list marker: backspacing into it removes the checkbox first, and
+    // only then joins the row to the one above.
     return kind === "note" ? { kind: "mergeUp" } : { kind: "clearKind" };
   }
   if (!isPlainKey(press)) return { kind: "native" };

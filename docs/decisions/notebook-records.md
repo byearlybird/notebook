@@ -6,7 +6,7 @@ Each notebook entry is its own record: an id, a day, a parent, a rank, a kind an
 
 ## Why records
 
-- **The features are built on records.** Tasks with a status, moods, folding, extraction, dragging an entry to another day, and queries by parent and by day all read and write entries as rows. In a document editor each day would be a document, and entries would have to be found inside it or kept in step with a copy.
+- **The features are built on records.** Tasks with a status, folding, extraction, dragging an entry to another day, and queries by parent and by day all read and write entries as rows. In a document editor each day would be a document, and entries would have to be found inside it or kept in step with a copy.
 - **One sync system.** Yjs would sit beside Starling or replace it for entries only, and its updates would have to be encrypted end to end, so the relay couldn't compact them.
 - **Moving entries stays one write.** Dragging an entry to another day changes its parent and rank. Between per-day documents it would be a delete in one and an insert in another, keeping the entry's identity across the two.
 - **A document editor wouldn't give bulk actions for free.** A text selection still has to be mapped back to entries before they can be completed, moved or deleted.

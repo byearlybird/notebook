@@ -75,8 +75,7 @@ async function askModel(
 }
 
 /**
- * Asks the model for the text's tasks and moods, and its key points when it's
- * long.
+ * Asks the model for the text's tasks, and its key points when it's long.
  */
 function extractEntries(ai: Ai, text: string): Promise<unknown> {
   const kinds = kindsFor(text);
@@ -329,7 +328,7 @@ export default {
     if (path === "/calendar") return handleCalendar(body, headers);
     if (path === "/simplefin/claim") return handleClaim(body, headers);
     if (path === "/simplefin/accounts") return handleAccounts(body, headers);
-    // Sorts the text into tasks and moods, and key points when it's long.
+    // Sorts the text into tasks, and key points when it's long.
     if (path === "/extract") {
       return handleModel(
         parseTextRequest(body, MAX_TEXT_CHARS),

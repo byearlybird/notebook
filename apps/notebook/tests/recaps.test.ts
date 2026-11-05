@@ -51,14 +51,14 @@ function lane(name: string, doneCount: number, dueCount: number, archived = fals
 
 const recapID = (value: string) => orThrow(parseRecapID(value), "Test recap ID");
 
-test("weekOutline writes a heading per day written in, with tasks and moods marked", () => {
+test("weekOutline writes a heading per day written in, with tasks marked", () => {
   const outline = weekOutline(
     week({
       0: [
         node({ kind: "note", text: "Farmers market", status: null }, [
           node({ kind: "note", text: "Peaches are done\nApples now", status: null }),
         ]),
-        node({ kind: "mood", text: "Tired", status: null }),
+        node({ kind: "note", text: "Tired", status: null }),
       ],
       6: [
         node({ kind: "task", text: "Send the plan", status: "complete" }),
@@ -75,7 +75,7 @@ test("weekOutline writes a heading per day written in, with tasks and moods mark
       "- Farmers market",
       "  - Peaches are done",
       "    Apples now",
-      "- Mood: Tired",
+      "- Tired",
       "",
       "## Sunday, October 18",
       "- [x] Send the plan",

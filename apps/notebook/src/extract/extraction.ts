@@ -27,7 +27,7 @@ export function useExtraction(entryId: EntryID): Extraction | undefined {
 }
 
 /**
- * Sends text to the ai service and files the key points, tasks and moods it finds under
+ * Sends text to the ai service and files the key points and tasks it finds under
  * the entry. Only this entry's text leaves the device, and only on request.
  * A second request for the same entry while one is under way is ignored.
  */
@@ -49,12 +49,12 @@ export async function extractInto(
     if (contents.length > 0) await appendChildren(entryId, contents);
     setExtraction(entryId, null);
   } catch (failure) {
-    console.error("Failed to pull out key points, tasks and moods", failure);
+    console.error("Failed to pull out key points and tasks", failure);
     // A reply of the wrong shape, or a failed write, is a bug; the user can still try again.
     const message =
       failure instanceof AiRequestError
         ? failure.message
-        : "Couldn't pull out key points, tasks and moods. Try again.";
+        : "Couldn't pull out key points and tasks. Try again.";
     setExtraction(entryId, { kind: "failed", message });
   }
 }

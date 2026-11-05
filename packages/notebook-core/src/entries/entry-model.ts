@@ -5,8 +5,7 @@ import type { Display, Entry, EntryID, EntryKind, Placement, TaskStatus } from "
 /** What a row says, independent of its identity, filing and placement. */
 export type Content =
   | { readonly kind: "note"; readonly text: string; readonly status: null }
-  | { readonly kind: "task"; readonly text: string; readonly status: TaskStatus }
-  | { readonly kind: "mood"; readonly text: string; readonly status: null };
+  | { readonly kind: "task"; readonly text: string; readonly status: TaskStatus };
 
 /** An entry together with its nested children, with ordering already applied. */
 export type EntryNode = Entry & { children: EntryNode[] };
@@ -25,7 +24,6 @@ export type EntryDay = {
 export const KIND_LABEL = {
   note: "Note",
   task: "Task",
-  mood: "Mood",
 } as const satisfies Record<EntryKind, string>;
 
 export function compareStrings(left: string, right: string): number {
@@ -108,13 +106,12 @@ export function treeHeight(node: EntryNode): number {
   return height + 1;
 }
 
-/** A task always starts incomplete; a note or mood has a null status. */
+/** A task always starts incomplete; a note has a null status. */
 export function contentOfKind(kind: EntryKind, text: string): Content {
   switch (kind) {
     case "task":
       return { kind, text, status: "incomplete" };
     case "note":
-    case "mood":
       return { kind, text, status: null };
     default:
       return absurd(kind);
@@ -143,8 +140,7 @@ export function withContent(placement: Placement & Display, content: Content): E
     case "task":
       return { ...base, kind: "task", text: content.text, status: content.status };
     case "note":
-    case "mood":
-      return { ...base, kind: content.kind, text: content.text, status: null };
+      return { ...base, kind: "note", text: content.text, status: null };
     default:
       // A row read from storage isn't checked, and one with no valid kind
       // would otherwise come back as undefined and slip through as a missing entry.

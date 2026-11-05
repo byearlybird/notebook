@@ -9,7 +9,7 @@ export type EntryID = Branded<string, "EntryID">;
 /** Also called by the editor, which shows a new entry under its ID before it is stored. */
 export const newEntryID = (): EntryID => crypto.randomUUID() as EntryID;
 
-export const ENTRY_KINDS = ["note", "task", "mood"] as const;
+export const ENTRY_KINDS = ["note", "task"] as const;
 export type EntryKind = (typeof ENTRY_KINDS)[number];
 /** A cancelled task stays where it was filed, like a completed one, but marked as not to be done. */
 export const TASK_STATUSES = ["incomplete", "complete", "cancelled"] as const;
@@ -46,7 +46,6 @@ export const entrySchema = s.union("kind", {
     ...common,
     status: s.default(s.enum(TASK_STATUSES), (): TaskStatus => "incomplete"),
   }),
-  mood: s.object({ ...common, status: s.default(s.null(), () => null) }),
 });
 export type Entry = Infer<typeof entrySchema>;
 

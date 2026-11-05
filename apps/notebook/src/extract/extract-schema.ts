@@ -4,7 +4,7 @@ import { ENTRY_KINDS } from "@studio/notebook-core/entries/entry-schema";
 import type { EntryKind } from "@studio/notebook-core/entries/entry-schema";
 
 /**
- * A key point (as a note), task or mood the ai service pulled out of a note.
+ * A key point (as a note) or task the ai service pulled out of a note.
  * Key points come only for a long note.
  */
 type ExtractedItem = {

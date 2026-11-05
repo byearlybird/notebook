@@ -891,27 +891,6 @@ describe("schema validation", () => {
 });
 
 describe("storage compatibility", () => {
-  test(`selective pages continue from their cursors`, async () => {
-    const { db } = await testDB();
-    await db.transaction(async (tx) => {
-      for (let i = 0; i < 150; i++)
-        await tx.insert("notes", {
-          id: String(i).padStart(3, "0"),
-          title: "large".repeat(1000),
-          done: [2, 129, 149].includes(i),
-        });
-    });
-    const options = { limit: 1, where: { done: true } };
-    const first = await db.queryPage("notes", options);
-    expect(first.data).toHaveLength(1);
-    expect(first.cursor?.after).toBe("002");
-    const second = await db.queryPage("notes", { ...options, cursor: first.cursor });
-    expect(second.cursor?.after).toBe("129");
-    const third = await db.queryPage("notes", { ...options, cursor: second.cursor });
-    expect(third.data).toHaveLength(1);
-    expect(third.cursor).toBeNull();
-  });
-
   test(`DB captures local values and closing drains accepted calls`, async () => {
     const { db } = await testDB();
     const document = { title: "Captured", object: { nested: [1, 2] } };

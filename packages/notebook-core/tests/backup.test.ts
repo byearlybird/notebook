@@ -220,6 +220,22 @@ test("an export doesn't carry the period a week entry was converted from", async
   expect(backup.entries.every((entry) => !("period" in entry))).toBe(true);
 });
 
+test("an older file's moods import as notes", async () => {
+  await writeSample();
+  const { backup } = await exportNotebook(space);
+  const json = JSON.parse(JSON.stringify(backup)) as { entries: Record<string, unknown>[] };
+  // As versions with moods wrote one.
+  const groceries = json.entries.find((entry) => entry.text === "groceries")!;
+  groceries.kind = "mood";
+
+  const imported = orThrow(parseNotebookBackup(json), "File with a mood");
+
+  expect(imported.entries.find((entry) => entry.text === "groceries")).toMatchObject({
+    kind: "note",
+    status: null,
+  });
+});
+
 test("an entry stored without a valid kind is left out of the export, which still imports", async () => {
   await writeSample();
   // Pulled changes aren't checked, so this stores what a damaged row looks like.

@@ -57,8 +57,6 @@ function entryLine(entry: EntryNode): string {
   switch (entry.kind) {
     case "task":
       return `${TASK_MARK[entry.status]} ${entry.text}`;
-    case "mood":
-      return `Mood: ${entry.text}`;
     case "note":
       return entry.text;
     default:
@@ -75,8 +73,8 @@ function habitLine({ habit, doneCount, dueCount }: HabitLane): string {
 
 /**
  * A week as the outline the ai service reads: a heading per day written in,
- * then its trees as a nested Markdown list, tasks marked with their status and
- * moods labelled, then a Habits heading with how often each habit was done,
+ * then its trees as a nested Markdown list, tasks marked with their status,
+ * then a Habits heading with how often each habit was done,
  * as the service's prompt describes. Days with nothing written are left out;
  * a week with nothing to recap is "".
  */

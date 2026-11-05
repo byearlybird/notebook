@@ -15,23 +15,8 @@ import {
   writeSyncMeta,
 } from "./state";
 import type { EntityValue, Mutation, PendingTransaction } from "./state";
-import {
-  readCount,
-  readCountBy,
-  readEntities,
-  readEntity,
-  readEntityState,
-  readRecord,
-} from "./query";
-import type {
-  CountOptions,
-  FieldOfType,
-  PageOptions,
-  QueryOptions,
-  QueryPage,
-  QueryScalar,
-  RecordState,
-} from "./query";
+import { readCountBy, readEntities, readEntity, readEntityState, readRecord } from "./query";
+import type { CountOptions, FieldOfType, QueryOptions, QueryScalar, RecordState } from "./query";
 import { SCHEMA } from "./sql";
 import {
   applyPull,
@@ -108,17 +93,10 @@ export interface ReadTransaction<S extends Definitions> {
     collection: C,
     options?: QueryOptions<RecordOf<S[C]>>,
   ): Promise<RecordOf<S[C]>[]>;
-  /** Reads one page of matching records, continuing from `cursor`; see `QueryCursor`. */
-  queryPage<C extends Name<S>>(
-    collection: C,
-    options: PageOptions<RecordOf<S[C]>>,
-  ): Promise<QueryPage<RecordOf<S[C]>>>;
-  /** Counts matching records, without reading them. */
-  count<C extends Name<S>>(collection: C, options?: CountOptions<RecordOf<S[C]>>): Promise<number>;
   /**
-   * Counts matching records by the value of `field`. Records without a single
-   * value in it, as another app version may have written, count under
-   * `undefined`, so the counts sum to `count`.
+   * Counts matching records by the value of `field`, without reading them.
+   * Records without a single value in it, as another app version may have
+   * written, count under `undefined`, so the counts sum to the number of matches.
    */
   countBy<C extends Name<S>, F extends FieldOfType<RecordOf<S[C]>, QueryScalar>>(
     collection: C,
@@ -218,8 +196,6 @@ export function createDB<const S extends Definitions>({
     get: engine.get,
     state: engine.state,
     query: engine.query,
-    queryPage: engine.queryPage,
-    count: engine.count,
     countBy: engine.countBy,
     // Filled, checked and copied at the call, so the caller can change its values while the
     // write waits; the transaction checks the copy again, which fills nothing more.
@@ -333,8 +309,6 @@ interface EngineReader {
   get(collection: string, key: string): Promise<JsonObject | undefined>;
   state(collection: string, key: string): Promise<RecordState<JsonObject>>;
   query(collection: string, options?: QueryOptions<JsonObject>): Promise<JsonObject[]>;
-  queryPage(collection: string, options: PageOptions<JsonObject>): Promise<QueryPage<JsonObject>>;
-  count(collection: string, options?: CountOptions<JsonObject>): Promise<number>;
   countBy(
     collection: string,
     field: string,
@@ -439,11 +413,7 @@ function createEngine({
         callback({
           get: (collection, id) => readEntity(tx, collection, id, keyOf(collection)),
           state: (collection, id) => readEntityState(tx, collection, id, keyOf(collection)),
-          query: async (collection, options) =>
-            (await readEntities(tx, collection, options, keyOf(collection))).data,
-          queryPage: (collection, options) =>
-            readEntities(tx, collection, options, keyOf(collection)),
-          count: (collection, options) => readCount(tx, collection, options, keyOf(collection)),
+          query: (collection, options) => readEntities(tx, collection, options, keyOf(collection)),
           countBy: (collection, field, options) =>
             readCountBy(tx, collection, field, options, keyOf(collection)),
         }),
@@ -460,12 +430,6 @@ function createEngine({
       read((tx) => tx.state(collection, key)),
     query: (collection: string, options?: QueryOptions<JsonObject>): Promise<JsonObject[]> =>
       read((tx) => tx.query(collection, options)),
-    queryPage: (
-      collection: string,
-      options: PageOptions<JsonObject>,
-    ): Promise<QueryPage<JsonObject>> => read((tx) => tx.queryPage(collection, options)),
-    count: (collection: string, options?: CountOptions<JsonObject>): Promise<number> =>
-      read((tx) => tx.count(collection, options)),
     countBy: (
       collection: string,
       field: string,
@@ -666,13 +630,7 @@ async function runDBTransaction<Result>(
       state: (collection, id) =>
         queue.enqueue(() => readEntityState(state, collection, id, keyOf(collection))),
       query: (collection, options) =>
-        queue.enqueue(
-          async () => (await readEntities(state, collection, options, keyOf(collection))).data,
-        ),
-      queryPage: (collection, options) =>
         queue.enqueue(() => readEntities(state, collection, options, keyOf(collection))),
-      count: (collection, options) =>
-        queue.enqueue(() => readCount(state, collection, options, keyOf(collection))),
       countBy: (collection, field, options) =>
         queue.enqueue(() => readCountBy(state, collection, field, options, keyOf(collection))),
     };
@@ -701,15 +659,7 @@ async function runDBTransaction<Result>(
   }
 }
 
-export type {
-  QueryPage,
-  QueryOptions,
-  PageOptions,
-  CountOptions,
-  QueryCursor,
-  OrderBy,
-  RecordState,
-} from "./query";
+export type { QueryOptions, CountOptions, OrderBy, RecordState } from "./query";
 export type { Where } from "./query";
 export type { Watchable } from "./watch";
 export {

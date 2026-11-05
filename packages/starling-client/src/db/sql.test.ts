@@ -2,10 +2,10 @@ import { afterEach, expect, test } from "vite-plus/test";
 import { openDatabase } from "@byearlybird/sqlite";
 import type { Database } from "@byearlybird/sqlite";
 import { absurd } from "@studio/utils";
-import { parseWhere, readCount, readCountBy } from "./query";
+import { parseWhere, readCountBy } from "./query";
 import type { Expression, QueryScalar } from "./query";
 import { SCHEMA, selectRecords } from "./sql";
-import type { Order, RecordQuery, SortPosition } from "./sql";
+import type { Order, RecordQuery } from "./sql";
 import { canonicalJSON } from "./storage";
 import type { JsonObject, JsonValue } from "./storage";
 
@@ -51,21 +51,15 @@ function matches(condition: Expression, record: JsonObject): boolean {
   const actual = record[condition.field];
   const { kind, value } = condition;
   switch (kind) {
-    case "has":
-      return Array.isArray(actual) && actual.includes(value);
-    case "contains":
-      return typeof actual === "string" && actual.toLowerCase().includes(value as string);
     case "eq":
       return isScalar(actual) && actual === value;
-    case "ne":
-      return isScalar(actual) && actual !== value;
     case "lt":
     case "lte":
     case "gt":
     case "gte": {
       if (typeof actual !== typeof value || !["string", "number"].includes(typeof actual))
         return false;
-      const [left, right] = [actual as string | number, value as string | number];
+      const [left, right] = [actual as string | number, value];
       if (kind === "lt") return left < right;
       if (kind === "lte") return left <= right;
       if (kind === "gt") return left > right;
@@ -156,7 +150,7 @@ function queries(): { where?: unknown; order?: Order }[] {
   const list: { where?: unknown; order?: Order }[] = [{}];
   for (const field of ["list", "rank", "title"]) {
     for (const scalar of scalars) {
-      list.push({ where: { [field]: scalar } }, { where: { [field]: { ne: scalar } } });
+      list.push({ where: { [field]: scalar } });
       if (typeof scalar === "number" || typeof scalar === "string")
         for (const operator of ["lt", "lte", "gt", "gte"])
           list.push({ where: { [field]: { [operator]: scalar } } });
@@ -170,11 +164,7 @@ function queries(): { where?: unknown; order?: Order }[] {
       );
     }
   }
-  for (const scalar of scalars) list.push({ where: { tags: { has: scalar } } });
   list.push(
-    { where: { title: { contains: "b" } } },
-    { where: { title: { contains: "éB" } } },
-    { where: { title: { contains: "" } } },
     { where: [{ list: "a" }, { rank: { gt: 1 } }] },
     { where: { list: "b", rank: 2 } },
     { where: { "it's": 1 } },
@@ -187,7 +177,7 @@ const recordQuery = (
   condition: Expression | undefined,
   order: Order | undefined,
   limit?: number,
-): RecordQuery => ({ collection: "items", key: "id", condition, order, after: undefined, limit });
+): RecordQuery => ({ collection: "items", key: "id", condition, order, limit });
 
 test("queries return what the engine's rules return, for values of every type", async () => {
   const records = generate(300);
@@ -204,41 +194,12 @@ test("queries return what the engine's rules return, for values of every type", 
   }
 });
 
-test("pages continue after the last record of the one before", async () => {
-  const records = generate(120);
-  const db = await seed(records);
-  for (const { where, order } of queries()) {
-    const condition = parse(where);
-    const pages: JsonObject[] = [];
-    let page: JsonObject[];
-    let last: JsonObject | undefined;
-    do {
-      const id = last?.id as string;
-      const query: RecordQuery = order
-        ? {
-            collection: "items",
-            key: "id",
-            condition,
-            order,
-            after: last && ([last[order.field] as QueryScalar, id] satisfies SortPosition),
-            limit: 7,
-          }
-        : { collection: "items", key: "id", condition, order, after: last && id, limit: 7 };
-      page = await select(db, query);
-      pages.push(...page);
-      last = page.at(-1);
-    } while (page.length === 7);
-    expect([where, order, pages]).toEqual([where, order, reference(records, condition, order)]);
-  }
-});
-
-test("counts match the records queries return, grouped by values of every type", async () => {
+test("counts by a field match the records queries return, grouped by values of every type", async () => {
   const records = generate(300);
   const db = await seed(records);
   for (const { where } of queries()) {
     const expected = reference(records, parse(where), undefined);
     const options = where === undefined ? undefined : { where: where as never };
-    expect([where, await readCount(db, "items", options, "id")]).toEqual([where, expected.length]);
     for (const field of ["id", "list", "rank", "title", "tags"]) {
       const grouped = new Map<JsonValue | undefined, number>();
       for (const record of expected) {

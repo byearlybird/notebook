@@ -39,6 +39,9 @@ export type NotebookBackup = {
 /** Where a version 1 file filed an entry, before pins replaced weeks. */
 const ENTRY_PERIODS = ["day", "week"] as const;
 
+/** The kinds a file's entry can have: moods, which earlier versions kept, read as notes. */
+const FILE_ENTRY_KINDS = [...ENTRY_KINDS, "mood"] as const;
+
 function parseBoolean(value: unknown, label: string): Result<boolean, ParseError> {
   return typeof value === "boolean" ? Ok(value) : Err({ kind: "invalid", label });
 }
@@ -62,7 +65,7 @@ function parseEntry(value: unknown, version: 1 | 2 | 3): Result<StoredEntry, Par
   if (!filing.ok) return filing;
   const text = parseString(value.text, "entry text");
   if (!text.ok) return text;
-  const kind = parseOneOf(ENTRY_KINDS, value.kind, "entry kind");
+  const kind = parseOneOf(FILE_ENTRY_KINDS, value.kind, "entry kind");
   if (!kind.ok) return kind;
 
   const fields = {
@@ -84,7 +87,7 @@ function parseEntry(value: unknown, version: 1 | 2 | 3): Result<StoredEntry, Par
     case "note":
     case "mood":
       if (value.status !== null) return Err({ kind: "invalid", label: `${kind.value} status` });
-      return Ok({ ...fields, kind: kind.value, status: null });
+      return Ok({ ...fields, kind: "note", status: null });
     default:
       return absurd(kind.value);
   }

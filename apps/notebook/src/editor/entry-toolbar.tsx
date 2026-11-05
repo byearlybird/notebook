@@ -13,7 +13,7 @@ import {
   Trash2Icon,
   UnfoldVerticalIcon,
 } from "lucide-react";
-import { CircleCheckSolidIcon, CircleHalfIcon, CircleXSolidIcon } from "@studio/ui";
+import { CircleCheckSolidIcon, CircleXSolidIcon } from "@studio/ui";
 import { isCoarsePointer, ToggleGroup, ToggleGroupItem, TooltipProvider } from "@studio/ui";
 import { cva } from "class-variance-authority";
 import { useEffect, useRef, useState } from "react";
@@ -131,11 +131,6 @@ export function EntryToolbar({
           <ToolTooltip tool="task" label="Task">
             <ToggleGroupItem aria-label="Task" value="task">
               <CircleCheckIcon />
-            </ToggleGroupItem>
-          </ToolTooltip>
-          <ToolTooltip tool="mood" label="Mood">
-            <ToggleGroupItem aria-label="Mood" value="mood">
-              <CircleHalfIcon className="rotate-90" />
             </ToggleGroupItem>
           </ToolTooltip>
         </ToggleGroup>

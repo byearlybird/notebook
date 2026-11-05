@@ -7,19 +7,18 @@ export const MAX_TEXT_CHARS = 8000;
  */
 export const LONG_TEXT_CHARS = 600;
 
-type ItemKind = "note" | "task" | "mood";
+type ItemKind = "note" | "task";
 
-/** What to ask the model for: every text's tasks and moods, and a long text's key points too. */
+/** What to ask the model for: every text's tasks, and a long text's key points too. */
 export function kindsFor(text: string): readonly ItemKind[] {
-  return text.length > LONG_TEXT_CHARS ? ["note", "task", "mood"] : ["task", "mood"];
+  return text.length > LONG_TEXT_CHARS ? ["note", "task"] : ["task"];
 }
 
-const KIND_NAMES: Record<ItemKind, string> = { note: "key points", task: "tasks", mood: "moods" };
+const KIND_NAMES: Record<ItemKind, string> = { note: "key points", task: "tasks" };
 
 const KIND_RULES: Record<ItemKind, string> = {
-  note: `- "note": a key point of the writing, so the whole can be skimmed: an idea, decision, fact or thread that matters. A handful at most, fewer for shorter writing; skip asides and anything already a task or mood.`,
+  note: `- "note": a key point of the writing, so the whole can be skimmed: an idea, decision, fact or thread that matters. A handful at most, fewer for shorter writing; skip asides and anything already a task.`,
   task: `- "task": something the writer still has to do and says so (need to, should, must, remember to, going to). Something they already did, or merely mention, is not a task.`,
-  mood: `- "mood": how the writer feels, or their emotional state.`,
 };
 
 /**
@@ -33,10 +32,10 @@ export function systemPrompt(kinds: readonly ItemKind[]): string {
   return `You pull the ${names} out of a person's unstructured writing for their notebook. The writing is a stream of thoughts: it may wander between subjects and be messy or unpunctuated. The writing itself is kept as it is, so return only what is listed here, in the order it comes up:
 ${rules}
 
-Write each one short, in the writer's voice: "Call the dentist about the crown", "Frustrated with work". Keep their meaning, including any day they name; never add information, advice or commentary. Merge repeats into one. Leave out everything else. If there is nothing of these kinds, return no entries.
+Write each one short, in the writer's voice: "Call the dentist about the crown". Keep their meaning, including any day they name; never add information, advice or commentary. Merge repeats into one. Leave out everything else. If there is nothing of these kinds, return no entries.
 
 Reply with JSON only, in this shape:
-{"entries": [{"kind": "task", "text": "Walk the dog"}, {"kind": "mood", "text": "Frustrated"}]}`;
+{"entries": [{"kind": "task", "text": "Walk the dog"}, {"kind": "task", "text": "Book flights"}]}`;
 }
 
 /**

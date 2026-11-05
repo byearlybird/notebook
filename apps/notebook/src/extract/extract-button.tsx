@@ -5,7 +5,7 @@ import { ToolButton } from "../editor/tool-button";
 import { useExtraction } from "./extraction";
 
 /**
- * Pulls the tasks and moods out of a note's text, and its key points when
+ * Pulls the tasks out of a note's text, and its key points when
  * it's long, and files them beneath it.
  * It shows the working scribble while the ai service works and turns into a
  * warning, whose label says what went wrong, when that fails; pressing it
@@ -22,10 +22,10 @@ export function ExtractButton({
   const extraction = useExtraction(entryId);
   const working = extraction?.kind === "working";
 
-  let label = "Pull out key points, tasks and moods";
+  let label = "Pull out key points and tasks";
   let icon = <SparkleIcon />;
   if (extraction?.kind === "working") {
-    label = "Pulling out key points, tasks and moods…";
+    label = "Pulling out key points and tasks…";
     // The button's label already says what's happening, so the scribble stays
     // out of the accessibility tree rather than announcing "Working" as well.
     // It's a line tall by default; size it like the toolbar's other icons.

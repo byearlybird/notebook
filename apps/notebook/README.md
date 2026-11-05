@@ -36,7 +36,7 @@ may see for a moment.
 
 ## Rows
 
-A row is a note, a task or a mood. A task's circle is a checkbox, clicked
+A row is a note or a task. A task's circle is a checkbox, clicked
 whenever you finish something; the type picker appears only in the row being
 edited, since classifying is a one-time act. A new row opens as whatever type
 you last picked.
@@ -140,6 +140,12 @@ Pins replaced entries filed under a week. On opening, the app pins any left
 from before on the day each was created (`packages/notebook-core/src/entries/pin-week-entries.ts`;
 why in `docs/decisions/notebook-records.md`).
 
+Moods are gone too. On opening, the app turns any left from before into notes,
+keeping their text and place (`packages/notebook-core/src/entries/moods-to-notes.ts`),
+and a backup's moods import as notes. The notebook's sync epoch is 2 since,
+so a device still on a version with moods stops syncing until it updates
+rather than writing new ones.
+
 ### Weekly recaps
 
 Between each Sunday and the Monday after it sits the week's recap slot
@@ -191,7 +197,7 @@ Settings also exports the whole notebook (entries, habits, check-ins and recaps)
 one JSON file, and imports one back (`src/backup/`, with the format and import in `packages/notebook-core/src/backup/`):
 
 - A file is parsed whole at the boundary and refused if any record is
-  malformed.
+  malformed. Moods, from versions before they were dropped, read as notes.
 - Importing only adds. Records already here are left alone; the rest are added
   under an ID derived from their own, since Starling never reuses a deleted ID.
   Importing the same file twice is a no-op, and entries deleted since the
@@ -215,8 +221,8 @@ forgotten passphrase: starting over deletes the synced notes.
   `recaps`, each keyed by id, in a SQLite file in the browser's private file
   system (`sqliteStorage`). Each record is stored whole, in the shape the app
   uses.
-- **Schema** (`packages/notebook-core/src/entries/entry-schema.ts`): written by hand. Notes, tasks
-  and moods are a union on `kind`, which keeps `kind` and `status` a valid
+- **Schema** (`packages/notebook-core/src/entries/entry-schema.ts`): written by hand. Notes and
+  tasks are a union on `kind`, which keeps `kind` and `status` a valid
   pair; entry IDs are a branded `EntryID`, made only by `newEntryID` and
   `parseEntryID` (`docs/decisions/code-conventions.md`). Starling doesn't
   validate records, so new entries are built field by field and view-only keys

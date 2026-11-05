@@ -1,11 +1,10 @@
 import { expect, test } from "vite-plus/test";
 import { parseExtractResponse } from "../src/extract/extract-schema";
 
-test("parseExtractResponse reads the key points, tasks and moods", () => {
+test("parseExtractResponse reads the key points and tasks", () => {
   const entries = [
     { kind: "note", text: "Moving to the new office in spring" },
     { kind: "task", text: "Walk the dog" },
-    { kind: "mood", text: "Frustrated" },
   ];
   expect(parseExtractResponse({ entries })).toEqual({ ok: true, value: entries });
   expect(parseExtractResponse({ entries: [] })).toEqual({ ok: true, value: [] });
@@ -23,7 +22,7 @@ test("parseExtractResponse refuses a reply the model strayed from, whole", () =>
       ],
     },
     { entries: [{ kind: "task" }] },
-    { entries: [{ kind: "mood", text: 3 }] },
+    { entries: [{ kind: "task", text: 3 }] },
   ]) {
     expect(parseExtractResponse(reply).ok).toBe(false);
   }

@@ -159,13 +159,6 @@ function testDatabase(label: string, openOne: () => Promise<Database>) {
       expect(await get(db, "n")).toBe(3);
     });
 
-    test("unicode_lower lowers beyond ASCII", async () => {
-      const db = await openOne();
-      expect(await db.exec("SELECT unicode_lower('ÉCOLE İ') AS u, lower('É') AS l")).toEqual([
-        { u: "école i̇", l: "É" },
-      ]);
-    });
-
     test("a closed database refuses transactions once those in flight have settled", async () => {
       const db = await openOne();
       await createTable(db);

@@ -1,14 +1,14 @@
 import { CircleIcon } from "lucide-react";
-import { CircleCheckSolidIcon, CircleHalfIcon, CircleXSolidIcon } from "@studio/ui";
+import { CircleCheckSolidIcon, CircleXSolidIcon } from "@studio/ui";
 import type { LucideIcon } from "lucide-react";
 import { cva } from "class-variance-authority";
-import type { EntryKind, TaskStatus } from "@studio/notebook-core/entries/entry-schema";
+import type { TaskStatus } from "@studio/notebook-core/entries/entry-schema";
 
 /*
  * The marks that lead a row. A task's is a checkbox, since checking things off
  * is the action you repeat, so a task folds only from the toolbar. A note's
- * bullet and a mood's half circle fold their children away if they have any;
- * turning one into a task is left to the toolbar and the keyboard.
+ * bullet folds its children away if it has any; turning one into a task is
+ * left to the toolbar and the keyboard.
  *
  * Both buttons keep focus in the input on press, so neither commits the row
  * being edited. On a touch screen their hit area grows to
@@ -26,7 +26,7 @@ const bullet = cva("size-1.5 rounded-full bg-current", {
   defaultVariants: { collapsed: false },
 });
 
-/** A thinner ring than the bullet's, so a folded icon and a folded note come out about the same size. */
+/** A thinner ring than the bullet's, so a folded checkbox and a folded note come out about the same size. */
 const foldRing = cva("shrink-0 rounded-full", {
   variants: {
     collapsed: {
@@ -36,10 +36,6 @@ const foldRing = cva("shrink-0 rounded-full", {
   },
   defaultVariants: { collapsed: false },
 });
-
-function MoodHalf({ collapsed = false }: { collapsed?: boolean }) {
-  return <CircleHalfIcon className={foldRing({ collapsed, className: "size-3 rotate-90" })} />;
-}
 
 const TASK_ICON: Record<TaskStatus, LucideIcon> = {
   incomplete: CircleIcon,
@@ -83,16 +79,8 @@ export function TaskCheckbox({
   );
 }
 
-/** A note or mood with children: its mark shows and hides them. */
-export function FoldBullet({
-  kind,
-  collapsed,
-  onToggle,
-}: {
-  kind: Exclude<EntryKind, "task">;
-  collapsed: boolean;
-  onToggle: () => void;
-}) {
+/** A note with children: its mark shows and hides them. */
+export function FoldBullet({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   return (
     <button
       type="button"
@@ -102,11 +90,7 @@ export function FoldBullet({
       onMouseDown={(event) => event.preventDefault()}
       onClick={onToggle}
     >
-      {kind === "mood" ? (
-        <MoodHalf collapsed={collapsed} />
-      ) : (
-        <span className={bullet({ collapsed })} />
-      )}
+      <span className={bullet({ collapsed })} />
     </button>
   );
 }
@@ -119,18 +103,6 @@ export function NoteBullet() {
       className="mt-2 flex size-4 shrink-0 items-center justify-center text-text-muted"
     >
       <span className={bullet()} />
-    </span>
-  );
-}
-
-/** A mood with nothing to fold: only a mark. */
-export function MoodMark() {
-  return (
-    <span
-      aria-hidden
-      className="mt-2 flex size-4 shrink-0 items-center justify-center text-text-muted"
-    >
-      <MoodHalf />
     </span>
   );
 }

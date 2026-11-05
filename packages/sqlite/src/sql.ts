@@ -28,12 +28,6 @@ export function openConnection(sqlite3: Sqlite3Static, db: Database): Connection
   db.exec("PRAGMA locking_mode = EXCLUSIVE");
   db.exec("PRAGMA journal_mode = WAL");
   db.exec("PRAGMA synchronous = NORMAL");
-  // SQLite's own `lower` knows ASCII only.
-  db.createFunction("unicode_lower", {
-    arity: 1,
-    deterministic: true,
-    xFunc: (_, text) => (typeof text === "string" ? text.toLowerCase() : text),
-  });
 
   const inTransaction = () => !sqlite3.capi.sqlite3_get_autocommit(db.pointer!);
 

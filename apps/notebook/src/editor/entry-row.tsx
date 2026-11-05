@@ -132,7 +132,7 @@ export function EntryRow({
   onCaretKept: (caretOffset: number) => void;
   /** Opens the row with the caret at caretOffset, where it was clicked. */
   onStartEdit: (caretOffset: number) => void;
-  /** The mark that leads the row: a task's checkbox, a note's bullet, or a mood's half circle. */
+  /** The mark that leads the row: a task's checkbox or a note's bullet. */
   glyph: ReactNode;
   /** What the toolbar's buttons do, and so the row's shortcuts for them. */
   tools: EntryTools;

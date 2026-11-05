@@ -40,7 +40,6 @@ await db.close();
 - **`db.close()`** waits for transactions in flight, then closes.
 - **`deleteDatabase(path)`** deletes the file at `path`. Every tab that has it open sees an empty database.
 - Values are `string`, `number`, `bigint`, `null` or `Uint8Array`. Integers beyond `Number.MAX_SAFE_INTEGER` come back as `bigint`. Anything else is refused before it is sent; `isSqlValue(value)` tells which are allowed.
-- **`unicode_lower(text)`** is a SQL function in every database, as SQLite's own `lower` knows ASCII only.
 
 ## How it works in the browser
 
@@ -61,7 +60,7 @@ Every statement crosses to the owner's worker and back, and every commit syncs t
 | `src/protocol.ts` | The messages between tabs and the owner, their parsers, and the lock and channel names     |
 | `src/owner.ts`    | The server that runs transactions on one connection; the owner that waits for the lock     |
 | `src/worker.ts`   | The worker each tab starts: SQLite's module and its `opfs-sahpool` VFS, retried on handoff |
-| `src/sql.ts`      | One SQLite connection: pragmas, `unicode_lower`, prepared statements                       |
+| `src/sql.ts`      | One SQLite connection: pragmas and prepared statements                                     |
 
 ## Developing
 

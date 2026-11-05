@@ -5,7 +5,7 @@ its own path. It is a separate Worker, on its own origin, so that it can keep
 nothing and know nothing about who asked.
 
 - `POST /extract`, behind the sparkle in the notebook's note toolbar. It takes a
-  note's unstructured text and returns the tasks and moods in it, each written
+  note's unstructured text and returns the tasks in it, each written
   short, using Workers AI (Gemma 4 26B). A note over 600 characters also
   gets its key points, as notes.
 - `POST /recap`, behind the recap slot between weeks in the notebook. It takes
@@ -65,7 +65,7 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
   general proxy, and the site sees a request from Cloudflare, not the person's
   address or browser.
 - **The entries are saved by the notebook.** The reply goes back to the
-  browser, which files the key points, tasks and moods as children of the note they came
+  browser, which files the key points and tasks as children of the note they came
   from, written through the notebook's normal path, encrypted and synced like
   typed ones. The note itself is never changed. A recap is saved the same
   way, as the week's recap record.
@@ -83,7 +83,7 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
 - The recipe site sees which page was asked for, from Cloudflare's address,
   and keeps whatever its own logs keep. The calendar's host sees its feed
   fetched every 15 minutes or so while the notebook is open.
-- The model is the judge of what counts as a key point, a task or a mood, and it will
+- The model is the judge of what counts as a key point or a task, and it will
   sometimes be wrong. Nothing is reviewed before saving; the entries are
   edited or deleted like any others.
 

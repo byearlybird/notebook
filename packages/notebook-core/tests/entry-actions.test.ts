@@ -110,7 +110,7 @@ test("appendChildren adds entries after the parent's children, in order, filed w
 
   await entryActions.appendChildren(parent.id, [
     { kind: "task", text: "Walk the dog", status: "incomplete" },
-    { kind: "mood", text: "Frustrated", status: null },
+    { kind: "note", text: "Frustrated", status: null },
   ]);
 
   const children = (await allEntries())

@@ -15,7 +15,6 @@ const { variants } = entrySchema;
 const storedEntrySchema = s.union("kind", {
   note: s.object({ ...variants.note.fields, ...stored }),
   task: s.object({ ...variants.task.fields, ...stored }),
-  mood: s.object({ ...variants.mood.fields, ...stored }),
 });
 export type StoredEntry = Infer<typeof storedEntrySchema>;
 

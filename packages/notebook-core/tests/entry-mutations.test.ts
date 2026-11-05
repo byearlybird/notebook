@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { toggleStatus, toggleTaskStatus, withContent, withKind } from "../src/entries/entry-model";
+import { toggleStatus, toggleTaskStatus, withContent } from "../src/entries/entry-model";
 import type { Content } from "../src/entries/entry-model";
 import type { Entry } from "../src/entries/entry-schema";
 import { dayKey, entryID } from "../src/testing";
@@ -39,13 +39,6 @@ test("switching a task to a note clears its status", () => {
 
   expect(note.kind).toBe("note");
   expect(note.status).toBe(null);
-});
-
-test("switching a task to a mood keeps it a mood with no status", () => {
-  const mood = withContent(task, withKind(task, "mood"));
-
-  expect(mood.kind).toBe("mood");
-  expect(mood.status).toBe(null);
 });
 
 const cancel = (content: Content) => toggleTaskStatus(content, "cancelled");

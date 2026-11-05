@@ -91,14 +91,6 @@ export function testStorage(label: string, descriptor: StorageDescriptor): void 
       });
     });
 
-    test("unicode_lower lowers beyond ASCII", async () => {
-      await withHandles(1, async (db) => {
-        expect(await db.exec("SELECT unicode_lower('ÉCOLE Straße') AS lower")).toEqual([
-          { lower: "école straße" },
-        ]);
-      });
-    });
-
     test("handles that share data name it with sharedName", async () => {
       await withHandles(2, async (first, second) => {
         await createTable(first);

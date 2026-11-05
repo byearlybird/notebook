@@ -2,7 +2,7 @@
 
 2026-10-27
 
-The apps are end-to-end encrypted: the passphrase stays on the device, and the relay only ever holds ciphertext. Some features still need a server to see plaintext: a language model can't pull tasks and moods out of ciphertext (extraction) or summarize a week of it (recaps), and a browser can't read another site's page (recipe import), most calendars' feeds (calendar events) or a bank's transactions (bank sync), and whoever fetches either learns what's in it. Rather than weaken the encryption or trust a server with identified plaintext, that work goes to a service that can't tell who sent it and keeps nothing, and what comes back is saved by the client through the same encrypted path as typed data.
+The apps are end-to-end encrypted: the passphrase stays on the device, and the relay only ever holds ciphertext. Some features still need a server to see plaintext: a language model can't pull tasks out of ciphertext (extraction) or summarize a week of it (recaps), and a browser can't read another site's page (recipe import), most calendars' feeds (calendar events) or a bank's transactions (bank sync), and whoever fetches either learns what's in it. Rather than weaken the encryption or trust a server with identified plaintext, that work goes to a service that can't tell who sent it and keeps nothing, and what comes back is saved by the client through the same encrypted path as typed data.
 
 ## Decision
 

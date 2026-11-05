@@ -10,6 +10,8 @@ export function openNotebook(): Promise<NotebookClient> {
   return openClient({
     name: "notebook",
     collections,
+    // 2 dropped moods: a client on 1 could keep writing them.
+    epoch: 2,
     storage: sqliteStorage({ name: "notebook" }),
   });
 }
