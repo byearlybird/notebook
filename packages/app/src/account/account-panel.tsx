@@ -1,4 +1,4 @@
-import { ChevronsUpDownIcon } from "lucide-react";
+import { CaretUpDownIcon } from "@phosphor-icons/react";
 import { absurd } from "@studio/utils";
 import { useSyncStatus } from "@byearlybird/starling-react";
 import {
@@ -223,7 +223,7 @@ function AccountStatus({ app, session, actions, onOpen, onSignOut }: AccountStat
             render={<Button size="sm" intent="secondary" className="min-w-0 justify-between" />}
           >
             <span className="truncate">{session.account.email}</span>
-            <ChevronsUpDownIcon />
+            <CaretUpDownIcon />
           </MenuTrigger>
           <MenuPopup side="top">
             <MenuItem onClick={() => onOpen({ kind: "change-passphrase" })}>
@@ -266,7 +266,7 @@ function AccountDialogs({ app, dialog, session, actions, onOpen }: AccountDialog
       case "welcome":
         return (
           <DialogPopup>
-            <div className="mb-8 font-wordmark text-display uppercase">
+            <div className="mb-8 text-display uppercase">
               <p className="text-accent">{app.name}</p>
               <p className="text-text-muted">by Early Bird</p>
             </div>

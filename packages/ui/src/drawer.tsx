@@ -1,4 +1,4 @@
-import { XIcon } from "lucide-react";
+import { XIcon } from "@phosphor-icons/react";
 import { Drawer as BaseDrawer } from "@base-ui/react/drawer";
 import { cva, cx } from "class-variance-authority";
 import { createContext, use } from "react";

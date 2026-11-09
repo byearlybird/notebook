@@ -1,4 +1,4 @@
-import { CheckIcon } from "lucide-react";
+import { CheckIcon } from "@phosphor-icons/react";
 import type { WeightUnit } from "../set-units";
 import { useWorkoutsSpace } from "../db";
 import { save, useDebouncedSave } from "@studio/app";

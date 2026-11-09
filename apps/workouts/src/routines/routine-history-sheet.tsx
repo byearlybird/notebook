@@ -1,4 +1,4 @@
-import { HistoryIcon } from "lucide-react";
+import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
 import { useWorkoutsSpace } from "../db";
 import { readWorkoutsInfo } from "../workouts/workout-queries";
 import { useLiveQuery } from "@studio/app";
@@ -23,7 +23,7 @@ export function RoutineHistorySheet({ open, onOpenChange, routineId }: Props) {
     <Sheet open={open} onOpenChange={onOpenChange} title="History">
       {workouts?.length === 0 && (
         <EmptyState
-          icon={HistoryIcon}
+          icon={ClockCounterClockwiseIcon}
           title="No history yet."
           detail="Workouts of this routine will appear here."
         />

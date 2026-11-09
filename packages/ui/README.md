@@ -39,8 +39,7 @@ The type scale (`text-display`, `text-title`, `text-heading`, `text-subhead`,
 `text-body`, `text-label`, `text-control`, `text-caption`, `text-micro`) carries
 its own line-height, letter-spacing, and weight, so it needs no companion
 utilities.
-Inter, set on the root as `font-sans`, for everything but the "by Early Bird"
-wordmark, which is Karla (`font-wordmark`). Three radii:
+Karla, set on the root as `font-sans`, for all text. Three radii:
 `rounded-content` for surfaces such as cards, sheets and menus, `rounded-detail`
 for small things inside them such as checkboxes and highlighted rows, and
 `rounded-control` for buttons and fields.

@@ -1,4 +1,4 @@
-import { CalendarCheckIcon, SlidersHorizontalIcon } from "lucide-react";
+import { CalendarCheckIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
 import { save } from "@studio/app";
 import { Button, DrawerCloseButton, EmptyState, Sheet, useIsDesktop } from "@studio/ui";
 import {

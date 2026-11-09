@@ -1,4 +1,4 @@
-import { CookingPotIcon } from "lucide-react";
+import { CookingPotIcon } from "@phosphor-icons/react";
 import { EmptyState } from "@studio/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { Page } from "@studio/app";

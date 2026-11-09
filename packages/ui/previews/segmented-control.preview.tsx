@@ -1,4 +1,4 @@
-import { LayoutGridIcon, MenuIcon } from "lucide-react";
+import { SquaresFourIcon, ListIcon } from "@phosphor-icons/react";
 import { SegmentedControl, SegmentedControlItem } from "@studio/ui";
 
 export function Labels() {
@@ -18,10 +18,10 @@ export function Icons() {
   return (
     <SegmentedControl aria-label="View" defaultValue="list">
       <SegmentedControlItem aria-label="List" value="list">
-        <MenuIcon />
+        <ListIcon />
       </SegmentedControlItem>
       <SegmentedControlItem aria-label="Grid" value="grid">
-        <LayoutGridIcon />
+        <SquaresFourIcon />
       </SegmentedControlItem>
     </SegmentedControl>
   );

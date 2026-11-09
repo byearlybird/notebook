@@ -1,10 +1,10 @@
 import {
-  CalendarIcon,
-  CircleCheckIcon,
-  CircleXIcon,
+  CalendarBlankIcon,
+  CheckCircleIcon,
+  XCircleIcon,
   ListChecksIcon,
-  Trash2Icon,
-} from "lucide-react";
+  TrashIcon,
+} from "@phosphor-icons/react";
 import { save } from "@studio/app";
 import { EmptyState, Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "@studio/ui";
 import { formatCalendarDate, formatRelativeDay, isSameDay, localDayFromKey } from "@studio/utils";
@@ -224,20 +224,20 @@ function TaskRow({
         {/* The trigger spans the row for its hit area; the menu needn't match its width. */}
         <MenuPopup className="min-w-45!">
           <MenuItem onClick={() => setStatus("complete")}>
-            <CircleCheckIcon />
+            <CheckCircleIcon />
             {task.status === "complete" ? "Reopen task" : "Complete task"}
           </MenuItem>
           <MenuItem onClick={() => setStatus("cancelled")}>
-            <CircleXIcon />
+            <XCircleIcon />
             {task.status === "cancelled" ? "Reopen task" : "Cancel task"}
           </MenuItem>
           <MenuItem disabled={task.parentId !== null} onClick={() => onMoveToDate(task)}>
-            <CalendarIcon />
+            <CalendarBlankIcon />
             Move to date…
           </MenuItem>
           <MenuSeparator />
           <MenuItem intent="danger" disabled={hasChildren} onClick={() => onDelete(task)}>
-            <Trash2Icon />
+            <TrashIcon />
             Delete
           </MenuItem>
         </MenuPopup>

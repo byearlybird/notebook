@@ -1,4 +1,4 @@
-import { EllipsisVerticalIcon, FolderIcon, InboxIcon, Trash2Icon } from "lucide-react";
+import { DotsThreeVerticalIcon, FolderIcon, TrayIcon, TrashIcon } from "@phosphor-icons/react";
 import {
   BackButton,
   NotFound,
@@ -91,11 +91,11 @@ function TaskView({
         actions={
           <Menu>
             <MenuTrigger render={<Button intent="ghost" size="icon" aria-label="Task options" />}>
-              <EllipsisVerticalIcon />
+              <DotsThreeVerticalIcon />
             </MenuTrigger>
             <MenuPopup align="end">
               <MenuItem intent="danger" onClick={() => setConfirmingDelete(true)}>
-                <Trash2Icon />
+                <TrashIcon />
                 Delete task
               </MenuItem>
             </MenuPopup>
@@ -179,7 +179,7 @@ const INBOX = "inbox";
 
 function projectOptions(projects: readonly Project[]): SelectOption<ProjectID | typeof INBOX>[] {
   return [
-    { value: INBOX, label: "Inbox", icon: <InboxIcon aria-hidden="true" className="size-4" /> },
+    { value: INBOX, label: "Inbox", icon: <TrayIcon aria-hidden="true" className="size-4" /> },
     ...projects.map((project) => ({
       value: project.id,
       label: project.name,

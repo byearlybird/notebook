@@ -1,4 +1,4 @@
-import { LayoutGridIcon, MenuIcon } from "lucide-react";
+import { SquaresFourIcon, ListIcon } from "@phosphor-icons/react";
 import { Button, Drawer, DrawerPopup, DrawerTitle, DrawerTrigger, EmptyState } from "@studio/ui";
 import { useState, useSyncExternalStore } from "react";
 
@@ -56,7 +56,7 @@ export function App() {
         </p>
         <Drawer side="bottom" open={pickerOpen} onOpenChange={setPickerOpen}>
           <DrawerTrigger render={<Button aria-label="Components" intent="ghost" size="icon" />}>
-            <MenuIcon />
+            <ListIcon />
           </DrawerTrigger>
           <DrawerPopup>
             <DrawerTitle>Components</DrawerTitle>
@@ -98,7 +98,7 @@ export function App() {
         ) : (
           <div className="flex min-h-full flex-col">
             <EmptyState
-              icon={LayoutGridIcon}
+              icon={SquaresFourIcon}
               title="No previews yet."
               detail={
                 <>

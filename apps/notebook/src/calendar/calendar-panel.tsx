@@ -1,4 +1,4 @@
-import { Trash2Icon } from "lucide-react";
+import { TrashIcon } from "@phosphor-icons/react";
 import { save } from "@studio/app";
 import {
   parseCalendarLink,
@@ -62,7 +62,7 @@ function CalendarRow({ item: { calendar, feed } }: { item: CalendarWithFeed }) {
         aria-label={`Remove ${calendar.name}`}
         onClick={() => save(space.delete("calendars", calendar.id))}
       >
-        <Trash2Icon />
+        <TrashIcon />
       </Button>
     </li>
   );

@@ -1,4 +1,4 @@
-import { XIcon } from "lucide-react";
+import { XIcon } from "@phosphor-icons/react";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { cx } from "class-variance-authority";
 import type { ReactNode } from "react";

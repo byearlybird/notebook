@@ -1,4 +1,4 @@
-import { SettingsIcon } from "lucide-react";
+import { GearIcon } from "@phosphor-icons/react";
 import { WeightUnitSelect } from "./weight-unit-select";
 import { WORKOUTS_APP } from "../db";
 import { getDefaultWeightUnit, setDefaultWeightUnit } from "./default-weight-unit";
@@ -61,7 +61,7 @@ function GearButton({ className, onClick }: { className?: string; onClick: () =>
       className={className}
       onClick={onClick}
     >
-      <SettingsIcon />
+      <GearIcon />
     </Button>
   );
 }

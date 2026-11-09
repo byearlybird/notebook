@@ -65,12 +65,6 @@ export type {
 export { EmptyState } from "./empty-state";
 export type { EmptyStateProps } from "./empty-state";
 export { Field, FieldDescription, FieldError, FieldLabel } from "./field";
-export {
-  CircleCheckSolidIcon,
-  CircleHalfIcon,
-  CircleXSolidIcon,
-  TriangleAlertSolidIcon,
-} from "./solid-icons";
 export type { FieldDescriptionProps, FieldErrorProps, FieldLabelProps, FieldProps } from "./field";
 export { Input, InputAction, InputGroup, InputIcon, Textarea } from "./input";
 export type {

@@ -1,4 +1,4 @@
-import { LayersIcon, PlusIcon } from "lucide-react";
+import { StackIcon, PlusIcon } from "@phosphor-icons/react";
 import { RoutineRow } from "./routine-row";
 import { useWorkoutsSpace } from "../db";
 import { readRoutinesInfo } from "./routine-queries";
@@ -48,7 +48,7 @@ export function RoutineListPage() {
     >
       {routines?.length === 0 ? (
         <EmptyState
-          icon={LayersIcon}
+          icon={StackIcon}
           title="No routines yet."
           detail="Add one with the plus button."
         />

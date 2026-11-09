@@ -1,4 +1,4 @@
-import { LayersIcon } from "lucide-react";
+import { StackIcon } from "@phosphor-icons/react";
 import { EmptyState } from "@studio/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { Page } from "@studio/app";
@@ -12,7 +12,7 @@ function NoRoutineOpen() {
   return (
     <Page>
       <EmptyState
-        icon={LayersIcon}
+        icon={StackIcon}
         title="No routine open."
         detail="Pick one from the list to edit it."
       />

@@ -1,4 +1,4 @@
-import { CircleCheckIcon, CircleDashedIcon, PlusIcon } from "lucide-react";
+import { CheckCircleIcon, CircleDashedIcon, PlusIcon } from "@phosphor-icons/react";
 import { BackButton, Page, PageHeader } from "@studio/app";
 import { Button, EmptyState, useIsDesktop } from "@studio/ui";
 import { formatCalendarDate, formatRelativeDay, localDayFromKey } from "@studio/utils";
@@ -145,7 +145,7 @@ const amountVariants = cva("font-medium tabular-nums", {
 
 function ClearedIcon({ cleared }: { cleared: boolean }) {
   return cleared ? (
-    <CircleCheckIcon className="size-5 text-text-muted" aria-label="Cleared" />
+    <CheckCircleIcon className="size-5 text-text-muted" aria-label="Cleared" />
   ) : (
     <CircleDashedIcon className="size-5 text-accent" aria-label="Not cleared" />
   );

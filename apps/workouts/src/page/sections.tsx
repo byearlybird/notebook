@@ -1,4 +1,4 @@
-import { HouseIcon, LayersIcon } from "lucide-react";
+import { HouseIcon, StackIcon } from "@phosphor-icons/react";
 import { linkOptions } from "@tanstack/react-router";
 
 /**
@@ -8,7 +8,7 @@ import { linkOptions } from "@tanstack/react-router";
  */
 const sections = linkOptions([
   { to: "/", layoutRouteId: "/_app/_home", label: "Home", icon: <HouseIcon /> },
-  { to: "/library", layoutRouteId: "/_app/_routines", label: "Routines", icon: <LayersIcon /> },
+  { to: "/library", layoutRouteId: "/_app/_routines", label: "Routines", icon: <StackIcon /> },
 ]);
 
 export { sections };

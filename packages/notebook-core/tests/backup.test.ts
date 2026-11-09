@@ -1,7 +1,8 @@
 import { orThrow } from "@studio/utils";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import { exportNotebook, importNotebook } from "../src/backup/backup-actions";
+import { deleteAllData, exportNotebook, importNotebook } from "../src/backup/backup-actions";
 import { parseNotebookBackup } from "../src/backup/backup-schema";
+import { parseCalendarLink } from "../src/calendars/calendar-schema";
 import { parseEntryID } from "../src/entries/entry-schema";
 import type { NotebookBackup } from "../src/backup/backup-schema";
 import type { NotebookSpace } from "../src/db";
@@ -331,4 +332,31 @@ test("a file too large for one transaction imports whole", async () => {
   } finally {
     await other.close();
   }
+});
+
+test("deleting all data empties every collection", async () => {
+  await writeSample();
+  await space.insert("calendars", {
+    name: "Personal",
+    link: orThrow(parseCalendarLink("https://example.com/basic.ics"), "Test calendar link"),
+  });
+
+  await deleteAllData(space);
+
+  expect(await space.query("entries")).toEqual([]);
+  expect(await space.query("habits")).toEqual([]);
+  expect(await space.query("habitCompletions")).toEqual([]);
+  expect(await space.query("recaps")).toEqual([]);
+  expect(await space.query("calendars")).toEqual([]);
+});
+
+test("a backup restores what deleting all data removed", async () => {
+  await writeSample();
+  const before = await contents(space);
+  const backup = await exportThroughFile(space);
+
+  await deleteAllData(space);
+  await importNotebook(space, backup);
+
+  expect(await contents(space)).toEqual(before);
 });

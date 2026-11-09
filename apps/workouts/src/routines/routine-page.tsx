@@ -1,12 +1,12 @@
 import {
   ArrowRightIcon,
-  EllipsisVerticalIcon,
-  HistoryIcon,
-  PencilIcon,
+  DotsThreeVerticalIcon,
+  ClockCounterClockwiseIcon,
+  PencilSimpleIcon,
   PlusIcon,
-  Trash2Icon,
-  WeightTildeIcon,
-} from "lucide-react";
+  TrashIcon,
+  BarbellIcon,
+} from "@phosphor-icons/react";
 import { ExerciseCatalogSheet } from "./exercise-catalog-sheet";
 import { ExerciseDrawer } from "./exercise-drawer";
 import { RoutineHistorySheet } from "./routine-history-sheet";
@@ -168,16 +168,16 @@ export function RoutinePage({
                 <MenuTrigger
                   render={<Button intent="ghost" size="icon" aria-label="Routine options" />}
                 >
-                  <EllipsisVerticalIcon />
+                  <DotsThreeVerticalIcon />
                 </MenuTrigger>
                 <MenuPopup align="end">
                   <MenuItem onClick={() => setOverlay("rename")}>
-                    <PencilIcon />
+                    <PencilSimpleIcon />
                     Rename
                   </MenuItem>
                   <MenuSeparator />
                   <MenuItem intent="danger" onClick={() => save(confirmDelete())}>
-                    <Trash2Icon />
+                    <TrashIcon />
                     Delete
                   </MenuItem>
                 </MenuPopup>
@@ -189,14 +189,14 @@ export function RoutinePage({
                 aria-label="Routine history"
                 onClick={() => setOverlay("history")}
               >
-                <HistoryIcon />
+                <ClockCounterClockwiseIcon />
               </Button>
               <Button
                 intent="secondary"
                 className="max-lg:hidden"
                 onClick={() => setOverlay("history")}
               >
-                <HistoryIcon />
+                <ClockCounterClockwiseIcon />
                 History
               </Button>
               <Button className="max-lg:hidden" onClick={() => save(start(routineId))}>
@@ -212,7 +212,7 @@ export function RoutinePage({
         <section className="flex flex-col gap-3">
           {routineExercises.length === 0 ? (
             <EmptyState
-              icon={WeightTildeIcon}
+              icon={BarbellIcon}
               title="No exercises yet."
               detail="Add some to build this routine."
             />

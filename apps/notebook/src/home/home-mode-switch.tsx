@@ -1,4 +1,4 @@
-import { Rows3Icon } from "lucide-react";
+import { RowsIcon } from "@phosphor-icons/react";
 import { SegmentedControl, SegmentedControlItem, ToggleButton } from "@studio/ui";
 
 /** Home shows every day, or one card per week to skim. */
@@ -45,7 +45,7 @@ export function HomeModeToggle({
       pressed={mode === "weeks"}
       onPressedChange={(pressed) => onChange(pressed ? "weeks" : "days")}
     >
-      <Rows3Icon />
+      <RowsIcon />
     </ToggleButton>
   );
 }

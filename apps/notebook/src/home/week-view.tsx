@@ -1,4 +1,4 @@
-import { PlusIcon } from "lucide-react";
+import { PlusIcon } from "@phosphor-icons/react";
 import { Button, ScrollArea, ScrollAreaViewport } from "@studio/ui";
 import { formatCalendarDate, localDayKey, parseDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";

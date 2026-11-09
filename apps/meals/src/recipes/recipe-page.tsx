@@ -1,10 +1,10 @@
 import {
   CookingPotIcon,
-  EllipsisVerticalIcon,
-  NotepadTextIcon,
-  PencilIcon,
-  Trash2Icon,
-} from "lucide-react";
+  DotsThreeVerticalIcon,
+  NotepadIcon,
+  PencilSimpleIcon,
+  TrashIcon,
+} from "@phosphor-icons/react";
 import { NotFound, Page, PageHeader, save, useLeaveDetail } from "@studio/app";
 import {
   Badge,
@@ -89,11 +89,11 @@ function RecipeView({
               <MenuTrigger
                 render={<Button intent="ghost" size="icon" aria-label="Recipe options" />}
               >
-                <EllipsisVerticalIcon />
+                <DotsThreeVerticalIcon />
               </MenuTrigger>
               <MenuPopup align="end">
                 <MenuItem intent="danger" onClick={() => setConfirmingDelete(true)}>
-                  <Trash2Icon />
+                  <TrashIcon />
                   Delete
                 </MenuItem>
               </MenuPopup>
@@ -105,10 +105,10 @@ function RecipeView({
               aria-label="Edit recipe"
               onClick={edit}
             >
-              <PencilIcon />
+              <PencilSimpleIcon />
             </Button>
             <Button intent="secondary" className="max-lg:hidden" onClick={edit}>
-              <PencilIcon />
+              <PencilSimpleIcon />
               Edit
             </Button>
             <Button className="max-lg:hidden" disabled={lineCount === 0} onClick={cook}>
@@ -133,7 +133,7 @@ function RecipeView({
 
       {lineCount === 0 ? (
         <EmptyState
-          icon={NotepadTextIcon}
+          icon={NotepadIcon}
           title="No ingredients or steps yet."
           detail="Edit the recipe to add them."
         />

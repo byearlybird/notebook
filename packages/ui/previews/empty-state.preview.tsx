@@ -1,4 +1,4 @@
-import { CookingPotIcon } from "lucide-react";
+import { CookingPotIcon } from "@phosphor-icons/react";
 import { EmptyState } from "@studio/ui";
 
 export function Default() {

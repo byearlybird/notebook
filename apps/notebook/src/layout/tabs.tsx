@@ -1,4 +1,4 @@
-import { CalendarCheckIcon, HouseIcon, ListChecksIcon } from "lucide-react";
+import { CalendarCheckIcon, HouseIcon, ListChecksIcon } from "@phosphor-icons/react";
 import { linkOptions } from "@tanstack/react-router";
 import { SettingsIcon } from "../settings/settings-icon";
 

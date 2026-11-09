@@ -1,3 +1,4 @@
+import { IconContext } from "@phosphor-icons/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
@@ -8,6 +9,9 @@ if (!root) throw new Error("Missing #root element");
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    {/* As in the apps' `mountApp`. */}
+    <IconContext.Provider value={{ size: 24 }}>
+      <App />
+    </IconContext.Provider>
   </StrictMode>,
 );

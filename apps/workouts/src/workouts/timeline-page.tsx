@@ -1,4 +1,4 @@
-import { LoaderIcon, PlusIcon, WeightTildeIcon } from "lucide-react";
+import { SpinnerIcon, PlusIcon, BarbellIcon } from "@phosphor-icons/react";
 import { StartWorkoutSheet } from "../routines/start-workout-sheet";
 import { SettingsButton } from "../settings/settings-button";
 import { WorkoutRow } from "./workout-row";
@@ -49,10 +49,10 @@ export function TimelinePage() {
       }
     >
       {!workouts ? (
-        <LoaderIcon className="mx-auto mt-30 animate-spin" />
+        <SpinnerIcon className="mx-auto mt-30 animate-spin" />
       ) : workouts.length === 0 ? (
         <EmptyState
-          icon={WeightTildeIcon}
+          icon={BarbellIcon}
           title="No workouts yet."
           detail="Start one from your routines with the plus button."
         />

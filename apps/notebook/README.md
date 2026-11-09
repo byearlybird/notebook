@@ -204,6 +204,9 @@ one JSON file, and imports one back (`src/backup/`, with the format and import i
   notebook of any size imports. One that fails partway keeps the batches before
   it, and importing the file again adds the rest.
 
+Delete all data deletes every record, calendars included, as ordinary deletes
+that sync to the account's other devices; the account and passphrase stay.
+
 ## Data
 
 Entries are stored on the device and sync, end-to-end encrypted, through

@@ -1,7 +1,8 @@
 import { orThrow } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import type { Transaction } from "@byearlybird/starling-client";
-import type { collections, NotebookSpace } from "../db";
+import { collections } from "../db";
+import type { NotebookSpace } from "../db";
 import { parseEntryID } from "../entries/entry-schema";
 import { parseHabitID } from "../habits/habit-schema";
 import { parseRecapID } from "../recaps/recap-schema";
@@ -167,4 +168,19 @@ export async function importNotebook(
   });
 
   return { entries, habits, habitCompletions, recaps };
+}
+
+/**
+ * Deletes every record in the notebook as ordinary deletes, so they sync to
+ * the account's other devices. The account and its passphrase are untouched.
+ * One transaction, so a failure deletes nothing.
+ */
+export function deleteAllData(space: NotebookSpace): Promise<void> {
+  // From the schema rather than a list here, so a collection added later can't be left behind.
+  const names = Object.keys(collections) as CollectionName[];
+  return space.transaction(async (tx) => {
+    for (const collection of names) {
+      for (const { id } of await tx.query(collection)) await tx.delete(collection, id);
+    }
+  });
 }

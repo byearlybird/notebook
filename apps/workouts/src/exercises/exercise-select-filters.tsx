@@ -1,4 +1,4 @@
-import { FunnelIcon } from "lucide-react";
+import { FunnelIcon } from "@phosphor-icons/react";
 import type { DiscreteEquipment, DiscreteMuscle, Equipment, Muscle } from "./exercise-schema";
 import { Button, Checkbox, Sheet } from "@studio/ui";
 import { useState } from "react";
@@ -35,7 +35,7 @@ export function ExerciseSelectFilters({
         aria-label={count > 0 ? `Filters (${count})` : "Filter exercises"}
         onClick={() => setOpen(true)}
       >
-        <FunnelIcon fill={count > 0 ? "currentColor" : "none"} />
+        <FunnelIcon weight={count > 0 ? "fill" : "regular"} />
       </Button>
 
       <Sheet

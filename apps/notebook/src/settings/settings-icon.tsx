@@ -1,4 +1,4 @@
-import { Settings } from "lucide-react";
+import { GearIcon as Settings } from "@phosphor-icons/react";
 import { useAccountNeedsAttention } from "@studio/app";
 
 /**

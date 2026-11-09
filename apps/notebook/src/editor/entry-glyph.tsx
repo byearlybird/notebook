@@ -1,6 +1,5 @@
-import { CircleIcon } from "lucide-react";
-import { CircleCheckSolidIcon, CircleXSolidIcon } from "@studio/ui";
-import type { LucideIcon } from "lucide-react";
+import { CheckCircleIcon, CircleIcon, XCircleIcon } from "@phosphor-icons/react";
+import type { Icon } from "@phosphor-icons/react";
 import { cva } from "class-variance-authority";
 import type { TaskStatus } from "@studio/notebook-core/entries/entry-schema";
 
@@ -37,10 +36,10 @@ const foldRing = cva("shrink-0 rounded-full", {
   defaultVariants: { collapsed: false },
 });
 
-const TASK_ICON: Record<TaskStatus, LucideIcon> = {
+const TASK_ICON: Record<TaskStatus, Icon> = {
   incomplete: CircleIcon,
-  complete: CircleCheckSolidIcon,
-  cancelled: CircleXSolidIcon,
+  complete: CheckCircleIcon,
+  cancelled: XCircleIcon,
 };
 
 const TASK_CHECKBOX_LABEL: Record<TaskStatus, string> = {
@@ -72,6 +71,7 @@ export function TaskCheckbox({
       onClick={onToggle}
     >
       <TaskIcon
+        weight={status === "incomplete" ? "regular" : "fill"}
         // A size up from the row's text, so the circle matches a folded bullet's ring.
         className={foldRing({ collapsed, className: "size-4.5" })}
       />

@@ -1,11 +1,11 @@
 import {
-  ClipboardListIcon,
+  ClipboardTextIcon,
   CookingPotIcon,
   PlusIcon,
-  SearchIcon,
-  SettingsIcon,
+  MagnifyingGlassIcon,
+  GearIcon,
   TagIcon,
-} from "lucide-react";
+} from "@phosphor-icons/react";
 import {
   Button,
   EmptyState,
@@ -70,7 +70,7 @@ export function RecipeList() {
                     aria-haspopup="dialog"
                     onClick={() => setOpenDialog("settings")}
                   >
-                    <SettingsIcon aria-hidden="true" />
+                    <GearIcon aria-hidden="true" />
                   </Button>
                   <Button
                     intent="ghost"
@@ -79,7 +79,7 @@ export function RecipeList() {
                     aria-haspopup="dialog"
                     onClick={() => setOpenDialog("import-recipe")}
                   >
-                    <ClipboardListIcon />
+                    <ClipboardTextIcon />
                   </Button>
                   <Button
                     intent="ghost"
@@ -97,7 +97,7 @@ export function RecipeList() {
         >
           <InputGroup>
             <InputIcon>
-              <SearchIcon />
+              <MagnifyingGlassIcon />
             </InputIcon>
             <Input
               type="search"
@@ -154,7 +154,7 @@ function RecipeRows({ recipes, search }: { recipes: Recipe[] | undefined; search
   if (matches.length === 0) {
     return (
       <EmptyState
-        icon={SearchIcon}
+        icon={MagnifyingGlassIcon}
         title="No matches."
         detail="Search looks in titles, descriptions, ingredients and tags."
       />

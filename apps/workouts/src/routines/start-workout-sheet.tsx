@@ -1,4 +1,4 @@
-import { ArrowRightIcon, LayersIcon } from "lucide-react";
+import { ArrowRightIcon, StackIcon } from "@phosphor-icons/react";
 import type { RoutineInfo } from "./routine-queries";
 import type { RoutineID } from "./routine-schema";
 import { Button, EmptyState, Sheet } from "@studio/ui";
@@ -34,7 +34,7 @@ export function StartWorkoutSheet({ open, onOpenChange, routines, onStart, onOpe
     >
       {isEmpty && (
         <EmptyState
-          icon={LayersIcon}
+          icon={StackIcon}
           title="No routines yet."
           detail="Make a routine first, then start workouts from it."
         />

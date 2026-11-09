@@ -1,4 +1,4 @@
-import { CircleAlertIcon, SparkleIcon } from "lucide-react";
+import { WarningCircleIcon, SparkleIcon } from "@phosphor-icons/react";
 import { Working } from "@studio/ui";
 import type { EntryID } from "@studio/notebook-core/entries/entry-schema";
 import { ToolButton } from "../editor/tool-button";
@@ -32,7 +32,7 @@ export function ExtractButton({
     icon = <Working aria-hidden className="[&>svg]:size-4" />;
   } else if (extraction?.kind === "failed") {
     label = extraction.message;
-    icon = <CircleAlertIcon className="text-danger" />;
+    icon = <WarningCircleIcon className="text-danger" />;
   }
 
   return (

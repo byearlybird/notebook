@@ -1,4 +1,4 @@
-import { PlusIcon, RefreshCwIcon } from "lucide-react";
+import { PlusIcon, ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import { AccountPanel } from "@studio/app";
 import { SidebarNav, SidebarNavItem } from "@studio/ui";
 import { Link, useLocation } from "@tanstack/react-router";
@@ -99,7 +99,9 @@ function AccountGroup({
           render={<Link to="/accounts/$accountId" params={{ accountId: account.id }} />}
         >
           <span className="min-w-0 truncate">{account.name}</span>
-          {account.bank && <RefreshCwIcon aria-label="Bank sync" className="size-3.5 shrink-0" />}
+          {account.bank && (
+            <ArrowsClockwiseIcon aria-label="Bank sync" className="size-3.5 shrink-0" />
+          )}
           <span className={cx("ms-auto tabular-nums", balanceMilli < 0 && "text-danger")}>
             {formatMoney(balanceMilli)}
           </span>

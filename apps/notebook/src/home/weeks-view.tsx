@@ -1,4 +1,4 @@
-import { ChevronRightIcon, Rows3Icon, SparkleIcon } from "lucide-react";
+import { CaretRightIcon, RowsIcon, SparkleIcon } from "@phosphor-icons/react";
 import { useLiveQuery } from "@studio/app";
 import { Button, EmptyState, ScrollArea, ScrollAreaViewport, Working } from "@studio/ui";
 import { addDays, dateRange, localDayFromKey, localDayKey, startOfWeek } from "@studio/utils";
@@ -203,7 +203,7 @@ export function WeeksView({
             ) : null}
             {earliestDay === null ? (
               <EmptyState
-                icon={Rows3Icon}
+                icon={RowsIcon}
                 title="No weeks yet"
                 detail="Each week you write in gets a card here."
               />
@@ -246,7 +246,7 @@ function WeekCard({
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="flex flex-1 items-center gap-1.5 text-subhead font-semibold">
           {recap ? (
-            <SparkleIcon aria-hidden="true" fill="currentColor" className="size-3.5 text-accent" />
+            <SparkleIcon aria-hidden="true" weight="fill" className="size-3.5 text-accent" />
           ) : null}
           {week}
         </h2>
@@ -277,7 +277,7 @@ function WeekCard({
         </ul>
         <Button intent="ghost" size="sm" className="-my-1 -mr-2" onClick={onOpen}>
           Open
-          <ChevronRightIcon aria-hidden="true" />
+          <CaretRightIcon aria-hidden="true" />
         </Button>
       </footer>
     </article>

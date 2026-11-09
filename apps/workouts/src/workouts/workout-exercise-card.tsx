@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from "lucide-react";
+import { CaretDownIcon } from "@phosphor-icons/react";
 import { Card } from "@studio/ui";
 import type { ReactNode } from "react";
 import { formatSetProgress } from "./completion";
@@ -42,7 +42,7 @@ export function WorkoutExerciseCard({
             <span className="text-subhead">{exerciseName}</span>
             <span className="text-text-muted">{formatSetProgress(completeSets, setCount)}</span>
           </span>
-          <ChevronDownIcon className="size-4 shrink-0 -rotate-90 text-text-muted transition-transform group-aria-expanded:rotate-0 motion-reduce:transition-none" />
+          <CaretDownIcon className="size-4 shrink-0 -rotate-90 text-text-muted transition-transform group-aria-expanded:rotate-0 motion-reduce:transition-none" />
         </button>
         {actions}
       </div>

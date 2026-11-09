@@ -1,11 +1,12 @@
 import {
-  EllipsisVerticalIcon,
+  DotsThreeVerticalIcon,
   InfoIcon,
-  PencilIcon,
+  PencilSimpleIcon,
   PlusIcon,
-  Trash2Icon,
-  WeightTildeIcon,
-} from "lucide-react";
+  TrashIcon,
+  BarbellIcon,
+  CheckCircleIcon,
+} from "@phosphor-icons/react";
 import { InstructionsDrawer } from "../exercises/instructions-drawer";
 import { SetRow, SetRowLabels } from "./set-row";
 import { Toolbar } from "../page/toolbar";
@@ -18,7 +19,6 @@ import type { WorkoutExercise, WorkoutExerciseID, WorkoutID, WorkoutSet } from "
 import { NotFound, Page, PageHeader, save, useLeaveDetail, useLiveQuery } from "@studio/app";
 import {
   Button,
-  CircleCheckSolidIcon,
   EmptyState,
   Input,
   Menu,
@@ -165,11 +165,11 @@ export function WorkoutPage({
             <MenuTrigger
               render={<Button intent="ghost" size="icon" aria-label="Workout options" />}
             >
-              <EllipsisVerticalIcon />
+              <DotsThreeVerticalIcon />
             </MenuTrigger>
             <MenuPopup align="end">
               <MenuItem intent="danger" onClick={() => save(confirmDelete())}>
-                <Trash2Icon />
+                <TrashIcon />
                 Delete
               </MenuItem>
             </MenuPopup>
@@ -192,7 +192,7 @@ export function WorkoutPage({
 
       {exercises?.length === 0 && (
         <EmptyState
-          icon={WeightTildeIcon}
+          icon={BarbellIcon}
           title="No exercises yet."
           detail="Add one with the plus button."
         />
@@ -221,11 +221,11 @@ export function WorkoutPage({
                       <Button intent="ghost" size="icon" aria-label={`${exercise.name} options`} />
                     }
                   >
-                    <EllipsisVerticalIcon />
+                    <DotsThreeVerticalIcon />
                   </MenuTrigger>
                   <MenuPopup align="end">
                     <MenuItem onClick={() => edit.select(exercise.id)}>
-                      <PencilIcon />
+                      <PencilSimpleIcon />
                       Edit sets
                     </MenuItem>
                     {hasInstructions && (
@@ -235,7 +235,7 @@ export function WorkoutPage({
                       </MenuItem>
                     )}
                     <MenuItem intent="danger" onClick={() => save(confirmRemove(exercise))}>
-                      <Trash2Icon />
+                      <TrashIcon />
                       Remove
                     </MenuItem>
                   </MenuPopup>
@@ -365,7 +365,7 @@ function EditSetsSheet({
             disabled={sets.length === 1}
             onClick={() => save(space.delete("workoutSets", set.id))}
           >
-            <Trash2Icon />
+            <TrashIcon />
           </Button>
         </div>
       ))}
@@ -410,7 +410,8 @@ function AddExerciseSheet({
               >
                 {exercise.name}
                 {added && (
-                  <CircleCheckSolidIcon
+                  <CheckCircleIcon
+                    weight="fill"
                     className="size-5 shrink-0 text-accent"
                     aria-label="Added"
                   />

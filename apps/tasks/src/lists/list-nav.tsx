@@ -1,4 +1,4 @@
-import { FolderIcon, InboxIcon, ListChecksIcon, PlusIcon, SettingsIcon } from "lucide-react";
+import { FolderIcon, TrayIcon, ListChecksIcon, PlusIcon, GearIcon } from "@phosphor-icons/react";
 import { AccountPanel, Page, PageCover, save } from "@studio/app";
 import { Button, InputDialog, Sheet, SidebarNav, SidebarNavItem } from "@studio/ui";
 import { Link, useMatchRoute, useNavigate } from "@tanstack/react-router";
@@ -46,7 +46,7 @@ export function ListNav() {
                   aria-haspopup="dialog"
                   onClick={() => setOpenDialog("settings")}
                 >
-                  <SettingsIcon aria-hidden="true" />
+                  <GearIcon aria-hidden="true" />
                 </Button>
               }
             />
@@ -103,7 +103,7 @@ function ListLinks({
         <NavLabel count={openCounts.all}>All tasks</NavLabel>
       </SidebarNavItem>
       <SidebarNavItem active={!!matchRoute({ to: "/inbox" })} render={<Link to="/inbox" />}>
-        <InboxIcon />
+        <TrayIcon />
         <NavLabel count={openCounts.inbox}>Inbox</NavLabel>
       </SidebarNavItem>
 

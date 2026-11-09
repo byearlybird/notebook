@@ -1,5 +1,5 @@
-import { CircleIcon, InfoIcon } from "lucide-react";
-import { Button, CircleCheckSolidIcon } from "@studio/ui";
+import { CircleIcon, InfoIcon, CheckCircleIcon } from "@phosphor-icons/react";
+import { Button } from "@studio/ui";
 import type { Exercise, ExerciseID } from "./exercise-schema";
 
 type Props = {
@@ -31,7 +31,7 @@ export function ExerciseSelectList({ exercises, selected, onAdd, onRemove, onSel
               }}
             >
               {isSelected ? (
-                <CircleCheckSolidIcon className="text-accent shrink-0" />
+                <CheckCircleIcon weight="fill" className="text-accent shrink-0" />
               ) : (
                 <CircleIcon className="text-text-muted shrink-0" />
               )}

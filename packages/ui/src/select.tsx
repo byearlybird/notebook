@@ -1,4 +1,4 @@
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { CheckIcon, CaretDownIcon } from "@phosphor-icons/react";
 import { Select as BaseSelect } from "@base-ui/react/select";
 import { cx } from "class-variance-authority";
 
@@ -46,7 +46,7 @@ export function SelectTrigger({
     >
       {children}
       <BaseSelect.Icon className="inline-flex size-4 shrink-0 text-text-muted transition-transform duration-150 group-data-popup-open/select:rotate-180 motion-reduce:transition-none [&>svg]:size-full">
-        <ChevronDownIcon />
+        <CaretDownIcon />
       </BaseSelect.Icon>
     </BaseSelect.Trigger>
   );

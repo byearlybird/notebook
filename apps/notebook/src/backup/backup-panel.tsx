@@ -1,19 +1,32 @@
-import { DownloadIcon, UploadIcon } from "lucide-react";
-import { Button } from "@studio/ui";
+import { DownloadSimpleIcon, TrashIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogCancel,
+  DialogDescription,
+  DialogPopup,
+  DialogTitle,
+} from "@studio/ui";
 import { describeParseError, localDayKey, parseJSON } from "@studio/utils";
 import { useRef, useState } from "react";
 import { useNotebookSpace } from "../entries/use-notebook";
-import { exportNotebook, importNotebook } from "@studio/notebook-core/backup/backup-actions";
+import {
+  deleteAllData,
+  exportNotebook,
+  importNotebook,
+} from "@studio/notebook-core/backup/backup-actions";
 import type { ImportCounts } from "@studio/notebook-core/backup/backup-actions";
 import { parseNotebookBackup } from "@studio/notebook-core/backup/backup-schema";
 
 type BackupStatus =
   | { readonly kind: "idle" }
+  | { readonly kind: "confirming-delete" }
   | { readonly kind: "busy" }
   | { readonly kind: "done"; readonly message: string }
   | { readonly kind: "failed"; readonly message: string };
 
-/** Settings' export and import of the whole notebook as a JSON file. */
+/** Settings' export and import of the whole notebook as a JSON file, and deleting all of it. */
 export function BackupPanel() {
   const space = useNotebookSpace();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -65,15 +78,29 @@ export function BackupPanel() {
     }
   }
 
+  async function deleteEverything() {
+    setStatus({ kind: "busy" });
+    try {
+      await deleteAllData(space);
+      setStatus({ kind: "done", message: "All data deleted." });
+    } catch (error) {
+      console.error("Failed to delete the notebook's data", error);
+      setStatus({
+        kind: "failed",
+        message: "Couldn't delete your data, so nothing changed. Try again.",
+      });
+    }
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <p className="text-caption text-text-muted">
         Export saves every entry, habit and recap to a JSON file. Importing one adds what this
         notebook doesn't already have.
       </p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button intent="secondary" size="sm" disabled={busy} onClick={() => void exportFile()}>
-          <DownloadIcon aria-hidden="true" />
+          <DownloadSimpleIcon aria-hidden="true" />
           Export
         </Button>
         <Button
@@ -82,8 +109,17 @@ export function BackupPanel() {
           disabled={busy}
           onClick={() => fileInput.current?.click()}
         >
-          <UploadIcon aria-hidden="true" />
+          <UploadSimpleIcon aria-hidden="true" />
           Import
+        </Button>
+        <Button
+          intent="ghost-danger"
+          size="sm"
+          disabled={busy}
+          onClick={() => setStatus({ kind: "confirming-delete" })}
+        >
+          <TrashIcon aria-hidden="true" />
+          Delete all data
         </Button>
         <input
           ref={fileInput}
@@ -108,6 +144,26 @@ export function BackupPanel() {
           {status.message}
         </p>
       )}
+      <Dialog
+        open={status.kind === "confirming-delete"}
+        onOpenChange={(open) => {
+          if (!open) setStatus({ kind: "idle" });
+        }}
+      >
+        <DialogPopup>
+          <DialogTitle>Delete all data?</DialogTitle>
+          <DialogDescription>
+            Every entry, habit, recap and calendar will be deleted on this device and, if you sync,
+            on your other devices. This can't be undone. Export first to keep a copy.
+          </DialogDescription>
+          <DialogActions>
+            <DialogCancel />
+            <Button intent="danger" onClick={() => void deleteEverything()}>
+              Delete everything
+            </Button>
+          </DialogActions>
+        </DialogPopup>
+      </Dialog>
     </div>
   );
 }

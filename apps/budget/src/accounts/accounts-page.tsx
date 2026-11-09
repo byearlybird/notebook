@@ -1,4 +1,4 @@
-import { LandmarkIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
+import { BankIcon, PlusIcon, ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import { Page, PageCover, PageHeader } from "@studio/app";
 import { Button, EmptyState, ListRow, useIsDesktop } from "@studio/ui";
 import { cx } from "class-variance-authority";
@@ -37,7 +37,7 @@ export function AccountsPage() {
         aria-haspopup="dialog"
         onClick={() => setBankOpen(true)}
       >
-        <RefreshCwIcon />
+        <ArrowsClockwiseIcon />
       </Button>
       <Button
         intent="ghost"
@@ -63,7 +63,7 @@ export function AccountsPage() {
       {everything && rows.length === 0 && (
         <>
           <EmptyState
-            icon={LandmarkIcon}
+            icon={BankIcon}
             title="No accounts yet."
             detail="Add each place you keep money: checking, savings, the cash in your wallet."
           />

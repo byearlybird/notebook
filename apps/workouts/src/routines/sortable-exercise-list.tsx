@@ -1,4 +1,4 @@
-import { GripVerticalIcon } from "lucide-react";
+import { DotsSixVerticalIcon } from "@phosphor-icons/react";
 import type { WeightUnit } from "../set-units";
 import {
   closestCenter,
@@ -114,7 +114,7 @@ function SortableExercise({ exercise, onSelect }: { exercise: Exercise; onSelect
         {...attributes}
         {...listeners}
       >
-        <GripVerticalIcon className="size-5" />
+        <DotsSixVerticalIcon className="size-5" />
       </button>
       <div className="min-w-0 flex-1">
         <ExerciseItem

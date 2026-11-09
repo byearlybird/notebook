@@ -1,40 +1,41 @@
 import {
   BookOpenIcon,
-  DropletIcon,
-  Flower2Icon,
+  DropIcon,
+  FlowerLotusIcon,
   FootprintsIcon,
   MoonIcon,
-  MusicIcon,
-  PencilIcon,
+  MusicNoteIcon,
+  PencilSimpleIcon,
   PillIcon,
-  SportShoeIcon,
-  SproutIcon,
-  ToothbrushIcon,
-  WeightTildeIcon,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+  PersonSimpleRunIcon,
+  PlantIcon,
+  ToothIcon,
+  BarbellIcon,
+} from "@phosphor-icons/react";
+import type { Icon } from "@phosphor-icons/react";
 import type { HabitIcon as HabitIconName } from "@studio/notebook-core/habits/habit-schema";
 
 const ICONS = {
   book: BookOpenIcon,
-  run: SportShoeIcon,
+  run: PersonSimpleRunIcon,
   walk: FootprintsIcon,
-  workout: WeightTildeIcon,
-  water: DropletIcon,
+  workout: BarbellIcon,
+  water: DropIcon,
   pill: PillIcon,
   sleep: MoonIcon,
-  meditate: Flower2Icon,
-  write: PencilIcon,
-  music: MusicIcon,
-  teeth: ToothbrushIcon,
-  plant: SproutIcon,
-} as const satisfies Record<HabitIconName, LucideIcon>;
+  meditate: FlowerLotusIcon,
+  write: PencilSimpleIcon,
+  music: MusicNoteIcon,
+  teeth: ToothIcon,
+  plant: PlantIcon,
+} as const satisfies Record<HabitIconName, Icon>;
 
-/**
- * In the accent once the habit is done, so done and not done read apart at a
- * glance. Lucide has no solid style to fill it with.
- */
+/** Filled in the accent once the habit is done, so done and not done read apart at a glance. */
 export function HabitIcon({ icon, done = false }: { icon: HabitIconName; done?: boolean }) {
   const Glyph = ICONS[icon];
-  return <Glyph aria-hidden="true" className={done ? "text-accent-fill" : undefined} />;
+  return done ? (
+    <Glyph aria-hidden="true" weight="fill" className="text-accent-fill" />
+  ) : (
+    <Glyph aria-hidden="true" />
+  );
 }

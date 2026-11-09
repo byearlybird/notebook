@@ -1,4 +1,5 @@
-import { CircleCheckSolidIcon, ListRow } from "@studio/ui";
+import { CheckCircleIcon } from "@phosphor-icons/react";
+import { ListRow } from "@studio/ui";
 
 export function Default() {
   return (
@@ -15,7 +16,7 @@ export function Default() {
         <ListRow
           href="#lower"
           aria-current="page"
-          leading={<CircleCheckSolidIcon className="text-accent" aria-label="Complete" />}
+          leading={<CheckCircleIcon weight="fill" className="text-accent" aria-label="Complete" />}
           title="Lower body"
           meta="9 of 9 sets"
           detail="Back squat, Romanian deadlift, Walking lunge"

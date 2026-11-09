@@ -1,4 +1,4 @@
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { Button } from "@studio/ui";
 import type { ReactNode } from "react";
 import { useGoBack } from "./use-go-back";

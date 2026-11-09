@@ -32,7 +32,6 @@ export function Page({
       <div
         className={cx(
           "flex w-full grow flex-col gap-5 px-4 pb-[calc(var(--bottom-bar-height)+1.5rem)] lg:px-6 lg:pb-6",
-          cover !== undefined && "pt-5",
           className,
         )}
       >
@@ -60,7 +59,7 @@ export function PageCover({ title, actions }: { title: string; actions?: ReactNo
         </p>
         {actions}
       </div>
-      <div className="px-4 pt-1 pb-6 lg:px-6">
+      <div className="px-4 pt-1 pb-4 lg:px-6">
         <h1 className="text-title">{title}</h1>
       </div>
     </>

@@ -1,4 +1,4 @@
-import { ChevronDownIcon, PinIcon } from "lucide-react";
+import { CaretDownIcon, PushPinIcon } from "@phosphor-icons/react";
 import { Button, Drawer, DrawerPopup, DrawerTitle } from "@studio/ui";
 import { formatMonthYear } from "@studio/utils";
 import { useState } from "react";
@@ -48,7 +48,7 @@ export function MobileTopBar({
           onClick={() => setOpenSheet("calendar")}
         >
           {formatMonthYear(selectedDate)}
-          <ChevronDownIcon aria-hidden="true" />
+          <CaretDownIcon aria-hidden="true" />
         </button>
       </h1>
       <HomeModeToggle mode={mode} onChange={onModeChange} />
@@ -60,7 +60,7 @@ export function MobileTopBar({
         aria-haspopup="dialog"
         onClick={() => setOpenSheet("pinned")}
       >
-        <PinIcon aria-hidden="true" />
+        <PushPinIcon aria-hidden="true" />
         {pinnedNodes.length > 0 && (
           <span className="text-text-muted tabular-nums">{pinnedNodes.length}</span>
         )}

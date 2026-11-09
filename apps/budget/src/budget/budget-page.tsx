@@ -1,4 +1,4 @@
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, WalletIcon } from "lucide-react";
+import { CaretLeftIcon, CaretRightIcon, PlusIcon, WalletIcon } from "@phosphor-icons/react";
 import { Page, PageCover, save } from "@studio/app";
 import { Button, Card, EmptyState, InputDialog } from "@studio/ui";
 import { useNavigate } from "@tanstack/react-router";
@@ -131,7 +131,7 @@ function MonthSwitcher({ month, className }: { month: MonthKey; className: strin
         aria-label="Previous month"
         onClick={() => show(addMonth(month, -1))}
       >
-        <ChevronLeftIcon />
+        <CaretLeftIcon />
       </Button>
       {/* A fixed width on desktop, so the arrows stay put from month to month */}
       <h2 className="text-heading lg:w-48 lg:text-center">{formatMonth(month)}</h2>
@@ -141,7 +141,7 @@ function MonthSwitcher({ month, className }: { month: MonthKey; className: strin
         aria-label="Next month"
         onClick={() => show(addMonth(month, 1))}
       >
-        <ChevronRightIcon />
+        <CaretRightIcon />
       </Button>
     </div>
   );

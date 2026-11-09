@@ -1,14 +1,14 @@
 import {
-  CircleCheckIcon,
-  EllipsisVerticalIcon,
+  CheckCircleIcon,
+  DotsThreeVerticalIcon,
   ListChecksIcon,
-  ListIcon,
-  PencilIcon,
+  ListBulletsIcon,
+  PencilSimpleIcon,
   PlusIcon,
-  SearchIcon,
-  SquareKanbanIcon,
-  Trash2Icon,
-} from "lucide-react";
+  MagnifyingGlassIcon,
+  KanbanIcon,
+  TrashIcon,
+} from "@phosphor-icons/react";
 import { NotFound, Page, PageHeader, save, useLeaveDetail } from "@studio/app";
 import {
   Button,
@@ -126,16 +126,16 @@ export function TaskListPage({ list }: { list: TaskList }) {
                 <MenuTrigger
                   render={<Button intent="ghost" size="icon" aria-label="Project options" />}
                 >
-                  <EllipsisVerticalIcon />
+                  <DotsThreeVerticalIcon />
                 </MenuTrigger>
                 <MenuPopup align="end">
                   <MenuItem onClick={() => setOpenDialog("edit-project")}>
-                    <PencilIcon />
+                    <PencilSimpleIcon />
                     Edit project
                   </MenuItem>
                   <MenuSeparator />
                   <MenuItem intent="danger" onClick={() => setOpenDialog("delete-project")}>
-                    <Trash2Icon />
+                    <TrashIcon />
                     Delete project
                   </MenuItem>
                 </MenuPopup>
@@ -157,7 +157,7 @@ export function TaskListPage({ list }: { list: TaskList }) {
         <div className="flex flex-wrap items-center gap-3">
           <InputGroup className="min-w-48 flex-1">
             <InputIcon>
-              <SearchIcon />
+              <MagnifyingGlassIcon />
             </InputIcon>
             <Input
               type="search"
@@ -184,10 +184,10 @@ export function TaskListPage({ list }: { list: TaskList }) {
               onValueChange={(value) => changeView(value === "board" ? "board" : "list")}
             >
               <SegmentedControlItem value="list" aria-label="List">
-                <ListIcon />
+                <ListBulletsIcon />
               </SegmentedControlItem>
               <SegmentedControlItem value="board" aria-label="Board">
-                <SquareKanbanIcon />
+                <KanbanIcon />
               </SegmentedControlItem>
             </SegmentedControl>
           </div>
@@ -289,13 +289,13 @@ function TagFilter({
 function NothingShown({ searched }: { searched: boolean }) {
   return searched ? (
     <EmptyState
-      icon={SearchIcon}
+      icon={MagnifyingGlassIcon}
       title="No matches."
       detail="Search looks in titles, descriptions and tags."
     />
   ) : (
     <EmptyState
-      icon={CircleCheckIcon}
+      icon={CheckCircleIcon}
       title="Nothing open."
       detail="Everything here is done. Show all to see it."
     />

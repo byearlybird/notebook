@@ -1,11 +1,15 @@
 import type { Client } from "@byearlybird/starling-client";
 import { ClientProvider } from "@byearlybird/starling-react";
+import { IconContext } from "@phosphor-icons/react";
 import { RouterProvider } from "@tanstack/react-router";
 import type { AnyRouter } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import type { AppIdentity } from "./app-identity";
 import { registerServiceWorker } from "./pwa";
+
+/** Icons default to 24px; a container or class sizes one where it needs another size. */
+const ICONS = { size: 24 };
 
 /**
  * Starts an app from its `main.tsx`: registers the service worker, opens its
@@ -32,9 +36,11 @@ export function mountApp({
     (client) => {
       root.render(
         <StrictMode>
-          <ClientProvider client={client}>
-            <RouterProvider router={router} />
-          </ClientProvider>
+          <IconContext.Provider value={ICONS}>
+            <ClientProvider client={client}>
+              <RouterProvider router={router} />
+            </ClientProvider>
+          </IconContext.Provider>
         </StrictMode>,
       );
     },

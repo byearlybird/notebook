@@ -1,4 +1,4 @@
-import { Trash2Icon } from "lucide-react";
+import { TrashIcon } from "@phosphor-icons/react";
 import { Button, Field, FieldLabel, Input, Sheet } from "@studio/ui";
 import { InstructionsList } from "../exercises/instructions-list";
 import { SelectField } from "../page/select-field";
@@ -43,7 +43,7 @@ export function ExerciseDrawer({
       title={exercise.name}
       footer={
         <Button intent="ghost-danger" className="flex-1" onClick={onRemove}>
-          <Trash2Icon />
+          <TrashIcon />
           Remove from routine
         </Button>
       }

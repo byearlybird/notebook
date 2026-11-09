@@ -1,4 +1,4 @@
-import { GripVerticalIcon } from "lucide-react";
+import { DotsSixVerticalIcon } from "@phosphor-icons/react";
 import { isCoarsePointer } from "@studio/ui";
 import { absurd } from "@studio/utils";
 import { cva } from "class-variance-authority";
@@ -320,7 +320,7 @@ export function EntryRow({
           data-drag-handle
           className="absolute top-2 -left-2 hidden cursor-grab text-text-muted opacity-0 transition-opacity group-hover:opacity-100 motion-reduce:transition-none pointer-fine:flex"
         >
-          <GripVerticalIcon className="size-4" />
+          <DotsSixVerticalIcon className="size-4" />
         </span>
         {glyph}
 

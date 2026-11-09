@@ -1,4 +1,4 @@
-import { EllipsisIcon, MessageCircleIcon, Trash2Icon } from "lucide-react";
+import { DotsThreeIcon, ChatCircleIcon, TrashIcon } from "@phosphor-icons/react";
 import { save } from "@studio/app";
 import { Button, Menu, MenuItem, MenuPopup, MenuTrigger, Textarea } from "@studio/ui";
 import { formatCalendarDate } from "@studio/utils";
@@ -67,7 +67,7 @@ export function CommentThread({ taskId }: { taskId: TaskID }) {
           }}
         />
         <Button type="submit" intent="secondary" size="sm" disabled={body.trim() === ""}>
-          <MessageCircleIcon />
+          <ChatCircleIcon />
           Comment
         </Button>
       </form>
@@ -92,11 +92,11 @@ function CommentItem({ comment, onDelete }: { comment: Comment; onDelete: () => 
           <MenuTrigger
             render={<Button intent="ghost" size="icon-sm" aria-label="Comment options" />}
           >
-            <EllipsisIcon />
+            <DotsThreeIcon />
           </MenuTrigger>
           <MenuPopup align="end">
             <MenuItem intent="danger" onClick={onDelete}>
-              <Trash2Icon />
+              <TrashIcon />
               Delete comment
             </MenuItem>
           </MenuPopup>

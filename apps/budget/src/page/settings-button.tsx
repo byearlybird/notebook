@@ -1,4 +1,4 @@
-import { SettingsIcon } from "lucide-react";
+import { GearIcon } from "@phosphor-icons/react";
 import { AccountPanel } from "@studio/app";
 import { Button, Sheet } from "@studio/ui";
 import { useState } from "react";
@@ -18,7 +18,7 @@ export function SettingsButton() {
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        <SettingsIcon aria-hidden="true" />
+        <GearIcon aria-hidden="true" />
       </Button>
       <Sheet open={open} onOpenChange={setOpen} title="Settings">
         <div className="flex flex-col gap-2">

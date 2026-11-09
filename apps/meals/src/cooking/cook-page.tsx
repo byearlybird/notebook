@@ -1,4 +1,4 @@
-import { CheckIcon, SunIcon } from "lucide-react";
+import { CheckIcon, SunIcon } from "@phosphor-icons/react";
 import { Checkbox } from "@studio/ui";
 import { cva } from "class-variance-authority";
 import { SectionHeader } from "../page/section-header";

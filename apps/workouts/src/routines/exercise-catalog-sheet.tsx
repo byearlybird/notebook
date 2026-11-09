@@ -1,4 +1,4 @@
-import { CheckIcon, MinusIcon, SearchIcon } from "lucide-react";
+import { CheckIcon, MinusIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import type {
   DiscreteEquipment,
   DiscreteMuscle,
@@ -69,7 +69,7 @@ export function ExerciseCatalogSheet({
         </div>
         {search.filteredOptions.length === 0 && (
           <EmptyState
-            icon={SearchIcon}
+            icon={MagnifyingGlassIcon}
             title="No matches."
             detail="Try another search or clear the filters."
           />

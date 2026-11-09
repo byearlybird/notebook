@@ -1,4 +1,4 @@
-import { PlusIcon } from "lucide-react";
+import { PlusIcon } from "@phosphor-icons/react";
 import { Button } from "@studio/ui";
 import { useEffect, useEffectEvent, useId } from "react";
 import { EntryArea } from "../editor/entry-area";

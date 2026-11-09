@@ -1,4 +1,4 @@
-import { ArchiveIcon } from "lucide-react";
+import { ArchiveIcon } from "@phosphor-icons/react";
 import { save } from "@studio/app";
 import { Button, Input, isCoarsePointer, ToggleGroup, ToggleGroupItem } from "@studio/ui";
 import { useState } from "react";
