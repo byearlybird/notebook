@@ -49,7 +49,7 @@ export function Page({
 export function PageCover({ title, actions }: { title: string; actions?: ReactNode }) {
   return (
     <>
-      <div className="sticky top-0 z-20 flex h-[calc(var(--safe-top)+3rem)] items-end justify-end gap-1 vellum-flush px-4 pt-(--safe-top) edge-on-scroll lg:px-6">
+      <div className="sticky top-0 z-20 flex h-[calc(var(--safe-top)+3rem)] shrink-0 items-end justify-end gap-1 vellum-flush px-4 pt-(--safe-top) edge-on-scroll lg:px-6">
         {/* The h1 below names the page for assistive tech; this is its echo */}
         <p
           aria-hidden

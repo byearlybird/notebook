@@ -54,7 +54,8 @@ system prefers light. There is no in-app switch.
 
 Each app has its own hue, set by `data-app` on `<html>`: Notebook keeps the
 default yellow (tangerine in light mode, where a yellow can't be read),
-`meals` is orange, `workouts` pink, `tasks` blue and `budget` green. The
+`meals` is orange, `workouts` pink, `tasks` blue, `budget` green and
+`plates` a softer green. The
 hue replaces only the accent tokens; the neutrals are plain greys in every app.
 A component never needs to know which app it is in.
 
@@ -79,7 +80,8 @@ Primitives wrap [Base UI](https://base-ui.com) and carry only token classes, so
 they inherit the palette rather than restating it.
 
 `Button` takes `intent` (primary, secondary, ghost, ghost-danger, danger) and
-`size` (default, sm, icon, icon-sm). Both are string unions rather than
+`size` (default, sm, icon, icon-sm, fab). `fab` is the round floating button for
+a screen's main action; the page positions it. Both are string unions rather than
 booleans -- add a variant here before reaching for a flag at a call site.
 
 `Input` stands alone for a bare field. Adornments go through `InputGroup`, which
@@ -98,7 +100,7 @@ The rest of the set, each a flat family of parts:
 | Field            | `Field`, `FieldLabel`, `FieldDescription`, `FieldError`                                                                                                                             |
 | Dialog           | `Dialog`, `DialogTrigger`, `DialogPopup`, `DialogTitle`, `DialogDescription`, `DialogClose`, `DialogCloseButton`                                                                    |
 | Drawer           | `Drawer` (`side`: left, right, bottom), `DrawerTrigger`, `DrawerPopup`, `DrawerTitle`, `DrawerDescription`, `DrawerClose`, `DrawerCloseButton`                                      |
-| Sheet            | `Sheet` (`title`, `description`, `footer`): a `Drawer` from the bottom, or from the right on desktop, padded clear of `--safe-bottom`                                               |
+| Sheet            | `Sheet` (`title`, `titleAccessory`, `description`, `footer`): a `Drawer` from the bottom, or from the right on desktop, padded clear of `--safe-bottom`                             |
 | InputDialog      | `InputDialog` (`title`, `submitText`, `onSubmit` the trimmed line, `defaultValue`, `placeholder`): a dialog asking for one line of text                                             |
 | Menu             | `Menu`, `MenuTrigger`, `MenuPopup`, `MenuItem` (`intent`: default, danger), `MenuLinkItem`, `MenuSeparator`                                                                         |
 | Select           | `Select`, `SelectLabel`, `SelectTrigger`, `SelectValue`, `SelectPopup`, `SelectItem`                                                                                                |
@@ -108,7 +110,11 @@ The rest of the set, each a flat family of parts:
 | ToggleButton     | `ToggleButton` (`intent`: neutral, primary, accent, ghost)                                                                                                                          |
 | ToggleGroup      | `ToggleGroup`, `ToggleGroupItem`                                                                                                                                                    |
 | Badge            | `Badge`                                                                                                                                                                             |
+| Chip             | `Chip` (`tone`: neutral, success, info, danger): a short reading, such as a score with its icon                                                                                     |
 | Card             | `Card` (`elevation`: flat, raised; `interaction`: static, pressable), `CardImage`, `CardHeader`, `CardTitle`, `CardContent`                                                         |
+| Stat             | `Stat` (`label`, `value`, `detail`): one figure in a summary                                                                                                                        |
+| LineChart        | `LineChart` (`values` with `null` for gaps, `min`, `max`, `ticks`, `band`, `startLabel`, `endLabel`)                                                                                |
+| Slider           | `Slider` (`min`, `max`, `target`): a rating on a short scale of whole steps, each numbered under the track                                                                          |
 | TabBar           | `TabBar`, `TabBarItem` (`active`; `render` a router link)                                                                                                                           |
 | SidebarNav       | `SidebarNav`, `SidebarNavItem` (`active`; `render` a router link)                                                                                                                   |
 | ListRow          | `ListRow` (`title`, `meta`, `detail`, `detailLines`, `leading`, `ground`: bg, surface; `render` a router link)                                                                      |

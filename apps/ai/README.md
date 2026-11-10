@@ -11,6 +11,10 @@ nothing and know nothing about who asked.
 - `POST /recap`, behind the recap slot between weeks in the notebook. It takes
   a week of notes, with how often each habit was done, as an outline and returns `{ summary }`: a short paragraph,
   under 70 words, on what the week held, written by the same model.
+- `POST /icon`, behind the thumbnail on Plates' timeline. It takes a meal's
+  name and returns `{ icon }`: the one of about thirty food icons that suits it
+  best, picked by the same model. Plates asks, while online, for each name it
+  has no icon for yet.
 - `POST /import`, behind Meals' Import from a link. It takes `{ url }`, fetches
   that page, and returns only the page's JSON-LD blocks, which Meals searches
   for a schema.org Recipe. A browser can't fetch another site's page itself.
@@ -75,9 +79,9 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
 - Cloudflare's edge sees the client's IP address on every request, as it does
   for the notebook itself. Hiding that would need an oblivious relay.
 - Nothing meters an anonymous caller. Caps bound what one request can cost (8,000
-  characters of text to extract from, 690,000 to recap; a 2,048-character link, a 5 MB page or 10 MB calendar, and 10 seconds), and
-  the origin allowlist (byearlybird.com and its subdomains, the notebook's and
-  Meals' per-PR Previews on workers.dev, and their and Budget's dev servers on localhost)
+  characters of text to extract from, 690,000 to recap, a 200-character meal name; a 2,048-character link, a 5 MB page or 10 MB calendar, and 10 seconds), and
+  the origin allowlist (byearlybird.com and its subdomains, the notebook's,
+  Meals' and Plates' per-PR Previews on workers.dev, and their and Budget's dev servers on localhost)
   refuses other sites' pages with a 403, since CORS alone only hides the reply.
   Anything that isn't a browser can leave out the Origin and send what it likes. Rate limiting that doesn't identify users is a follow-up.
 - The recipe site sees which page was asked for, from Cloudflare's address,
@@ -95,6 +99,8 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
   text gets, the prompt, and the reply's JSON Schema.
 - `src/recap.ts`: recap's pure parts: the request parser, the prompt, and the
   reply's JSON Schema.
+- `src/meal-icon.ts`: the icons a meal can get and what food each stands for,
+  the prompt, and the reply's JSON Schema.
 - `src/import.ts`: page import's JSON-LD collector.
 - `src/calendar.ts`: what counts as a calendar, read from a feed's first line.
 - `src/simplefin.ts`: the SimpleFIN requests' parsers: the setup token's claim

@@ -8,6 +8,7 @@ import {
   DrawerTrigger,
   Switch,
 } from "@studio/ui";
+import { useState } from "react";
 
 export function Sides() {
   return (
@@ -40,5 +41,29 @@ export function Sides() {
         </DrawerPopup>
       </Drawer>
     </div>
+  );
+}
+
+export function ChangingContent() {
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <Drawer side="bottom">
+      <DrawerTrigger render={<Button intent="secondary" />}>Changing content</DrawerTrigger>
+      <DrawerPopup>
+        <DrawerTitle>Filters</DrawerTitle>
+        <DrawerDescription>The sheet eases to its new height as content changes.</DrawerDescription>
+        <Button intent="secondary" onClick={() => setExpanded(!expanded)}>
+          {expanded ? "Fewer options" : "More options"}
+        </Button>
+        {expanded &&
+          ["Breakfast", "Lunch", "Dinner", "Snacks"].map((meal) => (
+            <label key={meal} className="flex items-center gap-2">
+              <Switch />
+              {meal}
+            </label>
+          ))}
+      </DrawerPopup>
+    </Drawer>
   );
 }

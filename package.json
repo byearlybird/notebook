@@ -12,6 +12,7 @@
     "dev:ai": "vp run --filter ai dev",
     "dev:ui": "vp run --filter ui dev",
     "dev:workouts": "vp run --filter workouts dev",
+    "dev:plates": "vp run --filter plates dev",
     "build": "vp run -r build",
     "test": "vp run -r test",
     "test:bun": "vp run -r test:bun",

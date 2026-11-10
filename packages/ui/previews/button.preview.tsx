@@ -26,6 +26,9 @@ export function Sizes() {
       <Button aria-label="Add" intent="secondary" size="icon-sm">
         <PlusIcon />
       </Button>
+      <Button aria-label="Add" size="fab">
+        <PlusIcon />
+      </Button>
     </div>
   );
 }

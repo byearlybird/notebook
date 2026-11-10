@@ -11,6 +11,8 @@ export type {
   CardTitleProps,
 } from "./card";
 export { Checkbox } from "./checkbox";
+export { Chip } from "./chip";
+export type { ChipProps } from "./chip";
 export type { CheckboxProps } from "./checkbox";
 export {
   Combobox,
@@ -76,6 +78,8 @@ export type {
 } from "./input";
 export { InputDialog } from "./input-dialog";
 export type { InputDialogProps } from "./input-dialog";
+export { LineChart } from "./line-chart";
+export type { LineChartProps } from "./line-chart";
 export { Menu, MenuItem, MenuLinkItem, MenuPopup, MenuSeparator, MenuTrigger } from "./menu";
 export type { MenuItemProps, MenuLinkItemProps, MenuPopupProps, MenuSeparatorProps } from "./menu";
 export { Radio, RadioGroup } from "./radio";
@@ -96,6 +100,10 @@ export { Sheet } from "./sheet";
 export type { SheetProps } from "./sheet";
 export { SidebarNav, SidebarNavItem } from "./sidebar-nav";
 export type { SidebarNavItemProps, SidebarNavProps } from "./sidebar-nav";
+export { Slider } from "./slider";
+export type { SliderProps } from "./slider";
+export { Stat } from "./stat";
+export type { StatProps } from "./stat";
 export { Switch } from "./switch";
 export type { SwitchProps } from "./switch";
 export { ListRow } from "./list-row";

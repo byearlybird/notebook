@@ -41,16 +41,33 @@ const drawerViewportVariants = cva("pointer-events-none fixed inset-0 z-50 flex"
 // `--drawer-padding` is the side inset, narrower for a bottom sheet so its
 // content lines up with the page's; a sticky row that bleeds to the edge
 // inside a drawer pulls back by the same amount.
+//
+// Motion follows Base UI's drawer demos. While swiping, Base UI moves the
+// popup with an inline `transform` and `transition: none`, so the position
+// must be written as `transform` too: the inline one then replaces it, where
+// Tailwind's `translate-*` (the separate `translate` property) would add to it
+// and move the panel twice as far as the finger. On release the close runs
+// for `--drawer-swipe-strength` × 400ms, so a hard flick leaves quickly and a
+// slow drag eases out. Dragging past fully open rubber-bands a little; the
+// panel-coloured shadow offset toward the attached edge fills the gap that
+// would otherwise open between the panel and the screen edge.
+//
+// A bottom sheet also eases its height when its content grows or shrinks.
+// `height: auto` can't be transitioned (even `interpolate-size` only animates
+// between `auto` and a length, not auto to auto), so `observeContentHeight`
+// measures the height the sheet would take and sets it as a length. Until the
+// first measurement the variable is unset and the height falls back to
+// `auto`, so opening only slides.
 const drawerPopupVariants = cva(
-  "pointer-events-auto relative flex flex-col overflow-y-auto overscroll-contain bg-vellum-opaque px-(--drawer-padding) py-8 text-text shadow-float outline-none transition-transform duration-150 ease-out data-swiping:transition-none data-swiping:select-none motion-reduce:transition-none",
+  "pointer-events-auto relative flex flex-col overflow-y-auto overscroll-contain bg-vellum-opaque px-(--drawer-padding) py-8 text-text outline-none transition-[transform,height] duration-450 ease-drawer will-change-transform data-ending-style:duration-[calc(var(--drawer-swipe-strength,1)*400ms)] data-swiping:select-none motion-reduce:transition-none",
   {
     variants: {
       side: {
-        left: "[--drawer-padding:2rem] h-full w-[min(22.5rem,calc(100vw-2.5rem))] translate-x-[var(--drawer-swipe-movement-x,0px)] border-e border-vellum-edge data-ending-style:-translate-x-full data-starting-style:-translate-x-full",
+        left: "[--drawer-padding:2rem] h-full w-[min(22.5rem,calc(100vw-2.5rem))] [transform:translateX(var(--drawer-swipe-movement-x,0px))] border-e border-vellum-edge shadow-[-3rem_0_0_var(--color-vellum-opaque),var(--shadow-float)] data-ending-style:[transform:translateX(-100%)] data-starting-style:[transform:translateX(-100%)]",
         right:
-          "[--drawer-padding:2rem] h-full w-[min(22.5rem,calc(100vw-2.5rem))] translate-x-[var(--drawer-swipe-movement-x,0px)] border-s border-vellum-edge data-ending-style:translate-x-full data-starting-style:translate-x-full",
+          "[--drawer-padding:2rem] h-full w-[min(22.5rem,calc(100vw-2.5rem))] [transform:translateX(var(--drawer-swipe-movement-x,0px))] border-s border-vellum-edge shadow-[3rem_0_0_var(--color-vellum-opaque),var(--shadow-float)] data-ending-style:[transform:translateX(100%)] data-starting-style:[transform:translateX(100%)]",
         bottom:
-          "[--drawer-padding:1rem] max-h-[85dvh] w-full translate-y-[var(--drawer-swipe-movement-y,0px)] rounded-t-content border-t border-vellum-edge data-ending-style:translate-y-full data-starting-style:translate-y-full",
+          "[--drawer-padding:1rem] h-(--drawer-natural-height) max-h-[85dvh] w-full [transform:translateY(var(--drawer-swipe-movement-y,0px))] rounded-t-content border-t border-vellum-edge shadow-[0_3rem_0_var(--color-vellum-opaque),var(--shadow-float)] data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)]",
       },
     },
   },
@@ -72,7 +89,7 @@ export function DrawerPopup({ children, className, container, ...props }: Drawer
 
   return (
     <BaseDrawer.Portal container={container}>
-      <BaseDrawer.Backdrop className="fixed inset-0 z-50 bg-scrim/70 opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-150 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
+      <BaseDrawer.Backdrop className="fixed inset-0 z-50 bg-scrim/70 opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-450 ease-drawer data-swiping:duration-0 data-ending-style:opacity-0 data-ending-style:duration-[calc(var(--drawer-swipe-strength,1)*400ms)] data-starting-style:opacity-0 motion-reduce:transition-none" />
       <BaseDrawer.Viewport className={drawerViewportVariants({ side })}>
         <BaseDrawer.Popup {...props} className={drawerPopupVariants({ side, className })}>
           {side === "bottom" && (
@@ -81,11 +98,38 @@ export function DrawerPopup({ children, className, container, ...props }: Drawer
               className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-border-strong"
             />
           )}
-          <BaseDrawer.Content className="flex flex-col gap-4">{children}</BaseDrawer.Content>
+          <BaseDrawer.Content
+            ref={side === "bottom" ? observeContentHeight : undefined}
+            className="flex flex-col gap-4"
+          >
+            {children}
+          </BaseDrawer.Content>
         </BaseDrawer.Popup>
       </BaseDrawer.Viewport>
     </BaseDrawer.Portal>
   );
+}
+
+// Sets `--drawer-natural-height` on the popup, the content's parent: the
+// height it would take at `height: auto`. The padding is read rather than
+// assumed, since callers such as `Sheet` change it.
+function observeContentHeight(content: HTMLDivElement) {
+  const popup = content.parentElement;
+  if (!popup) return;
+
+  const observer = new ResizeObserver(([entry]) => {
+    const contentHeightPx = entry?.borderBoxSize[0]?.blockSize;
+    if (contentHeightPx === undefined) return;
+    const style = getComputedStyle(popup);
+    const edgesPx =
+      Number.parseFloat(style.paddingTop) +
+      Number.parseFloat(style.paddingBottom) +
+      Number.parseFloat(style.borderTopWidth) +
+      Number.parseFloat(style.borderBottomWidth);
+    popup.style.setProperty("--drawer-natural-height", `${contentHeightPx + edgesPx}px`);
+  });
+  observer.observe(content);
+  return () => observer.disconnect();
 }
 
 export interface DrawerTitleProps extends Omit<BaseDrawer.Title.Props, "className"> {

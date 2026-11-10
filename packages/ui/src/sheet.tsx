@@ -8,6 +8,8 @@ export interface SheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: ReactNode;
+  /** A small control on the title's line, at the end, such as a `SegmentedControl` */
+  titleAccessory?: ReactNode;
   description?: ReactNode;
   /** Pinned below the scrolling content, e.g. a primary action */
   footer?: ReactNode;
@@ -20,6 +22,7 @@ export function Sheet({
   open,
   onOpenChange,
   title,
+  titleAccessory,
   description,
   footer,
   className,
@@ -30,7 +33,14 @@ export function Sheet({
   return (
     <Drawer side={isDesktop ? "right" : "bottom"} open={open} onOpenChange={onOpenChange}>
       <DrawerPopup className={cx("pb-[calc(var(--safe-bottom)+2rem)]", className)}>
-        <DrawerTitle>{title}</DrawerTitle>
+        {titleAccessory ? (
+          <div className="flex items-center justify-between gap-4">
+            <DrawerTitle className="pe-0">{title}</DrawerTitle>
+            {titleAccessory}
+          </div>
+        ) : (
+          <DrawerTitle>{title}</DrawerTitle>
+        )}
         {description && <DrawerDescription>{description}</DrawerDescription>}
         {children}
         {footer && (

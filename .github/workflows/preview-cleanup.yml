@@ -16,7 +16,7 @@ concurrency:
 
 env:
   # Keep in step with the deploy matrix in deploy.yml
-  APPS: ui ai workouts notebook meals tasks budget
+  APPS: ui ai workouts notebook meals tasks budget plates
   PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
   CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
   CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

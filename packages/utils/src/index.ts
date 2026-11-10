@@ -17,6 +17,7 @@ export {
   localDayKey,
   monthGrid,
   parseDayKey,
+  startOfDay,
   startOfMonth,
   startOfWeek,
 } from "./date";

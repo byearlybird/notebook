@@ -102,6 +102,9 @@
 
   /* Overshoots a little and settles, for the press and focus swell (`pop`, `pop-field`). */
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* iOS's sheet curve: leaves fast and coasts to a stop, so a drawer let go
+     mid-swipe carries on at the finger's speed instead of restarting from rest. */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Surfaces (cards, sheets, dialogs, menus) take `content`; what sits inside
      one (checkboxes, calendar days, a highlighted row or menu item) takes
@@ -198,8 +201,8 @@
      `<html>`, so four apps on one home screen don't read as the same app.
      Only the accent moves to the hue; the neutrals are the same in every app, so
      the accent is the one place an app's colour shows. Notebook keeps the
-     default yellow, Meals is orange, Workouts pink, Tasks blue and Budget
-     green. Workouts' pink leans to magenta, Tasks' blue to violet and Budget's
+     default yellow, Meals is orange, Workouts pink, Tasks blue, Budget
+     green and Plates a softer green. Workouts' pink leans to magenta, Tasks' blue to violet and Budget's
      green to teal, away from `danger`, `info` and `success`, which Budget
      shows beside its accent. In light mode Meals repeats Notebook's tangerine, since its dark
      accent, set above with more specificity than `:root`, would win. */
@@ -225,6 +228,12 @@
     --color-accent: #4fd1a5;
     --color-accent-hover: #72dcb7;
     --color-accent-border: #1f5242;
+  }
+
+  :root[data-app="plates"] {
+    --color-accent: #7fd1a8;
+    --color-accent-hover: #9adcba;
+    --color-accent-border: #1d3a2c;
   }
 
   @media (prefers-color-scheme: light) {
@@ -254,6 +263,13 @@
       --color-accent-hover: #0b664c;
       --color-accent-border: #c3eadc;
       --color-accent-fill: #14986f;
+    }
+
+    :root[data-app="plates"] {
+      --color-accent: #2f7a5c;
+      --color-accent-hover: #26664c;
+      --color-accent-border: #d6ecdf;
+      --color-accent-fill: #3b9a74;
     }
   }
 

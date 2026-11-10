@@ -4,6 +4,7 @@ import { allowedOrigin } from "./origin";
 import { isCalendar } from "./calendar";
 import { kindsFor, MAX_TEXT_CHARS, outputSchema, systemPrompt } from "./extract";
 import { jsonLdBlocks } from "./import";
+import { MAX_MEAL_NAME_CHARS, MEAL_ICON_PROMPT, MEAL_ICON_SCHEMA } from "./meal-icon";
 import { MAX_RECAP_CHARS, RECAP_PROMPT, RECAP_SCHEMA } from "./recap";
 import { parseTextRequest } from "./text-request";
 import { readCapped } from "./read-capped";
@@ -102,6 +103,19 @@ function recapWeek(ai: Ai, text: string): Promise<unknown> {
     temperature: 0.3,
     // A 70-word paragraph is about a hundred tokens; this leaves room without letting a loop run long.
     maxTokens: 512,
+  });
+}
+
+function pickMealIcon(ai: Ai, text: string): Promise<unknown> {
+  return askModel(ai, {
+    system: MEAL_ICON_PROMPT,
+    text,
+    schemaName: "meal_icon",
+    schema: MEAL_ICON_SCHEMA,
+    // The same name should get the same icon every time.
+    temperature: 0,
+    // The reply is one key in a small object; this stops a loop almost at once.
+    maxTokens: 32,
   });
 }
 
@@ -343,6 +357,15 @@ export default {
         parseTextRequest(body, MAX_RECAP_CHARS),
         (text) => recapWeek(env.AI, text),
         "Couldn't write a recap of that week",
+        headers,
+      );
+    }
+    // Picks the icon that suits a meal's name.
+    if (path === "/icon") {
+      return handleModel(
+        parseTextRequest(body, MAX_MEAL_NAME_CHARS),
+        (text) => pickMealIcon(env.AI, text),
+        "Couldn't pick an icon for that meal",
         headers,
       );
     }

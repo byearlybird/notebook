@@ -20,6 +20,8 @@ const buttonVariants = cva(
       },
       size: {
         default: "px-6 py-2.5 text-control",
+        // The one action a screen is for, floating over its content; the page places it
+        fab: "size-15 shrink-0 p-0 shadow-float [&>svg]:size-6",
         icon: "size-10 shrink-0 p-0",
         "icon-sm": "size-8 shrink-0 p-0 [&>svg]:size-3.5",
         sm: "px-4 py-2 text-label",

@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import type { DragEvent, MouseEvent, PointerEvent } from "react";
+import type { DragEvent, MouseEvent, PointerEvent, TouchEvent } from "react";
 import type { SelectorFill } from "./use-selector-fill";
 
 /** What the drag needs of a fill: moving it, not the refs it renders with. */
@@ -117,6 +117,20 @@ export function useFillDrag(fill: FillControls, { itemSlot, isCurrent }: FillDra
       drag.current = { kind: "idle" };
       event.preventDefault();
       event.stopPropagation();
+    },
+
+    // A tap's click is aimed at whatever is under the finger once the press
+    // ends -- after our own `click()` has re-rendered. If that moved the
+    // layout (a bottom sheet shrinking, say), it can land outside the
+    // container, where `onClickCapture` can't swallow it and a drawer reads it
+    // as a press outside and closes. Cancelling the touchend stops that click,
+    // so `onClickCapture` won't see one to swallow and the press ends here. A
+    // touchend the browser won't let us cancel still sends its click, so the
+    // drag stays released for `onClickCapture` to catch.
+    onTouchEnd(event: TouchEvent<HTMLElement>) {
+      if (drag.current.kind !== "released" || !event.cancelable) return;
+      event.preventDefault();
+      drag.current = { kind: "idle" };
     },
 
     // A keyboard click after a press the browser never clicked for is real.

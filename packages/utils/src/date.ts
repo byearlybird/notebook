@@ -59,6 +59,11 @@ function daysSinceMonday(date: Date): number {
   return (date.getDay() + 6) % 7;
 }
 
+/** Local midnight at the start of `date`'s calendar day. */
+export function startOfDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
 /** The first local-calendar day of the month containing `date`. */
 export function startOfMonth(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), 1);
