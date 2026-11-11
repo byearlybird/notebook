@@ -5,10 +5,10 @@ import type { DayKey } from "@studio/utils";
 import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
 import type { Ref } from "react";
 import { DayHeader } from "./day-header";
-import { EntryArea } from "../editor/entry-area";
-import type { EntryAreaActions } from "../editor/entry-area";
+import { EntryEditor } from "../editor/entry-editor";
+import type { EntryEditorHandle } from "../editor/entry-editor";
 import type { EntryDay } from "@studio/notebook-core/entries/entry-model";
-import type { Editing } from "../editor/use-entry-editor";
+import type { ListEditing } from "../editor/use-list-editing";
 import { HabitIcon } from "../habits/habit-icon";
 import type { HabitLane } from "@studio/notebook-core/habits/habit-lanes";
 import type { DayHabit } from "@studio/notebook-core/habits/habit-queries";
@@ -27,7 +27,6 @@ export function WeekView({
   lanesByWeek,
   recapsByWeek,
   editing,
-  actions,
   onToggleHabit,
   scrollRequest,
   scrollTarget,
@@ -42,8 +41,7 @@ export function WeekView({
   lanesByWeek: Map<DayKey, HabitLane[]>;
   /** Each week's recap, keyed by its Monday. */
   recapsByWeek: Map<DayKey, Recap>;
-  editing: Editing | null;
-  actions: EntryAreaActions;
+  editing: ListEditing;
   onToggleHabit: (id: HabitID, dayKey: DayKey) => void;
   scrollRequest: number;
   scrollTarget: Date;
@@ -61,9 +59,11 @@ export function WeekView({
   const targetKey = localDayKey(scrollTarget);
   const firstKey = days.at(0)?.key;
   const lastKey = days.at(-1)?.key;
+  const hasDays = days.length > 0;
 
   // Position a calendar target before paint so navigation never flashes the
-  // start of its three-week window first.
+  // start of its three-week window first. The days arrive once their entries
+  // are read, a render after the view opens.
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
     const target = targetRef.current;
@@ -72,12 +72,12 @@ export function WeekView({
     scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
     // The target is what the reader asked for, so it is what stays put next.
     anchorRef.current = anchorAt(scroller);
-  }, [scrollRequest, targetKey]);
+  }, [scrollRequest, targetKey, hasDays]);
 
   // The browser's own scroll anchoring is off (Safari has none), so this keeps
   // the day at the top of the view where it was across every render. Days
-  // render empty until their entries, habits and recaps are read, and each read
-  // lands in a render of its own, so content above the reader grows after the
+  // added by scrolling render empty until their entries are read, as do habits
+  // and recaps, and each read lands in a render of its own, so content above the reader grows after the
   // render that added the days: correcting only that first render, by the
   // height it added, left later reads to push the reader weeks back.
   useLayoutEffect(() => {
@@ -139,7 +139,7 @@ export function WeekView({
   };
 
   return (
-    // The edited row's toolbar centres under this column (`EntryToolbar`).
+    // The toolbar of the row being edited centres under this column (`EntryToolbar`).
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg [anchor-name:--notes-column] max-lg:order-last lg:h-full">
       {/* The scroller starts below this band rather than at the window top, so
           a stuck day header lands on the same line as the sidebar headings.
@@ -159,7 +159,6 @@ export function WeekView({
                 day={day}
                 habits={habitsByDay.get(day.key) ?? []}
                 editing={editing}
-                actions={actions}
                 onToggleHabit={onToggleHabit}
               />
               {day.date.getDay() === 0 ? (
@@ -231,16 +230,16 @@ function DayPane({
   day,
   habits,
   editing,
-  actions,
   onToggleHabit,
 }: {
   sectionRef?: Ref<HTMLElement>;
   day: EntryDay;
   habits: DayHabit[];
-  editing: Editing | null;
-  actions: EntryAreaActions;
+  editing: ListEditing;
   onToggleHabit: (id: HabitID, dayKey: DayKey) => void;
 }) {
+  const editorRef = useRef<EntryEditorHandle>(null);
+  const dayLabel = formatCalendarDate(day.date, { month: "long" });
   return (
     <section
       ref={sectionRef}
@@ -270,20 +269,21 @@ function DayPane({
             <Button
               intent="ghost"
               size="icon-sm"
-              aria-label={`Add entry on ${formatCalendarDate(day.date, { month: "long" })}`}
-              onClick={() => actions.addEntryAtEnd(day.date)}
+              aria-label={`Add entry on ${dayLabel}`}
+              onClick={() => editorRef.current?.addEntryAtEnd()}
             >
               <PlusIcon />
             </Button>
           </span>
         }
       />
-      <EntryArea
+      <EntryEditor
+        ref={editorRef}
+        list="day"
         dayKey={day.key}
+        label={`Entries on ${dayLabel}`}
         nodes={day.entries}
         editing={editing}
-        actions={actions}
-        list="day"
       />
     </section>
   );

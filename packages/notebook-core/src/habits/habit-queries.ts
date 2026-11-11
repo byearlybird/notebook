@@ -64,7 +64,6 @@ export async function readHabitRows(tx: Tx, span: DaySpan | undefined): Promise<
     completions: span
       ? await tx.query("habitCompletions", {
           where: { date: { gte: span.first, lte: span.last } },
-          // Ordering by the indexed field turns the bounds into an index range, not a full scan.
           orderBy: { field: "date" },
         })
       : [],

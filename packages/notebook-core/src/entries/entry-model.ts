@@ -10,11 +10,6 @@ export type Content =
 /** An entry together with its nested children, with ordering already applied. */
 export type EntryNode = Entry & { children: EntryNode[] };
 
-export type SiblingPosition =
-  | { kind: "start" }
-  | { kind: "after"; entryId: EntryID }
-  | { kind: "end" };
-
 export type EntryDay = {
   key: DayKey;
   date: Date;
@@ -116,10 +111,6 @@ export function contentOfKind(kind: EntryKind, text: string): Content {
     default:
       return absurd(kind);
   }
-}
-
-export function emptyContent(kind: EntryKind): Content {
-  return contentOfKind(kind, "");
 }
 
 export function withKind(content: Content, kind: EntryKind): Content {

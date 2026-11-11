@@ -69,8 +69,8 @@ export async function readListedTasks(
   tx: ReadTransaction<typeof collections>,
   keptIds: readonly EntryID[],
 ): Promise<ListedTask[]> {
-  // No index covers kind or status, so this reads every entry once and picks
-  // from them here; a notebook's worth is small enough that it hasn't mattered.
+  // A task's place needs the rest of its day, which a filter on kind and status
+  // would leave out, so this reads every entry once and picks from them here.
   const entries = await tx.query("entries");
   const kept = new Set(keptIds);
   const tasks: TaskEntry[] = [];

@@ -1,18 +1,34 @@
-# Notebook entries are records
+# Notebook entries are records, edited as a document
 
-2026-10-23
+2026-11-10
 
-Each notebook entry is its own record: an id, a day, a parent, a rank, a kind and a status, synced through Starling. Only the row being edited is an input; every other row is plain text. This makes some text-editor behavior take work to get right, such as arrow keys inside wrapped rows, Enter and Backspace at the edges of a row, and pasting several lines. We considered moving to a document editor (Lexical with custom nodes, synced with Yjs) and decided to stay, and to build those behaviors on the records instead.
+Each notebook entry is its own record: an id, a day, a parent, a rank, a kind and a status, synced through Starling. Until 2026-11-10 each row was also its own input, and only the row being edited was one. Text-editor behavior then had to be built row by row: arrow keys inside wrapped rows, Enter and Backspace at the edges of a row, pasting several lines, and there was no selecting across rows and no undo beyond one row's text.
 
-## Why records
+## Decision
 
-- **The features are built on records.** Tasks with a status, folding, extraction, dragging an entry to another day, and queries by parent and by day all read and write entries as rows. In a document editor each day would be a document, and entries would have to be found inside it or kept in step with a copy.
-- **One sync system.** Yjs would sit beside Starling or replace it for entries only, and its updates would have to be encrypted end to end, so the relay couldn't compact them.
-- **Moving entries stays one write.** Dragging an entry to another day changes its parent and rank. Between per-day documents it would be a delete in one and an insert in another, keeping the entry's identity across the two.
-- **A document editor wouldn't give bulk actions for free.** A text selection still has to be mapped back to entries before they can be completed, moved or deleted.
-- **The category works this way.** Notion, Roam, Logseq and Workflowy edit one block at a time too.
+- **Entries stay records.** Tasks with a status, folding, extraction, dragging an entry to another day, and queries by parent and by day all read and write entries as rows. Sync, backup, the Tasks tab and recaps are untouched by how a day is edited.
+- **A day is edited as one Lexical document over its records.** Each day, and Pinned, is an editor whose blocks are the entries it shows, flat, each with its entry's ID and a depth. The caret, selection, undo, and moving between rows are the editor's.
+- **The records are the truth, and the document is a view that can run ahead.** An edit is saved as the difference between the document and the rows it last agreed with storage on, a moment after typing stops. Stored rows replace the document's whenever it has no edit of its own waiting. Nothing but entries is stored: no document, no editor state.
+- **No Yjs, and no second sync system.** Conflicts resolve as before: per field, later write wins. Two devices typing into the same entry's text offline keep one of the two texts, which one person's devices rarely do.
+- **Text is plain.** The editor could hold bold or links; an entry's `text` field can't, and nothing asks for them yet.
 
-Reconsider when entries need rich text inside them (even then, try a rich-text editor inside each row first), when several people edit the same entry at once, or when selecting text across entries becomes a main way of working.
+## Why not a document per day, synced with Yjs
+
+- **Its updates would have to be encrypted end to end,** so the relay couldn't compact them, the problem the [record store](record-store.md) removed.
+- **Entries would have to be found inside documents,** or kept in step with a copy, for every feature built on rows.
+- **Moving an entry between days** would be a delete in one document and an insert in another, keeping the entry's identity across the two; as a record it is one write.
+- **Character-level merging solves a problem this notebook doesn't have:** several people typing in the same text at once.
+
+## Consequences
+
+- The app owns a diff between a document and its records (`outlineChange`, `writeOutline`), and the rule for when stored rows may replace the document's (`syncOutline`). Both are tested without a browser.
+- An entry is in two editors at once when it is pinned on a day on screen. They meet through storage, a save apart.
+- Undo is the editor's, and restores whole documents, so its history is dropped whenever stored rows from elsewhere replace the document's: undoing past that would write the other change away. Deleting retires an entry's ID, so a row brought back by undo is a new entry.
+- A foreign change waits while a document has an unsaved edit, at most as long as typing continues.
+- Pinned's top level mixes days and leaves out unpinned roots, so a row typed there is ranked against its own day's rows, right after the row above it.
+- Lexical is a dependency of the notebook app: `lexical`, `@lexical/rich-text` for its keys and selection, `@lexical/history` for undo.
+
+Reconsider Yjs if several people come to edit the same entry at once. Rich text inside an entry needs a field that can hold it, not a different editor.
 
 ## Entries are filed under a day; pins keep them in view
 

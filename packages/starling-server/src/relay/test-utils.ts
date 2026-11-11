@@ -2,7 +2,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll } from "vite-plus/test";
 import { createTestHarness } from "wrangler";
-import { relayPath } from "@byearlybird/starling-protocol/routes";
+import { RELAY_PATH } from "@byearlybird/starling-protocol/routes";
 import { parsePull, parsePush } from "@byearlybird/starling-protocol/sync";
 import type {
   PullRequest,
@@ -38,7 +38,7 @@ afterAll(() => harness.close());
 export function testSyncURL(): URL {
   if (!serverURL)
     throw new Error("The test relay starts before the first test; call testSyncURL inside a test");
-  return new URL(`${relayPath()}sync/`, serverURL);
+  return new URL(`${RELAY_PATH}sync/`, serverURL);
 }
 
 /** The relay's RPC methods, as the harness exposes them to Node. */

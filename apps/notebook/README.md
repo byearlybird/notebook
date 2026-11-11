@@ -2,37 +2,66 @@
 
 A minimal notebook: a ruled list of entries you edit in place, grouped under
 the day each is filed under, synced end-to-end encrypted through Starling.
-`docs/decisions/notebook-records.md` says why rows are records rather than one
-document.
+Each day, and Pinned, is one [Lexical](https://lexical.dev) document over the
+entries it shows; `docs/decisions/notebook-records.md` says why the entries
+stay records underneath.
 
 ## Editing
 
-Rows behave like lines in a text editor. The keys are decided by a pure
-function, `commandFor` in `src/editor/entry-keys.ts`, and pastes by `planPaste`
-in `src/editor/entry-paste.ts`; both are unit tested. The DOM measuring they
-depend on (which visual line the caret is on, which column to land in) is in
-`caret-geometry.ts` and is checked by hand in a browser.
+A day's rows edit as the lines of a text editor do: the caret, selection, undo
+and the arrow keys are Lexical's, across rows. Each row is an `EntryNode`
+(`src/editor/entry-node.ts`), flat in the document with a depth, as an
+`OutlineRow` is. The notebook's own rules are in `src/editor/entry-commands.ts`:
 
-- `+` opens a row; Enter commits it and opens the next; Escape stops editing.
-- Enter at the start of a row opens one above; in the middle, splits it.
-- Backspace at the start of a row joins it to the row above.
-- Shift+Enter inserts a line break. Long text wraps in the editor and the
-  settled row.
-- The arrow keys move line by line and step to the next row from a row's first
-  or last line.
-- Pasting several lines makes a row of each.
-- A row left empty is deleted; one with rows nested under it stays, empty.
-- Tab nests a row under the one above; Shift+Tab lifts it out.
-- Shift+Enter and Escape have no touch equivalent; tapping away stops editing.
+- `+` opens a row; Enter makes the next; Escape stops editing. Clicking an
+  empty day and typing makes a row too.
+- Enter inside a row splits it; at the start of its text, opens a row above, so
+  the entry keeps its text, status and pin. Under a row with children showing,
+  Enter opens its first child. In a blank row Enter does nothing.
+- Backspace at the start of a row joins it to the row above. A task loses its
+  checkbox first, and a row with folded children stays.
+- Shift+Enter inserts a line break; a touch keyboard has no way to ask for one.
+- Pasting several lines makes a row of each (`entry-paste.ts`). Text is plain:
+  there is no bold or italic.
+- A row the caret leaves blank is deleted; one with rows nested under it stays.
+- Tab nests a row under the one above; Shift+Tab lifts it out, past its old
+  parent's other children. Both are edits to the document, so undo takes them
+  back, except nesting under a folded row, which unfolds it from storage.
+- Undo covers the edits made since the day last changed from elsewhere:
+  another device, another tab, or an action such as a drag.
 
-Edits save as you type, debounced, and flush on blur. The row you are in
-renders from a local buffer rather than the cache, so the caret never waits on
-a write. Splits and merges are each one transaction (`splitEntry`,
-`mergeEntry`), so neither half of a cut is lost if the app closes between
-writes. A new row is stored the moment it opens and deleted if it is left
-empty, so every editing action works on a stored entry rather than an unsaved
-twin; the cost is one more write per new row, and an empty row another device
-may see for a moment.
+### Saving
+
+The stored entries are the truth, and the document follows them
+(`src/editor/outline-sync.ts`):
+
+- An edit is saved 300ms after typing stops, on blur and when the page is
+  hidden, as the difference between the document and the rows it last agreed
+  with storage on (`outlineChange`), in one transaction (`writeOutline`), so
+  neither half of a split or a merge is stored without the other.
+- Only what changed is written: typing writes a row's text alone, so a task
+  ticked on another device meanwhile stays ticked.
+- Stored rows, from this device or another, replace the document's whenever it
+  has no edit of its own waiting; a row that stays keeps its caret. A read made
+  before the document's last save is never applied, since it would undo what
+  was typed (`src/entries/storage-tick.ts`).
+- Home's days show once their entries are first read, not empty before then.
+- Home's last read is kept while Home is closed, so coming back shows its rows
+  with the page, and the fresh read replaces them a moment later
+  (`src/entries/use-home-entries.ts`).
+- Folding, pinning, dragging, moving to a date and nesting under a folded row
+  are written to storage at once (`entry-actions.ts`), and the document
+  follows. A row lifted out from under its parent comes out unpinned.
+- A new row is stored as soon as it is saved, blank or not, so those actions
+  always work on a stored entry; the cost is a blank row another device may
+  see for a moment.
+- Deleting an entry retires its ID, so a row undo brings back is a new entry.
+  A deleted row with folded children is cleared rather than deleted.
+
+The editing rules and the sync are unit tested without a browser
+(`tests/entry-node.test.ts`, `tests/outline-sync.test.ts`). What depends on
+layout (the caret between rows, dragging, the toolbar) is checked by hand in
+one.
 
 ## Rows
 
@@ -48,13 +77,16 @@ you last picked.
   bullet wears a ring while folded. A task folds from the toolbar, its checkbox
   wearing the ring. Tab into a folded row unfolds it. The fold is stored on the
   entry's `collapsed` field and syncs like any edit.
-- **Dragging**: press and hold any saved row for 300ms, with a mouse or a
-  finger. With a mouse, hovering a row shows a grip in its left gutter that
-  drags without the hold.
+- **Dragging**: with a mouse, hovering a row shows a grip in its left gutter
+  that drags it. With a mouse or a finger, pressing and holding a row's bullet
+  or checkbox for 300ms drags it too; the text itself never drags, so a press
+  there places the caret or selects. A line shows where the row would land,
+  and how far in the pointer is picks the level among those the rows around
+  the gap allow. Rows nested under it move with it.
 
 ### The toolbar
 
-The row being edited carries `EntryToolbar`. The kinds lead it and the kind's
+The row the caret is in has `EntryToolbar`. The kinds lead it and the kind's
 own tools end it (a task's complete and cancel, a top-level note's extract);
 the actions between scroll sideways when they don't fit:
 
@@ -68,7 +100,7 @@ the actions between scroll sideways when they don't fit:
   (`src/editor/entry-copy.ts`)
 - delete, disabled on a row with children since there is no undo
 
-Every action has a shortcut while the row is edited (`SHORTCUTS` in
+Every action has a shortcut while the caret is in the row (`SHORTCUTS` in
 `src/editor/entry-keys.ts`); with a mouse, each button's tooltip shows it.
 With a mouse the toolbar floats at the bottom of the window, centred under the
 days. Where the primary pointer is coarse it spans the screen, held above the
@@ -84,7 +116,7 @@ Each tab is a route, as in Meals and Workouts: TanStack Router's file-based
 routes in `src/routes/` (`/`, `/tasks`, `/habits`, `/settings`), generating
 `src/routeTree.gen.ts`, which is committed. Switching tabs replaces the history
 entry rather than pushing one, so back never steps between tabs. Opening a
-date from Tasks carries the day in history state, not the URL; Home's date
+date from Tasks or search carries the day in history state, not the URL; Home's date
 isn't in the URL yet.
 
 ### Home
@@ -97,8 +129,8 @@ today, and advances at local midnight. Date labels come from `@studio/utils`
 
 On a wide screen the right sidebar holds the month calendar, the selected
 day's calendar events, and Pinned. Below Tailwind's `lg` breakpoint the
-columns stack into one, still a single component tree so the row being edited
-survives a rotation; `MobileTopBar` opens the month calendar, with its events,
+columns stack into one, still a single component tree so the caret survives
+a rotation; `MobileTopBar` opens the month calendar, with its events,
 and Pinned as bottom sheets.
 
 ### Calendar events
@@ -171,6 +203,19 @@ Every incomplete task in the notebook under Today, Past and Upcoming, in the
 order its day shows it (`src/tasks/`, reading with `packages/notebook-core/src/tasks/`). A task ticked off there stays, checked,
 until you leave the tab. Its date opens that day in Home, where it is edited.
 
+### Search
+
+A palette over the app, not a tab: Cmd+K or Ctrl+K anywhere, Search in the
+sidebar on a wide screen, or the magnifying glass in Home's top bar on a phone
+(`src/search/`, drawn by `SearchPalette` from `@studio/ui`). It finds entries
+by their text as it is typed, ignoring case: newest day first, the match
+marked, a nested entry under its parent's text; the arrow keys walk the
+results and Enter opens one's day in Home, where it is edited. Every entry is
+read once while the palette is open and filtered in memory
+(`packages/notebook-core/src/search/`), which a notebook's worth is small
+enough for; an index in SQLite (FTS5) is the next step should that slow. The
+search is kept until the page reloads, selected so typing replaces it.
+
 ### Habits
 
 A row of lanes per week, newest first: each habit's days stamped with its icon
@@ -228,13 +273,15 @@ forgotten passphrase: starting over deletes the synced notes.
   validate records, so new entries are built field by field and view-only keys
   such as a tree node's `children` never reach storage. Dates stay ISO strings, so what is stored is
   exactly what is in memory.
-- **Writes** (`packages/notebook-core/src/entries/entry-actions.ts`): `createEntryActions` runs each
-  edit as one transaction, so a second keystroke never computes its placement
-  from rows the first is changing. Updates write only the fields that change,
-  so a content edit never overwrites a move made on another device.
-  Conflicting edits to one field resolve by the server's order: later wins.
+- **Writes** (`packages/notebook-core/src/entries/entry-actions.ts`): an editor's edits go through
+  `writeOutline`, and everything else through `createEntryActions`, each as
+  one transaction, so one write never computes its placement from rows another
+  is changing. Updates write only the fields that change, so a content edit
+  never overwrites a move made on another device. Conflicting edits to one
+  field resolve by the server's order: later wins.
 - **Ranks**: rows carry fractional rank keys, comparable within one sibling
-  scope, so a drag or nesting change writes only the moved entry.
+  scope, so a drag, a nesting change or a row typed between two others writes
+  only the entries that moved.
 - **Reads**: `useQuery` re-reads a view's filing after every commit, from this
   tab, another tab or sync, and owns root filtering and ordering for the days
   and for Pinned. A small tree materializer assembles the flat parent relation
@@ -247,7 +294,7 @@ forgotten passphrase: starting over deletes the synced notes.
 The notebook's data and its rules, everything but the UI and the ai service,
 are in [`@studio/notebook-core`](../../packages/notebook-core/README.md), so
 code outside the browser can share them; the app keeps its views, hooks,
-unsaved rows and ai features.
+editor and ai features.
 
 Styling comes from `@studio/ui`. Read that package's README before adding any:
 the color palette is deliberately closed.

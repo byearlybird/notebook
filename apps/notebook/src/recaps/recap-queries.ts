@@ -17,7 +17,6 @@ export function useWeekRecaps(dates: Date[]): Map<DayKey, Recap> {
       if (!span) return [];
       return await tx.query("recaps", {
         where: { weekStart: { gte: span.first, lte: span.last } },
-        // Ordering by the indexed field turns the bounds into an index range, not a full scan.
         orderBy: { field: "weekStart" },
       });
     },

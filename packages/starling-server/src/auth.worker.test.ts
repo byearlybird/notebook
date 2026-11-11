@@ -181,7 +181,7 @@ test("with code request limits off, every well-formed request is sent a code", a
   expect(sent).toHaveLength(6);
 });
 
-test("sessions end when signed out or after ninety days", async () => {
+test("sessions end when signed out or after ninety days unused", async () => {
   const { auth, codeFor, advance } = testAuth();
   const signIn = async () => {
     await auth.requestCode("ada@example.com", "ip");
@@ -197,6 +197,31 @@ test("sessions end when signed out or after ninety days", async () => {
   expect(await auth.accountForSession(expiring)).toBeUndefined();
   expect(await auth.accountForSession("unknown")).toBeUndefined();
   expect(await auth.accountForSession(null)).toBeUndefined();
+});
+
+test("a session in use is extended to ninety days from then, at most once a day", async () => {
+  const { auth, codeFor, advance } = testAuth();
+  await auth.requestCode("ada@example.com", "ip");
+  const { account, sessionToken, expiresAtMs } = signedIn(
+    await auth.verifyCode("ada@example.com", codeFor("ada@example.com")),
+  );
+  advance(23 * HOUR_MS);
+  expect(await auth.renewSession(sessionToken)).toEqual({ account, renewedUntilMs: undefined });
+  advance(HOUR_MS);
+  expect(await auth.renewSession(sessionToken)).toEqual({
+    account,
+    renewedUntilMs: expiresAtMs + 24 * HOUR_MS,
+  });
+  expect(await auth.renewSession(sessionToken)).toEqual({ account, renewedUntilMs: undefined });
+
+  // Past the first expiry, the extended session still works; unused for ninety days, it ends for good.
+  advance(89 * 24 * HOUR_MS + HOUR_MS);
+  expect(await auth.accountForSession(sessionToken)).toBeDefined();
+  advance(24 * HOUR_MS);
+  expect(await auth.accountForSession(sessionToken)).toBeUndefined();
+  expect(await auth.renewSession(sessionToken)).toBeUndefined();
+  expect(await auth.renewSession("unknown")).toBeUndefined();
+  expect(await auth.renewSession(null)).toBeUndefined();
 });
 
 test("malformed emails and codes are rejected before anything is stored or sent", async () => {

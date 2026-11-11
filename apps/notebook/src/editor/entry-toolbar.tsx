@@ -56,9 +56,9 @@ const toolbar = cva(
 );
 
 /**
- * Leaving the textarea commits the row, so a press on the toolbar must not take
- * focus from it. Set once on the bar: mousedown bubbles from every button, and
- * the browser moves focus only after the whole dispatch.
+ * The toolbar shows only while its editor has focus, so a press on it must not
+ * take focus from the editor. Set once on the bar: mousedown bubbles from every
+ * button, and the browser moves focus only after the whole dispatch.
  */
 function keepFocus(event: MouseEvent) {
   event.preventDefault();

@@ -7,25 +7,8 @@ export {
   type ClientActions,
   type ClientOptions,
 } from "./client";
-export type {
-  ActionsOf,
-  Checked,
-  DataOwner,
-  Encryption,
-  EncryptionContext,
-  EncryptionState,
-  OpenedEncryption,
-  StateOf,
-} from "./encryption";
-export {
-  passphraseEncryption,
-  type PassphraseActions,
-  type PassphraseEncryption,
-  type PassphraseOptions,
-  type PassphraseState,
-} from "./passphrase";
+export type { PassphraseActions, PassphraseState } from "./passphrase";
 export type { AccountClient, SavedSession, SessionCache } from "./accounts";
-export type { Credentials, TokenStore } from "./db/http";
 export type { User } from "@byearlybird/starling-protocol/account";
 export { KeyConflictError, type DeviceKey, type DeviceKeys, type KeyClient } from "./keys";
 export { deleteDatabase, type Device, type StorageNames } from "./device";

@@ -3,7 +3,6 @@ import { parseSpaceID } from "@byearlybird/starling-protocol/ids";
 import { valid } from "@byearlybird/starling-protocol/test-utils";
 import { expect, test } from "vite-plus/test";
 import type { User } from "@byearlybird/starling-protocol/account";
-import { relayPath } from "@byearlybird/starling-protocol/routes";
 import { relayRoute } from "./http";
 import { invalid, routeName, serveRoute } from "../routes/serve";
 import { parsePull } from "@byearlybird/starling-protocol/sync";
@@ -11,7 +10,7 @@ import { parsePull } from "@byearlybird/starling-protocol/sync";
 // The relay's routes over real space objects, with users identified by a test
 // header. Clients syncing through them are covered by the client's database tests.
 
-function testRelay(basePath?: string) {
+function testRelay() {
   // Users are identified by an `x-test-user` header naming their email. Space
   // objects last for the whole file, so each relay's users have their own spaces.
   const run = crypto.randomUUID();
@@ -20,10 +19,9 @@ function testRelay(basePath?: string) {
     email,
     spaceID: valid(parseSpaceID(`personal:${run}:${email}`)),
   });
-  const prefix = relayPath(basePath);
   const serve = (path: string, init?: RequestInit) => {
     const request = new Request(new URL(path, "http://localhost"), init);
-    const name = routeName(request, prefix);
+    const name = routeName(request);
     if (name === undefined) return undefined;
     const email = request.headers.get("x-test-user");
     return serveRoute(relayRoute(name), request, async () => ({
@@ -267,21 +265,6 @@ test("posts from other sites are refused before they reach the space", async () 
   expect(await status(request("same-site"))).toBe(403);
   expect(await recordCount(ada.spaceID)).toBe(0);
   expect(await status(request("same-origin"))).toBe(200);
-});
-
-test("a base path goes in front of relay/, below which every route stays", async () => {
-  const relay = testRelay("/sync");
-  const ada = relay.as("ada@example.com");
-  expect(
-    await status(
-      relay.post("/sync/relay/sync/push", pushBody(ada.spaceID, "device", [opaque]), {
-        "x-test-user": ada.email,
-      }),
-    ),
-  ).toBe(200);
-  for (const path of ["/relay/sync/push", "/sync/sync/push"])
-    expect(relay.serve(path, { method: "POST" })).toBeUndefined();
-  expect(() => testRelay("sync")).toThrow('must start with "/"');
 });
 
 test("serveRoute serves a route, building their context only when accepted", async () => {

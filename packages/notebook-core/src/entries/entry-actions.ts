@@ -1,11 +1,12 @@
 import type { Transaction } from "@byearlybird/starling-client";
-import { absurd, localDayKey } from "@studio/utils";
+import { localDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { generateKeyBetween, generateNKeysBetween } from "jittered-fractional-indexing";
 import type { collections, NotebookSpace } from "../db";
 import { compareEntries, pinnedAt, withContent } from "./entry-model";
 import { newEntryID } from "./entry-schema";
-import type { Content, SiblingPosition } from "./entry-model";
+import type { Content } from "./entry-model";
+import type { OutlineChange, OutlineRow, SiblingList } from "./entry-outline";
 import type { Entry, EntryID } from "./entry-schema";
 
 type Tx = Transaction<typeof collections>;
@@ -16,15 +17,10 @@ async function writeContent(tx: Tx, entry: Entry, content: Content): Promise<voi
   await tx.update("entries", entry.id, { kind, text, status });
 }
 
-/** The entries whose parent is one of parentIds. */
-async function childrenOf(tx: Tx, parentIds: EntryID[]): Promise<Entry[]> {
-  // One query a parent, since a query over several parents with `or` can't use the parentId index.
-  const children: Entry[] = [];
-  for (const parentId of parentIds) {
-    const rows = await tx.query("entries", { where: { parentId } });
-    children.push(...rows);
-  }
-  return children;
+/** The entries whose parent is one of parentIds, which holds at least one. */
+function childrenOf(tx: Tx, parentIds: EntryID[]): Promise<Entry[]> {
+  // Every query scans the whole collection, so the parents share one.
+  return tx.query("entries", { where: parentIds.map((parentId) => ({ parentId })) });
 }
 
 /** Every descendant id of id, at any depth, for a cascading delete. */
@@ -92,28 +88,6 @@ function appendSortKey(entries: Entry[]): string {
   return generateKeyBetween(last?.sortKey, null);
 }
 
-/** count ranks, in order, right after `after` and before the sibling that follows it; null when `after` isn't among siblings. */
-function sortKeysAfter(siblings: Entry[], after: EntryID, count: number): string[] | null {
-  const ordered = siblings.toSorted(compareEntries);
-  const index = ordered.findIndex((entry) => entry.id === after);
-  if (index === -1) return null;
-  return generateNKeysBetween(ordered[index]!.sortKey, ordered[index + 1]?.sortKey, count);
-}
-
-/** A rank for a new sibling at position; one placed after an entry that is no longer a sibling goes last. */
-function sortKeyFor(siblings: Entry[], position: SiblingPosition): string {
-  switch (position.kind) {
-    case "start":
-      return generateKeyBetween(null, siblings.toSorted(compareEntries)[0]?.sortKey);
-    case "after":
-      return sortKeysAfter(siblings, position.entryId, 1)?.[0] ?? appendSortKey(siblings);
-    case "end":
-      return appendSortKey(siblings);
-    default:
-      return absurd(position);
-  }
-}
-
 function sortKeyAt(ordered: Entry[], entryId: EntryID): string | null {
   const index = ordered.findIndex((entry) => entry.id === entryId);
   if (index === -1) return null;
@@ -155,20 +129,154 @@ async function pinAtTopLevel(tx: Tx, entry: Entry): Promise<void> {
   });
 }
 
-type NewEntry = {
-  date: Date;
-  content: Content;
-  parentId: EntryID | null;
-  /** Where among its siblings the entry goes; after them all when absent. */
-  position?: SiblingPosition;
-  /** Whether a new root is pinned; a child never is. */
-  pinned?: boolean;
-  /** Lets the editor show the entry under its final id before it is stored. */
-  id?: EntryID;
-};
+/**
+ * The most of ids that already stand in rising rank order, so a reordered list
+ * rewrites as few ranks as it can. Small lists, so the quadratic search is fine.
+ */
+function longestRankedRun(ids: readonly EntryID[], stored: Map<EntryID, Entry>): Set<EntryID> {
+  const entries = ids.flatMap((id) => stored.get(id) ?? []);
+  // For each entry, the longest rising run that ends on it, and the entry before it in that run.
+  const lengths: number[] = [];
+  const previous: number[] = [];
+  let last = -1;
+  for (const [index, entry] of entries.entries()) {
+    lengths[index] = 1;
+    previous[index] = -1;
+    for (let earlier = 0; earlier < index; earlier++) {
+      if (compareEntries(entries[earlier]!, entry) < 0 && lengths[earlier]! + 1 > lengths[index]!) {
+        lengths[index] = lengths[earlier]! + 1;
+        previous[index] = earlier;
+      }
+    }
+    if (last === -1 || lengths[index]! > lengths[last]!) last = index;
+  }
+  const run = new Set<EntryID>();
+  for (let index = last; index !== -1; index = previous[index]!) run.add(entries[index]!.id);
+  return run;
+}
 
-/** An entry split off another, under an id the editor chose so it can show the row before it is stored. */
-type SplitPart = { id: EntryID; content: Content };
+/** Files id in list at sortKey: a row the document added is stored, one stored elsewhere is moved. */
+async function placeEntry(
+  tx: Tx,
+  id: EntryID,
+  sortKey: string,
+  list: SiblingList,
+  added: Map<EntryID, OutlineRow>,
+  pinNewRoots: boolean,
+): Promise<void> {
+  const { parentId, date } = list;
+  const stored = await tx.state("entries", id);
+  if (stored.kind === "live") {
+    // A nested entry is never pinned, even one pinned on another device while
+    // it was nested, so one that comes out from under its parent is unpinned.
+    const wasRoot = stored.record.parentId === null;
+    const pinned = wasRoot && pinnedAt(parentId, stored.record.pinned);
+    await tx.update("entries", id, { parentId, sortKey, date, pinned });
+    if (stored.record.date !== date) await refileDescendants(tx, id, date);
+    return;
+  }
+  const row = added.get(id);
+  // A deleted ID can't be stored again; the editor gives a row that comes back a new one.
+  if (!row || stored.kind === "deleted") return;
+  await tx.insert("entries", makeEntry(row.content, date, sortKey, parentId, pinNewRoots, id));
+}
+
+/**
+ * Gives every member of list that isn't already in rank order a rank where the
+ * document has it. Siblings the document doesn't show, such as a day's
+ * unpinned roots in Pinned, keep their place: a run of rows goes right after
+ * the ranked row above it, before whatever followed that row.
+ */
+async function placeSiblings(
+  tx: Tx,
+  list: SiblingList,
+  added: Map<EntryID, OutlineRow>,
+  pinNewRoots: boolean,
+): Promise<void> {
+  const siblings = (await entriesInScope(tx, list.parentId, list.date)).sort(compareEntries);
+  const siblingsById = new Map(siblings.map((entry) => [entry.id, entry]));
+  const kept = longestRankedRun(list.ids, siblingsById);
+  const listed = new Set(list.ids);
+  // The siblings whose ranks stand: those kept, and those the document doesn't list.
+  const settled = siblings.filter((entry) => kept.has(entry.id) || !listed.has(entry.id));
+
+  let previousKept: Entry | undefined;
+  let run: EntryID[] = [];
+  const placeRun = async (nextKept: Entry | undefined) => {
+    if (run.length === 0) return;
+    let lower: string | undefined;
+    let upper: string | undefined;
+    if (previousKept) {
+      lower = previousKept.sortKey;
+      // Two devices can give siblings the same rank, and no rank fits between equals.
+      upper = settled.find((entry) => entry.sortKey > previousKept!.sortKey)?.sortKey;
+    } else if (nextKept) {
+      upper = nextKept.sortKey;
+      lower = settled.findLast((entry) => entry.sortKey < nextKept.sortKey)?.sortKey;
+    } else {
+      lower = settled.at(-1)?.sortKey;
+    }
+    const sortKeys = generateNKeysBetween(lower, upper, run.length);
+    for (const [index, id] of run.entries()) {
+      await placeEntry(tx, id, sortKeys[index]!, list, added, pinNewRoots);
+    }
+    run = [];
+  };
+
+  for (const id of list.ids) {
+    if (!kept.has(id)) {
+      run.push(id);
+      continue;
+    }
+    const entry = siblingsById.get(id);
+    await placeRun(entry);
+    previousKept = entry;
+  }
+  await placeRun(undefined);
+}
+
+/**
+ * Deletes an entry, or, if it has children, only clears its text: there's no
+ * undo to bring children back, and they may be folded away or from another device.
+ */
+async function deleteOrClear(tx: Tx, id: EntryID): Promise<void> {
+  const current = await tx.get("entries", id);
+  if (!current) return;
+  if ((await childrenOf(tx, [id])).length === 0) {
+    await tx.delete("entries", id);
+    return;
+  }
+  if (current.text !== "") await tx.update("entries", id, { text: "" });
+}
+
+/**
+ * Writes what an editor's document changed, inside the caller's transaction,
+ * so the cut and joined halves of a split or a merge are never stored apart.
+ * Rows are placed before any is removed: a removed row's children the document
+ * moved elsewhere have left it by then. Top-level rows it adds are pinned when
+ * pinNewRoots is, as rows typed into Pinned are. An entry another device
+ * deleted meanwhile is skipped.
+ */
+export async function writeOutline(
+  tx: Tx,
+  change: OutlineChange,
+  pinNewRoots: boolean,
+): Promise<void> {
+  const added = new Map(change.added.map((row) => [row.id, row]));
+  for (const list of change.lists) await placeSiblings(tx, list, added, pinNewRoots);
+  for (const { id, content, textChanged, kindChanged } of change.edited) {
+    const current = await tx.get("entries", id);
+    if (!current) continue;
+    // Only what changed is written, so typing never undoes a task ticked on another device.
+    if (kindChanged) {
+      const text = textChanged ? content.text : current.text;
+      await writeContent(tx, current, { ...content, text });
+    } else if (textChanged) {
+      await tx.update("entries", id, { text: content.text });
+    }
+  }
+  for (const id of change.removed) await deleteOrClear(tx, id);
+}
 
 /**
  * The list a dragged entry lands in: the top level of a day, Pinned, or under
@@ -181,32 +289,12 @@ export type MoveTarget =
   | { kind: "child"; parentId: EntryID };
 
 export type EntryActions = {
-  createEntry: (entry: NewEntry) => Promise<void>;
   /**
    * Appends entries under parentId, in order, in one transaction, so a
    * failure leaves none of them behind. Does nothing if the parent is gone.
    */
   appendChildren: (parentId: EntryID, contents: Content[]) => Promise<void>;
-  /**
-   * Cuts an entry's text to keepText and files parts right after it, in
-   * order, as its siblings, in one transaction, so the text it gave up is never
-   * lost between two writes. Parts at the top level are pinned when pinned is.
-   * Does nothing if the entry is gone.
-   */
-  splitEntry: (id: EntryID, keepText: string, parts: SplitPart[], pinned: boolean) => Promise<void>;
-  /**
-   * Appends text, the entry's own as last typed, to intoId's and deletes the
-   * entry, in one transaction. Does nothing if intoId is gone. Children the
-   * entry gained from another device meanwhile are left to show at the top
-   * level; the editor never merges an entry that has any.
-   */
-  mergeEntry: (id: EntryID, intoId: EntryID, text: string) => Promise<void>;
   updateEntry: (id: EntryID, transform: (content: Content) => Content) => Promise<void>;
-  /**
-   * Deletes an entry its text was cleared from. One with children is kept,
-   * empty, instead: clearing a row is too easy a slip to take its children with it.
-   */
-  deleteEmptyEntry: (id: EntryID) => Promise<void>;
   /**
    * Deletes an entry with no children. One that has gained children, perhaps
    * from another device, is left alone: there's no undo to bring them back.
@@ -223,40 +311,21 @@ export type EntryActions = {
    * filed with its root, or to an entry that is gone.
    */
   moveEntryToDay: (id: EntryID, date: Date) => Promise<void>;
+  /**
+   * Nests an entry last under the sibling above it, unfolding that sibling.
+   * An editor nests rows by editing its document, which can't unfold a row,
+   * so it uses this only to nest under a folded one.
+   */
   indentEntry: (id: EntryID) => Promise<void>;
-  outdentEntry: (id: EntryID) => Promise<void>;
 };
 
 /**
- * The writes behind every entry edit. Each runs as one transaction, so a second
- * keystroke never computes its placement from rows the first is changing.
+ * The writes to entries made outside an editor's document: its toolbar, a drag,
+ * the Tasks tab. Each runs as one transaction, so one never computes its
+ * placement from rows another is changing. A document's own edits are `writeOutline`'s.
  */
 export function createEntryActions(space: NotebookSpace): EntryActions {
   return {
-    createEntry: ({
-      date,
-      content,
-      parentId,
-      position = { kind: "end" },
-      pinned = false,
-      id = newEntryID(),
-    }) =>
-      space.transaction(async (tx) => {
-        // A child is filed with its parent, so a view's filings hold whole trees.
-        const parent = parentId === null ? undefined : await tx.get("entries", parentId);
-        const dateKey = parent?.date ?? localDayKey(date);
-        const siblings = await entriesInScope(tx, parentId, dateKey);
-        const entry = makeEntry(
-          content,
-          dateKey,
-          sortKeyFor(siblings, position),
-          parentId,
-          pinned,
-          id,
-        );
-        await tx.insert("entries", entry);
-      }),
-
     appendChildren: (parentId, contents) =>
       space.transaction(async (tx) => {
         const parent = await tx.get("entries", parentId);
@@ -270,31 +339,6 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
           );
           sortKey = generateKeyBetween(sortKey, null);
         }
-      }),
-
-    splitEntry: (id, keepText, parts, pinned) =>
-      space.transaction(async (tx) => {
-        const entry = await tx.get("entries", id);
-        if (!entry) return;
-        const siblings = await entriesInScope(tx, entry.parentId, entry.date);
-        const sortKeys = sortKeysAfter(siblings, id, parts.length);
-        if (!sortKeys) return;
-        await writeContent(tx, entry, { ...entry, text: keepText });
-        for (const [index, part] of parts.entries()) {
-          const sortKey = sortKeys[index]!;
-          await tx.insert(
-            "entries",
-            makeEntry(part.content, entry.date, sortKey, entry.parentId, pinned, part.id),
-          );
-        }
-      }),
-
-    mergeEntry: (id, intoId, text) =>
-      space.transaction(async (tx) => {
-        const into = await tx.get("entries", intoId);
-        if (!into) return;
-        await writeContent(tx, into, { ...into, text: into.text + text });
-        await tx.delete("entries", id);
       }),
 
     updateEntry: (id, transform) =>
@@ -319,17 +363,6 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         if (current && current.parentId === null && current.pinned !== pinned) {
           await tx.update("entries", id, { pinned });
         }
-      }),
-
-    deleteEmptyEntry: (id) =>
-      space.transaction(async (tx) => {
-        const current = await tx.get("entries", id);
-        if (!current) return;
-        if ((await childrenOf(tx, [id])).length === 0) {
-          await tx.delete("entries", id);
-          return;
-        }
-        await writeContent(tx, current, { ...current, text: "" });
       }),
 
     deleteEntry: (id) =>
@@ -394,25 +427,6 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         });
         // The entry joins the end of its new parent's children, which must be on screen.
         if (target.collapsed) await tx.update("entries", target.id, { collapsed: false });
-      }),
-
-    outdentEntry: (id) =>
-      space.transaction(async (tx) => {
-        const entry = await tx.get("entries", id);
-        const parent = entry?.parentId ? await tx.get("entries", entry.parentId) : undefined;
-        if (!entry || !parent) return;
-
-        const newParentId = parent.parentId;
-        const siblings = (await entriesInScope(tx, newParentId, entry.date))
-          .filter((candidate) => candidate.id !== id)
-          .sort(compareEntries);
-        const parentIndex = siblings.findIndex((candidate) => candidate.id === parent.id);
-        if (parentIndex === -1) return;
-        // Just after its old parent.
-        const sortKey = generateKeyBetween(parent.sortKey, siblings[parentIndex + 1]?.sortKey);
-        // A nested entry is never pinned, even one pinned on another device
-        // while it was nested, so it comes out unpinned.
-        await tx.update("entries", id, { parentId: newParentId, sortKey, pinned: false });
       }),
   };
 }

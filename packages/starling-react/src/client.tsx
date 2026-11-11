@@ -19,7 +19,7 @@ export type UseClient<T extends Client> = {
   /** Who the device works as, and whether it syncs; the component rerenders when it changes. */
   session: T["session"];
   actions: ClientActions;
-  /** The encryption provider's actions, such as `passphraseEncryption`'s `unlock`. */
+  /** The passphrase's actions, such as `unlock`. */
   encryption: T["encryption"];
 };
 

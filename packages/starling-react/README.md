@@ -48,7 +48,7 @@ function Account() {
   }
 }
 
-// With `encryption: passphraseEncryption()`, `session.encryption` says what the passphrase needs,
+// `session.encryption` says what the passphrase needs,
 // and `useClient().encryption` has its actions:
 function Passphrase() {
   const { session, encryption } = useClient<typeof client>();

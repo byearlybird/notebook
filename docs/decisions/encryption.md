@@ -1,6 +1,6 @@
-# End-to-end encryption, with the key brought by a provider
+# End-to-end encryption, with the key unlocked by a passphrase
 
-2026-11-05
+2026-11-10
 
 Without encryption, anyone who can read a space's Durable Object, including whoever runs the server, reads every record. An emailed code ([accounts-and-spaces](accounts-and-spaces.md)) proves who the user is but gives the client no secret to encrypt with. Keys derived from the session or held by the server would let the server read the data; a printed recovery key adds a secret users must keep and will lose.
 
@@ -10,8 +10,8 @@ Without encryption, anyone who can read a space's Durable Object, including whoe
 - **Each account also has a label key,** an HMAC-SHA-256 key derived beside the encryption key whenever a device unlocks it, and kept beside it as non-extractable. Labels and payloads persist on the relay, so the derivation's parameters are fixed: changing one means starting every space again. A record's label on the wire is the HMAC of its collection and ID, so the relay can tell records apart without learning either. Deriving it leaves key bundles as they were, so no account sets its passphrase again; a device that kept its key from before unlocks once more, since a kept key cannot be read back out to derive from.
 - **Encryption is the only mode.** Sync cannot start without the key, and the protocol requires a key ID on every envelope, so the relay refuses plaintext and a client bug cannot leak data.
 - **A new key always means a new space.** The server switches the account's space in the same batch that saves the new key bundle, conditional on the key it replaces, then deletes the old space, so a space never holds two keys' values.
-- **How a device comes by the key is an `Encryption` provider, apart from the session.** The session is the account session only (`starting`, `signed-out`, `ended`, `signed-in`). The provider decides whether the space may sync yet and with which key, and brings its own states, nested in `signed-in`, and actions, on `client.encryption`. `Client` takes the provider as a type parameter, so an app's types say exactly which states it handles. The provider also reports whose data the device holds, so the session removes another account's data before anyone unlocks anything.
-- **The default provider, `passphraseEncryption()`, wraps the key with the user's passphrase.** The server stores it only wrapped, in a key bundle per account in D1: PBKDF2-SHA-256, a random salt and 600,000 iterations (OWASP's figure), with the parameters recorded in the bundle. Starting sync on a device takes the emailed code and the passphrase. Devices keep the unlocked key in IndexedDB as a non-extractable `CryptoKey`, so each device asks once. Signing out deletes it with the local data.
+- **A device comes by the key one way: the user's passphrase.** The session is the account session (`starting`, `signed-out`, `ended`, `signed-in`), and where the key stands is nested in `signed-in`, with its actions on `client.encryption`. The key a device holds also tells whose data it holds, so the session removes another account's data before anyone unlocks anything.
+- **The key is wrapped with the user's passphrase.** The server stores it only wrapped, in a key bundle per account in D1: PBKDF2-SHA-256, a random salt and 600,000 iterations (OWASP's figure), with the parameters recorded in the bundle. Starting sync on a device takes the emailed code and the passphrase. Devices keep the unlocked key in IndexedDB as a non-extractable `CryptoKey`, so each device asks once. Signing out deletes it with the local data.
 - **There is no recovery.** A forgotten passphrase means a new passphrase, key and space, and all data deleted, unsynced changes included; the app warns first. Changing a known passphrase only re-wraps the key.
 
 ## Consequences
@@ -21,4 +21,10 @@ Without encryption, anyone who can read a space's Durable Object, including whoe
 - The server serves the app's code, so a compromised build or injected script can use an unlocked key. Non-extractable keys only stop the raw key being copied off the device.
 - Anyone with a session, or the D1 data, can guess passphrases offline against the bundle, so passphrases need at least 12 characters.
 - Encryption grows payloads by a third, so a record holds at most 786,404 bytes.
-- Another provider, such as one that receives the key from another device, needs no change to the session, the database or the relay.
+- Another way to come by the key, such as receiving it from another device, means changing the session; the database and the relay need no change.
+
+## Not adopted
+
+| Tried                                                                                                          | Why not                                                                                                                                                                                                        |
+| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An `Encryption` provider interface between the session and the passphrase, with `Client` typed by its provider | Removed on 2026-11-10. The passphrase was its only implementation and no app chose another, so the interface, its generics and the option cost more than they gave ([starling-packages](starling-packages.md)) |

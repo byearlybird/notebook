@@ -29,18 +29,21 @@ export async function readHomeRows(
   tx: ReadTransaction<typeof collections>,
   span: DaySpan | undefined,
 ): Promise<Entry[]> {
-  const rows = span
-    ? await tx.query("entries", {
-        where: { date: { gte: span.first, lte: span.last } },
-        // Ordering by the indexed field turns the bounds into an index range, not a full scan.
-        orderBy: { field: "date" },
-      })
-    : [];
-  const pinned = await tx.query("entries", { where: { pinned: true } });
-  // One query a day, since a query over several days with `or` can't use the date index.
-  for (const date of new Set(pinned.map((entry) => entry.date))) {
-    if (span && date >= span.first && date <= span.last) continue;
-    rows.push(...(await tx.query("entries", { where: { date } })));
+  const inSpan = (date: DayKey) => span !== undefined && date >= span.first && date <= span.last;
+  // Every query scans the whole collection, so alternatives share one rather than each taking its own.
+  const rows = await tx.query("entries", {
+    where: span
+      ? [{ date: { gte: span.first, lte: span.last } }, { pinned: true }]
+      : { pinned: true },
+  });
+  const pinnedDays = new Set<DayKey>();
+  for (const { pinned, date } of rows) if (pinned && !inSpan(date)) pinnedDays.add(date);
+  if (pinnedDays.size > 0) {
+    const onPinnedDays = await tx.query("entries", {
+      where: [...pinnedDays].map((date) => ({ date })),
+    });
+    // The pinned entries themselves are already among rows.
+    for (const entry of onPinnedDays) if (!entry.pinned) rows.push(entry);
   }
   return rows.sort(compareEntries);
 }

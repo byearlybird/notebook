@@ -22,8 +22,8 @@ import { useRecapRequest } from "./recapping";
 /**
  * The space between a week's Sunday and the Monday after it: a quiet button
  * that asks for the week's recap, and the recap once there is one. The week's
- * days are the ones on screen, so the outline sent is exactly what the reader
- * sees, unsaved rows included, with the week's habits.
+ * days are the ones on screen, so the outline sent is what the reader sees,
+ * with the week's habits.
  */
 export function RecapSlot({
   weekStart,

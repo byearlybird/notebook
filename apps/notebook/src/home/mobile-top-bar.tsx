@@ -1,4 +1,4 @@
-import { CaretDownIcon, PushPinIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, MagnifyingGlassIcon, PushPinIcon } from "@phosphor-icons/react";
 import { Button, Drawer, DrawerPopup, DrawerTitle } from "@studio/ui";
 import { formatMonthYear } from "@studio/utils";
 import { useState } from "react";
@@ -8,15 +8,16 @@ import { HomeModeToggle } from "./home-mode-switch";
 import type { HomeMode } from "./home-mode-switch";
 import { MonthCalendar } from "./month-calendar";
 import { PinnedEntries } from "./pinned-entries";
+import { openSearch } from "../search/search-state";
 
 type OpenSheet = "none" | "calendar" | "pinned";
 
 /**
  * Home's top bar on a narrow screen, for what its sidebar holds on a wide one:
  * the month opens the calendar, and the pinned entries sit behind their own
- * button, each in a sheet. Unlike the other tabs' bars, it draws its edge from
- * the start: Home opens partway through the days, so there's always content
- * under it.
+ * button, each in a sheet; search has a button too. Unlike the other tabs'
+ * bars, it draws its edge from the start: Home opens partway through the days,
+ * so there's always content under it.
  */
 export function MobileTopBar({
   selectedDate,
@@ -52,6 +53,15 @@ export function MobileTopBar({
         </button>
       </h1>
       <HomeModeToggle mode={mode} onChange={onModeChange} />
+      <Button
+        intent="ghost"
+        size="icon"
+        aria-label="Search entries"
+        aria-haspopup="dialog"
+        onClick={openSearch}
+      >
+        <MagnifyingGlassIcon aria-hidden="true" />
+      </Button>
       <Button
         intent="ghost"
         size={pinnedNodes.length > 0 ? "sm" : "icon"}

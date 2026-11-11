@@ -9,6 +9,7 @@ import {
 import { memorySessionCache } from "./accounts";
 import type { SavedSession } from "./accounts";
 import { memoryDeviceKeys } from "./keys";
+import { version } from "@byearlybird/starling-protocol/test-utils";
 import {
   accountKeys,
   ada,
@@ -516,6 +517,74 @@ test("a session that ended before changes synced keeps them until the user signs
     await client.actions.verifyCode("ada@example.com", "123456");
     await waitFor(() => state.pushed.has("space-ada"));
     expect(device.resetLocalData).not.toHaveBeenCalled();
+  } finally {
+    await client.close();
+  }
+});
+
+test("a session that ends while the app is open is noticed when the relay refuses it, and its data leaves when nothing is unsynced", async () => {
+  const { relay, state } = fakeRelay();
+  const accounts = fakeAccounts(ada);
+  const { client, device } = await openTestClient({ accounts, relay });
+  try {
+    await waitForSyncing(client);
+    await waitFor(() => pulledSpaces(relay).has("space-ada"));
+    // The server ends the session, as by expiry, and announces a change the device then asks for.
+    await accounts.signOut();
+    state.signedOut = true;
+    state.feeds.get("space-ada")!({ kind: "head", head: version(1) });
+    await waitFor(() => device.resetLocalData.mock.calls.length > 0);
+    expect(client.space.status.kind).toBe("stopped");
+  } finally {
+    await client.close();
+  }
+});
+
+test("a session that ends while the app is open keeps changes that have not synced", async () => {
+  const { relay, state } = fakeRelay();
+  const accounts = fakeAccounts(ada);
+  const { client, device } = await openTestClient({ accounts, relay });
+  try {
+    await waitForSyncing(client);
+    await accounts.signOut();
+    state.signedOut = true;
+    await client.space.insert("notes", { id: "n1", body: "Written as the session ended" });
+    expect(await waitForSession(client, "ended")).toEqual({ kind: "ended", account: ada });
+    expect(client.space.status.kind).toBe("stopped");
+    expect(device.resetLocalData).not.toHaveBeenCalled();
+  } finally {
+    await client.close();
+  }
+});
+
+test("a relay that refuses a session the server still knows changes nothing", async () => {
+  const { relay, state } = fakeRelay();
+  const accounts = fakeAccounts(ada);
+  const { client, device } = await openTestClient({ accounts, relay });
+  try {
+    await waitForSyncing(client);
+    state.signedOut = true;
+    await client.space.insert("notes", { id: "n1", body: "Still signed in" });
+    await waitFor(() => accounts.current.mock.calls.length > 1);
+    expect(client.session.kind).toBe("signed-in");
+    expect(device.resetLocalData).not.toHaveBeenCalled();
+  } finally {
+    await client.close();
+  }
+});
+
+test("a device without a key whose session ended finds out when it asks for the account's key", async () => {
+  // The server knows the session when first asked who is signed in, and not by the time the key is read.
+  const accounts = fakeAccounts(null);
+  accounts.current.mockResolvedValueOnce(ada);
+  const { client, device } = await openTestClient({
+    accounts,
+    relay: fakeRelay().relay,
+    deviceKeys: memoryDeviceKeys(),
+  });
+  try {
+    await waitFor(() => device.resetLocalData.mock.calls.length > 0);
+    expect(accounts.current).toHaveBeenCalledTimes(2);
   } finally {
     await client.close();
   }

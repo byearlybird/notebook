@@ -1,0 +1,15 @@
+import { atom } from "@studio/utils";
+import type { Shortcut } from "../editor/entry-keys";
+
+/** Opens and closes search. The sidebar shows it as a hint, so the two can't drift apart. */
+export const SEARCH_SHORTCUT: Shortcut = { key: "k", mod: true, shift: false, alt: false };
+
+// Module state rather than component state: the sidebar, Home's top bar and
+// the shortcut all open the one palette, and reopening it to try the next
+// result should find the search still there.
+export const $searchOpen = atom(false);
+export const $search = atom("");
+
+export function openSearch(): void {
+  $searchOpen.set(true);
+}

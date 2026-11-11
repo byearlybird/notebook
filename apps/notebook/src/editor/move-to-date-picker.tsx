@@ -10,7 +10,7 @@ import {
 import { useLastRead } from "@studio/app";
 import { localDayFromKey } from "@studio/utils";
 import { MonthCalendar } from "../home/month-calendar";
-import type { DatePick } from "./use-entry-editor";
+import type { DatePick } from "./use-list-editing";
 
 /**
  * The month calendar, for choosing the day an entry moves to: a dialog on a

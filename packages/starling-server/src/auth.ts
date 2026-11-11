@@ -27,6 +27,10 @@ const CODES_PER_IP = 20;
 const ATTEMPT_WINDOW_MS = 24 * 60 * 60_000;
 const ATTEMPTS_PER_EMAIL = 20;
 const SESSION_LIFETIME_MS = 90 * 24 * 60 * 60_000;
+// A session in use is extended, so a device only signs in again after going unused for the whole
+// lifetime: an ended session costs it its local data and the key it unlocked. At most once in
+// this long, so most requests write nothing.
+const SESSION_RENEWAL_INTERVAL_MS = 24 * 60 * 60_000;
 
 type CodeRequest =
   | { readonly kind: "sent" }
@@ -55,6 +59,14 @@ export type Auth = {
   verifyCode(email: unknown, code: unknown): Promise<Result<CodeCheck, ParseError>>;
   /** The account a session token belongs to, or undefined for a missing, unknown or expired one. */
   accountForSession(sessionToken: string | null): Promise<User | undefined>;
+  /**
+   * The account as `accountForSession` finds it, extending its session to a full lifetime from
+   * now unless it was signed in or extended within the last day. `renewedUntilMs` is the new
+   * expiry, or undefined when the session was left as it was.
+   */
+  renewSession(
+    sessionToken: string | null,
+  ): Promise<{ account: User; renewedUntilMs: number | undefined } | undefined>;
   /** Ends a session. Unknown tokens are ignored. */
   signOut(sessionToken: string | null): Promise<void>;
 };
@@ -128,6 +140,9 @@ function batchRow<T>(results: D1Result<T>[], index: number, statement: string): 
   if (!row) throw new Error(`${statement} returned no row`);
   return row;
 }
+
+const ACCOUNT_FOR_SESSION =
+  "SELECT users.id, users.email, users.space_id FROM sessions JOIN users ON users.id = sessions.user_id WHERE token_hash = ? AND expires_at_ms > ?";
 
 // The space ID was made by `newSpaceID` when the row was written.
 type UserRow = { id: string; email: string; space_id: SpaceID };
@@ -287,12 +302,30 @@ export function createAuth({
   async function accountForSession(sessionToken: string | null): Promise<User | undefined> {
     if (!sessionToken) return undefined;
     const user = await db
-      .prepare(
-        "SELECT users.id, users.email, users.space_id FROM sessions JOIN users ON users.id = sessions.user_id WHERE token_hash = ? AND expires_at_ms > ?",
-      )
+      .prepare(ACCOUNT_FOR_SESSION)
       .bind(await sha256(sessionToken), nowMs())
       .first<UserRow>();
     return user ? toAccount(user) : undefined;
+  }
+
+  async function renewSession(sessionToken: string | null) {
+    if (!sessionToken) return undefined;
+    const now = nowMs();
+    const expiresAtMs = now + SESSION_LIFETIME_MS;
+    const tokenHash = await sha256(sessionToken);
+    // One round trip: the lookup runs after the update, in the same batch.
+    const results = await db.batch<UserRow>([
+      db
+        .prepare(
+          "UPDATE sessions SET expires_at_ms = ?1 WHERE token_hash = ?2 AND expires_at_ms > ?3 AND expires_at_ms <= ?4",
+        )
+        .bind(expiresAtMs, tokenHash, now, expiresAtMs - SESSION_RENEWAL_INTERVAL_MS),
+      db.prepare(ACCOUNT_FOR_SESSION).bind(tokenHash, now),
+    ]);
+    const user = batchResult(results, 1, "the session lookup").results[0];
+    if (!user) return undefined;
+    const renewed = batchResult(results, 0, "the session renewal").meta.changes === 1;
+    return { account: toAccount(user), renewedUntilMs: renewed ? expiresAtMs : undefined };
   }
 
   async function signOut(sessionToken: string | null) {
@@ -303,5 +336,5 @@ export function createAuth({
         .run();
   }
 
-  return { requestCode, verifyCode, accountForSession, signOut };
+  return { requestCode, verifyCode, accountForSession, renewSession, signOut };
 }

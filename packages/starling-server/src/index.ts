@@ -1,4 +1,3 @@
-import { relayPath } from "@byearlybird/starling-protocol/routes";
 import type { User } from "@byearlybird/starling-protocol/account";
 import { createAuth } from "./auth";
 import type { CodeRequestLimits } from "./auth";
@@ -40,17 +39,10 @@ export type ServerOptions<Env> = {
    * every request shares one IP, should ever answer "off".
    */
   codeRequestLimits?: (env: Env) => CodeRequestLimits;
-  /**
-   * Goes in front of `relay/`, which every route is below: `/sync` serves them
-   * at /sync/relay/. None by default, which serves them at /relay/. The client
-   * must be given the same one.
-   */
-  basePath?: string;
 };
 
 /**
- * Everything a Starling app's Worker serves, under `relay/` below `basePath`,
- * by default /relay/: sign-in with emailed codes (`auth/*`), who is signed in
+ * Everything a Starling app's Worker serves, under /relay/: sign-in with emailed codes (`auth/*`), who is signed in
  * (`me`), the account's key bundle (`keys`), and the relay's sync routes.
  * Unknown paths there are refused; `serve` returns undefined for any other
  * path, which the app handles.
@@ -61,13 +53,10 @@ export function createServer<Env>({
   email,
   appName,
   codeRequestLimits,
-  basePath,
 }: ServerOptions<Env>): { serve(request: Request, env: Env): Promise<Response> | undefined } {
-  const prefix = relayPath(basePath);
-
   return {
     serve(request: Request, env: Env): Promise<Response> | undefined {
-      const name = routeName(request, prefix);
+      const name = routeName(request);
       if (name === undefined) return undefined;
       const auth = createAuth({
         db: accounts(env),

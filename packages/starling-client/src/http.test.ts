@@ -3,10 +3,8 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 import { relayBase } from "./db/http";
 import { httpAccountClient } from "./accounts";
 import { httpKeyClient, KeyConflictError } from "./keys";
-import { accountKeys, ada, fakeDevice, waitForEncryption } from "./test-utils";
-import { passphraseEncryption } from "./passphrase";
+import { accountKeys, ada, collections, fakeDevice, waitForEncryption } from "./test-utils";
 import { openClient } from "./client";
-import { collection, s } from "./db/database";
 import { memoryDeviceKeys, memorySessionCache, memoryStorage } from "./testing";
 
 /** Answers each request with `respond`, recording what was asked. */
@@ -60,48 +58,6 @@ test("accounts sign in under /relay/, beside the relay's me, which says who the 
   ]);
 });
 
-test("with token credentials, signing in saves the server's token, every request sends it, and signing out removes it", async () => {
-  const sent: { path: string; authorization: string | null }[] = [];
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (input: URL, init: RequestInit = {}) => {
-      const { pathname } = input;
-      sent.push({
-        path: pathname.slice("/relay/".length),
-        authorization: new Headers(init.headers).get("authorization"),
-      });
-      if (pathname.endsWith("/token"))
-        return Response.json({
-          account: { ...ada, spaceID: "space-ada" },
-          sessionToken: "token-ada",
-          expiresAtMs: 1,
-        });
-      if (pathname.endsWith("/keys")) return Response.json({ bundle: null });
-      return Response.json({ me: null });
-    }),
-  );
-  let saved: string | null = null;
-  const credentials = {
-    kind: "token" as const,
-    tokens: { read: () => saved, write: (token: string | null) => void (saved = token) },
-  };
-  const accounts = httpAccountClient(relayBase(), credentials);
-  await accounts.current();
-  expect(await accounts.verifyCode("ada@example.com", "123456")).toEqual(ada);
-  expect(saved).toBe("token-ada");
-  await accounts.current();
-  await httpKeyClient(relayBase(), credentials).read();
-  await accounts.signOut();
-  expect(saved).toBeNull();
-  expect(sent).toEqual([
-    { path: "me", authorization: null },
-    { path: "auth/token", authorization: null },
-    { path: "me", authorization: "Bearer token-ada" },
-    { path: "keys", authorization: "Bearer token-ada" },
-    { path: "auth/sign-out", authorization: "Bearer token-ada" },
-  ]);
-});
-
 test("refusals reject with the server's message, and a key that changed elsewhere with KeyConflictError", async () => {
   serve((url) =>
     url.pathname.endsWith("/keys")
@@ -128,35 +84,23 @@ test("key bundles, and the account a save moves, are parsed on arrival", async (
   await expect(httpKeyClient(relayBase()).read()).rejects.toThrow();
 });
 
-test.each([
-  ["/sync", "http://localhost:3000/sync/relay/"],
-  ["https://api.example.com/sync", "https://api.example.com/sync/relay/"],
-])(
-  "openClient's default HTTP clients reach every route below relay/ under its base path %s",
-  async (basePath, routes) => {
-    const calls = serve((url) =>
-      Response.json(
-        url.pathname.endsWith("/keys")
-          ? { bundle: null }
-          : { me: { ...ada, spaceID: "space-ada" } },
-      ),
-    );
-    const client = await openClient({
-      name: "based",
-      basePath,
-      collections: { notes: collection({ schema: s.object({ id: s.string() }), key: "id" }) },
-      storage: memoryStorage(),
-      encryption: passphraseEncryption({ deviceKeys: memoryDeviceKeys() }),
-      session: memorySessionCache(),
-      device: fakeDevice(),
-    });
-    try {
-      await waitForEncryption(client, "needs-passphrase");
-      expect(new Set(calls.map(({ url }) => url))).toEqual(
-        new Set([`${routes}me`, `${routes}keys`]),
-      );
-    } finally {
-      await client.close();
-    }
-  },
-);
+test("openClient's default HTTP clients reach every route below /relay/ on the page's origin", async () => {
+  const routes = "http://localhost:3000/relay/";
+  const calls = serve((url) =>
+    Response.json(url.pathname.endsWith("/keys") ? { bundle: null } : { me: ada }),
+  );
+  const client = await openClient({
+    name: "based",
+    collections,
+    storage: memoryStorage(),
+    deviceKeys: memoryDeviceKeys(),
+    session: memorySessionCache(),
+    device: fakeDevice(),
+  });
+  try {
+    await waitForEncryption(client, "needs-passphrase");
+    expect(new Set(calls.map(({ url }) => url))).toEqual(new Set([`${routes}me`, `${routes}keys`]));
+  } finally {
+    await client.close();
+  }
+});

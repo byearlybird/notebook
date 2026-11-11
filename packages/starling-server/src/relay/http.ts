@@ -10,7 +10,7 @@ import type { Route } from "../routes/serve";
 // The relay's HTTP side: sync by RPC to each space's object and its WebSocket
 // change feed, served by `createServer` beside sign-in and keys. Each
 // account syncs only its personal space, the one its `User` names.
-// `httpRelay` in the client's database speaks to it, and both put every route below relay/, under an optional base path.
+// `httpRelay` in the client's database speaks to it, and both put every route below /relay/.
 
 /** Checks that the request comes from the account whose personal space it names, returning the response that refuses it. */
 async function syncRefusal(context: RelayContext, spaceID: SpaceID): Promise<Response | undefined> {

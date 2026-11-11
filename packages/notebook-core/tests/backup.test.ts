@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 import { deleteAllData, exportNotebook, importNotebook } from "../src/backup/backup-actions";
 import { parseNotebookBackup } from "../src/backup/backup-schema";
 import { parseCalendarLink } from "../src/calendars/calendar-schema";
-import { parseEntryID } from "../src/entries/entry-schema";
+import { newEntryID, parseEntryID } from "../src/entries/entry-schema";
 import type { NotebookBackup } from "../src/backup/backup-schema";
 import type { NotebookSpace } from "../src/db";
 import { createEntryActions } from "../src/entries/entry-actions";
@@ -33,11 +33,17 @@ async function exportThroughFile(from: NotebookSpace): Promise<NotebookBackup> {
  */
 async function writeSample(): Promise<void> {
   const entries = createEntryActions(space);
-  await entries.createEntry({
-    date: new Date(2026, 8, 1),
-    content: { kind: "note", text: "groceries", status: null },
+  await space.insert("entries", {
+    id: newEntryID(),
+    createdAt: "2026-09-01T10:00:00.000Z",
+    date: dayKey("2026-09-01"),
+    sortKey: "a0",
     parentId: null,
     pinned: true,
+    collapsed: false,
+    kind: "note",
+    text: "groceries",
+    status: null,
   });
   const [parent] = await space.query("entries");
   await entries.appendChildren(parent!.id, [{ kind: "task", text: "milk", status: "incomplete" }]);

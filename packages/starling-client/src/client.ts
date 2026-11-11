@@ -9,36 +9,25 @@ import { SpaceMismatchError } from "./db/sync";
 import type { User } from "@byearlybird/starling-protocol/account";
 import type { SpaceID } from "@byearlybird/starling-protocol/ids";
 import { absurd, listeners } from "@studio/utils";
-import { cookieCredentials, relayBase } from "./db/http";
-import type { Credentials } from "./db/http";
+import { isSessionRefused, relayBase } from "./db/http";
 import { retryDelayMs } from "./db/retry";
 import { httpAccountClient, localSessionCache } from "./accounts";
 import type { AccountClient, SavedSession, SessionCache } from "./accounts";
 import { browserDevice } from "./device";
 import type { Device, StorageNames } from "./device";
-import { isChecked } from "./encryption";
-import type {
-  ActionsOf,
-  Checked,
-  Encryption,
-  EncryptionState,
-  OpenedEncryption,
-  StateOf,
-} from "./encryption";
-import { passphraseEncryption } from "./passphrase";
-import type { PassphraseEncryption } from "./passphrase";
+import { httpKeyClient, indexedDBDeviceKeys } from "./keys";
+import type { DeviceKeys, KeyClient } from "./keys";
+import { openPassphrase } from "./passphrase";
+import type { OpenedPassphrase, PassphraseActions, PassphraseState } from "./passphrase";
 
 // One account's data on one device (docs/decisions/starling-packages.md):
-// who the device syncs as, and the space that syncs once its encryption
-// provider is ready (docs/decisions/encryption.md).
+// who the device syncs as, and the space that syncs once the device holds the
+// account's key, unlocked with the user's passphrase (docs/decisions/encryption.md).
 // Local data only ever belongs to the account signed in, or to no account.
 
-/**
- * Who this device works as, and whether it can sync. `K` is the encryption
- * provider's state, nested in `signed-in`.
- */
-export type Session<K extends EncryptionState = EncryptionState> =
-  /** Finding out: the server has not confirmed a session, or the encryption provider is still checking. `account` is the one this device last saw, if any. */
+/** Who this device works as, and whether it can sync. */
+export type Session =
+  /** Finding out: the server has not confirmed a session, or the device is still checking its key. `account` is the one this device last saw, if any. */
   | { readonly kind: "starting"; readonly account: User | null }
   /** No session: everything works on this device, and nothing syncs until the user signs in. */
   | { readonly kind: "signed-out" }
@@ -50,7 +39,7 @@ export type Session<K extends EncryptionState = EncryptionState> =
   | { readonly kind: "ended"; readonly account: User }
   /**
    * The device works as `account`. The space syncs once `encryption` is
-   * `ready`; its other kinds say what the provider needs first, such as a
+   * `ready`; its other kinds say what the key needs first, such as a
    * passphrase. `confirmed` is false while the server has not confirmed the
    * session, such as offline.
    */
@@ -58,7 +47,7 @@ export type Session<K extends EncryptionState = EncryptionState> =
       readonly kind: "signed-in";
       readonly account: User;
       readonly confirmed: boolean;
-      readonly encryption: Checked<K>;
+      readonly encryption: PassphraseState;
     };
 
 export type ClientActions = {
@@ -74,20 +63,20 @@ export type ClientActions = {
   removeLocalData: () => Promise<void>;
 };
 
-export type Client<S extends Definitions = Definitions, E extends Encryption = Encryption> = {
+export type Client<S extends Definitions = Definitions> = {
   /** The account's data. Reads and writes work whatever the session's state. */
   readonly space: Space<S>;
-  readonly session: Session<StateOf<E>>;
+  readonly session: Session;
   /** Calls back whenever `session` changes. */
   subscribe: (listener: () => void) => () => void;
   readonly actions: ClientActions;
-  /** The encryption provider's actions, such as `passphraseEncryption`'s `unlock`. */
-  readonly encryption: ActionsOf<E>;
+  /** The passphrase's actions, such as `unlock`. */
+  readonly encryption: PassphraseActions;
   /** Stops syncing and closes the space. */
   close(): Promise<void>;
 };
 
-export type ClientOptions<S extends Definitions, E extends Encryption = PassphraseEncryption> = {
+export type ClientOptions<S extends Definitions> = {
   /** Names what the app keeps on the device besides its records, as `<name>:keys` and `<name>:session`. */
   name: string;
   collections: SpaceOptions<S>["collections"];
@@ -95,32 +84,15 @@ export type ClientOptions<S extends Definitions, E extends Encryption = Passphra
   storage: StorageDescriptor;
   /** The schema's compatibility epoch; see `openSpace`. */
   epoch?: number;
-  /**
-   * How this device comes by the account's key, which encrypts everything that
-   * syncs: `passphraseEncryption()` by default, where devices unlock it with
-   * the user's passphrase.
-   */
-  encryption?: E;
-  /**
-   * Goes in front of `relay/`, below which the server serves every route: a
-   * path on the page's origin, as `/sync` reaches /sync/relay/, or an absolute
-   * URL for a server elsewhere, as `https://api.example.com` reaches
-   * https://api.example.com/relay/. None by default, which reaches /relay/ on
-   * the page's origin. Its path must be the `basePath` `createServer` was given.
-   */
-  basePath?: string | URL;
-  /**
-   * How requests to the server carry the session: the page's cookies by
-   * default, or `{ kind: "token", tokens }` outside a browser, such as in a CLI on Node.
-   */
-  credentials?: Credentials;
   /** Other names for what the app keeps on the device, such as names an app used before. */
   names?: Partial<StorageNames>;
-  // Each part below defaults to the browser's, named after `name`, or to the server's routes under `basePath`. Tests replace them.
+  // Each part below defaults to the browser's, named after `name`, or to the server's routes at /relay/ on the page's origin. Tests replace them.
   relay?: Relay;
   accounts?: AccountClient;
   session?: SessionCache;
   device?: Device;
+  keys?: KeyClient;
+  deviceKeys?: DeviceKeys;
 };
 
 type AccountState =
@@ -131,7 +103,7 @@ type AccountState =
   | { readonly kind: "ended"; readonly saved: SavedSession; readonly unsynced: boolean }
   | { readonly kind: "signed-in"; readonly account: User };
 
-/** What the space syncs: the account's space, with the provider's key. */
+/** What the space syncs: the account's space, with the account's key. */
 type SyncTarget = { readonly spaceID: SpaceID; readonly key: AccountKey };
 
 /** How long to wait before asking an unreachable server again to confirm the session. */
@@ -171,10 +143,10 @@ function accountOf(state: AccountState): User | null {
   }
 }
 
-function derive<K extends EncryptionState>(
+function derive(
   account: AccountState,
-  encryption: Pick<OpenedEncryption<K, unknown>, "state" | "key">,
-): Session<K> {
+  encryption: Pick<OpenedPassphrase, "state" | "key">,
+): Session {
   switch (account.kind) {
     case "signed-out":
       return { kind: "signed-out" };
@@ -186,14 +158,14 @@ function derive<K extends EncryptionState>(
     case "unconfirmed": {
       const saved = account.saved?.account ?? null;
       const { state } = encryption;
-      // Offline, the device works as the saved account only once the provider can sync it.
-      return saved && encryption.key && isChecked(state)
+      // Offline, the device works as the saved account only once it holds a key to sync with.
+      return saved && encryption.key && state.kind !== "checking"
         ? { kind: "signed-in", account: saved, confirmed: false, encryption: state }
         : { kind: "starting", account: saved };
     }
     case "signed-in": {
       const { state } = encryption;
-      return isChecked(state)
+      return state.kind !== "checking"
         ? { kind: "signed-in", account: account.account, confirmed: true, encryption: state }
         : { kind: "starting", account: account.account };
     }
@@ -208,23 +180,21 @@ const sameTarget = (a: SyncTarget | null, b: SyncTarget | null) =>
 
 /**
  * Opens the app's space on this device and starts its session: asks the
- * server who is signed in, opens the encryption provider for the account, and
- * syncs once the provider is ready. Rejects if the space cannot open.
+ * server who is signed in, checks this device's key for the account, and
+ * syncs once it holds it. Rejects if the space cannot open.
  */
-export async function openClient<
-  const S extends Definitions,
-  E extends Encryption = PassphraseEncryption,
->(options: ClientOptions<S, E>): Promise<Client<S, E>> {
+export async function openClient<const S extends Definitions>(
+  options: ClientOptions<S>,
+): Promise<Client<S>> {
   const { name, collections, epoch, storage } = options;
-  const routes = relayBase(options.basePath);
+  const routes = relayBase();
   const names: StorageNames = {
     keys: `${name}:keys`,
     session: `${name}:session`,
     ...options.names,
   };
-  const credentials = options.credentials ?? cookieCredentials;
-  const relay = options.relay ?? httpRelay({ url: routes, credentials });
-  const accounts = options.accounts ?? httpAccountClient(routes, credentials);
+  const relay = options.relay ?? httpRelay();
+  const accounts = options.accounts ?? httpAccountClient(routes);
   const sessionCache = options.session ?? localSessionCache(localStorage, names.session);
   // Asked while the space opens, so starting waits for one of them, not both. Handled once the space is open.
   const currentAccount = accounts.current();
@@ -248,19 +218,13 @@ export async function openClient<
   let otherAccountsData = false;
   let removingResetData = false;
 
-  // The default is typed as the option's type, which an omitted option leaves as the passphrase provider.
-  const provider = (options.encryption ?? passphraseEncryption()) as Encryption<
-    StateOf<E>,
-    ActionsOf<E>
-  >;
-  const encryption = provider.open({
+  const encryption = openPassphrase({
     name,
-    names,
-    routes,
-    credentials,
     device,
     reconfirm,
     signedIn: signedInIfCurrent,
+    keys: options.keys ?? httpKeyClient(routes),
+    deviceKeys: options.deviceKeys ?? indexedDBDeviceKeys(names.keys),
   });
   const unsubscribeEncryption = encryption.subscribe(() => update());
 
@@ -283,9 +247,9 @@ export async function openClient<
   }
 
   /**
-   * Syncs the account's space with the provider's key, restarting when either
+   * Syncs the account's space with the account's key, restarting when either
    * changes. The relay refuses an ended session, so sync stops until the user
-   * signs in again. Nothing syncs until the provider is ready.
+   * signs in again. Nothing syncs until the device holds the key.
    */
   function syncOnChange(current: User | null) {
     const { key } = encryption;
@@ -318,9 +282,9 @@ export async function openClient<
   /**
    * Data that syncs with another account's space was left by a session that
    * ended without the device noticing. Only once the server confirms who is
-   * signed in does it leave, as on signing out. A provider that knows whose
-   * data it is, from the key the device holds, tells as soon as the session is
-   * confirmed, before the user unlocks anything.
+   * signed in does it leave, as on signing out. The key the device holds tells
+   * whose data it is as soon as the session is confirmed, before the user
+   * unlocks anything.
    */
   function removeOtherAccountsData(confirmed: boolean) {
     const { owner } = encryption;
@@ -350,15 +314,39 @@ export async function openClient<
 
   /**
    * Asks the server for the signed-in account again, since a new key moves it
-   * to a new space. Keeps the account it has when the server cannot be reached.
+   * to a new space, and a session can end while the app is open. Keeps the
+   * account it has when the server cannot be reached.
    */
   async function reconfirm() {
-    const current = await accounts.current().catch((error: unknown) => {
+    let current: User | null;
+    try {
+      current = await accounts.current();
+    } catch (error) {
       console.warn("Could not reach the server to check the session", error);
-      return null;
-    });
+      return;
+    }
     if (current) signedInIfCurrent(current);
+    else sessionEnded();
   }
+
+  /** The server no longer knows the session this device was confirmed with: it ended, as one found ended at the start. */
+  function sessionEnded() {
+    if (closed || account.kind !== "signed-in") return;
+    account = { kind: "ended", saved: { account: account.account }, unsynced: false };
+    update();
+    void checkEnded();
+  }
+
+  // The relay refuses an ended session's requests, which is how a device that stays open learns
+  // of it: it asks the server who is signed in rather than retrying a sync that cannot succeed.
+  // Each refusal asks once: the status is told again on every change of the space.
+  let askedAbout: unknown;
+  const unsubscribeStatus = space.onStatus((status) => {
+    if (status.kind !== "retrying" || !isSessionRefused(status.error)) return;
+    if (status.error === askedAbout || account.kind !== "signed-in") return;
+    askedAbout = status.error;
+    void reconfirm();
+  });
 
   /** Takes the server's word for the signed-in account, unless the session has moved on. */
   function signedInIfCurrent(current: User) {
@@ -477,6 +465,7 @@ export async function openClient<
       globalThis.removeEventListener?.("online", confirmAgain);
       sessionListeners.clear();
       unsubscribeEncryption();
+      unsubscribeStatus();
       encryption.close();
       device.close?.();
       await space.close();

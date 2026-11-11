@@ -11,6 +11,13 @@ export const Dialog = BaseDialog.Root;
 export const DialogTrigger = BaseDialog.Trigger;
 export const DialogClose = BaseDialog.Close;
 
+/** The scrim behind a dialog, shared with `SearchPalette`, which places its own popup. */
+export function DialogBackdrop() {
+  return (
+    <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-scrim/70 transition-opacity duration-150 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
+  );
+}
+
 export interface DialogPopupProps extends Omit<BaseDialog.Popup.Props, "className"> {
   className?: string;
   /** Where the dialog is portalled to. Defaults to `document.body`. */
@@ -24,7 +31,7 @@ export interface DialogPopupProps extends Omit<BaseDialog.Popup.Props, "classNam
 export function DialogPopup({ className, container, ...props }: DialogPopupProps) {
   return (
     <BaseDialog.Portal container={container}>
-      <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-scrim/70 transition-opacity duration-150 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
+      <DialogBackdrop />
       <BaseDialog.Popup
         {...props}
         className={cx(

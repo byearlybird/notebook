@@ -1,5 +1,5 @@
-import { absurd, isRecord } from "@studio/utils";
-import { relayPath } from "@byearlybird/starling-protocol/routes";
+import { isRecord } from "@studio/utils";
+import { RELAY_PATH } from "@byearlybird/starling-protocol/routes";
 
 // Requests to the server's routes below relay/, shared by the relay transport, sign-in and keys.
 
@@ -17,52 +17,14 @@ export class RelayError extends Error {
   }
 }
 
-/** Where a client keeps its session token, when its requests carry one. */
-export interface TokenStore {
-  read(): string | null;
-  write(token: string | null): void;
-}
+/** Whether the server refused a request for want of a session, which may have ended. */
+export const isSessionRefused = (error: unknown): boolean =>
+  error instanceof RelayError && error.status === 401;
 
-/** How requests to the server carry the session. */
-export type Credentials =
-  /** The page's cookies, which the browser sends itself and scripts cannot read: apps in a browser. */
-  | { readonly kind: "cookie" }
-  /**
-   * A session token, kept in `tokens` and sent as a bearer token: clients
-   * without a browser's cookies, such as a CLI on Node, whose WebSocket can
-   * send headers, which a browser's cannot.
-   */
-  | { readonly kind: "token"; readonly tokens: TokenStore };
-
-export const cookieCredentials: Credentials = { kind: "cookie" };
-
-/** The headers that carry the session, which the browser adds itself for cookies. */
-export function sessionHeaders(credentials: Credentials): Record<string, string> {
-  switch (credentials.kind) {
-    case "cookie":
-      return {};
-    case "token": {
-      const token = credentials.tokens.read();
-      return token === null ? {} : { authorization: `Bearer ${token}` };
-    }
-    default:
-      return absurd(credentials);
-  }
-}
-
-/**
- * Where a Starling server's routes are: `relay/` below `base`, which is a base
- * path on the page's origin, such as `/sync`, or an absolute URL, such as
- * `https://api.example.com/sync`. By default, /relay/ on the page's origin.
- */
-export function relayBase(base: string | URL = "/"): URL {
-  if (!globalThis.location && !URL.canParse(base))
-    throw new TypeError("A relative base needs a web page; pass an absolute URL");
-  const url = new URL(base, globalThis.location?.origin);
-  url.pathname = relayPath(url.pathname);
-  url.search = "";
-  url.hash = "";
-  return url;
+/** Where the server's routes are: /relay/ on the page's origin. */
+export function relayBase(): URL {
+  if (!globalThis.location) throw new TypeError("The server's routes need a web page's origin");
+  return new URL(RELAY_PATH, globalThis.location.origin);
 }
 
 /** Rejects with the relay's refusal, carrying its message when it sent one. */
@@ -77,22 +39,17 @@ async function refusal(response: Response): Promise<never> {
 }
 
 /** GETs a JSON object, uncached; see `send`. */
-export function getJSON(
-  url: URL,
-  credentials: Credentials,
-  init: RequestInit = {},
-): Promise<Record<string, unknown>> {
-  return send(url, credentials, { cache: "no-store", ...init });
+export function getJSON(url: URL, init: RequestInit = {}): Promise<Record<string, unknown>> {
+  return send(url, { cache: "no-store", ...init });
 }
 
 /** POSTs `body` as JSON, uncached; see `send`. */
 export function postJSON(
   url: URL,
   body: unknown,
-  credentials: Credentials,
   init: RequestInit = {},
 ): Promise<Record<string, unknown>> {
-  return send(url, credentials, {
+  return send(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -102,17 +59,11 @@ export function postJSON(
 }
 
 /**
- * Sends a request with the session's `credentials` and returns its JSON
+ * Sends a request, which carries the session as the page's cookies, and returns its JSON
  * object, rejecting with a RelayError when the relay refuses it.
  */
-export async function send(
-  url: URL,
-  credentials: Credentials,
-  init: RequestInit,
-): Promise<Record<string, unknown>> {
-  const headers = new Headers(init.headers);
-  for (const [name, value] of Object.entries(sessionHeaders(credentials))) headers.set(name, value);
-  const response = await fetch(url, { ...init, headers });
+export async function send(url: URL, init: RequestInit): Promise<Record<string, unknown>> {
+  const response = await fetch(url, init);
   if (!response.ok) return refusal(response);
   const result: unknown = await response.json().catch(() => undefined);
   if (!isRecord(result)) throw new TypeError("Invalid relay response");

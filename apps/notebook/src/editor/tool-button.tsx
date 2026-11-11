@@ -3,8 +3,7 @@ import type { ButtonProps } from "@studio/ui";
 import type { ReactElement } from "react";
 import { SHORTCUTS, shortcutLabel } from "./entry-keys";
 import type { ToolName } from "./entry-keys";
-
-const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
+import { IS_MAC } from "../is-mac";
 
 /** A toolbar control's tooltip, with the shortcut that does the same. */
 export function ToolTooltip({

@@ -16,7 +16,7 @@ import type { EntryID, TaskStatus } from "@studio/notebook-core/entries/entry-sc
 import { useEntryActions } from "../entries/use-notebook";
 import { TaskCheckbox } from "../editor/entry-glyph";
 import { MoveToDatePicker } from "../editor/move-to-date-picker";
-import type { DatePick } from "../editor/use-entry-editor";
+import type { DatePick } from "../editor/use-list-editing";
 import { TabPage } from "../layout/tab-page";
 import { useToday } from "../use-today";
 import { taskSections } from "@studio/notebook-core/tasks/task-queries";

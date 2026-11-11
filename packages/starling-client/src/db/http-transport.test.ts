@@ -5,7 +5,7 @@ import { testSyncURL } from "@byearlybird/starling-server/test-utils";
 import { collection, createDB, s } from "./database";
 import { openDatabase } from "@byearlybird/sqlite";
 import { createSyncClient } from "./sync-client";
-import { RelayError, relayBase } from "./http";
+import { RelayError } from "./http";
 import { httpTransport } from "./relay-http";
 import type { FeedMessage } from "@byearlybird/starling-protocol/sync";
 import { testAccountKey } from "./test-utils";
@@ -156,13 +156,4 @@ test("a refused sync request rejects with a RelayError carrying the relay's mess
   } finally {
     spy.mockRestore();
   }
-});
-
-test("a server's routes are below relay/ under its base, an absolute URL outside a web page", () => {
-  expect(relayBase("https://api.example.com").href).toBe("https://api.example.com/relay/");
-  expect(relayBase("https://api.example.com/sync/?x#y").href).toBe(
-    "https://api.example.com/sync/relay/",
-  );
-  expect(() => relayBase()).toThrow("needs a web page");
-  expect(() => relayBase("/sync")).toThrow("needs a web page");
 });

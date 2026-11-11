@@ -95,31 +95,32 @@ is the multi-line field, styled like `Input` but outside the group.
 
 The rest of the set, each a flat family of parts:
 
-| Family           | Parts                                                                                                                                                                               |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Field            | `Field`, `FieldLabel`, `FieldDescription`, `FieldError`                                                                                                                             |
-| Dialog           | `Dialog`, `DialogTrigger`, `DialogPopup`, `DialogTitle`, `DialogDescription`, `DialogClose`, `DialogCloseButton`                                                                    |
-| Drawer           | `Drawer` (`side`: left, right, bottom), `DrawerTrigger`, `DrawerPopup`, `DrawerTitle`, `DrawerDescription`, `DrawerClose`, `DrawerCloseButton`                                      |
-| Sheet            | `Sheet` (`title`, `titleAccessory`, `description`, `footer`): a `Drawer` from the bottom, or from the right on desktop, padded clear of `--safe-bottom`                             |
-| InputDialog      | `InputDialog` (`title`, `submitText`, `onSubmit` the trimmed line, `defaultValue`, `placeholder`): a dialog asking for one line of text                                             |
-| Menu             | `Menu`, `MenuTrigger`, `MenuPopup`, `MenuItem` (`intent`: default, danger), `MenuLinkItem`, `MenuSeparator`                                                                         |
-| Select           | `Select`, `SelectLabel`, `SelectTrigger`, `SelectValue`, `SelectPopup`, `SelectItem`                                                                                                |
-| Combobox         | `Combobox`, `ComboboxInput`, `ComboboxPopup`, `ComboboxEmpty`, `ComboboxList`, `ComboboxItem`; `CreatableCombobox` (`items`, `itemLabel`, `itemKey`, `value` an item or a new name) |
-| Choices          | `Checkbox`, `RadioGroup`, `Radio`, `Switch`                                                                                                                                         |
-| SegmentedControl | `SegmentedControl`, `SegmentedControlItem` (`intent` on the control: primary, secondary)                                                                                            |
-| ToggleButton     | `ToggleButton` (`intent`: neutral, primary, accent, ghost)                                                                                                                          |
-| ToggleGroup      | `ToggleGroup`, `ToggleGroupItem`                                                                                                                                                    |
-| Badge            | `Badge`                                                                                                                                                                             |
-| Chip             | `Chip` (`tone`: neutral, success, info, danger): a short reading, such as a score with its icon                                                                                     |
-| Card             | `Card` (`elevation`: flat, raised; `interaction`: static, pressable), `CardImage`, `CardHeader`, `CardTitle`, `CardContent`                                                         |
-| Stat             | `Stat` (`label`, `value`, `detail`): one figure in a summary                                                                                                                        |
-| LineChart        | `LineChart` (`values` with `null` for gaps, `min`, `max`, `ticks`, `band`, `startLabel`, `endLabel`)                                                                                |
-| Slider           | `Slider` (`min`, `max`, `target`): a rating on a short scale of whole steps, each numbered under the track                                                                          |
-| TabBar           | `TabBar`, `TabBarItem` (`active`; `render` a router link)                                                                                                                           |
-| SidebarNav       | `SidebarNav`, `SidebarNavItem` (`active`; `render` a router link)                                                                                                                   |
-| ListRow          | `ListRow` (`title`, `meta`, `detail`, `detailLines`, `leading`, `ground`: bg, surface; `render` a router link)                                                                      |
-| Activity         | `Thinking`, `Working`                                                                                                                                                               |
-| Tooltip          | `Tooltip` (`label`, `shortcut`; wraps its trigger), `TooltipProvider`                                                                                                               |
+| Family           | Parts                                                                                                                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Field            | `Field`, `FieldLabel`, `FieldDescription`, `FieldError`                                                                                                                                      |
+| Dialog           | `Dialog`, `DialogTrigger`, `DialogPopup`, `DialogTitle`, `DialogDescription`, `DialogClose`, `DialogCloseButton`                                                                             |
+| Drawer           | `Drawer` (`side`: left, right, bottom), `DrawerTrigger`, `DrawerPopup`, `DrawerTitle`, `DrawerDescription`, `DrawerClose`, `DrawerCloseButton`                                               |
+| Sheet            | `Sheet` (`title`, `titleAccessory`, `description`, `footer`): a `Drawer` from the bottom, or from the right on desktop, padded clear of `--safe-bottom`                                      |
+| InputDialog      | `InputDialog` (`title`, `submitText`, `onSubmit` the trimmed line, `defaultValue`, `placeholder`): a dialog asking for one line of text                                                      |
+| SearchPalette    | `SearchPalette` (`label`, `search`, `items` already filtered, `itemKey`, `renderItem`, `onChoose`): a search over the app near the top of the screen, its results walked with the arrow keys |
+| Menu             | `Menu`, `MenuTrigger`, `MenuPopup`, `MenuItem` (`intent`: default, danger), `MenuLinkItem`, `MenuSeparator`                                                                                  |
+| Select           | `Select`, `SelectLabel`, `SelectTrigger`, `SelectValue`, `SelectPopup`, `SelectItem`                                                                                                         |
+| Combobox         | `Combobox`, `ComboboxInput`, `ComboboxPopup`, `ComboboxEmpty`, `ComboboxList`, `ComboboxItem`; `CreatableCombobox` (`items`, `itemLabel`, `itemKey`, `value` an item or a new name)          |
+| Choices          | `Checkbox`, `RadioGroup`, `Radio`, `Switch`                                                                                                                                                  |
+| SegmentedControl | `SegmentedControl`, `SegmentedControlItem` (`intent` on the control: primary, secondary)                                                                                                     |
+| ToggleButton     | `ToggleButton` (`intent`: neutral, primary, accent, ghost)                                                                                                                                   |
+| ToggleGroup      | `ToggleGroup`, `ToggleGroupItem`                                                                                                                                                             |
+| Badge            | `Badge`                                                                                                                                                                                      |
+| Chip             | `Chip` (`tone`: neutral, success, info, danger): a short reading, such as a score with its icon                                                                                              |
+| Card             | `Card` (`elevation`: flat, raised; `interaction`: static, pressable), `CardImage`, `CardHeader`, `CardTitle`, `CardContent`                                                                  |
+| Stat             | `Stat` (`label`, `value`, `detail`): one figure in a summary                                                                                                                                 |
+| LineChart        | `LineChart` (`values` with `null` for gaps, `min`, `max`, `ticks`, `band`, `startLabel`, `endLabel`)                                                                                         |
+| Slider           | `Slider` (`min`, `max`, `target`): a rating on a short scale of whole steps, each numbered under the track                                                                                   |
+| TabBar           | `TabBar`, `TabBarItem` (`active`; `render` a router link)                                                                                                                                    |
+| SidebarNav       | `SidebarNav`, `SidebarNavItem` (`active`; `render` a router link)                                                                                                                            |
+| ListRow          | `ListRow` (`title`, `meta`, `detail`, `detailLines`, `leading`, `ground`: bg, surface; `render` a router link)                                                                               |
+| Activity         | `Thinking`, `Working`                                                                                                                                                                        |
+| Tooltip          | `Tooltip` (`label`, `shortcut`; wraps its trigger), `TooltipProvider`                                                                                                                        |
 
 Roots, triggers, and closes are Base UI's own parts, unstyled. Give a trigger a
 look by rendering a `Button` through it rather than restyling it:

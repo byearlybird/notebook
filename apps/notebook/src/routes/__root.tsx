@@ -4,6 +4,7 @@ import { useCalendarRefresh } from "../calendar/calendar-store";
 import { NOTEBOOK_APP } from "../db";
 import { NavSidebar } from "../layout/nav-sidebar";
 import { TabNav } from "../layout/tab-nav";
+import { NotebookSearch } from "../search/search-palette";
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -16,6 +17,7 @@ function RootLayout() {
       <NavSidebar />
       <Outlet />
       <TabNav />
+      <NotebookSearch />
       <WelcomeDialog app={NOTEBOOK_APP} />
       <UpdatePrompt app={NOTEBOOK_APP} />
       <SaveFailedDialog />

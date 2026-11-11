@@ -1,6 +1,5 @@
 import { env, exports } from "cloudflare:workers";
 import { relayRoute } from "../relay/http";
-import { createServer } from "../index";
 import { expect, test, vi } from "vite-plus/test";
 import type { User } from "@byearlybird/starling-protocol/account";
 
@@ -111,26 +110,24 @@ test("signing in with an emailed code opens the account's own space and nothing 
   }
 });
 
-test("clients without cookies exchange a code for a token, which works as a bearer token until signing out", async () => {
-  const { sent, request, post, restore } = testWorker();
+test("me extends a session in use and its cookie, and leaves a fresh one alone", async () => {
+  const { request, signIn, restore } = testWorker();
   try {
-    const email = "hopper@example.com";
-    expect((await post("/relay/auth/code", { email })).status).toBe(200);
-    const code = sent.at(-1)!.match(/\b\d{6}\b/)![0];
-    const verified = await post("/relay/auth/token", { email, code });
-    expect(verified.status).toBe(200);
-    expect(verified.headers.get("set-cookie")).toBeNull();
-    const { account, sessionToken } = await verified.json<{
-      account: User;
-      sessionToken: string;
-    }>();
-    const bearer = { headers: { authorization: `Bearer ${sessionToken}` } };
-    expect(await (await request("/relay/me", bearer)).json()).toEqual({ me: account });
-    expect((await post("/relay/sync/push", pushBody(account.spaceID), bearer)).status).toBe(200);
-    expect((await post("/relay/auth/token", { email, code })).status).toBe(400);
+    const { account, cookie } = await signIn("renewed@example.com");
+    const fresh = await request("/relay/me", { cookie });
+    expect(fresh.headers.get("set-cookie")).toBeNull();
 
-    await post("/relay/auth/sign-out", {}, bearer);
-    expect(await (await request("/relay/me", bearer)).json()).toEqual({ me: null });
+    // As if the session were signed in two days ago.
+    await env.ACCOUNTS.prepare("UPDATE sessions SET expires_at_ms = expires_at_ms - ?")
+      .bind(2 * 24 * 60 * 60_000)
+      .run();
+    const renewed = await request("/relay/me", { cookie });
+    expect(await renewed.json()).toEqual({ me: account });
+    const setCookie = renewed.headers.get("set-cookie")!;
+    expect(setCookie.split(";")[0]).toBe(cookie);
+    const expires = Date.parse(setCookie.match(/Expires=([^;]+)/)![1]!);
+    expect(expires).toBeGreaterThan(Date.now() + 89 * 24 * 60 * 60_000);
+    expect(setCookie).toContain("HttpOnly");
   } finally {
     restore();
   }
@@ -199,39 +196,4 @@ test("every route lives under /relay/, unknown paths and methods there are refus
 test("the relay has none of the account routes' names, so neither can shadow the other", () => {
   for (const name of ["auth/code", "auth/verify", "auth/sign-out", "me", "keys"])
     expect(relayRoute(name)).toBeUndefined();
-});
-
-test("a base path goes in front of relay/, and the paths without it are left to the app", async () => {
-  const sent: string[] = [];
-  const server = createServer<typeof env>({
-    spaces: (env) => env.SPACES,
-    accounts: (env) => env.ACCOUNTS,
-    email:
-      () =>
-      async ({ text }) => {
-        sent.push(text);
-      },
-    basePath: "/sync",
-  });
-  const serve = (path: string, init?: RequestInit) =>
-    server.serve(new Request(new URL(path, "http://localhost"), init), env);
-  const post = (path: string, body: object) =>
-    serve(path, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    })!;
-  expect((await post("/sync/relay/auth/code", { email: "based@example.com" })).status).toBe(200);
-  const verified = await post("/sync/relay/auth/verify", {
-    email: "based@example.com",
-    code: sent.at(-1)!.match(/\b\d{6}\b/)![0],
-  });
-  const cookie = verified.headers.get("set-cookie")!.split(";")[0]!;
-  const me = await serve("/sync/relay/me", { headers: { cookie } })!;
-  expect((await me.json<{ me: { email: string } }>()).me.email).toBe("based@example.com");
-  expect(await (await serve("/sync/relay/keys", { headers: { cookie } })!).json()).toEqual({
-    bundle: null,
-  });
-  for (const path of ["/relay/auth/code", "/relay/me", "/sync/auth/code", "/sync"])
-    expect(serve(path)).toBeUndefined();
 });

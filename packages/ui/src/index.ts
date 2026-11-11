@@ -84,6 +84,8 @@ export { Menu, MenuItem, MenuLinkItem, MenuPopup, MenuSeparator, MenuTrigger } f
 export type { MenuItemProps, MenuLinkItemProps, MenuPopupProps, MenuSeparatorProps } from "./menu";
 export { Radio, RadioGroup } from "./radio";
 export type { RadioGroupProps, RadioProps } from "./radio";
+export { SearchPalette } from "./search-palette";
+export type { SearchPaletteProps } from "./search-palette";
 export { SegmentedControl, SegmentedControlItem } from "./segmented-control";
 export type { SegmentedControlItemProps, SegmentedControlProps } from "./segmented-control";
 export { ScrollArea, ScrollAreaViewport } from "./scroll-area";

@@ -6,39 +6,10 @@ export type KeyPress = Pick<
   "key" | "code" | "shiftKey" | "metaKey" | "ctrlKey" | "altKey"
 >;
 
-/** Whether the caret is on its row's first and last visual line, counting soft wraps. */
-export type CaretLine = { first: boolean; last: boolean };
-
-export type Caret = {
-  text: string;
-  start: number;
-  end: number;
-  /** Lays the text out to find the line, so it is called only for the keys that need it. */
-  measureLine: () => CaretLine;
-};
-
-/**
- * The key behind an edit the textarea is about to make, for the edits a
- * shortcut acts on. A touch keyboard often sends no key press at all, only
- * the edit, so this is how its Return and delete reach the same rules.
- */
-export function keyForEdit(inputType: string): "Enter" | "Backspace" | null {
-  if (inputType === "insertLineBreak" || inputType === "insertParagraph") return "Enter";
-  if (inputType === "deleteContentBackward") return "Backspace";
-  return null;
-}
-
-/** What a key press asks of the row; `native` leaves the press to the textarea. */
-export type EditorCommand =
-  | { kind: "native" }
+/** What a shortcut asks of the row the caret is in. */
+export type ToolCommand =
   | { kind: "setKind"; entryKind: EntryKind }
-  | { kind: "clearKind" }
-  | { kind: "mergeUp" }
   | { kind: "ignore" }
-  | { kind: "newBelow" }
-  | { kind: "newAbove" }
-  | { kind: "split"; keepText: string; splitText: string }
-  | { kind: "focus"; step: 1 | -1 }
   | { kind: "indent" }
   | { kind: "outdent" }
   | { kind: "setCollapsed"; collapsed: boolean }
@@ -47,17 +18,15 @@ export type EditorCommand =
   | { kind: "copy" }
   | { kind: "delete" }
   | { kind: "toggleStatus"; status: TaskStatus }
-  | { kind: "extract" }
-  | { kind: "leave" };
+  | { kind: "extract" };
 
 /**
  * What the toolbar's buttons and the row's shortcuts for them do. An action is
  * absent where the row doesn't offer it, which disables its button and leaves
- * its keys to the textarea.
+ * its keys to the editor.
  */
 export type EntryTools = {
-  /** `text` replaces the row's text in the same edit, for a conversion typed as a prefix. */
-  onSetKind: (kind: EntryKind, text?: string) => void;
+  onSetKind: (kind: EntryKind) => void;
   onIndent?: () => void;
   onOutdent?: () => void;
   /** Absent on a row with no children to fold. */
@@ -82,7 +51,7 @@ export type EntryTools = {
  * fire without it, nor one without Shift with it. `mod` is ⌘ on a Mac and Ctrl
  * elsewhere; either is taken, so the platform needn't be known to match it.
  */
-type Shortcut = { key: string; mod: boolean; shift: boolean; alt: boolean };
+export type Shortcut = { key: string; mod: boolean; shift: boolean; alt: boolean };
 
 /** The toolbar's actions as keys. The toolbar shows these as hints, so they can't drift apart. */
 export const SHORTCUTS = {
@@ -91,7 +60,7 @@ export const SHORTCUTS = {
   task: { key: "2", mod: true, shift: false, alt: true },
   outdent: { key: "Tab", mod: false, shift: true, alt: false },
   indent: { key: "Tab", mod: false, shift: false, alt: false },
-  // Workflowy's and Logseq's. They take ⌘↑ and ⌘↓ from the textarea, where ⌥↑ and ⌥↓ still reach the ends.
+  // Workflowy's and Logseq's. They take ⌘↑ and ⌘↓ from the text, where ⌥↑ and ⌥↓ still reach a row's ends.
   fold: { key: "ArrowUp", mod: true, shift: false, alt: false },
   unfold: { key: "ArrowDown", mod: true, shift: false, alt: false },
   // Firefox keeps ⇧⌘P for a private window and never passes it on; the button still pins there.
@@ -121,7 +90,8 @@ function shortcutKey(press: KeyPress): string {
   return press.key.length === 1 ? press.key.toLowerCase() : press.key;
 }
 
-function matches(press: KeyPress, shortcut: Shortcut): boolean {
+/** Whether a key press is the shortcut: its key, with exactly its modifiers. */
+export function matchesShortcut(press: KeyPress, shortcut: Shortcut): boolean {
   return (
     shortcutKey(press) === shortcut.key &&
     (press.metaKey || press.ctrlKey) === shortcut.mod &&
@@ -149,76 +119,33 @@ export function shortcutLabel(shortcut: Shortcut, isMac: boolean): string {
   return parts.filter((part) => part !== null).join("+");
 }
 
-/** Enter, Backspace and the arrows act only on the bare key; `allowShift` lets Shift through. */
-function isPlainKey(press: KeyPress, allowShift = false): boolean {
-  return (allowShift || !press.shiftKey) && !press.metaKey && !press.ctrlKey && !press.altKey;
-}
-
 /**
- * Enter splits the text at the caret, as in a text editor. Rows are trimmed
- * when they are filed, so blank space on either side of the caret counts as
- * nothing: with no text after it, Enter opens a new row below, and with none
- * before it, a new row above. In a blank row it does nothing, so a run of
- * Enters never leaves blank rows behind.
+ * The toolbar action a key press is the shortcut for, or null when it is none
+ * of them and the press is the editor's. `hasSelection` is whether text is
+ * selected: ⌘C then copies it as usual.
  */
-function enterCommand({ text, start, end }: Caret): EditorCommand {
-  if (!text.trim()) return { kind: "ignore" };
-  const keepText = text.slice(0, start).trimEnd();
-  const splitText = text.slice(end).trimStart();
-  if (!splitText) return { kind: "newBelow" };
-  if (!keepText) return { kind: "newAbove" };
-  return { kind: "split", keepText, splitText };
-}
-
-/** A toolbar action's shortcut, or null when the press is none of them. */
-function toolCommand(press: KeyPress, caret: Caret, kind: EntryKind): EditorCommand | null {
-  if (matches(press, SHORTCUTS.note)) return { kind: "setKind", entryKind: "note" };
-  if (matches(press, SHORTCUTS.task)) return { kind: "setKind", entryKind: "task" };
-  if (matches(press, SHORTCUTS.outdent)) return { kind: "outdent" };
-  if (matches(press, SHORTCUTS.indent)) return { kind: "indent" };
-  if (matches(press, SHORTCUTS.fold)) return { kind: "setCollapsed", collapsed: true };
-  if (matches(press, SHORTCUTS.unfold)) return { kind: "setCollapsed", collapsed: false };
-  if (matches(press, SHORTCUTS.pin)) return { kind: "togglePinned" };
-  if (matches(press, SHORTCUTS.moveToDate)) return { kind: "moveToDate" };
-  if (matches(press, SHORTCUTS.copy)) {
-    return caret.start === caret.end ? { kind: "copy" } : { kind: "native" };
-  }
-  if (matches(press, SHORTCUTS.delete)) return { kind: "delete" };
-  // Only a task has a status, but the press is still taken, so it can't reach the textarea as a Return.
-  if (matches(press, SHORTCUTS.complete)) {
+export function toolCommand(
+  press: KeyPress,
+  hasSelection: boolean,
+  kind: EntryKind,
+): ToolCommand | null {
+  if (matchesShortcut(press, SHORTCUTS.note)) return { kind: "setKind", entryKind: "note" };
+  if (matchesShortcut(press, SHORTCUTS.task)) return { kind: "setKind", entryKind: "task" };
+  if (matchesShortcut(press, SHORTCUTS.outdent)) return { kind: "outdent" };
+  if (matchesShortcut(press, SHORTCUTS.indent)) return { kind: "indent" };
+  if (matchesShortcut(press, SHORTCUTS.fold)) return { kind: "setCollapsed", collapsed: true };
+  if (matchesShortcut(press, SHORTCUTS.unfold)) return { kind: "setCollapsed", collapsed: false };
+  if (matchesShortcut(press, SHORTCUTS.pin)) return { kind: "togglePinned" };
+  if (matchesShortcut(press, SHORTCUTS.moveToDate)) return { kind: "moveToDate" };
+  if (matchesShortcut(press, SHORTCUTS.copy)) return hasSelection ? null : { kind: "copy" };
+  if (matchesShortcut(press, SHORTCUTS.delete)) return { kind: "delete" };
+  // Only a task has a status, but the press is still taken, so it can't reach the text as a Return.
+  if (matchesShortcut(press, SHORTCUTS.complete)) {
     return kind === "task" ? { kind: "toggleStatus", status: "complete" } : { kind: "ignore" };
   }
-  if (matches(press, SHORTCUTS.cancel)) {
+  if (matchesShortcut(press, SHORTCUTS.cancel)) {
     return kind === "task" ? { kind: "toggleStatus", status: "cancelled" } : { kind: "ignore" };
   }
-  if (matches(press, SHORTCUTS.extract)) return { kind: "extract" };
+  if (matchesShortcut(press, SHORTCUTS.extract)) return { kind: "extract" };
   return null;
-}
-
-export function commandFor(press: KeyPress, caret: Caret, kind: EntryKind): EditorCommand {
-  if (press.key === "Escape") return { kind: "leave" };
-  const toolPress = toolCommand(press, caret, kind);
-  if (toolPress) return toolPress;
-  // Shift means nothing to a delete, and an iPhone's keyboard holds it at the
-  // start of a row, ready for the capital it expects there.
-  if (press.key === "Backspace" && isPlainKey(press, true)) {
-    if (caret.start !== 0 || caret.end !== 0) return { kind: "native" };
-    // Like a list marker: backspacing into it removes the checkbox first, and
-    // only then joins the row to the one above.
-    return kind === "note" ? { kind: "mergeUp" } : { kind: "clearKind" };
-  }
-  if (!isPlainKey(press)) return { kind: "native" };
-
-  switch (press.key) {
-    case "Enter":
-      return enterCommand(caret);
-    // Inside a row that wraps, an arrow moves a line as in any text field; only
-    // from its first or last line does it step to the next row.
-    case "ArrowUp":
-      return caret.measureLine().first ? { kind: "focus", step: -1 } : { kind: "native" };
-    case "ArrowDown":
-      return caret.measureLine().last ? { kind: "focus", step: 1 } : { kind: "native" };
-    default:
-      return { kind: "native" };
-  }
 }

@@ -1,5 +1,4 @@
 import { parseSpaceID } from "@byearlybird/starling-protocol/ids";
-import { relayPath } from "@byearlybird/starling-protocol/routes";
 import type { RelayContext } from "../routes/context";
 import { relayRoute } from "./http";
 import { routeName, serveRoute } from "../routes/serve";
@@ -19,10 +18,8 @@ async function requestedSpaceID(request: Request): Promise<unknown> {
   return typeof body === "object" && body !== null && "spaceID" in body ? body.spaceID : undefined;
 }
 
-const prefix = relayPath();
-
 function serve(request: Request, env: Env): Promise<Response> {
-  const name = routeName(request, prefix);
+  const name = routeName(request);
   if (name === undefined) return Promise.resolve(new Response("Not found", { status: 404 }));
   const context = async (): Promise<RelayContext> => {
     const spaceID = parseSpaceID(await requestedSpaceID(request));

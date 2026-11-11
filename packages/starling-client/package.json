@@ -4,7 +4,6 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./node": "./src/node.ts",
     "./testing": "./src/testing.ts",
     "./test-utils": "./src/test-utils.ts",
     "./storage-conformance": "./src/db/storage-conformance.ts",

@@ -3,8 +3,6 @@ import type {
   ClientActions,
   Definitions,
   PassphraseActions,
-  PassphraseEncryption,
-  PassphraseState,
   Session,
   User,
 } from "@byearlybird/starling-client";
@@ -17,7 +15,7 @@ import { absurd } from "@studio/utils";
  * switches over one union.
  */
 export type AccountSession =
-  | Exclude<Session<PassphraseState>, { kind: "signed-in" }>
+  | Exclude<Session, { kind: "signed-in" }>
   /** The account has no key yet: the user chooses a passphrase. */
   | { readonly kind: "needs-passphrase"; readonly account: User }
   /** The account has a key this device does not hold; `resetElsewhere` means another device reset it. */
@@ -30,7 +28,7 @@ export type AccountSession =
 /** The session's actions and the passphrase's together, which the account views offer side by side. */
 export type AccountActions = ClientActions & PassphraseActions;
 
-function accountSession(session: Session<PassphraseState>): AccountSession {
+function accountSession(session: Session): AccountSession {
   if (session.kind !== "signed-in") return session;
   const { account, confirmed, encryption } = session;
   switch (encryption.kind) {
@@ -49,12 +47,10 @@ function accountSession(session: Session<PassphraseState>): AccountSession {
 
 /**
  * The provider's client as the account views use it. They read no
- * collections, so any app's client will do, opened with the default
- * passphrase encryption.
+ * collections, so any app's client will do.
  */
 export function useAccount() {
-  const { space, session, actions, encryption } =
-    useClient<Client<Definitions, PassphraseEncryption>>();
+  const { space, session, actions, encryption } = useClient<Client<Definitions>>();
   const accountActions: AccountActions = { ...actions, ...encryption };
   return { space, session: accountSession(session), actions: accountActions };
 }

@@ -17,6 +17,12 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const openDayKey = useLocation({ select: (location) => location.state.openDayKey });
+  // Each navigation's own key, so opening a day while Home is on screen starts Home over at it.
+  const navigationKey = useLocation({ select: (location) => location.state.__TSR_key });
+  return <HomeAt key={openDayKey ? navigationKey : "today"} openDayKey={openDayKey} />;
+}
+
+function HomeAt({ openDayKey }: { openDayKey: DayKey | undefined }) {
   const [initialDate] = useState(() => (openDayKey ? localDayFromKey(openDayKey) : new Date()));
   return <DailyNotesView initialDate={initialDate} />;
 }

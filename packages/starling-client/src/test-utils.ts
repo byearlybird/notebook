@@ -6,6 +6,7 @@ import type { Database } from "@byearlybird/sqlite";
 import { collection, s } from "./db/database";
 import { createAccountKey } from "./db/encryption";
 import type { KeyBundle } from "./db/encryption";
+import { RelayError } from "./db/http";
 import type { Relay } from "./db/relay-http";
 import { openSpace } from "./db/space";
 import type { StorageDescriptor } from "./db/storage";
@@ -16,13 +17,11 @@ import type { KeyID } from "@byearlybird/starling-protocol/ids";
 import { memorySessionCache } from "./accounts";
 import type { AccountClient, SessionCache } from "./accounts";
 import type { Device } from "./device";
-import type { Checked, Encryption } from "./encryption";
 import { KeyConflictError, memoryDeviceKeys } from "./keys";
 import type { DeviceKeys, KeyClient } from "./keys";
 import { openClient } from "./client";
 import type { Session, Client } from "./client";
-import { passphraseEncryption } from "./passphrase";
-import type { PassphraseEncryption, PassphraseState } from "./passphrase";
+import type { PassphraseState } from "./passphrase";
 
 // The database's own parts that apps' tests reach for beyond the published `testing` entry.
 export { unlockAccountKey } from "./db/encryption";
@@ -31,7 +30,7 @@ export type Note = { id: string; body: string };
 export const collections = {
   notes: collection({ schema: s.object({ id: s.string(), body: s.string() }), key: "id" }),
 };
-export type TestClient = Client<typeof collections, PassphraseEncryption>;
+export type TestClient = Client<typeof collections>;
 
 export const ada: User = {
   userID: "user-ada",
@@ -84,7 +83,7 @@ export function fakeKeys(
   const signedIn = () => {
     const account = who();
     if (account === undefined) throw new TypeError("Failed to fetch");
-    if (account === null) throw new Error("Sign in to read your key");
+    if (account === null) throw new RelayError(401, "Sign in to read your key");
     return account;
   };
   const client = {
@@ -127,7 +126,8 @@ export function fakeAccounts(session: User | null | undefined, account = ada) {
 
 /**
  * The relay. It holds no records and acknowledges nothing, so pushed changes stay pending; the
- * test reads what was sent from `pushed`. `offline` fails every call as the network would.
+ * test reads what was sent from `pushed`. `offline` fails every call as the network would, and
+ * `signedOut` as the relay refuses a session that ended.
  */
 export function fakeRelay() {
   const state = {
@@ -136,10 +136,12 @@ export function fakeRelay() {
     /** The space's schema epoch: pushes from an earlier one are refused. */
     epoch: 1,
     offline: false,
+    signedOut: false,
     feeds: new Map<string, (message: FeedMessage) => void>(),
   };
   const reach = () => {
     if (state.offline) throw new TypeError("Failed to fetch");
+    if (state.signedOut) throw new RelayError(401, "Sign in to sync");
   };
   const relay = {
     push: vi.fn<Relay["push"]>(async ({ spaceID, records, epoch }) => {
@@ -215,10 +217,8 @@ export async function openTestClient(options: TestOptions) {
     accounts: options.accounts,
     session,
     device,
-    encryption: passphraseEncryption({
-      keys: options.keys ?? fakeKeys(options.accounts.who),
-      deviceKeys: options.deviceKeys ?? unlockedFor(ada),
-    }),
+    keys: options.keys ?? fakeKeys(options.accounts.who),
+    deviceKeys: options.deviceKeys ?? unlockedFor(ada),
   });
   return { client, device, session };
 }
@@ -233,31 +233,30 @@ export async function waitFor(condition: () => boolean, timeoutMs = 10_000) {
 }
 
 /** Waits until the session reaches `kind`, and returns it. */
-export async function waitForSession<K extends PassphraseState, Kind extends Session<K>["kind"]>(
-  client: Pick<Client<typeof collections, Encryption<K, unknown>>, "session">,
+export async function waitForSession<Kind extends Session["kind"]>(
+  client: Pick<Client, "session">,
   kind: Kind,
-): Promise<Extract<Session<K>, { kind: Kind }>> {
+): Promise<Extract<Session, { kind: Kind }>> {
   await waitFor(() => client.session.kind === kind);
-  return client.session as Extract<Session<K>, { kind: Kind }>;
+  return client.session as Extract<Session, { kind: Kind }>;
 }
 
-type SignedIn<K extends PassphraseState> = Extract<Session<K>, { kind: "signed-in" }>;
+type SignedIn = Extract<Session, { kind: "signed-in" }>;
 
 /** Waits until the session is signed in with its encryption in state `kind`, and returns it. */
-export async function waitForEncryption<K extends PassphraseState, Kind extends Checked<K>["kind"]>(
-  client: Pick<Client<typeof collections, Encryption<K, unknown>>, "session">,
+export async function waitForEncryption<Kind extends PassphraseState["kind"]>(
+  client: Pick<Client, "session">,
   kind: Kind,
-): Promise<SignedIn<K> & { encryption: Extract<K, { kind: Kind }> }> {
+): Promise<SignedIn & { encryption: Extract<PassphraseState, { kind: Kind }> }> {
   await waitFor(
     () => client.session.kind === "signed-in" && client.session.encryption.kind === kind,
   );
-  return client.session as SignedIn<K> & { encryption: Extract<K, { kind: Kind }> };
+  return client.session as SignedIn & { encryption: Extract<PassphraseState, { kind: Kind }> };
 }
 
 /** Waits until the session syncs: signed in, with its encryption ready. */
-export const waitForSyncing = <K extends PassphraseState>(
-  client: Pick<Client<typeof collections, Encryption<K, unknown>>, "session">,
-) => waitForEncryption(client, "ready");
+export const waitForSyncing = (client: Pick<Client, "session">) =>
+  waitForEncryption(client, "ready");
 
 export const note: Note = { id: "note", body: "Groceries" };
 
