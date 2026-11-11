@@ -1,14 +1,12 @@
-import { describeParseError, Err, Ok } from "@studio/utils";
+import { describeParseError, Err } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import { allowedOrigin } from "./origin";
 import { isCalendar } from "./calendar";
 import { kindsFor, MAX_TEXT_CHARS, outputSchema, systemPrompt } from "./extract";
-import { jsonLdBlocks } from "./import";
 import { MAX_MEAL_NAME_CHARS, MEAL_ICON_PROMPT, MEAL_ICON_SCHEMA } from "./meal-icon";
 import { MAX_RECAP_CHARS, RECAP_PROMPT, RECAP_SCHEMA } from "./recap";
 import { parseTextRequest } from "./text-request";
 import { readCapped } from "./read-capped";
-import { isAccountSet, parseAccessURL, parseAccountsRequest, parseClaimRequest } from "./simplefin";
 import { parseUrlRequest } from "./url-request";
 
 /**
@@ -121,54 +119,13 @@ function pickMealIcon(ai: Ai, text: string): Promise<unknown> {
 
 const FETCH_TIMEOUT_MS = 10_000;
 
-/** Bounds what one anonymous request can make the Worker download. */
-const MAX_PAGE_BYTES = 5_000_000;
-/** Larger, since a feed carries every event the calendar has kept: years of them for a busy one. */
+/** Bounds what one anonymous request can make the Worker download: a feed carries every event the calendar has kept, years of them for a busy one. */
 const MAX_CALENDAR_BYTES = 10_000_000;
 
-/**
- * The JSON-LD blocks of the page at `url`, or why it couldn't be read, as a
- * sentence for Meals to show. Only the blocks go back, never the page, so the
- * route is no general proxy (docs/decisions/ai-worker.md).
- */
-async function fetchJsonLd(url: URL): Promise<Result<unknown[], string>> {
-  let page: Response;
-  try {
-    page = await fetch(url, {
-      headers: {
-        Accept: "text/html",
-        // Some sites refuse requests without a browser-like agent
-        "User-Agent":
-          "Mozilla/5.0 (compatible; Meals by Early Bird; +https://meals.byearlybird.com)",
-      },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-  } catch {
-    return Err("Couldn't reach that page");
-  }
-  if (!page.ok) return discard(page, `That page didn't load (${page.status})`);
-  if (!page.headers.get("Content-Type")?.includes("text/html")) {
-    return discard(page, "That link isn't a web page");
-  }
-  const html = await readCapped(page, { maxBytes: MAX_PAGE_BYTES, noun: "page" });
-  return html.ok ? Ok(jsonLdBlocks(html.value)) : html;
-}
-
-/** Closes a page's connection without reading it, with why it went unread. */
-async function discard(page: Response, error: string): Promise<Result<never, string>> {
-  await page.body?.cancel();
+/** Closes a feed's connection without reading it, with why it went unread. */
+async function discard(feed: Response, error: string): Promise<Result<never, string>> {
+  await feed.body?.cancel();
   return Err(error);
-}
-
-/** Reads the JSON-LD off the page the body names. */
-async function handleImport(body: unknown, headers: HeadersInit): Promise<Response> {
-  const url = parseUrlRequest(body);
-  if (!url.ok) {
-    return Response.json({ error: describeParseError(url.error) }, { status: 400, headers });
-  }
-  const blocks = await fetchJsonLd(url.value);
-  if (!blocks.ok) return Response.json({ error: blocks.error }, { status: 502, headers });
-  return Response.json(blocks.value, { headers });
 }
 
 /**
@@ -204,92 +161,6 @@ async function handleCalendar(body: unknown, headers: HeadersInit): Promise<Resp
   const replyHeaders = new Headers(headers);
   replyHeaders.set("Content-Type", "text/calendar; charset=utf-8");
   return new Response(calendar.value, { headers: replyHeaders });
-}
-
-/** Bounds a SimpleFIN reply: 90 days of transactions for every account a household links. */
-const MAX_ACCOUNT_SET_BYTES = 10_000_000;
-
-/**
- * Claims the access URL a SimpleFIN setup token holds. A token can be claimed
- * once, so a 403 means someone else may have claimed it first, which Bridge
- * asks clients to warn about (https://www.simplefin.org/protocol.html).
- */
-async function handleClaim(body: unknown, headers: HeadersInit): Promise<Response> {
-  const claimURL = parseClaimRequest(body);
-  if (!claimURL.ok) {
-    return Response.json({ error: describeParseError(claimURL.error) }, { status: 400, headers });
-  }
-  let claim: Response;
-  try {
-    claim = await fetch(claimURL.value, {
-      method: "POST",
-      headers: { "Content-Length": "0" },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-  } catch {
-    return Response.json({ error: "Couldn't reach SimpleFIN Bridge" }, { status: 502, headers });
-  }
-  if (claim.status === 403) {
-    await claim.body?.cancel();
-    const error =
-      "That setup token was already used or doesn't exist. If you didn't use it, disable it in SimpleFIN Bridge: someone else may have it.";
-    return Response.json({ error }, { status: 502, headers });
-  }
-  if (!claim.ok) {
-    await claim.body?.cancel();
-    const error = `SimpleFIN Bridge didn't accept that token (${claim.status})`;
-    return Response.json({ error }, { status: 502, headers });
-  }
-  const text = await readCapped(claim, { maxBytes: 4096, noun: "reply" });
-  const accessURL = text.ok ? parseAccessURL(text.value) : null;
-  if (!accessURL?.ok) {
-    return Response.json(
-      { error: "SimpleFIN Bridge sent no access URL" },
-      { status: 502, headers },
-    );
-  }
-  return Response.json({ accessUrl: accessURL.value.href }, { headers });
-}
-
-/** Why Bridge refused an accounts request, as a sentence for the budget to show. */
-function bridgeRefusal(status: number): string {
-  if (status === 403) {
-    return "SimpleFIN Bridge refused the connection. It may have been disabled: connect again with a new setup token.";
-  }
-  if (status === 402) return "SimpleFIN Bridge says the subscription needs paying";
-  return `SimpleFIN Bridge didn't answer (${status})`;
-}
-
-/**
- * The account set behind an access URL, passed back unchanged for the budget
- * to read, but only if it is one. The access URL is a secret, so it is never logged.
- */
-async function handleAccounts(body: unknown, headers: HeadersInit): Promise<Response> {
-  const request = parseAccountsRequest(body);
-  if (!request.ok) {
-    return Response.json({ error: describeParseError(request.error) }, { status: 400, headers });
-  }
-  let reply: Response;
-  try {
-    reply = await fetch(request.value.url, {
-      headers: { Accept: "application/json", Authorization: request.value.authorization },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-  } catch {
-    return Response.json({ error: "Couldn't reach SimpleFIN Bridge" }, { status: 502, headers });
-  }
-  if (!reply.ok) {
-    await reply.body?.cancel();
-    return Response.json({ error: bridgeRefusal(reply.status) }, { status: 502, headers });
-  }
-  const text = await readCapped(reply, { maxBytes: MAX_ACCOUNT_SET_BYTES, noun: "account list" });
-  if (!text.ok) return Response.json({ error: text.error }, { status: 502, headers });
-  if (!isAccountSet(text.value)) {
-    return Response.json({ error: "SimpleFIN Bridge sent no accounts" }, { status: 502, headers });
-  }
-  const replyHeaders = new Headers(headers);
-  replyHeaders.set("Content-Type", "application/json");
-  return new Response(text.value, { headers: replyHeaders });
 }
 
 /**
@@ -338,10 +209,7 @@ export default {
     // One path per feature
     const path = new URL(request.url).pathname;
     const body: unknown = await request.json().catch(() => null);
-    if (path === "/import") return handleImport(body, headers);
     if (path === "/calendar") return handleCalendar(body, headers);
-    if (path === "/simplefin/claim") return handleClaim(body, headers);
-    if (path === "/simplefin/accounts") return handleAccounts(body, headers);
     // Sorts the text into tasks, and key points when it's long.
     if (path === "/extract") {
       return handleModel(

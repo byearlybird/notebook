@@ -1,5 +1,4 @@
 @import "@studio/ui/theme.css";
-@import "@fontsource-variable/fraunces";
 
 /* This app's `src` is scanned automatically, but @studio/ui's and @studio/app's
    are not: Tailwind roots detection at this entry file, so anything shipped from
@@ -21,37 +20,8 @@
   isolation: isolate;
 }
 
-/* Page titles and the welcome dialog's name block; everything else stays in the theme's sans */
-h1,
-.text-display {
-  font-family: "Fraunces Variable", ui-serif, Georgia, serif;
-}
-
-/* The wordmark: "Plates" in mixed case, set large and tight like a logo */
-.text-display {
-  font-size: 3.75rem;
-  letter-spacing: -0.04em;
-  line-height: 1;
-  text-transform: none;
-}
-
 body {
   @apply select-none;
   /* iOS's grey tap box gives away a web page; tappables show :active states instead */
   -webkit-tap-highlight-color: transparent;
-}
-
-/* The wordmark's "by Early Bird" line: small Karla under the name.
-   It's the dialog's last paragraph, which is the only way to reach it without
-   changing the shared component. */
-.text-display p:last-child {
-  font-family: var(--font-sans);
-  font-size: var(--text-subhead);
-  font-weight: 400;
-  letter-spacing: normal;
-  line-height: 1.4;
-  /* Optically lines the "b" up with the "P" above: each glyph sits inside its
-     own left side bearing, which is far larger on the 60px P than on this 17px b. */
-  padding-left: 1.5px;
-  text-transform: none;
 }

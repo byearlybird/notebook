@@ -75,7 +75,7 @@ export function App() {
         {current ? (
           <div className="mx-auto max-w-3xl">
             {/* The bar already shows the name on small screens. */}
-            <h1 className="text-title text-text max-md:sr-only">{current.title}</h1>
+            <h1 className="page-title text-text max-md:sr-only">{current.title}</h1>
             {current.stories.map(({ Component, name, title }) => (
               <section
                 key={name}

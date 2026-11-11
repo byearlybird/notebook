@@ -60,7 +60,7 @@ export function PageCover({ title, actions }: { title: string; actions?: ReactNo
         {actions}
       </div>
       <div className="px-4 pt-1 pb-4 lg:px-6">
-        <h1 className="text-title">{title}</h1>
+        <h1 className="page-title">{title}</h1>
       </div>
     </>
   );

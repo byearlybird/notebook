@@ -1,4 +1,5 @@
 @import "@fontsource-variable/karla";
+@import "@fontsource-variable/fraunces";
 @import "tailwindcss";
 
 /* The current page among links (`aria-current="page"`), e.g. a selected list item */
@@ -67,11 +68,12 @@
     0 2px 6px -2px var(--color-lift-shade), 0 22px 44px -12px var(--color-lift-shade);
 
   --font-sans: "Karla Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Fraunces Variable", ui-serif, Georgia, serif;
 
-  --text-display: 3rem;
-  --text-display--line-height: 1.05;
-  --text-display--letter-spacing: -0.03em;
-  --text-display--font-weight: 700;
+  --text-display: 2rem;
+  --text-display--line-height: 1.1;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 600;
   --text-title: 1.75rem;
   --text-title--line-height: 1.15;
   --text-title--letter-spacing: -0.02em;
@@ -198,37 +200,10 @@
   }
 
   /* Each app other than Notebook carries its own hue, chosen by `data-app` on
-     `<html>`, so four apps on one home screen don't read as the same app.
+     `<html>`, so two apps on one home screen don't read as the same app.
      Only the accent moves to the hue; the neutrals are the same in every app, so
      the accent is the one place an app's colour shows. Notebook keeps the
-     default yellow, Meals is orange, Workouts pink, Tasks blue, Budget
-     green and Plates a softer green. Workouts' pink leans to magenta, Tasks' blue to violet and Budget's
-     green to teal, away from `danger`, `info` and `success`, which Budget
-     shows beside its accent. In light mode Meals repeats Notebook's tangerine, since its dark
-     accent, set above with more specificity than `:root`, would win. */
-  :root[data-app="meals"] {
-    --color-accent: #f89f5f;
-    --color-accent-hover: #f7b78d;
-    --color-accent-border: #5a3a24;
-  }
-
-  :root[data-app="workouts"] {
-    --color-accent: #f7729a;
-    --color-accent-hover: #f592ad;
-    --color-accent-border: #682b3e;
-  }
-
-  :root[data-app="tasks"] {
-    --color-accent: #629ff5;
-    --color-accent-hover: #80b0f3;
-    --color-accent-border: #25436c;
-  }
-
-  :root[data-app="budget"] {
-    --color-accent: #4fd1a5;
-    --color-accent-hover: #72dcb7;
-    --color-accent-border: #1f5242;
-  }
+     default yellow and Plates is a softer green. */
 
   :root[data-app="plates"] {
     --color-accent: #7fd1a8;
@@ -237,34 +212,6 @@
   }
 
   @media (prefers-color-scheme: light) {
-    :root[data-app="meals"] {
-      --color-accent: #a85412;
-      --color-accent-hover: #8f470f;
-      --color-accent-border: #fcd9c5;
-      --color-accent-fill: #e37215;
-    }
-
-    :root[data-app="workouts"] {
-      --color-accent: #ce1967;
-      --color-accent-hover: #b01358;
-      --color-accent-border: #fcd6de;
-      --color-accent-fill: #fc4f8d;
-    }
-
-    :root[data-app="tasks"] {
-      --color-accent: #1269d1;
-      --color-accent-hover: #0d58b3;
-      --color-accent-border: #d1e3fc;
-      --color-accent-fill: #4291fb;
-    }
-
-    :root[data-app="budget"] {
-      --color-accent: #0f7a5c;
-      --color-accent-hover: #0b664c;
-      --color-accent-border: #c3eadc;
-      --color-accent-fill: #14986f;
-    }
-
     :root[data-app="plates"] {
       --color-accent: #2f7a5c;
       --color-accent-hover: #26664c;
@@ -356,6 +303,12 @@
   to {
     border-bottom-color: var(--color-vellum-edge);
   }
+}
+
+/* A screen's large title: the title scale in the serif. Kept apart from
+   `text-title`, which also sets figures that stay in Karla. */
+@utility page-title {
+  @apply font-serif text-title;
 }
 
 /* Shows an element only once the page has scrolled past its first couple of

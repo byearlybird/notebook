@@ -39,7 +39,9 @@ The type scale (`text-display`, `text-title`, `text-heading`, `text-subhead`,
 `text-body`, `text-label`, `text-control`, `text-caption`, `text-micro`) carries
 its own line-height, letter-spacing, and weight, so it needs no companion
 utilities.
-Karla, set on the root as `font-sans`, for all text. Three radii:
+Karla, set on the root as `font-sans`, for all text but the serif: Fraunces
+(`font-serif`), for a screen's large title (`page-title`, the title scale in
+it) and the welcome wordmark. Three radii:
 `rounded-content` for surfaces such as cards, sheets and menus, `rounded-detail`
 for small things inside them such as checkboxes and highlighted rows, and
 `rounded-control` for buttons and fields.
@@ -53,8 +55,7 @@ The theme follows the system: dark by default, and a light palette when the
 system prefers light. There is no in-app switch.
 
 Each app has its own hue, set by `data-app` on `<html>`: Notebook keeps the
-default yellow (tangerine in light mode, where a yellow can't be read),
-`meals` is orange, `workouts` pink, `tasks` blue, `budget` green and
+default yellow (tangerine in light mode, where a yellow can't be read) and
 `plates` a softer green. The
 hue replaces only the accent tokens; the neutrals are plain greys in every app.
 A component never needs to know which app it is in.

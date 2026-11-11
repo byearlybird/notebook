@@ -266,9 +266,12 @@ function AccountDialogs({ app, dialog, session, actions, onOpen }: AccountDialog
       case "welcome":
         return (
           <DialogPopup>
-            <div className="mb-8 text-display uppercase">
-              <p className="text-accent">{app.name}</p>
-              <p className="text-text-muted">by Early Bird</p>
+            {/* The wordmark, a step above a page title. No nudge lines "by" up under
+                the name: each app's first letter sits a different distance
+                inside its box, so any one nudge suits one name and not the rest. */}
+            <div className="mb-8">
+              <p className="font-serif text-display text-accent">{app.name}</p>
+              <p className="text-subhead font-normal text-text-muted">by Early Bird</p>
             </div>
             <DialogTitle>Sign in to sync</DialogTitle>
             <DialogDescription>

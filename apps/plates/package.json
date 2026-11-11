@@ -15,7 +15,6 @@
     "@byearlybird/starling-client": "workspace:*",
     "@byearlybird/starling-react": "workspace:*",
     "@byearlybird/starling-server": "workspace:*",
-    "@fontsource-variable/fraunces": "^5.3.0",
     "@phosphor-icons/react": "^2.1.10",
     "@studio/app": "workspace:*",
     "@studio/ui": "workspace:*",

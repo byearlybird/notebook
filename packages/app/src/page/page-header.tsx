@@ -37,7 +37,7 @@ export function PageHeader({ title, leading, actions, children }: PageHeaderProp
           the header scrolls away; -mt-3 pulls the title back up from the
           page's gap to sit as close under the bar as it did inside one. */}
       <header className="-mt-3 flex flex-col gap-3">
-        {title && <h1 className="text-title">{title}</h1>}
+        {title && <h1 className="page-title">{title}</h1>}
         {children}
       </header>
     </>

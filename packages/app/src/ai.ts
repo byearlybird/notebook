@@ -22,14 +22,7 @@ export type AiReply = { readonly ok: boolean; readonly status: number; readonly 
  * show when no answer came back.
  */
 export async function postToAi(
-  route:
-    | "extract"
-    | "recap"
-    | "icon"
-    | "import"
-    | "calendar"
-    | "simplefin/claim"
-    | "simplefin/accounts",
+  route: "extract" | "recap" | "icon" | "calendar",
   body: object,
   signal?: AbortSignal,
 ): Promise<Result<AiReply, string>> {

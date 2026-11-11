@@ -27,5 +27,3 @@ Why the repo is built the way it is, for Starling and the apps alike. Code and R
 
 - [ai-worker](ai-worker.md): work that has to leave the device runs anonymously and statelessly.
 - [notebook-records](notebook-records.md): entries are records, edited as one Lexical document a day and filed under a day; recaps are their own records.
-- [budget-model](budget-model.md): only facts are stored, totals computed on read; milliunits; one assignment per category per month.
-- [budget-bank-sync](budget-bank-sync.md): SimpleFIN Bridge through the ai Worker; the access URL syncs encrypted; imported IDs made from the bank's.

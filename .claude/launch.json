@@ -2,12 +2,6 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "meals",
-      "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["run", "dev:meals"],
-      "port": 1423
-    },
-    {
       "name": "notebook",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["run", "dev:notebook"],
@@ -18,24 +12,6 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["run", "dev:ui"],
       "port": 1421
-    },
-    {
-      "name": "workouts",
-      "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["run", "dev:workouts"],
-      "port": 1422
-    },
-    {
-      "name": "tasks",
-      "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["run", "dev:tasks"],
-      "port": 1424
-    },
-    {
-      "name": "budget",
-      "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["run", "dev:budget"],
-      "port": 1425
     },
     {
       "name": "plates",

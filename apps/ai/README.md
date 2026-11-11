@@ -15,18 +15,10 @@ nothing and know nothing about who asked.
   name and returns `{ icon }`: the one of about thirty food icons that suits it
   best, picked by the same model. Plates asks, while online, for each name it
   has no icon for yet.
-- `POST /import`, behind Meals' Import from a link. It takes `{ url }`, fetches
-  that page, and returns only the page's JSON-LD blocks, which Meals searches
-  for a schema.org Recipe. A browser can't fetch another site's page itself.
 - `POST /calendar`, behind the notebook's calendar link. It takes `{ url }`, a
   calendar's private iCal link, fetches it, and returns the feed unchanged if
   it is an iCalendar file. The notebook reads the events itself. Most
   calendars' feeds can't be fetched by a browser.
-- `POST /simplefin/claim` and `POST /simplefin/accounts`, behind Budget's bank
-  sync. The first takes `{ token }`, a SimpleFIN setup token, claims it and
-  returns `{ accessUrl }`; the second takes `{ accessUrl, startDate }` (Unix
-  seconds) and returns SimpleFIN Bridge's account set unchanged, posted
-  transactions only. Both fetch SimpleFIN Bridge's hosts and nothing else.
 
 ```bash
 pnpm dev:ai
@@ -44,7 +36,7 @@ pnpm exec vp run --filter ai release
 ```
 
 It deploys to `ai.byearlybird.com` on every merge, like the apps. A pull
-request that touches it gets a Preview, and the same PR's notebook and Meals
+request that touches it gets a Preview, and the same PR's notebook and Plates
 Previews are built to call that Preview rather than production (`VITE_AI_URL`, set in
 `.github/workflows/preview.yml`).
 
@@ -64,10 +56,10 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
   commit to zero data retention and no training for standard inference, which
   is all this uses. Only operational metadata (token counts, timing, request
   source) is retained.
-- **The page never comes back.** `/import` replies with the JSON-LD alone, and
-  `/calendar` with an iCalendar file or nothing, so neither can serve as a
-  general proxy, and the site sees a request from Cloudflare, not the person's
-  address or browser.
+- **The feed never comes back as anything else.** `/calendar` replies with an
+  iCalendar file or nothing, so it can't serve as a general proxy, and the
+  calendar's host sees a request from Cloudflare, not the person's address or
+  browser.
 - **The entries are saved by the notebook.** The reply goes back to the
   browser, which files the key points and tasks as children of the note they came
   from, written through the notebook's normal path, encrypted and synced like
@@ -79,21 +71,20 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
 - Cloudflare's edge sees the client's IP address on every request, as it does
   for the notebook itself. Hiding that would need an oblivious relay.
 - Nothing meters an anonymous caller. Caps bound what one request can cost (8,000
-  characters of text to extract from, 690,000 to recap, a 200-character meal name; a 2,048-character link, a 5 MB page or 10 MB calendar, and 10 seconds), and
-  the origin allowlist (byearlybird.com and its subdomains, the notebook's,
-  Meals' and Plates' per-PR Previews on workers.dev, and their and Budget's dev servers on localhost)
+  characters of text to extract from, 690,000 to recap, a 200-character meal name; a 2,048-character link, a 10 MB calendar, and 10 seconds), and
+  the origin allowlist (byearlybird.com and its subdomains, the notebook's
+  and Plates' per-PR Previews on workers.dev, and their dev servers on localhost)
   refuses other sites' pages with a 403, since CORS alone only hides the reply.
   Anything that isn't a browser can leave out the Origin and send what it likes. Rate limiting that doesn't identify users is a follow-up.
-- The recipe site sees which page was asked for, from Cloudflare's address,
-  and keeps whatever its own logs keep. The calendar's host sees its feed
-  fetched every 15 minutes or so while the notebook is open.
+- The calendar's host sees its feed fetched every 15 minutes or so while the
+  notebook is open, from Cloudflare's address, and keeps whatever its own logs keep.
 - The model is the judge of what counts as a key point or a task, and it will
   sometimes be wrong. Nothing is reviewed before saving; the entries are
   edited or deleted like any others.
 
 ## Where things live
 
-- `src/index.ts`: the handler. Routing, CORS, the request's parse, the model call or page fetch, the reply.
+- `src/index.ts`: the handler. Routing, CORS, the request's parse, the model call or feed fetch, the reply.
 - `src/origin.ts`: the CORS origin allowlist, shared by every feature.
 - `src/extract.ts`: extraction's pure parts: the request parser, which kinds a
   text gets, the prompt, and the reply's JSON Schema.
@@ -101,13 +92,8 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
   reply's JSON Schema.
 - `src/meal-icon.ts`: the icons a meal can get and what food each stands for,
   the prompt, and the reply's JSON Schema.
-- `src/import.ts`: page import's JSON-LD collector.
 - `src/calendar.ts`: what counts as a calendar, read from a feed's first line.
-- `src/simplefin.ts`: the SimpleFIN requests' parsers: the setup token's claim
-  URL, the access URL split into a request with an Authorization header, and
-  what counts as an account set.
-- `src/url-request.ts`: the `{ url }` request parser, shared by import and
-  calendar.
+- `src/url-request.ts`: the calendar's `{ url }` request parser.
 - `src/read-capped.ts`: reads a fetched body up to a size cap, and for a
   calendar stops at its first characters if they aren't one.
 - `tests/`: the pure parts, through their exports.

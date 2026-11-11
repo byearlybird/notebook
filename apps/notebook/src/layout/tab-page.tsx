@@ -33,7 +33,7 @@ export function TabPage({
           </div>
           <div className="flex w-full grow flex-col px-4 pb-10 max-lg:pb-(--tab-bar-clearance) lg:px-6">
             <header className="mb-2 flex min-h-10 items-center gap-2 max-lg:hidden">
-              <h1 className="flex-1 text-title">{title}</h1>
+              <h1 className="flex-1 page-title">{title}</h1>
               {actions}
             </header>
             <div className={cx("flex grow flex-col", className)}>{children}</div>
