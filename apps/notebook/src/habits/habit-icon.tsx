@@ -13,7 +13,7 @@ import {
   BarbellIcon,
 } from "@phosphor-icons/react";
 import type { Icon } from "@phosphor-icons/react";
-import type { HabitIcon as HabitIconName } from "@studio/notebook-core/habits/habit-schema";
+import type { HabitIcon as HabitIconName } from "./habit-schema";
 
 const ICONS = {
   book: BookOpenIcon,

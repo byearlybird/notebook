@@ -1,11 +1,11 @@
 export { AccountPanel, WelcomeDialog } from "./account/account-panel";
 export { useAccountNeedsAttention } from "./account/use-account-needs-attention";
 export type { AppIdentity } from "./app-identity";
+export { ErrorBoundary } from "./error-boundary";
 export { NotFound } from "./page/not-found";
 export { Page, PageCover } from "./page/page";
 export { BackButton, PageHeader } from "./page/page-header";
 export { ReadFailed } from "./page/read-failed";
-export { useGoBack } from "./page/use-go-back";
 export { save } from "./save";
 export { SaveFailedDialog } from "./save-failed-dialog";
 export { UpdatePrompt } from "./update-prompt";

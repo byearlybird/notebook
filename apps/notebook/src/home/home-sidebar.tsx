@@ -1,4 +1,4 @@
-import type { EntryNode } from "@studio/notebook-core/entries/entry-model";
+import type { EntryNode } from "../entries/entry-model";
 import { CalendarEvents } from "../calendar/calendar-events";
 import { HomeModeSwitch } from "./home-mode-switch";
 import type { HomeMode } from "./home-mode-switch";

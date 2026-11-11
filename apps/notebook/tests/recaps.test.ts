@@ -1,18 +1,18 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import type { NotebookSpace } from "@studio/notebook-core/db";
+import type { NotebookSpace } from "../src/db";
 import { localDayKey, orThrow } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import { withContent } from "@studio/notebook-core/entries/entry-model";
-import type { Content, EntryDay, EntryNode } from "@studio/notebook-core/entries/entry-model";
-import type { HabitLane } from "@studio/notebook-core/habits/habit-lanes";
-import { parseHabitID } from "@studio/notebook-core/habits/habit-schema";
-import type { Habit } from "@studio/notebook-core/habits/habit-schema";
+import { withContent } from "../src/entries/entry-model";
+import type { Content, EntryDay, EntryNode } from "../src/entries/entry-model";
+import type { HabitLane } from "../src/habits/habit-lanes";
+import { parseHabitID } from "../src/habits/habit-schema";
+import type { Habit } from "../src/habits/habit-schema";
 import { createRecapActions } from "../src/recaps/recap-actions";
-import { parseRecapID } from "@studio/notebook-core/recaps/recap-schema";
+import { parseRecapID } from "../src/recaps/recap-schema";
 import { parseRecapResponse } from "../src/recaps/recap-response";
-import type { Recap } from "@studio/notebook-core/recaps/recap-schema";
+import type { Recap } from "../src/recaps/recap-schema";
 import { canRecap, newestByWeek, weekOutline } from "../src/recaps/recap-week";
-import { dayKey, entryID, openTestNotebook } from "@studio/notebook-core/testing";
+import { dayKey, entryID, openTestNotebook } from "./testing";
 
 /** A week of days from Monday 2026-10-12, with entries on the days given. */
 function week(entriesByDay: Record<number, EntryNode[]> = {}): EntryDay[] {

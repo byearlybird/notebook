@@ -22,14 +22,12 @@
     "vite-plugin-pwa": "^2.0.0"
   },
   "devDependencies": {
-    "@tanstack/react-router": "^1.170.41",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "typescript": "~7.0.2",
     "vite": "catalog:"
   },
   "peerDependencies": {
-    "@tanstack/react-router": "^1.170.41",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   }

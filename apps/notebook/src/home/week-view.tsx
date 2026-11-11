@@ -1,21 +1,23 @@
-import { PlusIcon } from "@phosphor-icons/react";
 import { Button, ScrollArea, ScrollAreaViewport } from "@studio/ui";
-import { formatCalendarDate, localDayKey, parseDayKey } from "@studio/utils";
+import { localDayKey, parseDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
-import type { Ref } from "react";
+import { Fragment, memo, useEffect, useLayoutEffect, useRef } from "react";
+import type { MouseEvent, Ref } from "react";
 import { DayHeader } from "./day-header";
-import { EntryEditor } from "../editor/entry-editor";
-import type { EntryEditorHandle } from "../editor/entry-editor";
-import type { EntryDay } from "@studio/notebook-core/entries/entry-model";
-import type { ListEditing } from "../editor/use-list-editing";
+import { EntryArea } from "../editor/entry-area";
+import type { EntryDay } from "../entries/entry-model";
+import type { Entry } from "../entries/entry-schema";
+import type { EntryEditor } from "../editor/use-entry-editor";
 import { HabitIcon } from "../habits/habit-icon";
-import type { HabitLane } from "@studio/notebook-core/habits/habit-lanes";
-import type { DayHabit } from "@studio/notebook-core/habits/habit-queries";
-import type { HabitID } from "@studio/notebook-core/habits/habit-schema";
+import type { HabitLane } from "../habits/habit-lanes";
+import type { DayHabit } from "../habits/habit-queries";
+import type { HabitID } from "../habits/habit-schema";
 import { RecapSlot } from "../recaps/recap-slot";
-import type { Recap } from "@studio/notebook-core/recaps/recap-schema";
+import type { Recap } from "../recaps/recap-schema";
 import { canRecap } from "../recaps/recap-week";
+
+// A stable array for a day with no habits, so that day isn't re-rendered for it.
+const NO_HABITS: DayHabit[] = [];
 
 /** How close to an edge the reader gets before the next weeks are added. */
 const EXTEND_THRESHOLD_PX = 600;
@@ -26,7 +28,8 @@ export function WeekView({
   habitsByDay,
   lanesByWeek,
   recapsByWeek,
-  editing,
+  editor,
+  onPickDate,
   onToggleHabit,
   scrollRequest,
   scrollTarget,
@@ -41,7 +44,8 @@ export function WeekView({
   lanesByWeek: Map<DayKey, HabitLane[]>;
   /** Each week's recap, keyed by its Monday. */
   recapsByWeek: Map<DayKey, Recap>;
-  editing: ListEditing;
+  editor: EntryEditor;
+  onPickDate: (entry: Entry) => void;
   onToggleHabit: (id: HabitID, dayKey: DayKey) => void;
   scrollRequest: number;
   scrollTarget: Date;
@@ -59,11 +63,9 @@ export function WeekView({
   const targetKey = localDayKey(scrollTarget);
   const firstKey = days.at(0)?.key;
   const lastKey = days.at(-1)?.key;
-  const hasDays = days.length > 0;
 
   // Position a calendar target before paint so navigation never flashes the
-  // start of its three-week window first. The days arrive once their entries
-  // are read, a render after the view opens.
+  // start of its three-week window first.
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
     const target = targetRef.current;
@@ -72,12 +74,12 @@ export function WeekView({
     scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
     // The target is what the reader asked for, so it is what stays put next.
     anchorRef.current = anchorAt(scroller);
-  }, [scrollRequest, targetKey, hasDays]);
+  }, [scrollRequest, targetKey]);
 
   // The browser's own scroll anchoring is off (Safari has none), so this keeps
   // the day at the top of the view where it was across every render. Days
-  // added by scrolling render empty until their entries are read, as do habits
-  // and recaps, and each read lands in a render of its own, so content above the reader grows after the
+  // render empty until their entries, habits and recaps are read, and each read
+  // lands in a render of its own, so content above the reader grows after the
   // render that added the days: correcting only that first render, by the
   // height it added, left later reads to push the reader weeks back.
   useLayoutEffect(() => {
@@ -139,7 +141,7 @@ export function WeekView({
   };
 
   return (
-    // The toolbar of the row being edited centres under this column (`EntryToolbar`).
+    // The edited row's toolbar centres under this column (`EntryToolbar`).
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg [anchor-name:--notes-column] max-lg:order-last lg:h-full">
       {/* The scroller starts below this band rather than at the window top, so
           a stuck day header lands on the same line as the sidebar headings.
@@ -157,8 +159,9 @@ export function WeekView({
               <DayPane
                 sectionRef={day.key === targetKey ? targetRef : undefined}
                 day={day}
-                habits={habitsByDay.get(day.key) ?? []}
-                editing={editing}
+                habits={habitsByDay.get(day.key) ?? NO_HABITS}
+                editor={editor}
+                onPickDate={onPickDate}
                 onToggleHabit={onToggleHabit}
               />
               {day.date.getDay() === 0 ? (
@@ -225,26 +228,48 @@ function WeekRecap({
   );
 }
 
-function DayPane({
+/**
+ * One day. Memoized, since Home re-renders as the reader scrolls from day to
+ * day and no day has changed then. Its props are stable for that reason.
+ */
+const DayPane = memo(function DayPane({
   sectionRef,
   day,
   habits,
-  editing,
+  editor,
+  onPickDate,
   onToggleHabit,
 }: {
   sectionRef?: Ref<HTMLElement>;
   day: EntryDay;
   habits: DayHabit[];
-  editing: ListEditing;
+  editor: EntryEditor;
+  onPickDate: (entry: Entry) => void;
   onToggleHabit: (id: HabitID, dayKey: DayKey) => void;
 }) {
-  const editorRef = useRef<EntryEditorHandle>(null);
-  const dayLabel = formatCalendarDate(day.date, { month: "long" });
+  // A tap on the day's blank space, below its entries, starts a note there.
+  // Only a press on the pane itself or its empty list counts, so taps on
+  // rows, the header or the placeholder do what they already do.
+  const addOnBlankTap = (event: MouseEvent<HTMLElement>) => {
+    const target = event.target;
+    if (target !== event.currentTarget && !(target instanceof HTMLUListElement)) return;
+    if (target instanceof HTMLUListElement && !target.hasAttribute("data-entry-root")) return;
+    editor.dispatch({
+      kind: "add",
+      date: day.date,
+      parentId: null,
+      entryKind: "note",
+      position: { kind: "end" },
+    });
+  };
+
   return (
+    // Keyboard users add from the placeholder or with Enter on a row; this is a pointer shortcut.
     <section
       ref={sectionRef}
       data-day-key={day.key}
       data-day-pane
+      onClick={addOnBlankTap}
       // Spacing sits below the entries, never above the header: a jump puts a
       // pane's top edge at the scroller's, so anything above the header pushes
       // it off the line the header is stuck on.
@@ -266,25 +291,16 @@ function DayPane({
                 <HabitIcon icon={habit.icon} done={done} />
               </Button>
             ))}
-            <Button
-              intent="ghost"
-              size="icon-sm"
-              aria-label={`Add entry on ${dayLabel}`}
-              onClick={() => editorRef.current?.addEntryAtEnd()}
-            >
-              <PlusIcon />
-            </Button>
           </span>
         }
       />
-      <EntryEditor
-        ref={editorRef}
-        list="day"
+      <EntryArea
         dayKey={day.key}
-        label={`Entries on ${dayLabel}`}
         nodes={day.entries}
-        editing={editing}
+        editor={editor}
+        onPickDate={onPickDate}
+        list="day"
       />
     </section>
   );
-}
+});

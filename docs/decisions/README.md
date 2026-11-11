@@ -26,4 +26,4 @@ Why the repo is built the way it is, for Starling and the apps alike. Code and R
 ## Apps
 
 - [ai-worker](ai-worker.md): work that has to leave the device runs anonymously and statelessly.
-- [notebook-records](notebook-records.md): entries are records, edited as one Lexical document a day and filed under a day; recaps are their own records.
+- [notebook-records](notebook-records.md): entries are records, filed under a day; recaps are their own records.

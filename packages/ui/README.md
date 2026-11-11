@@ -117,9 +117,9 @@ The rest of the set, each a flat family of parts:
 | Stat             | `Stat` (`label`, `value`, `detail`): one figure in a summary                                                                                                                                 |
 | LineChart        | `LineChart` (`values` with `null` for gaps, `min`, `max`, `ticks`, `band`, `startLabel`, `endLabel`)                                                                                         |
 | Slider           | `Slider` (`min`, `max`, `target`): a rating on a short scale of whole steps, each numbered under the track                                                                                   |
-| TabBar           | `TabBar`, `TabBarItem` (`active`; `render` a router link)                                                                                                                                    |
-| SidebarNav       | `SidebarNav`, `SidebarNavItem` (`active`; `render` a router link)                                                                                                                            |
-| ListRow          | `ListRow` (`title`, `meta`, `detail`, `detailLines`, `leading`, `ground`: bg, surface; `render` a router link)                                                                               |
+| TabBar           | `TabBar`, `TabBarItem` (`active`; `render` a link)                                                                                                                                           |
+| SidebarNav       | `SidebarNav`, `SidebarNavItem` (`active`; `render` a link)                                                                                                                                   |
+| ListRow          | `ListRow` (`title`, `meta`, `detail`, `detailLines`, `leading`, `ground`: bg, surface; `render` a link)                                                                                      |
 | Activity         | `Thinking`, `Working`                                                                                                                                                                        |
 | Tooltip          | `Tooltip` (`label`, `shortcut`; wraps its trigger), `TooltipProvider`                                                                                                                        |
 
@@ -147,8 +147,8 @@ one fill that springs between items, read from `aria-current` after each
 render, so a route change is all it takes. `SegmentedControl` does the same
 for its checked segment. On `TabBar` and `SegmentedControl` a press also picks
 the fill up onto the pressed item, and sliding sideways has it follow the
-pointer; on release it settles on the nearest item and clicks it, so a router
-link navigates and a segment is chosen as on a tap. With reduced motion the
+pointer; on release it settles on the nearest item and clicks it, so a link
+navigates and a segment is chosen as on a tap. With reduced motion the
 fill jumps instead.
 
 `Thinking` and `Working` are the in-progress states, each a hand-drawn pen mark

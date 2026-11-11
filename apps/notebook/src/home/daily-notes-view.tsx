@@ -1,20 +1,21 @@
 import { save } from "@studio/app";
 import { addDays, dateRange, isSameDay, localDayKey, startOfWeek } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import { useMemo, useState } from "react";
-import { HomeReadTick, useHomeEntries } from "../entries/use-home-entries";
+import { useCallback, useMemo, useState } from "react";
+import { useHomeEntries } from "../entries/use-home-entries";
 import { useHabitActions } from "../entries/use-notebook";
-import { habitWeeks } from "@studio/notebook-core/habits/habit-lanes";
-import type { EntryDay } from "@studio/notebook-core/entries/entry-model";
-import type { HabitLane } from "@studio/notebook-core/habits/habit-lanes";
+import { habitWeeks } from "../habits/habit-lanes";
+import type { HabitLane } from "../habits/habit-lanes";
 import { useDayHabits } from "../habits/use-habits";
-import type { DayHabit } from "@studio/notebook-core/habits/habit-queries";
+import type { DayHabit } from "../habits/habit-queries";
+import type { HabitID } from "../habits/habit-schema";
 import { useWeekRecaps } from "../recaps/recap-queries";
 import type { HomeMode } from "./home-mode-switch";
 import { HomeSidebar } from "./home-sidebar";
 import { MobileTopBar } from "./mobile-top-bar";
 import { MoveToDatePicker } from "../editor/move-to-date-picker";
-import { useListEditing } from "../editor/use-list-editing";
+import { useDatePick } from "../editor/use-date-pick";
+import { useEntryEditor } from "../editor/use-entry-editor";
 import { useToday } from "../use-today";
 import { WeekView } from "./week-view";
 import { WeeksView } from "./weeks-view";
@@ -22,9 +23,6 @@ import { WeeksView } from "./weeks-view";
 const DAYS_PER_PAGE = 7 * 3;
 
 const NO_DAY_HABITS = new Map<DayKey, DayHabit[]>();
-
-// Until the entries are read, so the days never show empty and then fill.
-const NO_DAYS: EntryDay[] = [];
 
 // Weeks mode reads its own weeks, so the days' queries read none meanwhile.
 const NO_DATES: Date[] = [];
@@ -39,7 +37,6 @@ function windowAround(date: Date): DateWindow {
 
 /** The days, scrolled to initialDate when the view opens. */
 export function DailyNotesView({ initialDate }: { initialDate: Date }) {
-  const editing = useListEditing();
   const today = useToday();
   const [selectedDate, setSelectedDate] = useState(initialDate);
   const [scrollTargetDate, setScrollTargetDate] = useState(initialDate);
@@ -51,7 +48,11 @@ export function DailyNotesView({ initialDate }: { initialDate: Date }) {
     () => (mode === "days" ? dateRange(dateWindow.start, dateWindow.days) : NO_DATES),
     [mode, dateWindow.days, dateWindow.start],
   );
-  const { days, pinned: pinnedNodes, readTick, loaded } = useHomeEntries(dates);
+  const { days, pinned: pinnedNodes } = useHomeEntries(dates);
+  const dayNodes = useMemo(() => days.flatMap((day) => day.entries), [days]);
+  const editor = useEntryEditor("day", dayNodes);
+  const { dispatch } = editor;
+  const { datePick, pickDateFor } = useDatePick(dispatch);
   const habitsByDay = useDayHabits(dates) ?? NO_DAY_HABITS;
   const habitActions = useHabitActions();
   const recapsByWeek = useWeekRecaps(dates);
@@ -61,7 +62,15 @@ export function DailyNotesView({ initialDate }: { initialDate: Date }) {
     return new Map<DayKey, HabitLane[]>(weeks.map((week) => [localDayKey(week.start), week.lanes]));
   }, [dates, habitsByDay, today]);
 
+  // Stable, like the editor and the date picker's opener, so a day re-renders
+  // only when its own entries or habits change.
+  const toggleHabit = useCallback(
+    (id: HabitID, dayKey: DayKey) => save(habitActions.toggleHabit(id, dayKey)),
+    [habitActions],
+  );
+
   const selectDate = (date: Date) => {
+    dispatch({ kind: "commit" });
     setSelectedDate(date);
     setScrollTargetDate(date);
     // A jump to a distant month starts over rather than filling in every day
@@ -79,14 +88,19 @@ export function DailyNotesView({ initialDate }: { initialDate: Date }) {
     setSelectedDate((current) => (isSameDay(current, date) ? current : date));
   };
 
+  const changeMode = (next: HomeMode) => {
+    dispatch({ kind: "commit" });
+    setMode(next);
+  };
+
   return (
-    <HomeReadTick value={readTick}>
+    <>
       <MobileTopBar
         selectedDate={selectedDate}
         today={today}
         pinnedNodes={pinnedNodes}
         mode={mode}
-        onModeChange={setMode}
+        onModeChange={changeMode}
         onSelectDate={selectDate}
       />
       {mode === "weeks" ? (
@@ -98,13 +112,14 @@ export function DailyNotesView({ initialDate }: { initialDate: Date }) {
         />
       ) : (
         <WeekView
-          days={loaded ? days : NO_DAYS}
+          days={days}
           today={today}
           habitsByDay={habitsByDay}
           lanesByWeek={lanesByWeek}
           recapsByWeek={recapsByWeek}
-          editing={editing}
-          onToggleHabit={(id, dayKey) => save(habitActions.toggleHabit(id, dayKey))}
+          editor={editor}
+          onPickDate={pickDateFor}
+          onToggleHabit={toggleHabit}
           scrollRequest={scrollRequest}
           scrollTarget={scrollTargetDate}
           onVisibleDateChange={followVisibleDate}
@@ -122,12 +137,12 @@ export function DailyNotesView({ initialDate }: { initialDate: Date }) {
       <HomeSidebar
         selectedDate={selectedDate}
         mode={mode}
-        onModeChange={setMode}
+        onModeChange={changeMode}
         today={today}
         onSelectDate={selectDate}
         pinnedNodes={pinnedNodes}
       />
-      <MoveToDatePicker datePick={editing.datePick} today={today} />
-    </HomeReadTick>
+      <MoveToDatePicker datePick={datePick} today={today} />
+    </>
   );
 }

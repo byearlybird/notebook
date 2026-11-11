@@ -1,9 +1,8 @@
 import type { Client } from "@byearlybird/starling-client";
 import { ClientProvider } from "@byearlybird/starling-react";
 import { IconContext } from "@phosphor-icons/react";
-import { RouterProvider } from "@tanstack/react-router";
-import type { AnyRouter } from "@tanstack/react-router";
 import { StrictMode } from "react";
+import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { AppIdentity } from "./app-identity";
 import { registerServiceWorker } from "./pwa";
@@ -13,19 +12,19 @@ const ICONS = { size: 24 };
 
 /**
  * Starts an app from its `main.tsx`: registers the service worker, opens its
- * client and renders `router` under it in `#root`, or says the data couldn't be
+ * client and renders `children` under it in `#root`, or says the data couldn't be
  * opened. The client stays open for the page's life; its session decides when
  * it syncs. Its own entry, `@studio/app/mount`, for the same reason as `pwa`.
  */
 export function mountApp({
   app,
   open,
-  router,
+  children,
 }: {
   app: AppIdentity;
   /** Opens the app's client, and anything the first render must wait for. */
   open: () => Promise<Client>;
-  router: AnyRouter;
+  children: ReactNode;
 }): void {
   registerServiceWorker();
   const element = document.getElementById("root");
@@ -37,9 +36,7 @@ export function mountApp({
       root.render(
         <StrictMode>
           <IconContext.Provider value={ICONS}>
-            <ClientProvider client={client}>
-              <RouterProvider router={router} />
-            </ClientProvider>
+            <ClientProvider client={client}>{children}</ClientProvider>
           </IconContext.Provider>
         </StrictMode>,
       );

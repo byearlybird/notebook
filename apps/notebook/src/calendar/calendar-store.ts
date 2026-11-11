@@ -1,7 +1,7 @@
 import { useAtom, useLiveQuery } from "@studio/app";
 import { postToAi } from "@studio/app/ai";
-import { compareCalendars } from "@studio/notebook-core/calendars/calendar-schema";
-import type { Calendar, CalendarID } from "@studio/notebook-core/calendars/calendar-schema";
+import { compareCalendars } from "./calendar-schema";
+import type { Calendar, CalendarID } from "./calendar-schema";
 import { atom, Err, isRecord, parseJSON } from "@studio/utils";
 import type { Result } from "@studio/utils";
 import { useEffect, useMemo } from "react";

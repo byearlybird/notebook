@@ -17,7 +17,7 @@ export type TabBarProps = ComponentPropsWithRef<"nav">;
  * One selector fill sits behind the tabs and springs to the current one. A
  * press picks the fill up onto the pressed tab; sliding sideways has it follow
  * the pointer. On release it settles on the nearest tab and clicks it, so a
- * router link navigates as it would on a tap.
+ * link navigates as it would on a tap.
  */
 export function TabBar({ className, children, ref, ...props }: TabBarProps) {
   const { containerRef, fillRef, ...fill } = useSelectorFill();
@@ -59,8 +59,7 @@ export interface TabBarItemProps extends Omit<useRender.ComponentProps<"a">, "cl
 
 /**
  * One destination, its icon set over its label. It renders an anchor; hand a
- * router's link to `render` (`render={<Link to="/history" />}`) to navigate
- * in-app. The icon goes in as a child `svg`.
+ * link that navigates in-app to `render` (`render={<a href="/history" onClick={…} />}`). The icon goes in as a child `svg`.
  */
 export function TabBarItem({ active = false, className, ref, render, ...props }: TabBarItemProps) {
   return useRender({

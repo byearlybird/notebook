@@ -1,6 +1,6 @@
 import { WarningCircleIcon, SparkleIcon } from "@phosphor-icons/react";
 import { Working } from "@studio/ui";
-import type { EntryID } from "@studio/notebook-core/entries/entry-schema";
+import type { EntryID } from "../entries/entry-schema";
 import { ToolButton } from "../editor/tool-button";
 import { useExtraction } from "./extraction";
 

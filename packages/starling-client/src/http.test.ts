@@ -5,7 +5,8 @@ import { httpAccountClient } from "./accounts";
 import { httpKeyClient, KeyConflictError } from "./keys";
 import { accountKeys, ada, collections, fakeDevice, waitForEncryption } from "./test-utils";
 import { openClient } from "./client";
-import { memoryDeviceKeys, memorySessionCache, memoryStorage } from "./testing";
+import { memorySessionCache } from "./accounts";
+import { memoryDeviceKeys, memoryStorage } from "./testing";
 
 /** Answers each request with `respond`, recording what was asked. */
 function serve(respond: (url: URL, init: RequestInit) => Response) {

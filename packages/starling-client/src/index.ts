@@ -1,55 +1,25 @@
 // A Starling app's browser side: `openClient` opens the account's space on this device and runs its session,
-// and everything apps use from the database in `./db` is exported here too, so an app depends on this package alone.
-export {
-  openClient,
-  type Session,
-  type Client,
-  type ClientActions,
-  type ClientOptions,
-} from "./client";
-export type { PassphraseActions, PassphraseState } from "./passphrase";
-export type { AccountClient, SavedSession, SessionCache } from "./accounts";
+// and what apps use from the database in `./db` is exported here too, so an app depends on this package alone.
+// Only names a studio app imports are exported, and the errors it may catch by class; export another when an app needs it.
+export { openClient, type Session, type Client, type ClientActions } from "./client";
+export type { PassphraseActions } from "./passphrase";
 export type { User } from "@byearlybird/starling-protocol/account";
-export { KeyConflictError, type DeviceKey, type DeviceKeys, type KeyClient } from "./keys";
-export { deleteDatabase, type Device, type StorageNames } from "./device";
-// The conventions apps follow too (docs/decisions/code-conventions.md): failures on bad input as values, and exhaustive switches.
-export { absurd, Err, Ok, type Result } from "@studio/utils";
+export { KeyConflictError } from "./keys";
 
 export {
   collection,
   s,
   SchemaError,
-  type CollectionDefinition,
-  type CountOptions,
-  type DefaultSchema,
   type Definitions,
   type Infer,
-  type Input,
-  type ObjectSchema,
-  type OptionalSchema,
-  type OrderBy,
-  type QueryOptions,
   type ReadTransaction,
-  type RecordState,
-  type Schema,
-  type SchemaIssue,
   type Transaction,
-  type UnionSchema,
   type Watchable,
-  type Where,
 } from "./db/database";
 export type { Space } from "./db/space";
 export { SpaceMismatchError, SyncUpdateRequiredError } from "./db/sync";
 export type { SyncStatus } from "./db/sync-client";
-export { httpRelay, type Relay } from "./db/relay-http";
+export { httpRelay } from "./db/relay-http";
 export { RelayError } from "./db/http";
-export type { StorageDescriptor } from "./db/storage";
 export { sqliteStorage } from "./db/storage-sqlite";
-export {
-  MIN_PASSPHRASE_LENGTH,
-  passphraseProblem,
-  UnknownKeyError,
-  WrongPassphraseError,
-  type AccountKey,
-  type KeyBundle,
-} from "./db/encryption";
+export { passphraseProblem, UnknownKeyError, WrongPassphraseError } from "./db/encryption";

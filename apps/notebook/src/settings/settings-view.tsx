@@ -2,7 +2,7 @@ import { AccountPanel } from "@studio/app";
 import { BackupPanel } from "../backup/backup-panel";
 import { CalendarPanel } from "../calendar/calendar-panel";
 import { NOTEBOOK_APP } from "../db";
-import { TabPage } from "../layout/tab-page";
+import { TabPage } from "../app/tab-page";
 
 export function SettingsView() {
   return (

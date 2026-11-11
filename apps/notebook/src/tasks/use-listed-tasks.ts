@@ -1,7 +1,7 @@
 import { useLastRead, useLiveQuery } from "@studio/app";
-import type { EntryID } from "@studio/notebook-core/entries/entry-schema";
-import { readListedTasks } from "@studio/notebook-core/tasks/task-queries";
-import type { ListedTask } from "@studio/notebook-core/tasks/task-queries";
+import type { EntryID } from "../entries/entry-schema";
+import { readListedTasks } from "./task-queries";
+import type { ListedTask } from "./task-queries";
 import { useNotebookSpace } from "../entries/use-notebook";
 
 /**

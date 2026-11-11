@@ -10,18 +10,18 @@ import { EmptyState, Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } fro
 import { formatCalendarDate, formatRelativeDay, isSameDay, localDayFromKey } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useState } from "react";
-import { toggleStatus, toggleTaskStatus } from "@studio/notebook-core/entries/entry-model";
-import type { Content } from "@studio/notebook-core/entries/entry-model";
-import type { EntryID, TaskStatus } from "@studio/notebook-core/entries/entry-schema";
+import { toggleStatus, toggleTaskStatus } from "../entries/entry-model";
+import type { Content } from "../entries/entry-model";
+import type { EntryID, TaskStatus } from "../entries/entry-schema";
 import { useEntryActions } from "../entries/use-notebook";
 import { TaskCheckbox } from "../editor/entry-glyph";
 import { MoveToDatePicker } from "../editor/move-to-date-picker";
-import type { DatePick } from "../editor/use-list-editing";
-import { TabPage } from "../layout/tab-page";
+import type { DatePick } from "../editor/use-date-pick";
+import { TabPage } from "../app/tab-page";
 import { useToday } from "../use-today";
-import { taskSections } from "@studio/notebook-core/tasks/task-queries";
+import { taskSections } from "./task-queries";
 import { useListedTasks } from "./use-listed-tasks";
-import type { ListedTask, TaskEntry } from "@studio/notebook-core/tasks/task-queries";
+import type { ListedTask, TaskEntry } from "./task-queries";
 
 /** The task's text is the button that opens its actions, and stays lit while they're open. */
 const taskText = cva(

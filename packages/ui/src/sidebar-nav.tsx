@@ -41,8 +41,7 @@ export interface SidebarNavItemProps extends Omit<useRender.ComponentProps<"a">,
 
 /**
  * One destination, its icon beside its label. It renders an anchor; hand a
- * router's link to `render` (`render={<Link to="/history" />}`) to navigate
- * in-app. The icon goes in as a child `svg`.
+ * link that navigates in-app to `render` (`render={<a href="/history" onClick={…} />}`). The icon goes in as a child `svg`.
  */
 export function SidebarNavItem({
   active = false,

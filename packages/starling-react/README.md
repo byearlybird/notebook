@@ -10,7 +10,7 @@
 
 ```tsx
 import { createRoot } from "react-dom/client";
-import { absurd } from "@byearlybird/starling-client";
+import { absurd } from "@studio/utils";
 import { ClientProvider, useQuery, useClient } from "@byearlybird/starling-react";
 import { client } from "./client"; // await openClient(...)
 

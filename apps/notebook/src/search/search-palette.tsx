@@ -2,16 +2,11 @@ import { useAtom, useLastRead, useLiveQuery } from "@studio/app";
 import { SearchPalette } from "@studio/ui";
 import { formatCalendarDate, formatRelativeDay, localDayFromKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import {
-  findMatch,
-  readSearchableEntries,
-  searchEntries,
-  searchNeedle,
-} from "@studio/notebook-core/search/entry-search";
-import type { SearchableEntry } from "@studio/notebook-core/search/entry-search";
-import { useNavigate } from "@tanstack/react-router";
+import { findMatch, readSearchableEntries, searchEntries, searchNeedle } from "./entry-search";
+import type { SearchableEntry } from "./entry-search";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { matchesShortcut } from "../editor/entry-keys";
+import { openHomeAt } from "../app/router";
 import { $search, $searchOpen, SEARCH_SHORTCUT } from "./search-state";
 import { useNotebookSpace } from "../entries/use-notebook";
 import { useToday } from "../use-today";
@@ -33,7 +28,6 @@ function dayLabel(dayKey: DayKey, today: Date): string {
 export function NotebookSearch() {
   const open = useAtom($searchOpen);
   const today = useToday();
-  const navigate = useNavigate();
   const search = useAtom($search);
 
   useEffect(() => {
@@ -79,7 +73,7 @@ export function NotebookSearch() {
       itemKey={({ entry }) => entry.id}
       onChoose={({ entry }) => {
         $searchOpen.set(false);
-        void navigate({ to: "/", replace: true, state: { openDayKey: entry.date } });
+        openHomeAt(entry.date);
       }}
       renderItem={({ entry, parentText }) => (
         <>

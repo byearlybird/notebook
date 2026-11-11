@@ -1,6 +1,6 @@
 # Database
 
-A local-first database: apps read and write locally, even offline, and sync through a server that puts every change in one order. Records live in SQLite, through [`@byearlybird/sqlite`](../../../sqlite/README.md): a file in the browser's private file system (OPFS), a file on disk in Bun, or memory in tests ([sql-storage](../../../../docs/decisions/sql-storage.md)).
+A local-first database: apps read and write locally, even offline, and sync through a server that puts every change in one order. Records live in SQLite, through [`@byearlybird/sqlite`](../../../sqlite/README.md): a file in the browser's private file system (OPFS), or memory in tests ([sql-storage](../../../../docs/decisions/sql-storage.md)).
 
 It lives in this folder of [`@byearlybird/starling-client`](../../README.md), which re-exports what apps use from it and adds sign-in and key handling around `openSpace`. This README is the guide to the database itself; its examples import from this folder's modules, such as `./space`.
 
@@ -34,7 +34,7 @@ await space.close();
 
 A **space** is one record store and one local database ([accounts-and-spaces](../../../../docs/decisions/accounts-and-spaces.md)). `openSpace` opens the storage and rejects if it cannot open or holds other data. Sync waits for `startSync()`, so the app decides when, such as once the user signs in; what the space already holds, such as notes made before signing in, syncs then. `stopSync()` stops it again, such as on signing out. The caller names the space: the server gives each account its own, and `openClient` syncs the one the session names.
 
-A `StorageDescriptor` says where records live, and making one does no I/O: `open()` gives a `Database` from `@byearlybird/sqlite`, `delete()` removes the records for every tab, as signing out does, and `sharedName`, when tabs share the storage, names the channel they announce changes on. `sqliteStorage({ name })` (`storage-sqlite.ts`) is the file `<name>.sqlite3` in OPFS, shared by every tab of the origin; `bunStorage({ path })` (`storage-bun.ts`) is the file at `path` through Bun's `bun:sqlite`, shared by every handle in the process; `memoryStorage()` is SQLite in memory, empty each time it opens. A space owns the database it opened. Closing stops sync, drains accepted work and rejects new calls. `testStorage` from `@byearlybird/starling-client/storage-conformance` checks a descriptor of your own.
+A `StorageDescriptor` says where records live, and making one does no I/O: `open()` gives a `Database` from `@byearlybird/sqlite`, `delete()` removes the records for every tab, as signing out does, and `sharedName`, when tabs share the storage, names the channel they announce changes on. `sqliteStorage({ name })` (`storage-sqlite.ts`) is the file `<name>.sqlite3` in OPFS, shared by every tab of the origin; `memoryStorage()` is SQLite in memory, empty each time it opens. A space owns the database it opened. Closing stops sync, drains accepted work and rejects new calls.
 
 ## Declaring collections
 
@@ -210,27 +210,25 @@ await space.hasPendingChanges(); // whether local changes still wait for the rel
 
 ## Internals
 
-| File                     | Responsibility                                                                                                                   |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| `database.ts`            | Collection definitions and handles, and the engine under them: initialization, shutdown, transactions, writes, and subscriptions |
-| `schema.ts`              | `s`, the schema constructors; checking a value against a schema, as a Standard Schema; and `SchemaError`                         |
-| `state.ts`               | Mutations and the merge rule, validation, persisted entities, the outbox, and sync metadata                                      |
-| `query.ts`               | Parsing `where` and order, running a query's SQL, and document assembly                                                          |
-| `sql.ts`                 | The engine's tables, and compiling a query to SQL                                                                                |
-| `storage.ts`             | `StorageDescriptor`, canonical serialization, and the transaction queue                                                          |
-| `storage-sqlite.ts`      | `sqliteStorage` and `memoryStorage`                                                                                              |
-| `storage-bun.ts`         | `bunStorage`, for Bun                                                                                                            |
-| `storage-conformance.ts` | `testStorage`: tests of what the engine needs from a descriptor                                                                  |
-| `sync.ts`                | Whole-record writes over confirmed versions, encrypting pushes, and decoding and rebasing pulled records                         |
-| `encryption.ts`          | Account keys wrapped with a passphrase, record labels, and encrypting and decrypting payloads                                    |
-| `watch.ts`               | `db.watch`: rerunning reads after commits                                                                                        |
-| `space.ts`               | `openSpace`: storage, database and sync client for one space                                                                     |
-| `sync-client.ts`         | The sync loop: attempts, pushing and pulling, retries, background triggers                                                       |
-| `leader.ts`              | Electing one syncing client per shared storage with Web Locks, and sharing its status over a `BroadcastChannel`                  |
-| `abortable.ts`           | `abortable`: settling a promise early once its signal aborts                                                                     |
-| `retry.ts`               | `retryDelayMs`: the jittered exponential delay sync waits before retrying                                                        |
-| `http.ts`                | Requests to the server's routes below `relay/`, which sign-in and keys share, and the `RelayError` their refusals reject with    |
-| `relay-http.ts`          | `httpRelay` and `httpTransport`: sync and change feed calls over HTTP and WebSocket                                              |
+| File                | Responsibility                                                                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `database.ts`       | Collection definitions and handles, and the engine under them: initialization, shutdown, transactions, writes, and subscriptions |
+| `schema.ts`         | `s`, the schema constructors; checking a value against a schema, as a Standard Schema; and `SchemaError`                         |
+| `state.ts`          | Mutations and the merge rule, validation, persisted entities, the outbox, and sync metadata                                      |
+| `query.ts`          | Parsing `where` and order, running a query's SQL, and document assembly                                                          |
+| `sql.ts`            | The engine's tables, and compiling a query to SQL                                                                                |
+| `storage.ts`        | `StorageDescriptor`, canonical serialization, and the transaction queue                                                          |
+| `storage-sqlite.ts` | `sqliteStorage` and `memoryStorage`                                                                                              |
+| `sync.ts`           | Whole-record writes over confirmed versions, encrypting pushes, and decoding and rebasing pulled records                         |
+| `encryption.ts`     | Account keys wrapped with a passphrase, record labels, and encrypting and decrypting payloads                                    |
+| `watch.ts`          | `db.watch`: rerunning reads after commits                                                                                        |
+| `space.ts`          | `openSpace`: storage, database and sync client for one space                                                                     |
+| `sync-client.ts`    | The sync loop: attempts, pushing and pulling, retries, background triggers                                                       |
+| `leader.ts`         | Electing one syncing client per shared storage with Web Locks, and sharing its status over a `BroadcastChannel`                  |
+| `abortable.ts`      | `abortable`: settling a promise early once its signal aborts                                                                     |
+| `retry.ts`          | `retryDelayMs`: the jittered exponential delay sync waits before retrying                                                        |
+| `http.ts`           | Requests to the server's routes below `relay/`, which sign-in and keys share, and the `RelayError` their refusals reject with    |
+| `relay-http.ts`     | `httpRelay` and `httpTransport`: sync and change feed calls over HTTP and WebSocket                                              |
 
 ### Tables
 

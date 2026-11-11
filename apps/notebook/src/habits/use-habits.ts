@@ -1,11 +1,7 @@
 import { useLastRead, useLiveQuery } from "@studio/app";
-import {
-  habitsByDay,
-  readActiveHabits,
-  readHabitRows,
-} from "@studio/notebook-core/habits/habit-queries";
-import type { DayHabit } from "@studio/notebook-core/habits/habit-queries";
-import type { Habit } from "@studio/notebook-core/habits/habit-schema";
+import { habitsByDay, readActiveHabits, readHabitRows } from "./habit-queries";
+import type { DayHabit } from "./habit-queries";
+import type { Habit } from "./habit-schema";
 import { daySpan, localDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { useMemo } from "react";

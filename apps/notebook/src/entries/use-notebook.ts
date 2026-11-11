@@ -1,12 +1,12 @@
 import { useClient } from "@byearlybird/starling-react";
 import { useMemo } from "react";
-import type { NotebookSpace, NotebookClient } from "@studio/notebook-core/db";
-import { createHabitActions } from "@studio/notebook-core/habits/habit-actions";
-import type { HabitActions } from "@studio/notebook-core/habits/habit-actions";
+import type { NotebookSpace, NotebookClient } from "../db";
+import { createHabitActions } from "../habits/habit-actions";
+import type { HabitActions } from "../habits/habit-actions";
 import { createRecapActions } from "../recaps/recap-actions";
 import type { RecapActions } from "../recaps/recap-actions";
-import { createEntryActions } from "@studio/notebook-core/entries/entry-actions";
-import type { EntryActions } from "@studio/notebook-core/entries/entry-actions";
+import { createEntryActions } from "./entry-actions";
+import type { EntryActions } from "./entry-actions";
 
 /** The notebook's data, from the ClientProvider that main.tsx opens. */
 export function useNotebookSpace(): NotebookSpace {

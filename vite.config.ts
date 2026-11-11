@@ -7,7 +7,6 @@ export default defineConfig({
   fmt: {
     ignorePatterns: [
       ".agents/**",
-      "apps/*/src/routeTree.gen.ts",
       "apps/*/worker-configuration.d.ts",
       "packages/starling-server/worker-configuration.d.ts",
     ],
@@ -55,30 +54,6 @@ export default defineConfig({
         rules: {
           "react/only-export-components": "off",
           "react-hooks/exhaustive-deps": "off",
-        },
-      },
-      {
-        // The notebook's data and rules, kept apart from any page so code outside the browser can share them
-        files: ["packages/notebook-core/**"],
-        rules: {
-          "no-restricted-imports": [
-            "error",
-            {
-              patterns: [
-                {
-                  group: [
-                    "react",
-                    "react-dom",
-                    "@studio/app",
-                    "@studio/app/*",
-                    "@studio/ui",
-                    "@byearlybird/starling-react",
-                  ],
-                  message: "notebook-core runs outside the browser; keep UI in apps/notebook",
-                },
-              ],
-            },
-          ],
         },
       },
     ],

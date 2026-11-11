@@ -34,10 +34,10 @@ export interface ListRowProps
 /**
  * One item in a list that opens it: an optional icon beside a title,
  * a meta line and a muted detail. Rows are divided by a rule under the text,
- * not a card around each. It renders an anchor; hand a router's link to
- * `render` (`render={<Link to="/recipes/$recipeId" … />}`). It darkens while
+ * not a card around each. It renders an anchor; hand a link that navigates in-app to
+ * `render` (`render={<a href="/recipes/1" … />}`). It darkens while
  * pressed and stays highlighted while its link is the current page
- * (`aria-current="page"`, which router links set). In a sheet, whose ground is
+ * (`aria-current="page"`, which the caller sets on the link). In a sheet, whose ground is
  * `surface`, set `ground="surface"` so those states still show.
  */
 export function ListRow({

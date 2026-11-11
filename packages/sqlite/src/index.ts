@@ -4,7 +4,6 @@ import { tabLink } from "./tab";
 import type { Database } from "./types";
 
 export type { Database, Row, SqlValue, Transaction } from "./types";
-export { isSqlValue } from "./types";
 
 /**
  * Opens the database at `path`, as SQLite's own `sqlite3_open` reads it:

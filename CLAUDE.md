@@ -6,8 +6,7 @@ Code is a liability. Before adding an abstraction, dependency, option, or test, 
 
 - Use exclusively ESM.
 - Node (24 or later) runs the tooling. Vite+ (`vite-plus`, its CLI `vp`) builds, runs tests with Vitest, lints with Oxlint and formats with Oxfmt. Import Vitest's APIs from `vite-plus/test` and config helpers from `vite-plus`. Scripts run as `node <file>.ts`.
-- pnpm manages the workspace. Run commands from the root: `pnpm test`, `pnpm <script>` (or `pnpm exec vp run --filter <package> <script>`), `pnpm --filter <package> add`, `pnpm dlx`. No npm, Jest, ESLint, Prettier or dotenv.
-- Bun is a runtime Starling's storage supports, not the workspace's tooling: `bunStorage` (`@byearlybird/starling-client/bun`) runs on `bun:sqlite`. `pnpm test:bun` runs `*.bun.test.ts` with Vitest inside Bun (1.4 or later), which `pnpm test` skips. Don't use Bun to install, run scripts or bundle.
+- pnpm manages the workspace. Run commands from the root: `pnpm test`, `pnpm <script>` (or `pnpm exec vp run --filter <package> <script>`), `pnpm --filter <package> add`, `pnpm dlx`. No npm, Bun, Jest, ESLint, Prettier or dotenv.
 - Every package's tsconfig extends the root `tsconfig.base.json` ([typescript-and-lint](docs/decisions/typescript-and-lint.md)). Lint and format settings live in the root `vite.config.ts`. `pnpm check` runs format, lint and type checks; `pnpm check --fix` fixes what it can. The pre-commit hook runs `vp check --fix` on staged files; `VP_GIT_HOOKS=0` skips it.
 - Before committing: `pnpm check`, `pnpm test`, `pnpm typecheck` and `pnpm build` all pass.
 

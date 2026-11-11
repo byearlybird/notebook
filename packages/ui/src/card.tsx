@@ -34,9 +34,9 @@ export interface CardProps
  * other content or is meant to be picked up -- most cards are `flat`.
  *
  * A card that opens something is `pressable` and is the link or button itself:
- * hand it to `render` (`render={<Link to="/posts/$postId" … />}`). It darkens
+ * hand it to `render` (`render={<a href="/posts/1" … />}`). It darkens
  * while pressed and stays highlighted while its link is the current page
- * (`aria-current="page"`, which router links set).
+ * (`aria-current="page"`, which the caller sets on the link).
  */
 export function Card({ className, elevation, interaction, ref, render, ...props }: CardProps) {
   return useRender({

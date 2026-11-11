@@ -30,7 +30,7 @@ that line changes.
 
 ## Screens
 
-There is one screen (`src/home-page.tsx`). Timeline and Trends are tabs in
+There is one screen (`src/app/home-page.tsx`). Timeline and Trends are tabs in
 `@studio/ui`'s tab bar, at the bottom left, with the **+** button inline at the
 right, at every width. The sheet that logs a meal also edits
 and deletes one, opened from the timeline. Every row has a thumbnail: an icon

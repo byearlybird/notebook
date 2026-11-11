@@ -1,7 +1,7 @@
 import { CheckCircleIcon, CircleIcon, XCircleIcon } from "@phosphor-icons/react";
 import type { Icon } from "@phosphor-icons/react";
 import { cva } from "class-variance-authority";
-import type { TaskStatus } from "@studio/notebook-core/entries/entry-schema";
+import type { TaskStatus } from "../entries/entry-schema";
 
 /*
  * The marks that lead a row. A task's is a checkbox, since checking things off
@@ -9,8 +9,8 @@ import type { TaskStatus } from "@studio/notebook-core/entries/entry-schema";
  * bullet folds its children away if it has any; turning one into a task is
  * left to the toolbar and the keyboard.
  *
- * Both buttons leave focus where it is on press, so neither takes the caret
- * from the row being edited. On a touch screen their hit area grows to
+ * Both buttons keep focus in the input on press, so neither commits the row
+ * being edited. On a touch screen their hit area grows to
  * the row's height and to the gaps either side, short of the text.
  */
 

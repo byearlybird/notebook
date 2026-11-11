@@ -1,9 +1,9 @@
 import type { DayKey } from "@studio/utils";
 import { useAtom } from "@studio/app";
 import { atom, localDayKey } from "@studio/utils";
-import type { EntryDay } from "@studio/notebook-core/entries/entry-model";
+import type { EntryDay } from "../entries/entry-model";
 import { useRecapActions } from "../entries/use-notebook";
-import type { HabitLane } from "@studio/notebook-core/habits/habit-lanes";
+import type { HabitLane } from "../habits/habit-lanes";
 import type { RecapActions } from "./recap-actions";
 import { weekOutline } from "./recap-week";
 import { AiRequestError, requestFromAi } from "../ai-service";

@@ -11,13 +11,9 @@ import {
 import { describeParseError, localDayKey, parseJSON } from "@studio/utils";
 import { useRef, useState } from "react";
 import { useNotebookSpace } from "../entries/use-notebook";
-import {
-  deleteAllData,
-  exportNotebook,
-  importNotebook,
-} from "@studio/notebook-core/backup/backup-actions";
-import type { ImportCounts } from "@studio/notebook-core/backup/backup-actions";
-import { parseNotebookBackup } from "@studio/notebook-core/backup/backup-schema";
+import { deleteAllData, exportNotebook, importNotebook } from "./backup-actions";
+import type { ImportCounts } from "./backup-actions";
+import { parseNotebookBackup } from "./backup-schema";
 
 type BackupStatus =
   | { readonly kind: "idle" }

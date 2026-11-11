@@ -10,7 +10,7 @@ import { BackButton, PageHeader } from "./page-header";
 export function NotFound() {
   return (
     <Page>
-      <PageHeader title="Not found" leading={<BackButton fallbackHref="/" />} />
+      <PageHeader title="Not found" leading={<BackButton href="/" />} />
       <EmptyState
         icon={QuestionIcon}
         title="This page doesn't exist."

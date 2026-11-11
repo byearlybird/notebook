@@ -1,7 +1,6 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { Button } from "@studio/ui";
 import type { ReactNode } from "react";
-import { useGoBack } from "./use-go-back";
 
 type PageHeaderProps = {
   /** Absent while the item it names is going away, such as during a delete */
@@ -45,14 +44,20 @@ export function PageHeader({ title, leading, actions, children }: PageHeaderProp
 }
 
 /**
- * Pops back to the screen this one was pushed from, like iOS's edge swipe;
- * `fallbackHref` is where it goes on a cold launch.
+ * Leaves a screen that has nothing behind it, such as an unknown URL or a
+ * failed read, by loading `href` in its place. A full load rather than an
+ * in-app move, so it also starts a failed screen over.
  */
-export function BackButton({ fallbackHref }: { fallbackHref: string }) {
-  const goBack = useGoBack(fallbackHref);
+export function BackButton({ href }: { href: string }) {
   return (
-    // -ml-2 lines the borderless icon up with the title below it
-    <Button intent="ghost" size="icon" aria-label="Back" className="-ml-2" onClick={goBack}>
+    <Button
+      intent="ghost"
+      size="icon"
+      aria-label="Back"
+      // -ml-2 lines the borderless icon up with the title below it
+      className="-ml-2"
+      onClick={() => window.location.replace(href)}
+    >
       <ArrowLeftIcon />
     </Button>
   );

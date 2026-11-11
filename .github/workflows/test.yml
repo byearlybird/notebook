@@ -18,13 +18,8 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm test
-      # `bunStorage`'s tests, run with Vitest inside Bun
-      - run: pnpm test:bun
       - run: pnpm typecheck
       - run: pnpm build

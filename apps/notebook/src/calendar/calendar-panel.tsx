@@ -1,9 +1,6 @@
 import { TrashIcon } from "@phosphor-icons/react";
 import { save } from "@studio/app";
-import {
-  parseCalendarLink,
-  parseCalendarName,
-} from "@studio/notebook-core/calendars/calendar-schema";
+import { parseCalendarLink, parseCalendarName } from "./calendar-schema";
 import {
   Button,
   DrawerCloseButton,

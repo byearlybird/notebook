@@ -17,8 +17,8 @@ import { isCoarsePointer, ToggleGroup, ToggleGroupItem, TooltipProvider } from "
 import { cva } from "class-variance-authority";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
-import type { Content } from "@studio/notebook-core/entries/entry-model";
-import type { EntryKind } from "@studio/notebook-core/entries/entry-schema";
+import type { Content } from "../entries/entry-model";
+import type { EntryKind } from "../entries/entry-schema";
 import type { EntryTools } from "./entry-keys";
 import { ToolButton, ToolTooltip } from "./tool-button";
 import { useKeyboardInsetPx } from "./use-keyboard-inset";
@@ -56,9 +56,9 @@ const toolbar = cva(
 );
 
 /**
- * The toolbar shows only while its editor has focus, so a press on it must not
- * take focus from the editor. Set once on the bar: mousedown bubbles from every
- * button, and the browser moves focus only after the whole dispatch.
+ * Leaving the textarea commits the row, so a press on the toolbar must not take
+ * focus from it. Set once on the bar: mousedown bubbles from every button, and
+ * the browser moves focus only after the whole dispatch.
  */
 function keepFocus(event: MouseEvent) {
   event.preventDefault();
