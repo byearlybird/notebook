@@ -667,6 +667,22 @@ test("a session that cannot reach the server keeps its data when signing out fai
   }
 });
 
+test("deleting the account removes this device's data only once the server has deleted it", async () => {
+  const accounts = fakeAccounts(ada);
+  accounts.deleteAccount.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  const { client, device } = await openTestClient({ accounts, relay: fakeRelay().relay });
+  try {
+    await waitForSyncing(client);
+    await expect(client.actions.deleteAccount()).rejects.toThrow("Failed to fetch");
+    expect(device.resetLocalData).not.toHaveBeenCalled();
+    await client.actions.deleteAccount();
+    expect(accounts.who()).toBeNull();
+    expect(device.resetLocalData).toHaveBeenCalledTimes(1);
+  } finally {
+    await client.close();
+  }
+});
+
 test("a tab that unlocks the key tells the others, which sync with it too", async () => {
   const accounts = fakeAccounts(ada);
   const keys = fakeKeys(accounts.who);

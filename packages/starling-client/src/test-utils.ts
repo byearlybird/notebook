@@ -120,6 +120,9 @@ export function fakeAccounts(session: User | null | undefined, account = ada) {
     signOut: vi.fn(async () => {
       session = null;
     }),
+    deleteAccount: vi.fn(async () => {
+      session = null;
+    }),
   } satisfies AccountClient;
   return { ...client, who: () => session };
 }

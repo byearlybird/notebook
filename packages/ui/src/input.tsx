@@ -15,7 +15,7 @@ export function Input({ className, ref, ...props }: InputProps) {
       ref={ref}
       data-slot="input"
       className={cx(
-        "min-h-10 w-full min-w-0 rounded-control border border-border bg-surface-hover px-4 text-body text-text caret-accent pop-field outline-none placeholder:text-text-disabled hover:not-data-disabled:border-border-strong focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-invalid:border-danger data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:bg-fill-disabled data-disabled:text-text-disabled data-invalid:border-danger",
+        "min-h-10 w-full min-w-0 rounded-control border border-border bg-surface-hover px-4 text-body text-text caret-accent outline-none transition-colors duration-150 ease-out motion-reduce:transition-none placeholder:text-text-disabled hover:not-data-disabled:border-border-strong focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-invalid:border-danger data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:bg-fill-disabled data-disabled:text-text-disabled data-invalid:border-danger",
         className,
       )}
     />
@@ -35,7 +35,7 @@ export function InputGroup({ children, className, ...props }: InputGroupProps) {
       {...props}
       data-slot="input-group"
       className={cx(
-        "flex min-h-10 w-full min-w-0 items-center overflow-hidden rounded-control border border-border bg-surface-hover text-body text-text pop-field focus-within:border-accent focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus-ring hover:not-has-[[data-slot=input][data-disabled]]:border-border-strong has-[[data-slot=input][aria-invalid=true]]:border-danger has-[[data-slot=input][data-disabled]]:cursor-not-allowed has-[[data-slot=input][data-disabled]]:bg-fill-disabled has-[[data-slot=input][data-disabled]]:text-text-disabled has-[[data-slot=input][data-invalid]]:border-danger",
+        "flex min-h-10 w-full min-w-0 items-center overflow-hidden rounded-control border border-border bg-surface-hover text-body text-text transition-colors duration-150 ease-out motion-reduce:transition-none focus-within:border-accent focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus-ring hover:not-has-[[data-slot=input][data-disabled]]:border-border-strong has-[[data-slot=input][aria-invalid=true]]:border-danger has-[[data-slot=input][data-disabled]]:cursor-not-allowed has-[[data-slot=input][data-disabled]]:bg-fill-disabled has-[[data-slot=input][data-disabled]]:text-text-disabled has-[[data-slot=input][data-invalid]]:border-danger",
         // Child specificity prevents nested input chrome from compounding.
         "*:data-[slot=input]:min-w-0 *:data-[slot=input]:flex-1 *:data-[slot=input]:rounded-none [&>[data-slot=icon]+[data-slot=input]]:ps-2 *:data-[slot=input]:border-0 *:data-[slot=input]:bg-transparent *:data-[slot=input]:outline-0 *:data-[slot=input]:transition-none *:data-[slot=input]:focus-visible:outline-0 [&>[data-slot=input][data-disabled]]:bg-transparent",
         className,
@@ -126,7 +126,7 @@ export function Textarea({ className, rows = 4, ...props }: TextareaProps) {
         // A pill radius would balloon on a tall box. 3xl is more than half of
         // min-h-10, so the browser clamps it and a single row still reads as
         // the same shape as `Input`.
-        "block min-h-10 w-full min-w-0 resize-y rounded-3xl border border-border bg-surface-hover px-4 py-2 text-body text-text caret-accent pop-field outline-none placeholder:text-text-disabled hover:not-data-disabled:border-border-strong focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-invalid:border-danger data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:bg-fill-disabled data-disabled:text-text-disabled data-invalid:border-danger",
+        "block min-h-10 w-full min-w-0 resize-y rounded-3xl border border-border bg-surface-hover px-4 py-2 text-body text-text caret-accent outline-none transition-colors duration-150 ease-out motion-reduce:transition-none placeholder:text-text-disabled hover:not-data-disabled:border-border-strong focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-invalid:border-danger data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:bg-fill-disabled data-disabled:text-text-disabled data-invalid:border-danger",
         className,
       )}
     />

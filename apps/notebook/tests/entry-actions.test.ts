@@ -97,28 +97,6 @@ test("createEntry files a child with its parent, not the day it was written on",
   expect(child).toMatchObject({ date: dayKey("2026-08-23"), parentId: parent.id, pinned: false });
 });
 
-test("appendChildren adds entries after the parent's children, in order, filed with it", async () => {
-  const parent = entry({ date: dayKey("2026-09-01"), pinned: true });
-  const existing = entry({ parentId: parent.id, date: parent.date });
-  await insertAll(space, [parent, existing]);
-
-  await entryActions.appendChildren(parent.id, [
-    { kind: "task", text: "Walk the dog", status: "incomplete" },
-    { kind: "note", text: "Frustrated", status: null },
-  ]);
-
-  const children = (await allEntries())
-    .filter((row) => row.parentId === parent.id)
-    .toSorted(compareEntries);
-  expect(children.map((row) => row.text)).toEqual(["buy milk", "Walk the dog", "Frustrated"]);
-  expect(children[1]).toMatchObject({ kind: "task", date: dayKey("2026-09-01"), pinned: false });
-});
-
-test("appendChildren does nothing once the parent is gone", async () => {
-  await entryActions.appendChildren(newEntryID(), [note("Fine")]);
-  expect(await allEntries()).toEqual([]);
-});
-
 test("splitEntry keeps the head of the text and files the parts right after it, in order", async () => {
   const task = entry({ kind: "task", status: "complete", text: "call mom and dad", sortKey: "a0" });
   await insertAll(space, [task, entry({ text: "next", sortKey: "a1" })]);

@@ -59,6 +59,12 @@ export type ClientActions = {
   hasUnsyncedChanges: () => Promise<boolean>;
   /** Ends the session, then deletes this device's data and reloads; what synced stays in the account. */
   signOut: () => Promise<void>;
+  /**
+   * Deletes the account on the server, with everything it synced in every app and its sessions on
+   * every device, then deletes this device's data and reloads. Rejects, changing nothing here,
+   * when the server refuses or cannot be reached.
+   */
+  deleteAccount: () => Promise<void>;
   /** Deletes this device's data and reloads, such as what an `ended` session left. */
   removeLocalData: () => Promise<void>;
 };
@@ -401,6 +407,10 @@ export async function openClient<const S extends Definitions>(
     hasUnsyncedChanges: () => space.hasPendingChanges(),
     async signOut() {
       await accounts.signOut();
+      await device.resetLocalData();
+    },
+    async deleteAccount() {
+      await accounts.deleteAccount();
       await device.resetLocalData();
     },
     removeLocalData: () => device.resetLocalData(),

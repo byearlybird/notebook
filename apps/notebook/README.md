@@ -75,7 +75,7 @@ you last picked.
 ### The toolbar
 
 The row being edited carries `EntryToolbar`. The kinds lead it and the kind's
-own tools end it (a task's complete and cancel, a top-level note's extract);
+own tools end it (a task's complete and cancel);
 the actions between scroll sideways when they don't fit:
 
 - outdent, indent, fold

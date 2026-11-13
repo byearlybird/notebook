@@ -151,11 +151,6 @@ export type MoveTarget = { kind: "day"; date: Date } | { kind: "child"; parentId
 export type EntryActions = {
   createEntry: (entry: NewEntry) => Promise<void>;
   /**
-   * Appends entries under parentId, in order, in one transaction, so a
-   * failure leaves none of them behind. Does nothing if the parent is gone.
-   */
-  appendChildren: (parentId: EntryID, contents: Content[]) => Promise<void>;
-  /**
    * Cuts an entry's text to keepText and files parts right after it, in
    * order, as its siblings, in one transaction, so the text it gave up is never
    * lost between two writes. Does nothing if the entry is gone.
@@ -214,21 +209,6 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         const siblings = await entriesInScope(tx, parentId, dateKey);
         const entry = makeEntry(content, dateKey, sortKeyFor(siblings, position), parentId, id);
         await tx.insert("entries", entry);
-      }),
-
-    appendChildren: (parentId, contents) =>
-      space.transaction(async (tx) => {
-        const parent = await tx.get("entries", parentId);
-        if (!parent) return;
-        // A child is filed with its parent, so a view's filings hold whole trees.
-        let sortKey = appendSortKey(await childrenOf(tx, [parentId]));
-        for (const content of contents) {
-          await tx.insert(
-            "entries",
-            makeEntry(content, parent.date, sortKey, parentId, newEntryID()),
-          );
-          sortKey = generateKeyBetween(sortKey, null);
-        }
       }),
 
     splitEntry: (id, keepText, parts) =>

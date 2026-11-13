@@ -43,6 +43,7 @@ test("accounts sign in under /api/, beside the relay's me, which says who the se
   await accounts.requestCode("ada@example.com");
   expect(await accounts.verifyCode("ada@example.com", "123456")).toEqual(ada);
   await accounts.signOut();
+  await accounts.deleteAccount();
   expect(calls).toEqual([
     { url: "http://localhost:3000/api/me", method: "GET" },
     {
@@ -56,6 +57,7 @@ test("accounts sign in under /api/, beside the relay's me, which says who the se
       body: { email: "ada@example.com", code: "123456" },
     },
     { url: "http://localhost:3000/api/auth/sign-out", method: "POST" },
+    { url: "http://localhost:3000/api/auth/delete-account", method: "POST" },
   ]);
 });
 

@@ -43,6 +43,7 @@ export type CodeCheck =
       readonly expiresAtMs: number;
     }
   | { readonly kind: "invalid" };
+type AccountDeletion = { readonly kind: "deleted" } | { readonly kind: "signed-out" };
 
 export type CodeRequestLimits = "enforced" | "off";
 
@@ -69,6 +70,13 @@ export type Auth = {
   ): Promise<{ account: User; renewedUntilMs: number | undefined } | undefined>;
   /** Ends a session. Unknown tokens are ignored. */
   signOut(sessionToken: string | null): Promise<void>;
+  /**
+   * Deletes the account a session belongs to: its sessions on every device, its key bundle and
+   * its spaces in every app, with their records. `signed-out`, changing nothing, for a missing,
+   * unknown or expired token. A space whose records could not be deleted is logged, not retried,
+   * and the account is still deleted: nothing names the space or holds its key any more.
+   */
+  deleteAccount(sessionToken: string | null): Promise<AccountDeletion>;
 };
 
 type AuthOptions = {
@@ -79,6 +87,8 @@ type AuthOptions = {
   appID: string;
   /** Names the app in sign-in emails, as in "123456 is your Notes sign-in code". */
   appName: string;
+  /** Deletes a space's records, once nothing names it. */
+  deleteSpace: (spaceID: SpaceID) => Promise<void>;
   /** "off" sends a code to every well-formed request; for development only. */
   codeRequestLimits?: CodeRequestLimits;
   /** The current time; tests pass their own clock. */
@@ -166,6 +176,7 @@ export function createAuth({
   sendEmail,
   appID,
   appName,
+  deleteSpace,
   codeRequestLimits = "enforced",
   nowMs = Date.now,
 }: AuthOptions): Auth {
@@ -363,5 +374,41 @@ export function createAuth({
         .run();
   }
 
-  return { requestCode, verifyCode, accountForSession, renewSession, signOut };
+  async function deleteAccount(sessionToken: string | null): Promise<AccountDeletion> {
+    if (!sessionToken) return { kind: "signed-out" };
+    // Not `accountForSession`, which needs a space in this app: an account a new key left without
+    // one can still be deleted.
+    const session = await db
+      .prepare("SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at_ms > ?")
+      .bind(await sha256(sessionToken), nowMs())
+      .first<{ user_id: string }>();
+    if (!session) return { kind: "signed-out" };
+    const userID = session.user_id;
+    // One batch, so no device is left signed in to half an account. The user's row goes last:
+    // the rows before it refer to it. Rate-limit rows stay, and expire on their own, so deleting
+    // an account does not reset its email's limits.
+    const results = await db.batch<{ space_id: SpaceID }>([
+      db.prepare("DELETE FROM spaces WHERE user_id = ? RETURNING space_id").bind(userID),
+      db.prepare("DELETE FROM account_keys WHERE user_id = ?").bind(userID),
+      db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userID),
+      db
+        .prepare("DELETE FROM sign_in_codes WHERE email = (SELECT email FROM users WHERE id = ?)")
+        .bind(userID),
+      db.prepare("DELETE FROM users WHERE id = ?").bind(userID),
+    ]);
+    // After the batch: no new session check can pass for these spaces. A push already past its
+    // check may still land after this, leaving records nothing names. The account is gone by
+    // now, so a failure cannot be retried by the user and must not fail the request. Whatever
+    // either leaves is encrypted with a key whose bundle was just deleted.
+    for (const { space_id: spaceID } of batchResult(results, 0, "the spaces' deletion").results) {
+      try {
+        await deleteSpace(spaceID);
+      } catch (error) {
+        console.error(`Could not delete the space ${spaceID} of a deleted account`, error);
+      }
+    }
+    return { kind: "deleted" };
+  }
+
+  return { requestCode, verifyCode, accountForSession, renewSession, signOut, deleteAccount };
 }

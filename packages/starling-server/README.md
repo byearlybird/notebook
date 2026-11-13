@@ -53,14 +53,15 @@ Create the database once with `wrangler d1 create my-app-accounts`, apply the sc
 
 Every route is below `/api/`, so neither side needs configuring. `wrangler.jsonc` needs no routing rule, since nothing navigates to these paths. `serve` answers requests there and returns `undefined` for every other path, which the app handles. Every route gets one context, whose `user()` looks up the session on the first call, and one `serveRoute` serves them all, so errors, JSON and cross-site refusal work the same everywhere. Unknown paths under `/api/` are refused:
 
-| Route                | Does                                                                                                                                                              |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST auth/code`     | Emails a six-digit sign-in code to `{ email }`, answering `{ kind: "sent" }`; 429 with `Retry-After` past the rate limits                                         |
-| `POST auth/verify`   | Exchanges `{ email, code }` for a session cookie and `{ account }`, creating the account and its personal space on first sign-in                                  |
-| `POST auth/sign-out` | Ends the session and clears its cookie                                                                                                                            |
-| `GET`, `POST keys`   | Reads the account's key bundle, `{ bundle }`, null before it has one; saves `{ bundle, replaces }`, a 409 unless `replaces` is the current key ID (null for none) |
-| `GET me`             | `{ me: { userID, email, spaceID } }`, or `{ me: null }` when signed out; clients sync the space it names. Extends a session in use                                |
-| `sync/*`             | The relay: sync ([routes](src/relay/README.md#routes))                                                                                                            |
+| Route                      | Does                                                                                                                                                              |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST auth/code`           | Emails a six-digit sign-in code to `{ email }`, answering `{ kind: "sent" }`; 429 with `Retry-After` past the rate limits                                         |
+| `POST auth/verify`         | Exchanges `{ email, code }` for a session cookie and `{ account }`, creating the account and its personal space on first sign-in                                  |
+| `POST auth/sign-out`       | Ends the session and clears its cookie                                                                                                                            |
+| `POST auth/delete-account` | Deletes the session's account: its sessions, key bundle and its spaces in every app, with their records. A 401 without a session                                  |
+| `GET`, `POST keys`         | Reads the account's key bundle, `{ bundle }`, null before it has one; saves `{ bundle, replaces }`, a 409 unless `replaces` is the current key ID (null for none) |
+| `GET me`                   | `{ me: { userID, email, spaceID } }`, or `{ me: null }` when signed out; clients sync the space it names. Extends a session in use                                |
+| `sync/*`                   | The relay: sync ([routes](src/relay/README.md#routes))                                                                                                            |
 
 POSTs that a browser marks as cross-site (`Sec-Fetch-Site`) are refused. A malformed email, code, key bundle or body is a 400 saying why: the stores parse their input and return a `Result`, and the routes turn a failure into the refusal ([code-conventions](../../docs/decisions/code-conventions.md)).
 
@@ -73,6 +74,7 @@ Users sign in with a six-digit code emailed to them; there are no passwords. The
 - **Sessions** are random tokens in an `HttpOnly`, `SameSite=Lax` cookie named `session`, stored only as hashes, for 90 days from when they were last in use: `me`, which clients ask at each start, extends the session and its cookie, at most once a day. The cookie is `Secure` except on `localhost`, `127.0.0.1` and `[::1]`, where browsers may drop secure cookies over plain HTTP. No route answers with the token, so scripts in a page never see it.
 - **Limits:** a code lasts 10 minutes and allows 5 guesses; each email may request 5 codes an hour and each IP 20, and each email gets 20 guesses a day across all its codes, since every new code brings fresh guesses. The IP is Cloudflare's `CF-Connecting-IP`. `codeRequestLimits` answering `"off"` lifts the request limits, for development only: codes are printed there, and every request shares one IP.
 - **Outcomes** are unions told apart by `kind`: `requestCode` gives `sent` or `rate-limited`, `verifyCode` `signed-in` or `invalid`, and saving a key bundle `saved` or `conflict`. A new account's space ID comes from `newSpaceID` in `@byearlybird/starling-protocol/ids`.
+- **Deleting an account** takes only its session, as starting over with a new key does. One batch removes the user, its sessions, key bundle and spaces in every app, then each space's records are deleted; as with a new key, a deletion that fails is logged and not retried, and what it leaves stays unreadable. Rate-limit rows stay until they expire, so deleting an account does not reset its email's limits.
 - **Atomicity:** D1 has no interactive transactions, so each step is one statement or one batch with its conditions in SQL. Spending a code is a `DELETE … RETURNING`, so two requests cannot both use it.
 
 ## Encryption keys
@@ -107,6 +109,7 @@ Tests named `*.worker.test.ts` run inside workerd through `@cloudflare/vitest-pl
 - Codes and session tokens are never stored as they are
 - Sign-in emails name the app; apps choose how they are delivered, and a server without a provider refuses to send rather than printing codes
 - Accounts and sessions persist across restarts
+- Users can delete their account, which removes its sessions on every device, its key and everything it synced in every app; the same email can sign up again, as a new account
 - An account has a space of its own in each app sharing the database, and only a session for that account may push, pull or listen to it
 
 ### Keys (`src/keys.ts`, `src/routes/keys.ts`)

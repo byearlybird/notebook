@@ -10,6 +10,8 @@ function press(key: string, modifiers: Partial<KeyPress> = {}): KeyPress {
     metaKey: false,
     ctrlKey: false,
     altKey: false,
+    isComposing: false,
+    keyCode: 0,
     ...modifiers,
   };
 }
@@ -68,12 +70,10 @@ test("⌘↑ folds and ⌘↓ unfolds, wherever the caret is", () => {
   });
 });
 
-test("⇧⌘⌫ deletes and ⌘J extracts; ⌘⌫ is left to the textarea", () => {
+test("⇧⌘⌫ deletes; ⌘⌫ is left to the textarea", () => {
   const anywhere = caret("ab|c");
   const deletePress = press("Backspace", { metaKey: true, shiftKey: true });
   expect(commandFor(deletePress, anywhere, "note")).toEqual({ kind: "delete" });
-  const extract = press("j", { code: "KeyJ", ctrlKey: true });
-  expect(commandFor(extract, anywhere, "note")).toEqual({ kind: "extract" });
   const deleteToStart = press("Backspace", { metaKey: true });
   expect(commandFor(deleteToStart, anywhere, "note")).toEqual({ kind: "native" });
 });
@@ -174,4 +174,25 @@ test("an arrow inside a wrapped row moves a line, as the textarea does", () => {
   const onMiddleLine = caret("ab|c", { first: false, last: false });
   expect(commandFor(press("ArrowUp"), onMiddleLine, "note")).toEqual({ kind: "native" });
   expect(commandFor(press("ArrowDown"), onMiddleLine, "note")).toEqual({ kind: "native" });
+});
+
+test("a key press an input method is composing with is left to it, so confirming a candidate never splits or leaves the row", () => {
+  // Chrome and Firefox flag the press; Safari ends the composition first, leaving only keyCode 229.
+  for (const composing of [{ isComposing: true, keyCode: 229 }, { keyCode: 229 }]) {
+    expect(commandFor(press("Enter", composing), caret("買う|"), "note")).toEqual({
+      kind: "native",
+    });
+    expect(commandFor(press("Enter", composing), caret("買|う"), "note")).toEqual({
+      kind: "native",
+    });
+    expect(commandFor(press("Backspace", composing), caret("|ぎゅう"), "note")).toEqual({
+      kind: "native",
+    });
+    expect(commandFor(press("ArrowDown", composing), caret("ぎゅう|"), "note")).toEqual({
+      kind: "native",
+    });
+    expect(commandFor(press("Escape", composing), caret("ぎゅう|"), "note")).toEqual({
+      kind: "native",
+    });
+  }
 });

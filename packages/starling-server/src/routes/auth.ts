@@ -107,4 +107,17 @@ export const authRoutes: Record<string, Route<AccountContext>> = {
       return withSessionCookie(request, {}, "", new Date(0));
     },
   },
+  "auth/delete-account": {
+    async POST({ request, auth }) {
+      const deletion = await auth.deleteAccount(sessionToken(request));
+      switch (deletion.kind) {
+        case "deleted":
+          return withSessionCookie(request, {}, "", new Date(0));
+        case "signed-out":
+          return failure(401, "Sign in to delete your account");
+        default:
+          return absurd(deletion);
+      }
+    },
+  },
 };

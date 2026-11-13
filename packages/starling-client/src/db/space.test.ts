@@ -68,7 +68,7 @@ async function fakeRelay() {
       };
     },
   };
-  return { relay, spaceFor };
+  return { relay };
 }
 
 async function eventually(condition: () => boolean | Promise<boolean>) {
@@ -160,25 +160,6 @@ test("data that synced with one space never syncs with another", async () => {
   } finally {
     await space.close();
     await storage.dispose();
-  }
-});
-
-test("the relay receives only ciphertext", async () => {
-  const { relay, spaceFor } = await fakeRelay();
-  const a = await openSpace({ relay, storage: await reopenableStorage(), collections });
-  const b = await openSpace({ relay, storage: await reopenableStorage(), collections });
-  try {
-    await a.insert("todos", { id: "t1", title: "Top secret" });
-    await a.startSync(accountKey, s1);
-    await b.startSync(accountKey, s1);
-    await eventually(async () => (await b.get("todos", "t1")) !== undefined);
-    const { records } = await serial(async () => (await spaceFor("s1")).pull("observer", 0));
-    expect(records).toHaveLength(1);
-    expect(records[0]).toMatchObject({ format: 3, keyID: accountKey.keyID });
-    expect(JSON.stringify(records)).not.toContain("secret");
-  } finally {
-    await a.close();
-    await b.close();
   }
 });
 

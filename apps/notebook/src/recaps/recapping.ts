@@ -14,7 +14,7 @@ export type Recapping =
   | { readonly kind: "working" }
   | { readonly kind: "failed"; readonly message: string };
 
-// Module state, as extraction's is: the week's slot can scroll out of the
+// Module state rather than component state: the week's slot can scroll out of the
 // window and unmount while the request is out, and the recap still lands.
 const $recappings = atom<ReadonlyMap<DayKey, Recapping>>(new Map());
 

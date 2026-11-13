@@ -40,7 +40,11 @@ async function writeSample(): Promise<void> {
   });
   const [parent] = await space.query("entries");
   await entries.setPinned(parent!.id, true);
-  await entries.appendChildren(parent!.id, [{ kind: "task", text: "milk", status: "incomplete" }]);
+  await entries.createEntry({
+    date: new Date(2026, 8, 1),
+    content: { kind: "task", text: "milk", status: "incomplete" },
+    parentId: parent!.id,
+  });
 
   const habits = createHabitActions(space);
   await habits.addHabit({ name: "read", icon: "book" });

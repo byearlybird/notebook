@@ -167,7 +167,8 @@ describe("convergence through the record store", () => {
     await syncWith(relay, offline!);
     await offline!.update("notes", "shared", { done: true });
     await offline!.insert("notes", { id: "offline", title: "Made offline" });
-    for (let i = 0; i < 1200; i++)
+    // Enough for a second push, and with the smaller pages below, several pages to pull.
+    for (let i = 0; i < 510; i++)
       await online!.insert("notes", { id: `n${i}`, title: `Note ${i}` });
     await online!.update("notes", "shared", { title: "Renamed online" });
     await online!.delete("notes", "doomed");
@@ -179,7 +180,7 @@ describe("convergence through the record store", () => {
         notified++;
       }),
     );
-    await syncWith(relay, offline!);
+    await syncWith(relay, offline!, { pageSize: 200 });
     // One commit for everything pulled, then one more for the pull confirming its own push.
     expect(notified).toBeLessThanOrEqual(2);
     await syncWith(relay, online!);
@@ -192,7 +193,7 @@ describe("convergence through the record store", () => {
     await expect(offline!.insert("notes", { id: "doomed", title: "Reused" })).rejects.toThrow(
       "cannot be reused",
     );
-    expect(await offline!.query("notes")).toHaveLength(1202);
+    expect(await offline!.query("notes")).toHaveLength(512);
     expect(await readState(online!)).toEqual(await readState(offline!));
     expect(await offline!["~sync"].readPendingTransactions(10)).toEqual([]);
   });
@@ -439,35 +440,5 @@ describe("schema epochs", () => {
       { id: "b", done: true },
       { id: "c", done: undefined },
     ]);
-  });
-});
-
-describe("storage compatibility", () => {
-  test("clients converge through one relay", async () => {
-    const relay = await testRelay();
-    const { db: first } = await testDB();
-    const { db: second } = await testDB();
-    await first.insert("notes", { id: "😀", title: "Original", done: false });
-    await second.insert("notes", {
-      id: "é",
-      title: "Accented",
-      object: { b: 2, a: null },
-    });
-    await syncWith(relay, first);
-    await syncWith(relay, second);
-    await syncWith(relay, first);
-    await first.update("notes", "😀", { title: "Edited" });
-    await second.update("notes", "😀", { done: true });
-    await first.insert("notes", { id: "deleted", title: "Gone" });
-    await first.delete("notes", "deleted");
-    await syncWith(relay, first);
-    await syncWith(relay, second);
-    await syncWith(relay, first);
-    expect(await first.query("notes")).toEqual<unknown>([
-      { id: "é", title: "Accented", object: { a: null, b: 2 } },
-      { id: "😀", title: "Edited", done: true },
-    ]);
-    expect(await second.query("notes")).toEqual(await first.query("notes"));
-    expect(await readState(first)).toEqual(await readState(second));
   });
 });

@@ -75,6 +75,8 @@ function asPressed(event: KeyPress): KeyPress {
     metaKey: event.metaKey,
     ctrlKey: event.ctrlKey,
     altKey: event.altKey,
+    isComposing: event.isComposing,
+    keyCode: event.keyCode,
   };
 }
 
@@ -233,8 +235,6 @@ export function EntryRow({
       case "toggleStatus":
         tools.onToggleStatus(command.status);
         return true;
-      case "extract":
-        return runIfPresent(tools.onExtract);
       case "leave":
         // Leaving the textarea commits the row, as clicking away does.
         textareaRef.current?.blur();
@@ -265,7 +265,17 @@ export function EntryRow({
     if (!key || keyPressed === key) return;
     const textarea = event.currentTarget;
     if (!(textarea instanceof HTMLTextAreaElement)) return;
-    const press = { key, code: "", shiftKey: false, metaKey: false, ctrlKey: false, altKey: false };
+    const press = {
+      key,
+      code: "",
+      shiftKey: false,
+      metaKey: false,
+      ctrlKey: false,
+      altKey: false,
+      // A composition's own edits are insertCompositionText, which names no key.
+      isComposing: false,
+      keyCode: 0,
+    };
     if (runCommand(commandFor(press, caretIn(textarea), content.kind))) event.preventDefault();
   });
   useEffect(() => {
@@ -365,7 +375,7 @@ export function EntryRow({
               }}
               onBlur={onCommit}
               onKeyDown={(event) => {
-                const press = asPressed(event);
+                const press = asPressed(event.nativeEvent);
                 const command = commandFor(press, caretIn(event.currentTarget), content.kind);
                 if (runCommand(command)) {
                   event.preventDefault();

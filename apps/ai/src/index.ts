@@ -2,7 +2,6 @@ import { describeParseError, Err } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import { allowedOrigin } from "./origin";
 import { isCalendar } from "./calendar";
-import { kindsFor, MAX_TEXT_CHARS, outputSchema, systemPrompt } from "./extract";
 import { MAX_MEAL_NAME_CHARS, MEAL_ICON_PROMPT, MEAL_ICON_SCHEMA } from "./meal-icon";
 import { MAX_RECAP_CHARS, RECAP_PROMPT, RECAP_SCHEMA } from "./recap";
 import { parseTextRequest } from "./text-request";
@@ -65,30 +64,12 @@ async function askModel(
       { role: "user", content: text },
     ],
     response_format: { type: "json_schema", json_schema: { name: schemaName, schema } },
-    // Thinking is on by default and bills its tokens as output; sorting and recapping don't need it
+    // Thinking is on by default and bills its tokens as output; recapping and picking an icon don't need it
     chat_template_kwargs: { enable_thinking: false },
     temperature,
     max_tokens: maxTokens,
   });
   return replyJSON(result);
-}
-
-/**
- * Asks the model for the text's tasks, and its key points when it's long.
- */
-function extractEntries(ai: Ai, text: string): Promise<unknown> {
-  const kinds = kindsFor(text);
-  return askModel(ai, {
-    system: systemPrompt(kinds),
-    text,
-    schemaName: "extract",
-    schema: outputSchema(kinds),
-    // At the default temperature the same note came back whole, cut short, with a topic
-    // repeated, or looping until max_tokens. Sorting wants the likeliest reading, not variety.
-    temperature: 0.2,
-    // A long note's reply, key points included, runs to well over a thousand tokens.
-    maxTokens: 3072,
-  });
 }
 
 function recapWeek(ai: Ai, text: string): Promise<unknown> {
@@ -97,7 +78,8 @@ function recapWeek(ai: Ai, text: string): Promise<unknown> {
     text,
     schemaName: "recap",
     schema: RECAP_SCHEMA,
-    // Low for the same reason as extraction: a recap should say what the week held, not riff on it.
+    // At the default temperature, replies came back cut short, repeated or looping until
+    // max_tokens. A recap should say what the week held, not riff on it.
     temperature: 0.3,
     // A 70-word paragraph is about a hundred tokens; this leaves room without letting a loop run long.
     maxTokens: 512,
@@ -210,15 +192,6 @@ export default {
     const path = new URL(request.url).pathname;
     const body: unknown = await request.json().catch(() => null);
     if (path === "/calendar") return handleCalendar(body, headers);
-    // Sorts the text into tasks, and key points when it's long.
-    if (path === "/extract") {
-      return handleModel(
-        parseTextRequest(body, MAX_TEXT_CHARS),
-        (text) => extractEntries(env.AI, text),
-        "Couldn't pull anything out of the text",
-        headers,
-      );
-    }
     // Writes a recap of the week the outline holds.
     if (path === "/recap") {
       return handleModel(

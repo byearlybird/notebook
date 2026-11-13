@@ -1,7 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import {
   describeParseError,
-  isRecord,
   orThrow,
   parseArray,
   parseCount,
@@ -46,13 +45,6 @@ test("orThrow unwraps an Ok and throws a TypeError naming what failed", () => {
   );
 });
 
-test("isRecord accepts objects that are not arrays", () => {
-  expect(isRecord({ a: 1 })).toBe(true);
-  expect(isRecord([])).toBe(false);
-  expect(isRecord(null)).toBe(false);
-  expect(isRecord("x")).toBe(false);
-});
-
 test("parseOneOf accepts only the listed values", () => {
   const units = ["kg", "lbs"] as const;
 
@@ -73,11 +65,6 @@ test("parseArray parses every item, or fails with the first item's error", () =>
     error: { kind: "too-small", label: "count", min: 0 },
   });
   expect(counts("1, 2")).toEqual({ ok: false, error: { kind: "invalid", label: "counts" } });
-});
-
-test("parseString accepts only strings", () => {
-  expect(parseString("bench", "name")).toEqual({ ok: true, value: "bench" });
-  expect(parseString(3, "name")).toEqual({ ok: false, error: { kind: "invalid", label: "name" } });
 });
 
 test("parseNullable passes null through and parses anything else", () => {

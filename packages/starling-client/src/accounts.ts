@@ -10,6 +10,8 @@ export interface AccountClient {
   requestCode(email: string): Promise<void>;
   verifyCode(email: string, code: string): Promise<User>;
   signOut(): Promise<void>;
+  /** Deletes the current session's account and everything it synced, in every app. */
+  deleteAccount(): Promise<void>;
 }
 
 /**
@@ -32,6 +34,9 @@ export function httpAccountClient(base: URL): AccountClient {
     },
     async signOut() {
       await send(new URL("auth/sign-out", base), { method: "POST", cache: "no-store" });
+    },
+    async deleteAccount() {
+      await send(new URL("auth/delete-account", base), { method: "POST", cache: "no-store" });
     },
   };
 }

@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
-import { beforeEach, expect, test } from "vite-plus/test";
+import { beforeEach, expect, test, vi } from "vite-plus/test";
+import type { SpaceID } from "@byearlybird/starling-protocol/ids";
 import { createAuth } from "./auth";
 import type { CodeCheck, CodeRequestLimits } from "./auth";
 import type { Email } from "./email";
@@ -31,6 +32,7 @@ function signedIn(check: Result<CodeCheck, ParseError>) {
 function testAuth(codeRequestLimits: CodeRequestLimits = "enforced", appID = "notes") {
   const sent: Email[] = [];
   let nowMs = Date.UTC(2026, 0, 1);
+  const deleteSpace = vi.fn(async (_spaceID: SpaceID) => {});
   const auth = createAuth({
     db: env.ACCOUNTS,
     sendEmail: async (email) => {
@@ -38,12 +40,14 @@ function testAuth(codeRequestLimits: CodeRequestLimits = "enforced", appID = "no
     },
     appID,
     appName: "Notes",
+    deleteSpace,
     codeRequestLimits,
     nowMs: () => nowMs,
   });
   return {
     auth,
     sent,
+    deleteSpace,
     advance: (ms: number) => {
       nowMs += ms;
     },
@@ -264,6 +268,7 @@ test("a code request fails with the provider's error when the email cannot be se
     },
     appID: "notes",
     appName: "Notes",
+    deleteSpace: async () => {},
   });
   await expect(auth.requestCode("ada@example.com", "ip")).rejects.toThrow("Provider is down");
 });
@@ -277,6 +282,7 @@ test("sign-in emails name the app", async () => {
     },
     appID: "notes",
     appName: "Notes",
+    deleteSpace: async () => {},
   });
   await auth.requestCode("ada@example.com", "ip");
   expect(sent[0]!.subject).toMatch(/^\d{6} is your Notes sign-in code$/);
@@ -307,4 +313,61 @@ test("an account signs in to each app sharing the database with a space of its o
   expect(renewed!.account.userID).toBe(inMeals.account.userID);
   expect(renewed!.account.spaceID).not.toBe(inMeals.account.spaceID);
   expect(await meals.auth.accountForSession(inMeals.sessionToken)).toEqual(renewed!.account);
+});
+
+test("deleting an account removes its sessions, key and spaces in every app, and its email starts a new account", async () => {
+  const notes = testAuth("enforced", "notes");
+  const meals = testAuth("enforced", "meals");
+  const signIn = async ({ auth, codeFor }: typeof notes, email: string) => {
+    await auth.requestCode(email, "ip");
+    return signedIn(await auth.verifyCode(email, codeFor(email)));
+  };
+  const inNotes = await signIn(notes, "ada@example.com");
+  const inMeals = await signIn(meals, "ada@example.com");
+  const grace = await signIn(notes, "grace@example.com");
+  await env.ACCOUNTS.prepare(
+    "INSERT INTO account_keys (user_id, key_id, bundle, updated_at_ms) VALUES (?, 'k1', '{}', 0)",
+  )
+    .bind(inNotes.account.userID)
+    .run();
+
+  expect(await notes.auth.deleteAccount(null)).toEqual({ kind: "signed-out" });
+  expect(await notes.auth.deleteAccount("unknown")).toEqual({ kind: "signed-out" });
+  expect(notes.deleteSpace).not.toHaveBeenCalled();
+
+  expect(await notes.auth.deleteAccount(inNotes.sessionToken)).toEqual({ kind: "deleted" });
+  expect(notes.deleteSpace.mock.calls.map(([spaceID]) => spaceID).sort()).toEqual(
+    [inNotes.account.spaceID, inMeals.account.spaceID].sort(),
+  );
+  expect(await notes.auth.accountForSession(inNotes.sessionToken)).toBeUndefined();
+  expect(await meals.auth.renewSession(inMeals.sessionToken)).toBeUndefined();
+  for (const table of ["users", "spaces", "sessions", "account_keys"] as const) {
+    const column = table === "users" ? "id" : "user_id";
+    expect(
+      await env.ACCOUNTS.prepare(`SELECT 1 FROM ${table} WHERE ${column} = ?`)
+        .bind(inNotes.account.userID)
+        .first(),
+    ).toBeNull();
+  }
+  expect(await notes.auth.accountForSession(grace.sessionToken)).toEqual(grace.account);
+  expect(await notes.auth.deleteAccount(inNotes.sessionToken)).toEqual({ kind: "signed-out" });
+
+  const again = await signIn(notes, "ada@example.com");
+  expect(again.account.userID).not.toBe(inNotes.account.userID);
+  expect(again.account.spaceID).not.toBe(inNotes.account.spaceID);
+});
+
+test("an account is deleted even when deleting a space's records fails", async () => {
+  const { auth, codeFor, deleteSpace } = testAuth();
+  await auth.requestCode("ada@example.com", "ip");
+  const ada = signedIn(await auth.verifyCode("ada@example.com", codeFor("ada@example.com")));
+  deleteSpace.mockRejectedValueOnce(new Error("Durable Objects are down"));
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    expect(await auth.deleteAccount(ada.sessionToken)).toEqual({ kind: "deleted" });
+    expect(error).toHaveBeenCalled();
+  } finally {
+    error.mockRestore();
+  }
+  expect(await auth.accountForSession(ada.sessionToken)).toBeUndefined();
 });

@@ -14,7 +14,7 @@ export class AiRequestError extends Error {
  * in the service, not bad input, so it throws a TypeError instead.
  */
 export async function requestFromAi<T>(
-  route: "extract" | "recap",
+  route: "recap",
   text: string,
   parseResponse: (value: unknown) => Result<T, ParseError>,
   { refused, failed }: { refused: string; failed: string },

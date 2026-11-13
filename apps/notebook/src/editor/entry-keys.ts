@@ -1,10 +1,21 @@
 import type { EntryKind, TaskStatus } from "../entries/entry-schema";
 
-/** The parts of a key press the editor reads; a DOM or React keyboard event fits as is. */
+/** The parts of a key press the editor reads; a DOM keyboard event fits as is, as React's, which lacks `isComposing`, does not. */
 export type KeyPress = Pick<
   KeyboardEvent,
-  "key" | "code" | "shiftKey" | "metaKey" | "ctrlKey" | "altKey"
+  "key" | "code" | "shiftKey" | "metaKey" | "ctrlKey" | "altKey" | "isComposing" | "keyCode"
 >;
+
+/**
+ * Whether an input method, as Japanese, Chinese and Korean are typed with, is
+ * composing text with the press: its Enter confirms a candidate and its arrows
+ * pick one, so none of them is the editor's. Safari ends the composition
+ * before the keydown that confirms it, which then shows only as keyCode 229
+ * (https://bugs.webkit.org/show_bug.cgi?id=165004).
+ */
+function isComposing(press: KeyPress): boolean {
+  return press.isComposing || press.keyCode === 229;
+}
 
 /** Whether the caret is on its row's first and last visual line, counting soft wraps. */
 export type CaretLine = { first: boolean; last: boolean };
@@ -47,7 +58,6 @@ export type EditorCommand =
   | { kind: "copy" }
   | { kind: "delete" }
   | { kind: "toggleStatus"; status: TaskStatus }
-  | { kind: "extract" }
   | { kind: "leave" };
 
 /**
@@ -73,8 +83,6 @@ export type EntryTools = {
   onCopy?: () => Promise<boolean>;
   onDelete?: () => void;
   onToggleStatus: (status: TaskStatus) => void;
-  /** Absent on a row that can't be extracted from, or has no text to send. */
-  onExtract?: () => void;
 };
 
 /**
@@ -104,8 +112,6 @@ export const SHORTCUTS = {
   // Notion and Logseq tick a to-do with ⌘⏎.
   complete: { key: "Enter", mod: true, shift: false, alt: false },
   cancel: { key: "Enter", mod: true, shift: true, alt: false },
-  // Notion's AI.
-  extract: { key: "j", mod: true, shift: false, alt: false },
 } satisfies Record<string, Shortcut>;
 
 export type ToolName = keyof typeof SHORTCUTS;
@@ -192,11 +198,11 @@ function toolCommand(press: KeyPress, caret: Caret, kind: EntryKind): EditorComm
   if (matchesShortcut(press, SHORTCUTS.cancel)) {
     return kind === "task" ? { kind: "toggleStatus", status: "cancelled" } : { kind: "ignore" };
   }
-  if (matchesShortcut(press, SHORTCUTS.extract)) return { kind: "extract" };
   return null;
 }
 
 export function commandFor(press: KeyPress, caret: Caret, kind: EntryKind): EditorCommand {
+  if (isComposing(press)) return { kind: "native" };
   if (press.key === "Escape") return { kind: "leave" };
   const toolPress = toolCommand(press, caret, kind);
   if (toolPress) return toolPress;

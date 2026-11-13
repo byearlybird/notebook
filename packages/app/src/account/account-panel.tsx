@@ -12,6 +12,7 @@ import {
   Menu,
   MenuItem,
   MenuPopup,
+  MenuSeparator,
   MenuTrigger,
 } from "@studio/ui";
 import { useState } from "react";
@@ -35,7 +36,9 @@ type AccountDialog =
   | { readonly kind: "passphrase" }
   | { readonly kind: "reset-passphrase" }
   | { readonly kind: "change-passphrase" }
-  | { readonly kind: "sign-out"; readonly unsynced: "none" | "some" | "unknown" };
+  | { readonly kind: "sign-out"; readonly unsynced: "none" | "some" | "unknown" }
+  /** Confirms deleting the account signed in as `email`, which the user types to go on. */
+  | { readonly kind: "delete-account"; readonly email: string };
 
 const CLOSED: AccountDialog = { kind: "closed" };
 
@@ -69,7 +72,7 @@ export function WelcomeDialog({ app }: { app: AppIdentity }) {
 
 /**
  * Who the app syncs as: a way to sign in, the passphrase sync needs on this
- * device, and sign-out. The app's data works the same whether or not anyone is
+ * device, sign-out and deleting the account. The app's data works the same whether or not anyone is
  * signed in. It reads no collections, so it takes no app's client type.
  */
 export function AccountPanel({ app }: { app: AppIdentity }) {
@@ -143,6 +146,8 @@ type AccountStatusProps = {
 
 /** The panel's text and buttons for where the session stands. */
 function AccountStatus({ app, session, actions, onOpen, onSignOut }: AccountStatusProps) {
+  const openDeleteAccount = (email: string) => onOpen({ kind: "delete-account", email });
+
   switch (session.kind) {
     case "starting":
       return null;
@@ -186,6 +191,13 @@ function AccountStatus({ app, session, actions, onOpen, onSignOut }: AccountStat
               <Button size="sm" intent="ghost" onClick={onSignOut}>
                 Sign out
               </Button>
+              <Button
+                size="sm"
+                intent="ghost-danger"
+                onClick={() => openDeleteAccount(session.account.email)}
+              >
+                Delete account
+              </Button>
             </>
           }
         />
@@ -205,6 +217,13 @@ function AccountStatus({ app, session, actions, onOpen, onSignOut }: AccountStat
               </Button>
               <Button size="sm" intent="ghost" onClick={onSignOut}>
                 Sign out
+              </Button>
+              <Button
+                size="sm"
+                intent="ghost-danger"
+                onClick={() => openDeleteAccount(session.account.email)}
+              >
+                Delete account
               </Button>
             </>
           }
@@ -230,6 +249,10 @@ function AccountStatus({ app, session, actions, onOpen, onSignOut }: AccountStat
               Change passphrase
             </MenuItem>
             <MenuItem onClick={onSignOut}>Sign out</MenuItem>
+            <MenuSeparator />
+            <MenuItem intent="danger" onClick={() => openDeleteAccount(session.account.email)}>
+              Delete account
+            </MenuItem>
           </MenuPopup>
         </Menu>
       );
@@ -372,6 +395,29 @@ function AccountDialogs({ app, dialog, session, actions, onOpen }: AccountDialog
               </Button>
             </DialogActions>
           </DialogPopup>
+        );
+      case "delete-account":
+        return (
+          <DialogForm
+            title="Delete account"
+            description={`This deletes your Early Bird account, ${dialog.email}, and everything it synced in every Early Bird app: on the server and on this device, including changes that haven't synced yet. Your other devices are signed out. This can't be undone.`}
+            submitLabel="Delete account"
+            intent="danger"
+            secondaryAction={<DialogCancel />}
+            onSubmit={async (form) => {
+              if (formText(form, "email").trim().toLowerCase() !== dialog.email)
+                return "That isn't this account's email address.";
+              // The device reloads once its data is gone, which closes the dialog.
+              await actions.deleteAccount();
+            }}
+          >
+            <DialogFormField
+              name="email"
+              label="Type your email address to confirm"
+              type="email"
+              autoComplete="off"
+            />
+          </DialogForm>
         );
       default:
         return absurd(dialog);

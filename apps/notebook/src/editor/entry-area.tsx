@@ -8,14 +8,11 @@ import { KIND_LABEL, tickedStatus, toggledStatus, treeHeight } from "../entries/
 import type { Content, EntryNode, SiblingPosition } from "../entries/entry-model";
 import { parseEntryID } from "../entries/entry-schema";
 import type { Entry, EntryID } from "../entries/entry-schema";
-import { useEntryActions } from "../entries/use-notebook";
 import { FoldBullet, NoteBullet, TaskCheckbox } from "./entry-glyph";
 import { copyEntry } from "./entry-copy";
 import { EntryRow } from "./entry-row";
 import type { EntryTools } from "./entry-keys";
 import { EntryToolbar } from "./entry-toolbar";
-import { ExtractButton } from "../extract/extract-button";
-import { extractInto } from "../extract/extraction";
 import { rowEntryID } from "./row-entry-id";
 import type { Editing, EntryCommand } from "./entry-commands";
 import { useEditingOf } from "./use-entry-editor";
@@ -261,7 +258,6 @@ type RowState = {
   canIndent: boolean;
   canOutdent: boolean;
   canMerge: boolean;
-  canExtract: boolean;
   canDelete: boolean;
   canCopy: boolean;
   canMoveToDate: boolean;
@@ -291,8 +287,6 @@ function rowState(
     canOutdent: node.parentId !== null,
     // Joining a row to the one above would strand its children, so a parent can't.
     canMerge: !hasChildren,
-    // Any note with a level below it, so what's pulled out always has room to nest.
-    canExtract: depth < MAX_NESTING_DEPTH - 1 && content.kind === "note",
     // There's no undo, so a row can't be deleted with its children in one tap.
     canDelete: !hasChildren,
     canCopy: content.text !== "" || hasChildren,
@@ -350,7 +344,6 @@ function EntryItem({
   editor: EntryEditor;
   onPickDate: (entry: Entry) => void;
 }) {
-  const { appendChildren } = useEntryActions();
   const editing = useEditingOf(editor, node.id);
   const { dispatch } = editor;
   const row = rowState(node, editing, previousSibling, depth);
@@ -376,10 +369,6 @@ function EntryItem({
       if (current.kind !== "task") return;
       dispatch({ kind: "setStatus", id, status: toggledStatus(current.status, status) });
     },
-    onExtract:
-      row.canExtract && current.text.trim() !== ""
-        ? () => void extractInto(id, current.text, appendChildren)
-        : undefined,
   };
 
   const date = localDayFromKey(node.date);
@@ -422,11 +411,6 @@ function EntryItem({
             collapsed={row.collapsed}
             pinned={node.pinned}
             tools={tools}
-            extra={
-              row.canExtract ? (
-                <ExtractButton entryId={node.id} onExtract={tools.onExtract} />
-              ) : undefined
-            }
           />
         )
       }

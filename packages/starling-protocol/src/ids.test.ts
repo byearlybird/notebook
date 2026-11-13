@@ -1,7 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import {
   newKeyID,
-  nextVersion,
   parseCiphertext,
   parseEpoch,
   parseKeyID,
@@ -31,10 +30,4 @@ test("a value parses to itself, branded, or fails saying why", () => {
     expect(parseKeyID(bad)).toMatchObject({ ok: false });
     expect(parseLabel(bad)).toMatchObject({ ok: false });
   }
-});
-
-test("new values pass their own checks", () => {
-  const start = parseVersion(0);
-  if (!start.ok) throw new Error("Expected a version");
-  expect(nextVersion(start.value)).toBe(1);
 });

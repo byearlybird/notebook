@@ -1,4 +1,5 @@
 import type { User } from "@byearlybird/starling-protocol/account";
+import type { SpaceID } from "@byearlybird/starling-protocol/ids";
 import { createAuth } from "./auth";
 import type { CodeRequestLimits } from "./auth";
 import type { EmailSender } from "./email";
@@ -46,7 +47,7 @@ export type ServerOptions<Env> = {
 };
 
 /**
- * Everything a Starling app's Worker serves, under /api/: sign-in with emailed codes (`auth/*`), who is signed in
+ * Everything a Starling app's Worker serves, under /api/: sign-in with emailed codes and account deletion (`auth/*`), who is signed in
  * (`me`), the account's key bundle (`keys`), and the relay's sync routes.
  * Unknown paths there are refused; `serve` returns undefined for any other
  * path, which the app handles.
@@ -62,11 +63,13 @@ export function createServer<Env>({
     serve(request: Request, env: Env): Promise<Response> | undefined {
       const name = routeName(request);
       if (name === undefined) return undefined;
+      const deleteSpace = (spaceID: SpaceID) => spaces(env).getByName(spaceID).destroy();
       const auth = createAuth({
         db: accounts(env),
         sendEmail: email(env),
         appID: app.id,
         appName: app.name,
+        deleteSpace,
         codeRequestLimits: codeRequestLimits?.(env),
       });
       // Looked up on the first call, so sign-in, which never reads the session, skips the lookup.
@@ -80,7 +83,7 @@ export function createServer<Env>({
         keys: createKeys({
           db: accounts(env),
           appID: app.id,
-          deleteSpace: (spaceID) => spaces(env).getByName(spaceID).destroy(),
+          deleteSpace,
         }),
       });
       return serveRoute(

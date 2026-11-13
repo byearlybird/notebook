@@ -4,13 +4,9 @@ The Worker for the apps' work that has to leave the device, each feature on
 its own path. It is a separate Worker, on its own origin, so that it can keep
 nothing and know nothing about who asked.
 
-- `POST /extract`, behind the sparkle in the notebook's note toolbar. It takes a
-  note's unstructured text and returns the tasks in it, each written
-  short, using Workers AI (Gemma 4 26B). A note over 600 characters also
-  gets its key points, as notes.
 - `POST /recap`, behind the recap slot between weeks in the notebook. It takes
   a week of notes, with how often each habit was done, as an outline and returns `{ summary }`: a short paragraph,
-  under 70 words, on what the week held, written by the same model.
+  under 70 words, on what the week held, written with Workers AI (Gemma 4 26B).
 - `POST /icon`, behind the thumbnail on Plates' timeline. It takes a meal's
   name and returns `{ icon }`: the one of about thirty food icons that suits it
   best, picked by the same model. Plates asks, while online, for each name it
@@ -27,7 +23,7 @@ pnpm dev:ai
 Serves on port 8787. The AI binding always runs on Cloudflare, even in
 development, so `wrangler login` is needed first and each request spends
 neurons from the account's daily allowance. `pnpm dev:notebook` points its
-sparkle and calendar here.
+recaps and calendar here.
 
 ```bash
 pnpm exec vp run --filter ai test   # the request and origin parsers, the calendar check and capped reads
@@ -41,6 +37,9 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
 `.github/workflows/preview.yml`).
 
 ## What it promises
+
+We never store what you send or anything that identifies you. Our AI provider
+doesn't keep it either, and never trains on it.
 
 - **It can't tell who you are.** There is no sign-in and no account database.
   The apps send their requests with `credentials: "omit"`, so the browser
@@ -60,36 +59,32 @@ Previews are built to call that Preview rather than production (`VITE_AI_URL`, s
   iCalendar file or nothing, so it can't serve as a general proxy, and the
   calendar's host sees a request from Cloudflare, not the person's address or
   browser.
-- **The entries are saved by the notebook.** The reply goes back to the
-  browser, which files the key points and tasks as children of the note they came
-  from, written through the notebook's normal path, encrypted and synced like
-  typed ones. The note itself is never changed. A recap is saved the same
-  way, as the week's recap record.
+- **The replies are saved by the apps.** A recap goes back to the notebook,
+  which saves it as the week's recap record through its normal path, encrypted
+  and synced like typed data. Plates saves an icon the same way.
 
 ## What it doesn't
 
 - Cloudflare's edge sees the client's IP address on every request, as it does
   for the notebook itself. Hiding that would need an oblivious relay.
-- Nothing meters an anonymous caller. Caps bound what one request can cost (8,000
-  characters of text to extract from, 690,000 to recap, a 200-character meal name; a 2,048-character link, a 10 MB calendar, and 10 seconds), and
+- Nothing meters an anonymous caller. Caps bound what one request can cost (690,000
+  characters to recap, a 200-character meal name; a 2,048-character link, a 10 MB calendar, and 10 seconds), and
   the origin allowlist (byearlybird.com and its subdomains, the notebook's
   and Plates' per-PR Previews on workers.dev, and their dev servers on localhost)
   refuses other sites' pages with a 403, since CORS alone only hides the reply.
   Anything that isn't a browser can leave out the Origin and send what it likes. Rate limiting that doesn't identify users is a follow-up.
 - The calendar's host sees its feed fetched every 15 minutes or so while the
   notebook is open, from Cloudflare's address, and keeps whatever its own logs keep.
-- The model is the judge of what counts as a key point or a task, and it will
-  sometimes be wrong. Nothing is reviewed before saving; the entries are
-  edited or deleted like any others.
+- The model will sometimes be wrong. Nothing is reviewed before saving; a
+  recap or an icon is replaced like any other.
 
 ## Where things live
 
 - `src/index.ts`: the handler. Routing, CORS, the request's parse, the model call or feed fetch, the reply.
 - `src/origin.ts`: the CORS origin allowlist, shared by every feature.
-- `src/extract.ts`: extraction's pure parts: the request parser, which kinds a
-  text gets, the prompt, and the reply's JSON Schema.
-- `src/recap.ts`: recap's pure parts: the request parser, the prompt, and the
-  reply's JSON Schema.
+- `src/text-request.ts`: the `{ text }` request parser, shared by the model routes.
+- `src/recap.ts`: recap's pure parts: its cap, the prompt, and the reply's
+  JSON Schema.
 - `src/meal-icon.ts`: the icons a meal can get and what food each stands for,
   the prompt, and the reply's JSON Schema.
 - `src/calendar.ts`: what counts as a calendar, read from a feed's first line.

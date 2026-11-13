@@ -361,9 +361,9 @@
 }
 
 /* A control swells under the finger while it's pressed and springs back on
-   release: `pop` for buttons, `pop-field` for fields and select triggers. The
-   field grows less because it's wider, so the same swell reads larger. It
-   swells only while held, not for as long as it has focus. Each carries the
+   release: `pop` for buttons, `pop-field` for select triggers. The trigger
+   grows less because it's wider, so the same swell reads larger. Text fields
+   don't swell: pressing one to place the caret shouldn't move it. Each carries the
    colour transitions its control used to declare on its own. */
 @utility pop {
   transition:
@@ -392,17 +392,16 @@
     border-color 150ms ease-out,
     color 150ms ease-out;
 
-  /* An input inside `InputGroup` leaves the swell to the group, which is
-     `:active` too while the input inside it is pressed. `SelectTrigger`
-     never matches `:active`, so it marks its own press as `data-held`. */
-  &:is(:active, [data-held]):not([data-slot="input-group"] > *, :disabled, [data-disabled]) {
+  /* `SelectTrigger` never matches `:active`, so it marks its own press as
+     `data-held`. */
+  &[data-held]:not(:disabled, [data-disabled]) {
     scale: 1.02;
   }
 
   @media (prefers-reduced-motion: reduce) {
     transition: none;
 
-    &:is(:active, [data-held]) {
+    &[data-held] {
       scale: none;
     }
   }

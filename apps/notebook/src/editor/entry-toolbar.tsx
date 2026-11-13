@@ -83,14 +83,11 @@ export function EntryToolbar({
   collapsed,
   pinned,
   tools,
-  extra,
 }: {
   content: Content;
   collapsed: boolean;
   pinned: boolean;
   tools: EntryTools;
-  /** A tool only some rows offer, shown at the end. */
-  extra?: ReactNode;
 }) {
   const keyboardInsetPx = useKeyboardInsetPx();
   const {
@@ -164,12 +161,6 @@ export function EntryToolbar({
             <TrashIcon />
           </ToolButton>
         </ScrollingActions>
-        {extra ? (
-          <>
-            <Divider />
-            {extra}
-          </>
-        ) : null}
         {content.kind === "task" ? (
           <>
             <Divider />

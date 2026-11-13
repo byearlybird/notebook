@@ -2,6 +2,8 @@ import { env, exports } from "cloudflare:workers";
 import { relayRoute } from "../relay/http";
 import { expect, test, vi } from "vite-plus/test";
 import type { User } from "@byearlybird/starling-protocol/account";
+import { parsePull } from "@byearlybird/starling-protocol/sync";
+import { valid } from "@byearlybird/starling-protocol/test-utils";
 
 /** Requests to the Worker, and the sign-in emails development prints. */
 function testWorker() {
@@ -110,6 +112,35 @@ test("signing in with an emailed code opens the account's own space and nothing 
   }
 });
 
+test("deleting an account ends its session and removes what it synced", async () => {
+  const { request, post, signIn, restore } = testWorker();
+  try {
+    expect((await post("/api/auth/delete-account", {})).status).toBe(401);
+
+    const ada = await signIn("ada-deleted@example.com");
+    const pull = (spaceID: string, cookie: string) =>
+      request(`/api/sync/pull?space=${spaceID}&device=other&after=0`, { cookie });
+    expect(
+      (await post("/api/sync/push", pushBody(ada.account.spaceID), { cookie: ada.cookie })).status,
+    ).toBe(200);
+
+    const deleted = await post("/api/auth/delete-account", {}, { cookie: ada.cookie });
+    expect(deleted.status).toBe(200);
+    expect(deleted.headers.get("set-cookie")).toContain("session=;");
+    expect(await (await request("/api/me", { cookie: ada.cookie })).json()).toEqual({ me: null });
+    expect((await pull(ada.account.spaceID, ada.cookie)).status).toBe(401);
+
+    // The same email starts over: a new account, and nothing left in the old space.
+    const again = await signIn("ada-deleted@example.com");
+    expect(again.account.userID).not.toBe(ada.account.userID);
+    expect(
+      await env.SPACES.getByName(ada.account.spaceID).pull(valid(parsePull("other", 0))),
+    ).toMatchObject({ kind: "page", page: { records: [] } });
+  } finally {
+    restore();
+  }
+});
+
 test("me extends a session in use and its cookie, and leaves a fresh one alone", async () => {
   const { request, signIn, restore } = testWorker();
   try {
@@ -194,6 +225,13 @@ test("every route lives under /api/, unknown paths and methods there are refused
 });
 
 test("the relay has none of the account routes' names, so neither can shadow the other", () => {
-  for (const name of ["auth/code", "auth/verify", "auth/sign-out", "me", "keys"])
+  for (const name of [
+    "auth/code",
+    "auth/verify",
+    "auth/sign-out",
+    "auth/delete-account",
+    "me",
+    "keys",
+  ])
     expect(relayRoute(name)).toBeUndefined();
 });

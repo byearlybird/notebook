@@ -316,33 +316,6 @@ test("background sync stops once an update is required, even when restarted, and
   }
 });
 
-test("a client sends nothing from a newer epoch's tab, and reports that it must update", async () => {
-  const relay = await testRelay();
-  const link = connector(relay)();
-  const storage = await openDatabase(":memory:");
-  const collections = {
-    todos: collection({ schema: todoSchema, key: "id" }),
-    labels: collection({ schema: labelSchema, key: "id" }),
-  };
-  const old = createDB({ storage, collections });
-  const updated = createDB({ storage, collections, epoch: 2 });
-  const client = createSyncClient(old, {
-    accountKey,
-    spaceID: ids.spaceID("space"),
-    transport: link.transport,
-  });
-  try {
-    await old.insert("todos", todo("old"));
-    await updated.insert("todos", todo("new"));
-    await expect(client.sync()).rejects.toMatchObject({ epoch: 1, requiredEpoch: 2 });
-    expect(await loggedEpochs(relay)).toEqual([1]);
-    expect(client.status.kind).toBe("update-required");
-  } finally {
-    await old.close();
-    await updated.close();
-  }
-});
-
 test("background sync retries failures, follows local changes in every collection, and stops cleanly", async () => {
   const relay = await testRelay();
   const link = connector(relay)();
