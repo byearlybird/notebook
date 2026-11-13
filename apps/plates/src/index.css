@@ -21,7 +21,6 @@
 }
 
 body {
-  @apply select-none;
   /* iOS's grey tap box gives away a web page; tappables show :active states instead */
   -webkit-tap-highlight-color: transparent;
 }

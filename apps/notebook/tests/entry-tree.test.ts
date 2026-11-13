@@ -61,8 +61,7 @@ test("a child left on its root's old date shows at the top level of that date", 
 });
 
 test("a child under a root the view doesn't show stays hidden", () => {
-  // A view's rows can include roots it doesn't show, such as Pinned's unpinned
-  // roots on a pinned entry's day; their children aren't orphans.
+  // A view's rows can include roots it doesn't show; their children aren't orphans.
   const entries = [entry("done", null), entry("child", "done")];
 
   expect(topLevelEntries(entries).map((row) => row.id)).toEqual(["done"]);

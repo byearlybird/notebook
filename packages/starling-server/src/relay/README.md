@@ -10,7 +10,7 @@ The server side of Starling's sync, inside [`@byearlybird/starling-server`](../.
 
 ## Routes
 
-`createServer` serves these below `/relay/`, beside sign-in, `me` and keys, with one `RelayContext` per request: the request, `user()`, which looks up the session on the first call, and the spaces. An app's Worker exports the Durable Object and binds it in `wrangler.jsonc` (a `durable_objects` binding and a `new_sqlite_classes` migration naming the class); the [server README](../../README.md) shows the whole setup.
+`createServer` serves these below `/api/`, beside sign-in, `me` and keys, with one `RelayContext` per request: the request, `user()`, which looks up the session on the first call, and the spaces. An app's Worker exports the Durable Object and binds it in `wrangler.jsonc` (a `durable_objects` binding and a `new_sqlite_classes` migration naming the class); the [server README](../../README.md) shows the whole setup.
 
 Each account syncs only its _personal_ space, the one its `User` names. A sync request without a user is a 401, and one naming any other space is a 403. The routes:
 
@@ -20,11 +20,11 @@ Each account syncs only its _personal_ space, the one its `User` names. A sync r
 
 Versions and limits in a query are decimal digits, so an empty or other form, such as `after=`, is a 400 rather than 0. Every payload is encrypted, so a push holding any write without a `keyID` is a 400 and writes nothing; a client that would send plaintext, such as through a bug, cannot. A push answers `{ kind: "applied", head }`, `{ kind: "stale" }` or `{ kind: "outdated", epoch }`, and each push that writes sends `{ kind: "head", head }` on the space's change feed. An app's Worker deletes a space with `env.SPACES.getByName(spaceID).destroy()`, which removes its records and closes its change feeds; no route exposes it. Requests that change data and that a browser marks as cross-site (`Sec-Fetch-Site`) are refused, since sessions are cookies.
 
-`RELAY_PATH` in `@byearlybird/starling-protocol/routes` is the prefix, and `routeName(request)` a request's path below it, or undefined outside it. `serveRoute(route, request, context)` serves a route: a result object becomes uncached JSON, a missing route or method a 404 or 405, and cross-site requests that change data are refused; `context` is built only for a request it accepts. Handlers refuse invalid input themselves: the protocol's parsers return a `Result`, `readBody(request)` too, and `invalid(error)` turns a `ParseError` into a 400 saying why. Nothing a handler throws becomes a 400, so a bug is a 500, not a refusal.
+`API_PATH` in `@byearlybird/starling-protocol/routes` is the prefix, and `routeName(request)` a request's path below it, or undefined outside it. `serveRoute(route, request, context)` serves a route: a result object becomes uncached JSON, a missing route or method a 404 or 405, and cross-site requests that change data are refused; `context` is built only for a request it accepts. Handlers refuse invalid input themselves: the protocol's parsers return a `Result`, `readBody(request)` too, and `invalid(error)` turns a `ParseError` into a 400 saying why. Nothing a handler throws becomes a 400, so a bug is a 500, not a refusal.
 
 The space object's results are unions told apart by `kind`, such as a pull's `page` or `cursor-ahead`; the routes handle each with an exhaustive `switch` ([code-conventions](../../../../docs/decisions/code-conventions.md)). IDs, labels and versions are branded types from `@byearlybird/starling-protocol/ids`.
 
-The browser connects with `httpRelay()` from [the client's database](../../../starling-client/src/db/README.md), which defaults to `/relay/` on the page's origin; pass `httpRelay({ url })` for a relay elsewhere, such as on another origin. Requests carry the page's cookies, so the server can read the session.
+The browser connects with `httpRelay()` from [the client's database](../../../starling-client/src/db/README.md), which defaults to `/api/` on the page's origin; pass `httpRelay({ url })` for a relay elsewhere, such as on another origin. Requests carry the page's cookies, so the server can read the session.
 
 Tests named `*.worker.test.ts` run inside workerd through `@cloudflare/vitest-plugin`, with the server's other tests.
 

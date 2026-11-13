@@ -63,18 +63,39 @@ const drawerPopupVariants = cva(
   {
     variants: {
       side: {
-        left: "[--drawer-padding:2rem] h-full w-[min(22.5rem,calc(100vw-2.5rem))] [transform:translateX(var(--drawer-swipe-movement-x,0px))] border-e border-vellum-edge shadow-[-3rem_0_0_var(--color-vellum-opaque),var(--shadow-float)] data-ending-style:[transform:translateX(-100%)] data-starting-style:[transform:translateX(-100%)]",
+        left: "[--drawer-padding:2rem] h-full [transform:translateX(var(--drawer-swipe-movement-x,0px))] border-e border-vellum-edge shadow-[-3rem_0_0_var(--color-vellum-opaque),var(--shadow-float)] data-ending-style:[transform:translateX(-100%)] data-starting-style:[transform:translateX(-100%)]",
         right:
-          "[--drawer-padding:2rem] h-full w-[min(22.5rem,calc(100vw-2.5rem))] [transform:translateX(var(--drawer-swipe-movement-x,0px))] border-s border-vellum-edge shadow-[3rem_0_0_var(--color-vellum-opaque),var(--shadow-float)] data-ending-style:[transform:translateX(100%)] data-starting-style:[transform:translateX(100%)]",
+          "[--drawer-padding:2rem] h-full [transform:translateX(var(--drawer-swipe-movement-x,0px))] border-s border-vellum-edge shadow-[3rem_0_0_var(--color-vellum-opaque),var(--shadow-float)] data-ending-style:[transform:translateX(100%)] data-starting-style:[transform:translateX(100%)]",
         bottom:
-          "[--drawer-padding:1rem] h-(--drawer-natural-height) max-h-[85dvh] w-full [transform:translateY(var(--drawer-swipe-movement-y,0px))] rounded-t-content border-t border-vellum-edge shadow-[0_3rem_0_var(--color-vellum-opaque),var(--shadow-float)] data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)]",
+          "[--drawer-padding:1rem] w-full [transform:translateY(var(--drawer-swipe-movement-y,0px))] rounded-t-content border-t border-vellum-edge shadow-[0_3rem_0_var(--color-vellum-opaque),var(--shadow-float)] data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)]",
+      },
+      // How much of the screen it takes: a side drawer's width, a bottom sheet's height.
+      size: {
+        default: "",
+        large: "",
       },
     },
+    compoundVariants: [
+      {
+        side: ["left", "right"],
+        size: "default",
+        className: "w-[min(22.5rem,calc(100vw-2.5rem))]",
+      },
+      { side: ["left", "right"], size: "large", className: "w-[min(40rem,calc(100vw-2.5rem))]" },
+      { side: "bottom", size: "default", className: "h-(--drawer-natural-height) max-h-[85dvh]" },
+      // As tall as the screen allows, short of the status bar, whatever it holds.
+      { side: "bottom", size: "large", className: "h-[calc(100dvh-var(--safe-top,0px)-0.5rem)]" },
+    ],
+    defaultVariants: { size: "default" },
   },
 );
 
+export type DrawerSize = "default" | "large";
+
 export interface DrawerPopupProps extends Omit<BaseDrawer.Popup.Props, "className"> {
   className?: string;
+  /** `large` for a page's worth of content: a wide side drawer, or a full-height bottom sheet. */
+  size?: DrawerSize;
   /** Where the drawer is portalled to. Defaults to `document.body`. */
   container?: BaseDrawer.Portal.Props["container"];
 }
@@ -84,14 +105,22 @@ export interface DrawerPopupProps extends Omit<BaseDrawer.Popup.Props, "classNam
  * fades with swipe progress, so dragging the drawer away reveals the page
  * underneath as it goes.
  */
-export function DrawerPopup({ children, className, container, ...props }: DrawerPopupProps) {
+export function DrawerPopup({
+  children,
+  className,
+  size = "default",
+  container,
+  ...props
+}: DrawerPopupProps) {
   const side = use(DrawerSideContext);
+  // Only a default bottom sheet sizes itself to its content.
+  const fitsContent = side === "bottom" && size === "default";
 
   return (
     <BaseDrawer.Portal container={container}>
       <BaseDrawer.Backdrop className="fixed inset-0 z-50 bg-scrim/70 opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-450 ease-drawer data-swiping:duration-0 data-ending-style:opacity-0 data-ending-style:duration-[calc(var(--drawer-swipe-strength,1)*400ms)] data-starting-style:opacity-0 motion-reduce:transition-none" />
       <BaseDrawer.Viewport className={drawerViewportVariants({ side })}>
-        <BaseDrawer.Popup {...props} className={drawerPopupVariants({ side, className })}>
+        <BaseDrawer.Popup {...props} className={drawerPopupVariants({ side, size, className })}>
           {side === "bottom" && (
             <span
               aria-hidden="true"
@@ -99,7 +128,7 @@ export function DrawerPopup({ children, className, container, ...props }: Drawer
             />
           )}
           <BaseDrawer.Content
-            ref={side === "bottom" ? observeContentHeight : undefined}
+            ref={fitsContent ? observeContentHeight : undefined}
             className="flex flex-col gap-4"
           >
             {children}

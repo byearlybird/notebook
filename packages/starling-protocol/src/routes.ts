@@ -4,4 +4,4 @@
  * calls. A Worker serving the app's own assets needs no routing rule for it,
  * since browsers fetch these paths rather than navigate to them.
  */
-export const RELAY_PATH = "/relay/";
+export const API_PATH = "/api/";

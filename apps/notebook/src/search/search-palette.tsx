@@ -9,6 +9,7 @@ import { matchesShortcut } from "../editor/entry-keys";
 import { openHomeAt } from "../app/router";
 import { $search, $searchOpen, SEARCH_SHORTCUT } from "./search-state";
 import { useNotebookSpace } from "../entries/use-notebook";
+import { usePinnedEntries } from "../entries/use-pinned-entries";
 import { useToday } from "../use-today";
 
 /** Rows drawn at most; a search this broad is narrowed by typing more, not by scrolling. */
@@ -20,10 +21,10 @@ function dayLabel(dayKey: DayKey, today: Date): string {
 }
 
 /**
- * Search over the whole app: Cmd+K or Ctrl+K, the sidebar's Search, or Home's
- * top bar opens it. It finds entries by their text as it is typed, newest day
- * first, the match marked; choosing one opens its day in Home, where it is
- * edited.
+ * Search over the whole app: Cmd+K or Ctrl+K, the sidebar's Search, or the
+ * phone's search button opens it. Empty, it lists the pinned entries; typed
+ * into, it finds entries by their text as it is typed, newest day first, the
+ * match marked. Choosing one opens its day in Home, where it is edited.
  */
 export function NotebookSearch() {
   const open = useAtom($searchOpen);
@@ -58,8 +59,20 @@ export function NotebookSearch() {
     () => (entries ? searchEntries(entries, deferredSearch) : []),
     [entries, deferredSearch],
   );
-  const shown = useMemo(() => results.slice(0, SHOWN_LIMIT), [results]);
   const needle = searchNeedle(deferredSearch);
+  const showingPinned = needle === "";
+  // An empty search finds nothing, so it lists the pinned entries instead: on a phone,
+  // search is where they're kept, as the nav sidebar keeps them on a wide screen. Read as the
+  // sidebar reads them, so both list the same entries in the same order, empty ones included.
+  const pinnedEntries = usePinnedEntries();
+  const pinned = useMemo<SearchableEntry[]>(
+    () => pinnedEntries?.map((entry) => ({ entry, parentText: null })) ?? [],
+    [pinnedEntries],
+  );
+  const shown = useMemo(
+    () => (showingPinned ? pinned : results.slice(0, SHOWN_LIMIT)),
+    [showingPinned, pinned, results],
+  );
 
   return (
     <SearchPalette<SearchableEntry>
@@ -70,6 +83,7 @@ export function NotebookSearch() {
       search={search}
       onSearchChange={(next) => $search.set(next)}
       items={shown}
+      heading={showingPinned && pinned.length > 0 ? "Pinned" : undefined}
       itemKey={({ entry }) => entry.id}
       onChoose={({ entry }) => {
         $searchOpen.set(false);
@@ -79,7 +93,11 @@ export function NotebookSearch() {
         <>
           <span className="min-w-0 flex-1">
             {parentText ? <span className="text-text-muted">{parentText} › </span> : null}
-            <MarkedText text={entry.text} needle={needle} />
+            {entry.text.trim() ? (
+              <MarkedText text={entry.text} needle={needle} />
+            ) : (
+              <span className="text-text-muted">Empty entry</span>
+            )}
           </span>
           <span className="shrink-0 self-start text-caption text-text-muted">
             {dayLabel(entry.date, today)}
@@ -87,7 +105,12 @@ export function NotebookSearch() {
         </>
       )}
     >
-      {needle !== "" && entries && results.length === 0 ? (
+      {showingPinned && pinnedEntries && pinned.length === 0 ? (
+        <p className="px-4 py-6 text-center text-control text-text-muted">
+          Pin an entry to keep it here
+        </p>
+      ) : null}
+      {!showingPinned && entries && results.length === 0 ? (
         <p className="px-4 py-6 text-center text-control text-text-muted">No entries found</p>
       ) : null}
       {results.length > SHOWN_LIMIT ? (

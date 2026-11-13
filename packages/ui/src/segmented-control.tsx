@@ -1,23 +1,28 @@
 import { Radio as BaseRadio } from "@base-ui/react/radio";
 import { RadioGroup as BaseRadioGroup } from "@base-ui/react/radio-group";
 import { cva, cx } from "class-variance-authority";
-import type { VariantProps } from "class-variance-authority";
 import { createContext, use } from "react";
 import { SelectorFillMark } from "./selector-fill-mark";
 import { useFillDrag } from "./use-fill-drag";
 import { useSelectorFill } from "./use-selector-fill";
 
 type Intent = "primary" | "secondary";
+type Size = "md" | "sm";
 
 // The fill behind the segments is the group's, so the group owns the intent
-// and its segments read it to colour their label when chosen.
-const IntentContext = createContext<Intent>("primary");
+// and size, and its segments read them to colour and size themselves.
+const GroupContext = createContext<{ intent: Intent; size: Size }>({
+  intent: "primary",
+  size: "md",
+});
 
 const ITEM_SLOT = "segmented-control-item";
 
 export interface SegmentedControlProps extends Omit<BaseRadioGroup.Props, "className"> {
   /** `secondary` is for a quiet switch beside the content rather than a choice in a form. */
   intent?: Intent;
+  /** `sm` fits a toolbar beside other controls. */
+  size?: Size;
   className?: string;
 }
 
@@ -31,6 +36,7 @@ export interface SegmentedControlProps extends Omit<BaseRadioGroup.Props, "class
  */
 export function SegmentedControl({
   intent = "primary",
+  size = "md",
   className,
   ref,
   children,
@@ -45,7 +51,7 @@ export function SegmentedControl({
   });
 
   return (
-    <IntentContext value={intent}>
+    <GroupContext value={{ intent, size }}>
       <BaseRadioGroup
         {...props}
         {...dragHandlers}
@@ -56,7 +62,8 @@ export function SegmentedControl({
         }}
         className={cx(
           // Vertical pans still scroll the page; a sideways drag slides the fill.
-          "relative inline-flex touch-pan-y gap-1 rounded-control border border-border bg-surface p-1",
+          "relative inline-flex touch-pan-y rounded-control border border-border bg-surface",
+          size === "sm" ? "gap-0.5 p-0.5" : "gap-1 p-1",
           className,
         )}
       >
@@ -67,12 +74,12 @@ export function SegmentedControl({
         />
         {children}
       </BaseRadioGroup>
-    </IntentContext>
+    </GroupContext>
   );
 }
 
 const segmentedControlItemVariants = cva(
-  "relative inline-flex h-8 items-center justify-center gap-2 rounded-control px-4 text-label font-medium whitespace-nowrap text-text-muted transition-colors duration-150 outline-none select-none not-in-data-held:hover:not-data-checked:not-data-disabled:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-disabled:cursor-not-allowed data-disabled:text-text-disabled motion-reduce:transition-none [&>svg]:size-4",
+  "relative inline-flex items-center justify-center gap-2 rounded-control text-label font-medium whitespace-nowrap text-text-muted transition-colors duration-150 outline-none select-none not-in-data-held:hover:not-data-checked:not-data-disabled:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-disabled:cursor-not-allowed data-disabled:text-text-disabled motion-reduce:transition-none [&>svg]:size-4",
   {
     variants: {
       // While the fill is held, the segment under it (`data-targeted`) takes
@@ -81,25 +88,26 @@ const segmentedControlItemVariants = cva(
         primary: "not-in-data-held:data-checked:text-on-fill data-targeted:text-on-fill",
         secondary: "not-in-data-held:data-checked:text-text data-targeted:text-text",
       },
+      size: {
+        md: "h-8 px-4",
+        sm: "h-7 px-3",
+      },
     },
   },
 );
 
-export interface SegmentedControlItemProps
-  extends
-    Omit<BaseRadio.Root.Props, "className">,
-    Omit<VariantProps<typeof segmentedControlItemVariants>, "intent"> {
+export interface SegmentedControlItemProps extends Omit<BaseRadio.Root.Props, "className"> {
   className?: string;
 }
 
 /** One segment. An icon-only segment needs an `aria-label`. */
 export function SegmentedControlItem({ className, ...props }: SegmentedControlItemProps) {
-  const intent = use(IntentContext);
+  const { intent, size } = use(GroupContext);
   return (
     <BaseRadio.Root
       {...props}
       data-slot={ITEM_SLOT}
-      className={segmentedControlItemVariants({ intent, className })}
+      className={segmentedControlItemVariants({ intent, size, className })}
     />
   );
 }

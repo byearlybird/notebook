@@ -23,6 +23,8 @@ export interface SearchPaletteProps<Item> {
   renderItem: (item: Item) => ReactNode;
   /** Called with the item clicked, or highlighted when Enter is pressed; closing is the caller's */
   onChoose: (item: Item) => void;
+  /** Names what the list holds, above it, when that isn't plainly what was searched for */
+  heading?: ReactNode;
   /** Shown under the list, whatever it holds: an empty state, a count, a hint */
   children?: ReactNode;
 }
@@ -45,6 +47,7 @@ export function SearchPalette<Item>({
   itemKey,
   renderItem,
   onChoose,
+  heading,
   children,
 }: SearchPaletteProps<Item>) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -74,7 +77,7 @@ export function SearchPalette<Item>({
           // Named outright: opened by touch, a dialog would move focus to its popup to keep
           // the keyboard down, and here the keyboard is the point.
           initialFocus={inputRef}
-          className="fixed top-[max(calc(var(--safe-top,0px)+0.75rem),12dvh)] left-1/2 z-50 flex max-h-[min(32rem,calc(100dvh-var(--safe-top,0px)-1.5rem))] w-[min(40rem,calc(100vw-1.5rem))] -translate-x-1/2 flex-col overflow-hidden rounded-content border border-vellum-edge bg-vellum-opaque text-text shadow-float outline-none transition-[opacity,translate] duration-250 ease-drawer data-ending-style:-translate-y-1 data-ending-style:opacity-0 data-ending-style:duration-150 data-ending-style:ease-in data-starting-style:-translate-y-3 data-starting-style:opacity-0 motion-reduce:transition-none"
+          className="fixed top-[max(calc(var(--safe-top,0px)+0.75rem),12dvh)] left-1/2 z-50 flex max-h-[min(32rem,calc(100dvh-var(--safe-top,0px)-1.5rem))] w-[min(40rem,calc(100vw-1.5rem))] -translate-x-1/2 flex-col overflow-hidden rounded-3xl border border-vellum-edge bg-vellum-opaque text-text shadow-float outline-none transition-[opacity,translate] duration-250 ease-drawer data-ending-style:-translate-y-1 data-ending-style:opacity-0 data-ending-style:duration-150 data-ending-style:ease-in data-starting-style:-translate-y-3 data-starting-style:opacity-0 motion-reduce:transition-none"
         >
           {/* inline and open: the list is part of the dialog, not a popup of its own. */}
           <Autocomplete.Root
@@ -96,13 +99,19 @@ export function SearchPalette<Item>({
               />
             </div>
             <div className="min-h-0 overflow-y-auto overscroll-contain">
+              {heading ? (
+                <p className="px-4 pt-3 pb-1 text-caption font-bold text-text-muted">{heading}</p>
+              ) : null}
               <Autocomplete.List className="p-1 empty:hidden">
                 {(item: Item) => (
                   <Autocomplete.Item
                     key={itemKey(item)}
                     value={item}
                     onClick={() => onChoose(item)}
-                    className={optionVariants({ className: "py-2" })}
+                    // Rounder than menu rows so the highlight sits concentric
+                    // in the palette's rounded-3xl panel; `!` because cva
+                    // doesn't merge away optionVariants' rounded-detail.
+                    className={optionVariants({ className: "rounded-2xl! py-2" })}
                   >
                     {renderItem(item)}
                   </Autocomplete.Item>

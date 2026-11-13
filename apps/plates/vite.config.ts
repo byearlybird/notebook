@@ -4,8 +4,9 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, lazyPlugins } from "vite-plus";
 import { VitePWA } from "vite-plugin-pwa";
 
-// The Worker (worker/index.ts) runs in workerd beside the client in dev and preview, with its
-// Durable Objects and D1. Tests use vitest.config.ts, which leaves the Cloudflare plugin out.
+// The Worker (worker/index.ts) and earlybird-sync run in workerd beside the client in dev and
+// preview, with sync's Durable Objects and D1. Tests use vitest.config.ts, which leaves the
+// Cloudflare plugin out.
 export default defineConfig({
   plugins: lazyPlugins(() => [
     react(),
@@ -35,11 +36,12 @@ export default defineConfig({
         // Precache the app shell so the app works offline
         globPatterns: ["**/*.{js,css,html,png,woff2}"],
         navigateFallback: "/index.html",
-        // The Worker answers /relay/, so the service worker never serves the app shell there
-        navigateFallbackDenylist: [/^\/relay\//],
+        // The Worker answers /api/, so the service worker never serves the app shell there
+        navigateFallbackDenylist: [/^\/api\//],
       },
     }),
-    cloudflare(),
+    // earlybird-sync (apps/sync) runs beside the app's Worker, which forwards /api/ to it
+    cloudflare({ auxiliaryWorkers: [{ configPath: "../sync/wrangler.jsonc" }] }),
   ]),
 
   server: {

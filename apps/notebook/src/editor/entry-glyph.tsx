@@ -48,6 +48,12 @@ const TASK_CHECKBOX_LABEL: Record<TaskStatus, string> = {
   cancelled: "Cancelled. Click to reopen.",
 };
 
+/** A task's mark for its status, filled once it's settled. */
+export function TaskStatusIcon({ status, className }: { status: TaskStatus; className?: string }) {
+  const TaskIcon = TASK_ICON[status];
+  return <TaskIcon weight={status === "incomplete" ? "regular" : "fill"} className={className} />;
+}
+
 /** Tapping completes an open task and reopens a complete or cancelled one. */
 export function TaskCheckbox({
   status,
@@ -59,8 +65,6 @@ export function TaskCheckbox({
   collapsed?: boolean;
   onToggle: () => void;
 }) {
-  const TaskIcon = TASK_ICON[status];
-
   return (
     <button
       type="button"
@@ -70,8 +74,8 @@ export function TaskCheckbox({
       onMouseDown={(event) => event.preventDefault()}
       onClick={onToggle}
     >
-      <TaskIcon
-        weight={status === "incomplete" ? "regular" : "fill"}
+      <TaskStatusIcon
+        status={status}
         // A size up from the row's text, so the circle matches a folded bullet's ring.
         className={foldRing({ collapsed, className: "size-4.5" })}
       />

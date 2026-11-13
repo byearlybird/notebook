@@ -383,7 +383,7 @@ export function EntryRow({
                 status,
                 // A long press lifts the row to drag, so it can't also select text or open the iOS callout.
                 className:
-                  "cursor-text whitespace-pre-wrap wrap-anywhere pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]",
+                  "cursor-text whitespace-pre-wrap wrap-anywhere pointer-fine:select-text pointer-coarse:[-webkit-touch-callout:none]",
               })}
               // The input sets the text exactly as this does, so the caret
               // opens where the click landed; off the text, it goes to the end.

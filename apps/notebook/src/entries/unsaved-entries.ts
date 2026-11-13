@@ -1,7 +1,7 @@
 import { save, useAtom } from "@studio/app";
 import { absurd, atom } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import { compareEntries, pinnedAt, withContent } from "./entry-model";
+import { compareEntries, withContent } from "./entry-model";
 import type { Content, SiblingPosition } from "./entry-model";
 import type { Entry, EntryID } from "./entry-schema";
 
@@ -22,8 +22,6 @@ export type UnsavedEntry =
 type Filing = {
   date: DayKey;
   parentId: EntryID | null;
-  /** Whether a new root is pinned; a child never is. */
-  pinned: boolean;
   position: SiblingPosition;
 };
 
@@ -39,8 +37,8 @@ export type UnsavedMove = {
   position: { kind: "end" } | { kind: "after"; entryId: EntryID };
 };
 
-// Shared by the day and Pinned editors and every view, so each view finds the
-// unsaved rows it shows without the editors passing them down.
+// Shared by the editor and every view, so each view finds the unsaved rows it
+// shows without the editor passing them down.
 const $unsavedEntries = atom<UnsavedEntry[]>([]);
 
 // Unsaved rows whose write has committed. Every query read after that shows the
@@ -228,7 +226,7 @@ export function withUnsaved(
   for (const entry of unsaved) {
     if (entry.kind !== "content" || !entry.filing || storedIds.has(entry.id)) continue;
     const { id, content, filing } = entry;
-    const { position: _, pinned, ...placement } = filing;
+    const { position: _, ...placement } = filing;
     rows.push(
       withContent(
         {
@@ -236,7 +234,7 @@ export function withUnsaved(
           createdAt: "",
           sortKey: sortKeyOf(id) ?? "",
           collapsed: false,
-          pinned: pinnedAt(placement.parentId, pinned),
+          pinned: false,
           ...placement,
         },
         content,

@@ -1,4 +1,4 @@
-import { RELAY_PATH } from "@byearlybird/starling-protocol/routes";
+import { API_PATH } from "@byearlybird/starling-protocol/routes";
 import { describeParseError, Err, isRecord, Ok } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 
@@ -43,10 +43,10 @@ function crossSite(request: Request): Response | undefined {
     : failure(403, "Cross-site requests are not allowed");
 }
 
-/** A request's path below `RELAY_PATH`, such as `sync/pull`, or undefined for a path outside it. */
+/** A request's path below `API_PATH`, such as `sync/pull`, or undefined for a path outside it. */
 export function routeName(request: Request): string | undefined {
   const { pathname } = new URL(request.url);
-  return pathname.startsWith(RELAY_PATH) ? pathname.slice(RELAY_PATH.length) : undefined;
+  return pathname.startsWith(API_PATH) ? pathname.slice(API_PATH.length) : undefined;
 }
 
 /**

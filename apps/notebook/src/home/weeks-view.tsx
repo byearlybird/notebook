@@ -111,7 +111,7 @@ export function WeeksView({
       dates: dateRange(oldest, 7 * weekCount),
     };
   }, [thisWeekKey, weekCount]);
-  const { days } = useHomeEntries(dates);
+  const days = useHomeEntries(dates);
   // Null once read means nothing is written; undefined means it isn't read yet.
   const earliestDay = useLiveQuery(useNotebookSpace(), readEarliestEntryDay, []);
   const firstRead = dates[0];
@@ -153,7 +153,7 @@ export function WeeksView({
       <ScrollArea className="flex-1">
         <ScrollAreaViewport
           ref={viewportRef}
-          className="overscroll-contain max-lg:pb-(--tab-bar-clearance)"
+          className="overscroll-contain max-md:pb-(--tab-bar-clearance)"
         >
           <div className="flex w-full flex-col gap-3 px-4 pt-2 pb-10 lg:px-6">
             {writtenWeeks.map((week, index) => {
@@ -257,7 +257,7 @@ function WeekCard({
       </header>
       <div className="mt-2">
         {recap ? (
-          <p className="whitespace-pre-line">{recap.summary}</p>
+          <p className="whitespace-pre-line pointer-fine:select-text">{recap.summary}</p>
         ) : (
           <RecapRequest weekStart={weekStart} days={days} lanes={lanes} today={today} />
         )}

@@ -237,6 +237,18 @@
     background: var(--color-bg);
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
+    /* An app's chrome isn't a document: a long press or drag shouldn't
+       select labels. Text meant to be copied opts back in with `select-text`. */
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* WebKit won't take typing in a field that inherits `user-select: none`. */
+  input,
+  textarea,
+  [contenteditable] {
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   button,

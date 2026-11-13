@@ -48,9 +48,9 @@ export function DailyNotesView({ initialDate }: { initialDate: Date }) {
     () => (mode === "days" ? dateRange(dateWindow.start, dateWindow.days) : NO_DATES),
     [mode, dateWindow.days, dateWindow.start],
   );
-  const { days, pinned: pinnedNodes } = useHomeEntries(dates);
+  const days = useHomeEntries(dates);
   const dayNodes = useMemo(() => days.flatMap((day) => day.entries), [days]);
-  const editor = useEntryEditor("day", dayNodes);
+  const editor = useEntryEditor(dayNodes);
   const { dispatch } = editor;
   const { datePick, pickDateFor } = useDatePick(dispatch);
   const habitsByDay = useDayHabits(dates) ?? NO_DAY_HABITS;
@@ -98,7 +98,6 @@ export function DailyNotesView({ initialDate }: { initialDate: Date }) {
       <MobileTopBar
         selectedDate={selectedDate}
         today={today}
-        pinnedNodes={pinnedNodes}
         mode={mode}
         onModeChange={changeMode}
         onSelectDate={selectDate}
@@ -140,7 +139,6 @@ export function DailyNotesView({ initialDate }: { initialDate: Date }) {
         onModeChange={changeMode}
         today={today}
         onSelectDate={selectDate}
-        pinnedNodes={pinnedNodes}
       />
       <MoveToDatePicker datePick={datePick} today={today} />
     </>

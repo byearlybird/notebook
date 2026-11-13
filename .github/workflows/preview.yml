@@ -101,12 +101,9 @@ jobs:
             echo "| --- | --- |"
           } > comment.md
           for app in $AFFECTED; do
+            # Synced apps' Previews bind to earlybird-sync-preview, which deploy.yml releases with
+            # production, so a PR's changes to the server reach Previews only once merged
             pnpm exec vp run --filter "$app" build
-            # Each synced app's Previews share one accounts database: the preview_database_id in its
-            # wrangler.jsonc, which only those apps have
-            if grep -q '"preview_database_id"' "apps/$app/wrangler.jsonc"; then
-              (cd "apps/$app" && pnpm exec wrangler d1 migrations apply ACCOUNTS --remote --preview)
-            fi
             # Read the URL from Wrangler's output file: --json still prints upload progress to stdout
             output="$RUNNER_TEMP/wrangler-$app.json"
             (cd "apps/$app" && WRANGLER_OUTPUT_FILE_PATH="$output" pnpm exec wrangler preview --name "$PREVIEW_NAME")

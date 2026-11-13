@@ -57,7 +57,6 @@ function makeEntry(
   date: DayKey,
   sortKey: string,
   parentId: EntryID | null,
-  pinned: boolean,
   id: EntryID,
 ): Entry {
   return withContent(
@@ -67,7 +66,7 @@ function makeEntry(
       date,
       sortKey,
       parentId,
-      pinned: pinnedAt(parentId, pinned),
+      pinned: false,
       collapsed: false,
     },
     content,
@@ -123,7 +122,7 @@ function sortKeyAt(ordered: Entry[], entryId: EntryID): string | null {
 async function movePlacement(
   tx: Tx,
   entryId: EntryID,
-  target: Exclude<MoveTarget, { kind: "pinned" }>,
+  target: MoveTarget,
 ): Promise<{ parentId: EntryID | null; date: DayKey } | null> {
   if (target.kind === "day") return { parentId: null, date: localDayKey(target.date) };
   if (target.parentId === entryId) return null;
@@ -133,31 +132,12 @@ async function movePlacement(
   return { parentId: parent.id, date: parent.date };
 }
 
-/**
- * Pins an entry dropped on Pinned. One already at the top level keeps its
- * rank; a child is lifted to the end of its day's top level.
- */
-async function pinAtTopLevel(tx: Tx, entry: Entry): Promise<void> {
-  if (entry.parentId === null) {
-    if (!entry.pinned) await tx.update("entries", entry.id, { pinned: true });
-    return;
-  }
-  const roots = await entriesInScope(tx, null, entry.date);
-  await tx.update("entries", entry.id, {
-    parentId: null,
-    sortKey: appendSortKey(roots),
-    pinned: true,
-  });
-}
-
 type NewEntry = {
   date: Date;
   content: Content;
   parentId: EntryID | null;
   /** Where among its siblings the entry goes; after them all when absent. */
   position?: SiblingPosition;
-  /** Whether a new root is pinned; a child never is. */
-  pinned?: boolean;
   /** Lets the editor show the entry under its final id before it is stored. */
   id?: EntryID;
 };
@@ -165,15 +145,8 @@ type NewEntry = {
 /** An entry split off another, under an id the editor chose so it can show the row before it is stored. */
 export type SplitPart = { id: EntryID; content: Content };
 
-/**
- * The list a dragged entry lands in: the top level of a day, Pinned, or under
- * another entry. Pinned isn't ordered by rank, so a drop there only pins the
- * entry, at the top level of its own day.
- */
-export type MoveTarget =
-  | { kind: "day"; date: Date }
-  | { kind: "pinned" }
-  | { kind: "child"; parentId: EntryID };
+/** The list a dragged entry lands in: the top level of a day, or under another entry. */
+export type MoveTarget = { kind: "day"; date: Date } | { kind: "child"; parentId: EntryID };
 
 export type EntryActions = {
   createEntry: (entry: NewEntry) => Promise<void>;
@@ -185,10 +158,9 @@ export type EntryActions = {
   /**
    * Cuts an entry's text to keepText and files parts right after it, in
    * order, as its siblings, in one transaction, so the text it gave up is never
-   * lost between two writes. Parts at the top level are pinned when pinned is.
-   * Does nothing if the entry is gone.
+   * lost between two writes. Does nothing if the entry is gone.
    */
-  splitEntry: (id: EntryID, keepText: string, parts: SplitPart[], pinned: boolean) => Promise<void>;
+  splitEntry: (id: EntryID, keepText: string, parts: SplitPart[]) => Promise<void>;
   /**
    * Appends text, the entry's own as last typed, to intoId's and deletes the
    * entry, in one transaction. Does nothing if intoId is gone. Children the
@@ -234,27 +206,13 @@ export type EntryActions = {
  */
 export function createEntryActions(space: NotebookSpace): EntryActions {
   return {
-    createEntry: ({
-      date,
-      content,
-      parentId,
-      position = { kind: "end" },
-      pinned = false,
-      id = newEntryID(),
-    }) =>
+    createEntry: ({ date, content, parentId, position = { kind: "end" }, id = newEntryID() }) =>
       space.transaction(async (tx) => {
         // A child is filed with its parent, so a view's filings hold whole trees.
         const parent = parentId === null ? undefined : await tx.get("entries", parentId);
         const dateKey = parent?.date ?? localDayKey(date);
         const siblings = await entriesInScope(tx, parentId, dateKey);
-        const entry = makeEntry(
-          content,
-          dateKey,
-          sortKeyFor(siblings, position),
-          parentId,
-          pinned,
-          id,
-        );
+        const entry = makeEntry(content, dateKey, sortKeyFor(siblings, position), parentId, id);
         await tx.insert("entries", entry);
       }),
 
@@ -267,13 +225,13 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         for (const content of contents) {
           await tx.insert(
             "entries",
-            makeEntry(content, parent.date, sortKey, parentId, false, newEntryID()),
+            makeEntry(content, parent.date, sortKey, parentId, newEntryID()),
           );
           sortKey = generateKeyBetween(sortKey, null);
         }
       }),
 
-    splitEntry: (id, keepText, parts, pinned) =>
+    splitEntry: (id, keepText, parts) =>
       space.transaction(async (tx) => {
         const entry = await tx.get("entries", id);
         if (!entry) return;
@@ -285,7 +243,7 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
           const sortKey = sortKeys[index]!;
           await tx.insert(
             "entries",
-            makeEntry(part.content, entry.date, sortKey, entry.parentId, pinned, part.id),
+            makeEntry(part.content, entry.date, sortKey, entry.parentId, part.id),
           );
         }
       }),
@@ -345,10 +303,6 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         const stored = await storedEntries(tx, orderedIds);
         const moving = stored.find((entry) => entry.id === entryId);
         if (!moving) return;
-        if (target.kind === "pinned") {
-          await pinAtTopLevel(tx, moving);
-          return;
-        }
         const placement = await movePlacement(tx, entryId, target);
         if (!placement) return;
         const { parentId, date } = placement;

@@ -1,7 +1,7 @@
 import { atom } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 
-const ROUTE_NAMES = ["home", "tasks", "habits", "settings"] as const;
+const ROUTE_NAMES = ["home", "tasks", "habits", "more"] as const;
 
 /** Each tab is a route. */
 export type RouteName = (typeof ROUTE_NAMES)[number];
@@ -10,7 +10,7 @@ export const ROUTE_PATHS: Record<RouteName, string> = {
   home: "/",
   tasks: "/tasks",
   habits: "/habits",
-  settings: "/settings",
+  more: "/more",
 };
 
 /** The route `pathname` names, ignoring a trailing slash, or `undefined` when it names none. */

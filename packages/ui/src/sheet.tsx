@@ -2,6 +2,7 @@ import { cx } from "class-variance-authority";
 import type { ReactNode } from "react";
 
 import { Drawer, DrawerDescription, DrawerPopup, DrawerTitle } from "./drawer";
+import type { DrawerSize } from "./drawer";
 import { useIsDesktop } from "./use-is-desktop";
 
 export interface SheetProps {
@@ -13,6 +14,8 @@ export interface SheetProps {
   description?: ReactNode;
   /** Pinned below the scrolling content, e.g. a primary action */
   footer?: ReactNode;
+  /** `large` for a page's worth of content: full height on a phone, wide on desktop. */
+  size?: DrawerSize;
   className?: string;
   children?: ReactNode;
 }
@@ -25,6 +28,7 @@ export function Sheet({
   titleAccessory,
   description,
   footer,
+  size,
   className,
   children,
 }: SheetProps) {
@@ -32,7 +36,7 @@ export function Sheet({
 
   return (
     <Drawer side={isDesktop ? "right" : "bottom"} open={open} onOpenChange={onOpenChange}>
-      <DrawerPopup className={cx("pb-[calc(var(--safe-bottom)+2rem)]", className)}>
+      <DrawerPopup size={size} className={cx("pb-[calc(var(--safe-bottom)+2rem)]", className)}>
         {titleAccessory ? (
           <div className="flex items-center justify-between gap-4">
             <DrawerTitle className="pe-0">{title}</DrawerTitle>

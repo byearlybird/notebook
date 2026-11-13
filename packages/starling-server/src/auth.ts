@@ -75,8 +75,10 @@ type AuthOptions = {
   /** A D1 database with ../migrations/ applied. */
   db: D1Database;
   sendEmail: EmailSender;
+  /** The app signing in, which gives each account a space of its own. */
+  appID: string;
   /** Names the app in sign-in emails, as in "123456 is your Notes sign-in code". */
-  appName?: string;
+  appName: string;
   /** "off" sends a code to every well-formed request; for development only. */
   codeRequestLimits?: CodeRequestLimits;
   /** The current time; tests pass their own clock. */
@@ -141,8 +143,14 @@ function batchRow<T>(results: D1Result<T>[], index: number, statement: string): 
   return row;
 }
 
-const ACCOUNT_FOR_SESSION =
-  "SELECT users.id, users.email, users.space_id FROM sessions JOIN users ON users.id = sessions.user_id WHERE token_hash = ? AND expires_at_ms > ?";
+// ?1 is the session token's hash, ?2 the time, ?3 the app. An account with no space in the app,
+// as after a new key, is not found until `me` makes it one: its routes answer 401, and the client
+// asks `me` again.
+const ACCOUNT_FOR_SESSION = `
+  SELECT users.id, users.email, spaces.space_id FROM sessions
+  JOIN users ON users.id = sessions.user_id
+  JOIN spaces ON spaces.user_id = users.id AND spaces.app_id = ?3
+  WHERE token_hash = ?1 AND expires_at_ms > ?2`;
 
 // The space ID was made by `newSpaceID` when the row was written.
 type UserRow = { id: string; email: string; space_id: SpaceID };
@@ -156,6 +164,7 @@ const toAccount = (row: UserRow): User => ({
 export function createAuth({
   db,
   sendEmail,
+  appID,
   appName,
   codeRequestLimits = "enforced",
   nowMs = Date.now,
@@ -222,7 +231,7 @@ export function createAuth({
     if (request.kind !== "sent") return Ok(request);
     await sendEmail({
       to: email,
-      subject: `${code} is your ${appName ? `${appName} ` : ""}sign-in code`,
+      subject: `${code} is your ${appName} sign-in code`,
       text: `Your sign-in code is ${code}. It expires in ${CODE_LIFETIME_MS / 60_000} minutes.\n\nIf you did not ask to sign in, you can ignore this email.`,
     });
     return Ok(request);
@@ -280,9 +289,15 @@ export function createAuth({
     const results = await db.batch<UserRow>([
       db
         .prepare(
-          "INSERT INTO users (id, email, space_id, created_at_ms) VALUES (?, ?, ?, ?) ON CONFLICT (email) DO NOTHING",
+          "INSERT INTO users (id, email, created_at_ms) VALUES (?, ?, ?) ON CONFLICT (email) DO NOTHING",
         )
-        .bind(crypto.randomUUID(), email, newSpaceID(), now),
+        .bind(crypto.randomUUID(), email, now),
+      // The account's space in this app, made on its first sign-in here.
+      db
+        .prepare(
+          "INSERT INTO spaces (user_id, app_id, space_id) SELECT id, ?, ? FROM users WHERE email = ? ON CONFLICT DO NOTHING",
+        )
+        .bind(appID, newSpaceID(), email),
       db
         .prepare(
           "DELETE FROM sessions WHERE expires_at_ms <= ? AND user_id = (SELECT id FROM users WHERE email = ?)",
@@ -293,9 +308,13 @@ export function createAuth({
           "INSERT INTO sessions (token_hash, user_id, expires_at_ms) SELECT ?, id, ? FROM users WHERE email = ?",
         )
         .bind(await sha256(sessionToken), expiresAtMs, email),
-      db.prepare("SELECT id, email, space_id FROM users WHERE email = ?").bind(email),
+      db
+        .prepare(
+          "SELECT users.id, users.email, spaces.space_id FROM users JOIN spaces ON spaces.user_id = users.id AND spaces.app_id = ? WHERE users.email = ?",
+        )
+        .bind(appID, email),
     ]);
-    const user = batchRow(results, 3, "the user lookup");
+    const user = batchRow(results, 4, "the user lookup");
     return Ok({ kind: "signed-in", account: toAccount(user), sessionToken, expiresAtMs });
   }
 
@@ -303,7 +322,7 @@ export function createAuth({
     if (!sessionToken) return undefined;
     const user = await db
       .prepare(ACCOUNT_FOR_SESSION)
-      .bind(await sha256(sessionToken), nowMs())
+      .bind(await sha256(sessionToken), nowMs(), appID)
       .first<UserRow>();
     return user ? toAccount(user) : undefined;
   }
@@ -313,16 +332,24 @@ export function createAuth({
     const now = nowMs();
     const expiresAtMs = now + SESSION_LIFETIME_MS;
     const tokenHash = await sha256(sessionToken);
-    // One round trip: the lookup runs after the update, in the same batch.
+    // One round trip: the lookup runs after the update and the space, in the same batch.
     const results = await db.batch<UserRow>([
       db
         .prepare(
           "UPDATE sessions SET expires_at_ms = ?1 WHERE token_hash = ?2 AND expires_at_ms > ?3 AND expires_at_ms <= ?4",
         )
         .bind(expiresAtMs, tokenHash, now, expiresAtMs - SESSION_RENEWAL_INTERVAL_MS),
-      db.prepare(ACCOUNT_FOR_SESSION).bind(tokenHash, now),
+      // An account that signed in has a space in this app, unless a new key removed it.
+      db
+        .prepare(`
+        INSERT INTO spaces (user_id, app_id, space_id)
+        SELECT user_id, ?1, ?2 FROM sessions WHERE token_hash = ?3 AND expires_at_ms > ?4
+        ON CONFLICT DO NOTHING
+      `)
+        .bind(appID, newSpaceID(), tokenHash, now),
+      db.prepare(ACCOUNT_FOR_SESSION).bind(tokenHash, now, appID),
     ]);
-    const user = batchResult(results, 1, "the session lookup").results[0];
+    const user = batchResult(results, 2, "the session lookup").results[0];
     if (!user) return undefined;
     const renewed = batchResult(results, 0, "the session renewal").meta.changes === 1;
     return { account: toAccount(user), renewedUntilMs: renewed ? expiresAtMs : undefined };

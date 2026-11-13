@@ -6,10 +6,12 @@ import type { User } from "@byearlybird/starling-protocol/account";
 
 // Each account's key bundle: its encryption key, wrapped by the client with a
 // key derived from the user's passphrase, so the server stores what it cannot
-// open. A new key also gives the account a new, empty space and deletes the
-// old one: what the earlier key encrypted can never be read again, such as
-// after a forgotten passphrase, and devices still bound to the old space stop
-// syncing instead of mixing keys in one space.
+// open. One key serves the account in every app. A new key also gives the
+// account a new, empty space in this app, and deletes its spaces in every app:
+// what the earlier key encrypted can never be read again, such as after a
+// forgotten passphrase, and devices still bound to an old space stop syncing
+// instead of mixing keys in one space. Other apps make their new space on
+// their next `me`.
 
 /** The largest bundle the server stores, in UTF-8 bytes; real ones are a few hundred. */
 const MAX_BUNDLE_BYTES = 4096;
@@ -22,10 +24,12 @@ export type Keys = {
   /**
    * Saves a bundle if the account's current key is `replaces`, or the account
    * has none when it is null; otherwise changes nothing and reports a conflict.
-   * A bundle with a new key ID moves the account to a new space and deletes
-   * the old one; one with the same key ID, such as after a passphrase change,
-   * only replaces the bundle. A deletion that fails is logged, not retried,
-   * and still reports the save: the leftover space is unreadable regardless. Fails, changing nothing, for a malformed bundle.
+   * A bundle with a new key ID moves the account to a new space in this app
+   * and deletes its spaces in every app; one with the same key ID, such as
+   * after a passphrase change, only replaces the bundle. A deletion that
+   * fails is logged, not retried, and still reports the save: the leftover
+   * space is unreadable regardless. Fails, changing nothing, for a malformed
+   * bundle.
    */
   saveBundle(
     account: User,
@@ -47,12 +51,14 @@ function parseBundle(value: unknown): Result<{ keyID: KeyID; json: string }, Par
 
 type KeysOptions = {
   db: D1Database;
-  /** Deletes a space's records, once the account has moved to a new one. */
+  /** The app saving the key, whose new space the save makes. */
+  appID: string;
+  /** Deletes a space's records, once nothing names it. */
   deleteSpace: (spaceID: SpaceID) => Promise<void>;
   nowMs?: () => number;
 };
 
-export function createKeys({ db, deleteSpace, nowMs = Date.now }: KeysOptions): Keys {
+export function createKeys({ db, appID, deleteSpace, nowMs = Date.now }: KeysOptions): Keys {
   return {
     async bundleFor(userID) {
       const row = await db
@@ -86,24 +92,32 @@ export function createKeys({ db, deleteSpace, nowMs = Date.now }: KeysOptions): 
         return Ok(meta.changes === 1 ? { kind: "saved", account } : { kind: "conflict" });
       }
       const spaceID = newSpaceID();
-      // One batch, so the account moves to the new space only if the save wins.
-      const [saved] = await db.batch([
+      // One batch, so the account moves to new spaces only if the save wins.
+      const [saved, removed] = await db.batch<{ space_id: SpaceID }>([
         save,
         // changes() is the save's, the previous statement in this batch.
         db
-          .prepare("UPDATE users SET space_id = ? WHERE id = ? AND changes() = 1")
-          .bind(spaceID, account.userID),
+          .prepare("DELETE FROM spaces WHERE user_id = ? AND changes() = 1 RETURNING space_id")
+          .bind(account.userID),
+        // A lost save removed nothing, so this app's space is still there and this does nothing.
+        db
+          .prepare(
+            "INSERT INTO spaces (user_id, app_id, space_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+          )
+          .bind(account.userID, appID, spaceID),
       ]);
-      if (!saved) throw new Error("Saving a key bundle returned no result for the save");
+      if (!saved || !removed) throw new Error("Saving a key bundle returned too few results");
       if (saved.meta.changes !== 1) return Ok({ kind: "conflict" });
-      // Nothing names the old space any more, and nothing could decrypt it.
+      // Nothing names the old spaces any more, and nothing could decrypt them.
       // The save has committed, so a failed deletion must not fail the request:
-      // the client needs its new space to write its device key, and the
+      // the client needs its new space to write its device key, and a
       // leftover space stays unreadable either way.
-      try {
-        await deleteSpace(account.spaceID);
-      } catch (error) {
-        console.error(`Could not delete the old space ${account.spaceID}`, error);
+      for (const { space_id: oldSpaceID } of removed.results) {
+        try {
+          await deleteSpace(oldSpaceID);
+        } catch (error) {
+          console.error(`Could not delete the old space ${oldSpaceID}`, error);
+        }
       }
       return Ok({ kind: "saved", account: { ...account, spaceID } });
     },

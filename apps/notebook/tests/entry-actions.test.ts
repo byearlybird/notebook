@@ -70,25 +70,20 @@ test("createEntry places a root at the end, at the start, or right after a chose
   expect(await textsInOrder()).toEqual(["first", "one", "after one", "two", "last"]);
 });
 
-test("createEntry stores a root under the caller's id, on its day, pinned when asked", async () => {
+test("createEntry stores a root under the caller's id, on its day", async () => {
   const id = newEntryID();
 
   await entryActions.createEntry({
     date: new Date(2026, 8, 3),
     content: { kind: "task", text: "plan", status: "incomplete" },
     parentId: null,
-    pinned: true,
     id,
   });
 
-  expect(await stored(id)).toMatchObject({
-    date: dayKey("2026-09-03"),
-    pinned: true,
-    kind: "task",
-  });
+  expect(await stored(id)).toMatchObject({ date: dayKey("2026-09-03"), kind: "task" });
 });
 
-test("createEntry files a child with its parent, not the day it was written on, and never pins it", async () => {
+test("createEntry files a child with its parent, not the day it was written on", async () => {
   const parent = entry({ date: dayKey("2026-08-23"), pinned: true });
   await insertAll(space, [parent]);
 
@@ -96,7 +91,6 @@ test("createEntry files a child with its parent, not the day it was written on, 
     date: day,
     content: note("child"),
     parentId: parent.id,
-    pinned: true,
   });
 
   const child = (await allEntries()).find((row) => row.text === "child");
@@ -129,52 +123,20 @@ test("splitEntry keeps the head of the text and files the parts right after it, 
   const task = entry({ kind: "task", status: "complete", text: "call mom and dad", sortKey: "a0" });
   await insertAll(space, [task, entry({ text: "next", sortKey: "a1" })]);
 
-  await entryActions.splitEntry(
-    task.id,
-    "call mom",
-    [
-      { id: newEntryID(), content: { kind: "task", text: "and dad", status: "incomplete" } },
-      { id: newEntryID(), content: note("pasted") },
-    ],
-    false,
-  );
+  await entryActions.splitEntry(task.id, "call mom", [
+    { id: newEntryID(), content: { kind: "task", text: "and dad", status: "incomplete" } },
+    { id: newEntryID(), content: note("pasted") },
+  ]);
 
   expect(await textsInOrder()).toEqual(["call mom", "and dad", "pasted", "next"]);
   // The cut keeps the entry's own status; only its text changes.
   expect(await stored(task.id)).toMatchObject({ status: "complete" });
 });
 
-test("splitEntry in Pinned pins the parts of a root, but a child's parts stay filed under its parent", async () => {
-  const root = entry({ text: "left right", sortKey: "a0", pinned: true });
-  const parent = entry({ text: "parent", sortKey: "a1" });
-  const child = entry({ text: "left right", parentId: parent.id });
-  await insertAll(space, [root, parent, child]);
-  const rootPart = newEntryID();
-  const childPart = newEntryID();
-
-  await entryActions.splitEntry(root.id, "left", [{ id: rootPart, content: note("right") }], true);
-  await entryActions.splitEntry(
-    child.id,
-    "left",
-    [{ id: childPart, content: note("right") }],
-    true,
-  );
-
-  expect(await stored(rootPart)).toMatchObject({ parentId: null, pinned: true });
-  expect(await stored(childPart)).toMatchObject({
-    parentId: parent.id,
-    date: child.date,
-    pinned: false,
-  });
-});
-
 test("splitEntry does nothing when the entry is gone", async () => {
-  await entryActions.splitEntry(
-    newEntryID(),
-    "kept",
-    [{ id: newEntryID(), content: note("part") }],
-    false,
-  );
+  await entryActions.splitEntry(newEntryID(), "kept", [
+    { id: newEntryID(), content: note("part") },
+  ]);
 
   expect(await allEntries()).toEqual([]);
 });
@@ -319,20 +281,6 @@ test("moveEntry files an entry and its tree under another day, keeping its pin",
   expect(moved && moved.sortKey > target.sortKey).toBe(true);
   expect(await stored(child.id)).toMatchObject({ date: dayKey("2026-08-31") });
   expect(await stored(grandchild.id)).toMatchObject({ date: dayKey("2026-08-31") });
-});
-
-test("moveEntry onto Pinned pins a root where it is and lifts a child to the end of its day's top level", async () => {
-  const root = entry({ sortKey: "a3" });
-  const child = entry({ parentId: root.id });
-  await insertAll(space, [root, child]);
-
-  await entryActions.moveEntry(root.id, { kind: "pinned" }, [root.id]);
-  expect(await stored(root.id)).toEqual({ ...root, pinned: true });
-
-  await entryActions.moveEntry(child.id, { kind: "pinned" }, [child.id]);
-  const lifted = await stored(child.id);
-  expect(lifted).toMatchObject({ parentId: null, pinned: true, date: root.date });
-  expect(lifted && lifted.sortKey > root.sortKey).toBe(true);
 });
 
 test("moveEntry nests an entry under another parent, filed with that parent and unpinned, its tree along", async () => {

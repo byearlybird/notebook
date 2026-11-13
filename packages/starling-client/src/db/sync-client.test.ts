@@ -249,11 +249,12 @@ test("the deadline applies to each request, so an attempt of several requests ma
       spaceID: ids.spaceID("space"),
       transport: {
         ...link.transport,
-        push: async (request, signal) => (await slow(150), link.transport.push(request, signal)),
-        pull: async (request, signal) => (await slow(150), link.transport.pull(request, signal)),
+        push: async (request, signal) => (await slow(550), link.transport.push(request, signal)),
+        pull: async (request, signal) => (await slow(550), link.transport.pull(request, signal)),
       },
-      // Each request leaves room for local SQLite work, which a cold wasm engine makes slow.
-      timeoutMs: 250,
+      // Each request leaves ~450ms for local SQLite work, which a cold wasm engine on CI makes
+      // slow; 100ms was not enough there.
+      timeoutMs: 1000,
     }).sync();
     expect((await db.query("todos")).map(({ id }) => id).sort()).toEqual(["local", "remote"]);
   } finally {

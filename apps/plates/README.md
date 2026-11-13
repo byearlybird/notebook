@@ -77,21 +77,13 @@ pnpm exec vp run --filter plates build  # production bundle: client and Worker
 pnpm exec vp run --filter plates preview
 ```
 
-In development the Worker runs beside the client, D1 migrations apply locally
+In development the Worker and `earlybird-sync` (`apps/sync`), which it forwards
+`/api/` to, run beside the client, D1 migrations apply locally
 first, and sign-in codes print in the dev server's output. Run
 `pnpm exec vp run --filter plates types` after changing bindings in
 `wrangler.jsonc`.
 
-## Before the first release
+## Releasing
 
-Plates deploys to `plates.byearlybird.com`, which needs setting up first:
-
-1. Create the accounts databases: `wrangler d1 create plates-accounts` and
-   `wrangler d1 create plates-accounts-preview`.
-2. Add their ids to `wrangler.jsonc` where its comment says.
-3. Add `plates` to the app lists in `.github/workflows/deploy.yml`,
-   `preview.yml` and `preview-cleanup.yml`.
-4. Release: `pnpm exec vp run --filter plates release`.
-
-Sign-in codes come from `plates@byearlybird.com`, on the domain the other apps
-already onboarded for email.
+Merging to `main` releases Plates to `plates.byearlybird.com`, after
+`earlybird-sync`. Sign-in codes come from `plates@byearlybird.com`.

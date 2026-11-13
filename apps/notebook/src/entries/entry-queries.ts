@@ -13,38 +13,18 @@ export function compareRoots(left: Entry, right: Entry): number {
   return compareEntries(left, right);
 }
 
-/** The trees under the top-level rows that isShown picks, in root order. */
-function nestRoots(rows: Entry[], isShown: (root: Entry) => boolean): EntryNode[] {
-  const roots = topLevelEntries(rows).filter(isShown);
-  return nestEntries(rows, roots.toSorted(compareRoots));
-}
-
 /**
- * The rows Home shows, in entry order: every entry on a day of span, and every
- * pinned entry with the rest of its day. One read serves both the days and
- * Pinned, since a pinned entry on a day on screen shows in both. A child is
+ * The rows Home shows, in entry order: every entry on a day of span. A child is
  * filed with its root, so reading a day reads its whole trees.
  */
 export async function readHomeRows(
   tx: ReadTransaction<typeof collections>,
   span: DaySpan | undefined,
 ): Promise<Entry[]> {
-  const inSpan = (date: DayKey) => span !== undefined && date >= span.first && date <= span.last;
-  // Every query scans the whole collection, so alternatives share one rather than each taking its own.
+  if (!span) return [];
   const rows = await tx.query("entries", {
-    where: span
-      ? [{ date: { gte: span.first, lte: span.last } }, { pinned: true }]
-      : { pinned: true },
+    where: { date: { gte: span.first, lte: span.last } },
   });
-  const pinnedDays = new Set<DayKey>();
-  for (const { pinned, date } of rows) if (pinned && !inSpan(date)) pinnedDays.add(date);
-  if (pinnedDays.size > 0) {
-    const onPinnedDays = await tx.query("entries", {
-      where: [...pinnedDays].map((date) => ({ date })),
-    });
-    // The pinned entries themselves are already among rows.
-    for (const entry of onPinnedDays) if (!entry.pinned) rows.push(entry);
-  }
   return rows.sort(compareEntries);
 }
 
@@ -62,7 +42,9 @@ export function homeDays(rows: Entry[], dates: Date[]): EntryDay[] {
   const rootsByDate = new Map<DayKey, EntryNode[]>();
   const onScreen = (root: Entry) =>
     span !== undefined && root.date >= span.first && root.date <= span.last;
-  for (const node of nestRoots(rows, onScreen)) {
+  // Unsaved rows are shared by every view, so some here can be for other days.
+  const roots = topLevelEntries(rows).filter(onScreen).toSorted(compareRoots);
+  for (const node of nestEntries(rows, roots)) {
     const dateRoots = rootsByDate.get(node.date);
     if (dateRoots) dateRoots.push(node);
     else rootsByDate.set(node.date, [node]);
@@ -71,9 +53,4 @@ export function homeDays(rows: Entry[], dates: Date[]): EntryDay[] {
     const key = localDayKey(date);
     return { key, date, entries: rootsByDate.get(key) ?? [] };
   });
-}
-
-/** Every pinned tree among rows, oldest day first. */
-export function pinnedTrees(rows: Entry[]): EntryNode[] {
-  return nestRoots(rows, (root) => root.pinned);
 }

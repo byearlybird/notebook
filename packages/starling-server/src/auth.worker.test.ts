@@ -10,9 +10,15 @@ const HOUR_MS = 60 * 60_000;
 // The database lasts for the whole file, so each test starts from empty tables.
 beforeEach(async () => {
   await env.ACCOUNTS.batch(
-    ["sessions", "users", "sign_in_codes", "code_requests", "sign_in_attempts"].map((table) =>
-      env.ACCOUNTS.prepare(`DELETE FROM ${table}`),
-    ),
+    [
+      "sessions",
+      "spaces",
+      "account_keys",
+      "users",
+      "sign_in_codes",
+      "code_requests",
+      "sign_in_attempts",
+    ].map((table) => env.ACCOUNTS.prepare(`DELETE FROM ${table}`)),
   );
 });
 
@@ -22,7 +28,7 @@ function signedIn(check: Result<CodeCheck, ParseError>) {
   return check.value;
 }
 
-function testAuth(codeRequestLimits: CodeRequestLimits = "enforced") {
+function testAuth(codeRequestLimits: CodeRequestLimits = "enforced", appID = "notes") {
   const sent: Email[] = [];
   let nowMs = Date.UTC(2026, 0, 1);
   const auth = createAuth({
@@ -30,6 +36,8 @@ function testAuth(codeRequestLimits: CodeRequestLimits = "enforced") {
     sendEmail: async (email) => {
       sent.push(email);
     },
+    appID,
+    appName: "Notes",
     codeRequestLimits,
     nowMs: () => nowMs,
   });
@@ -254,19 +262,49 @@ test("a code request fails with the provider's error when the email cannot be se
     sendEmail: async () => {
       throw new Error("Provider is down");
     },
+    appID: "notes",
+    appName: "Notes",
   });
   await expect(auth.requestCode("ada@example.com", "ip")).rejects.toThrow("Provider is down");
 });
 
-test("sign-in emails name the app when given its name", async () => {
+test("sign-in emails name the app", async () => {
   const sent: Email[] = [];
   const auth = createAuth({
     db: env.ACCOUNTS,
     sendEmail: async (email) => {
       sent.push(email);
     },
+    appID: "notes",
     appName: "Notes",
   });
   await auth.requestCode("ada@example.com", "ip");
   expect(sent[0]!.subject).toMatch(/^\d{6} is your Notes sign-in code$/);
+});
+
+test("an account signs in to each app sharing the database with a space of its own there", async () => {
+  const notes = testAuth("enforced", "notes");
+  const meals = testAuth("enforced", "meals");
+  await notes.auth.requestCode("ada@example.com", "ip");
+  const inNotes = signedIn(
+    await notes.auth.verifyCode("ada@example.com", notes.codeFor("ada@example.com")),
+  );
+  await meals.auth.requestCode("ada@example.com", "ip");
+  const inMeals = signedIn(
+    await meals.auth.verifyCode("ada@example.com", meals.codeFor("ada@example.com")),
+  );
+
+  expect(inMeals.account.userID).toBe(inNotes.account.userID);
+  expect(inMeals.account.spaceID).not.toBe(inNotes.account.spaceID);
+  expect(await meals.auth.accountForSession(inMeals.sessionToken)).toEqual(inMeals.account);
+  // Each session is the app's that signed in, but answers for the account's space in whichever app asks.
+  expect(await notes.auth.accountForSession(inMeals.sessionToken)).toEqual(inNotes.account);
+
+  // A new key saved in Notes removes the account's space in Meals, which `me` then replaces.
+  await env.ACCOUNTS.prepare("DELETE FROM spaces WHERE app_id = 'meals'").run();
+  expect(await meals.auth.accountForSession(inMeals.sessionToken)).toBeUndefined();
+  const renewed = await meals.auth.renewSession(inMeals.sessionToken);
+  expect(renewed!.account.userID).toBe(inMeals.account.userID);
+  expect(renewed!.account.spaceID).not.toBe(inMeals.account.spaceID);
+  expect(await meals.auth.accountForSession(inMeals.sessionToken)).toEqual(renewed!.account);
 });

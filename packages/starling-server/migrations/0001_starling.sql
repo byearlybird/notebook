@@ -1,15 +1,26 @@
 -- Starling's accounts: users who sign in with a one-time code sent to their
 -- email, their sessions, and their key bundles. There are no passwords; codes
 -- and session tokens are stored only as SHA-256 hex hashes. Give Starling a
--- D1 database of its own, since these table names are generic.
+-- D1 database of its own, since these table names are generic; the apps that
+-- share it share accounts.
 
--- Each user owns one space, their personal space, named by space_id; a new
--- encryption key gives them a new one.
+-- One account per email, shared by every app that signs in against this
+-- database.
 CREATE TABLE users (
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,
-  space_id TEXT NOT NULL UNIQUE,
   created_at_ms INTEGER NOT NULL
+) STRICT;
+
+-- Each user's space in each app, made when they first sign in to it, so apps
+-- sharing accounts never sync into each other's records. A new encryption key
+-- removes all of a user's spaces, and each app makes a new one on its next
+-- `me`.
+CREATE TABLE spaces (
+  user_id TEXT NOT NULL REFERENCES users (id),
+  app_id TEXT NOT NULL,
+  space_id TEXT NOT NULL UNIQUE,
+  PRIMARY KEY (user_id, app_id)
 ) STRICT;
 
 -- One live code per email: requesting another replaces it.

@@ -24,18 +24,16 @@ export const cloudflareEmail =
 /**
  * The sender a Worker's `vars` name: `SIGN_IN_EMAIL` of "console" prints codes
  * in development, "email-service" sends through the `EMAIL` binding from
- * `EMAIL_FROM`, and anything else refuses, so a deployment never prints codes
- * by default.
+ * `from`, and anything else refuses, so a deployment never prints codes by
+ * default.
  */
-export function signInEmail(env: {
-  SIGN_IN_EMAIL?: string;
-  EMAIL?: SendEmail;
-  EMAIL_FROM?: string;
-}): EmailSender {
+export function signInEmail(
+  env: { SIGN_IN_EMAIL?: string; EMAIL?: SendEmail },
+  { from }: { from: string },
+): EmailSender {
   if (env.SIGN_IN_EMAIL === "console") return consoleEmail;
-  if (env.SIGN_IN_EMAIL === "email-service" && env.EMAIL && env.EMAIL_FROM) {
-    return cloudflareEmail(env.EMAIL, { from: env.EMAIL_FROM });
-  }
+  if (env.SIGN_IN_EMAIL === "email-service" && env.EMAIL)
+    return cloudflareEmail(env.EMAIL, { from });
   return unconfiguredEmail;
 }
 

@@ -1,15 +1,16 @@
-import { GearIcon as Settings } from "@phosphor-icons/react";
 import { useAccountNeedsAttention } from "@studio/app";
+import type { ReactNode } from "react";
 
 /**
+ * The icon of what leads to Settings: the sidebar's gear, the phone's More tab.
  * The account panel lives in Settings, so while the account waits on the user
- * the tab wears a dot, seen from every other tab.
+ * it wears a dot, seen from every tab.
  */
-export function SettingsIcon() {
+export function SettingsIcon({ children }: { children: ReactNode }) {
   const needsAttention = useAccountNeedsAttention();
   return (
     <span className="relative flex [&>svg]:size-5">
-      <Settings />
+      {children}
       {needsAttention ? (
         <>
           <span

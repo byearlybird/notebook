@@ -37,10 +37,9 @@ const call = task("call", "call the vet", "incomplete");
  * A day's editor showing milk, eggs and call, whose new entries get the ids
  * "new-1", "new-2", in the order made.
  */
-function dayEditor(pinsNewRoots = false): EditorContext {
+function dayEditor(): EditorContext {
   let made = 0;
   return {
-    pinsNewRoots,
     newId: () => {
       made += 1;
       return entryID(`new-${made}`);
@@ -123,41 +122,15 @@ test("adding a row closes the open one first, then stores and opens the new one"
   expect(effects.map((effect) => effect.kind)).toEqual(["cancelPendingSave", "write", "write"]);
   expect(effects.at(-1)).toEqual({
     kind: "write",
-    write: { kind: "create", id, date: day, content, parentId: null, position, pinned: false },
+    write: { kind: "create", id, date: day, content, parentId: null, position },
     shown: [
       {
         kind: "content",
         id,
         content,
-        filing: { date: dayKey("2026-09-01"), parentId: null, pinned: false, position },
+        filing: { date: dayKey("2026-09-01"), parentId: null, position },
       },
     ],
-  });
-});
-
-test("a row added at the end is of the kind last chosen, and pinned in Pinned's editor", () => {
-  const { effects } = after(
-    [
-      openMilk,
-      { kind: "setKind", id: milk.id, entryKind: "task" },
-      {
-        kind: "add",
-        date: day,
-        parentId: null,
-        entryKind: "lastChosen",
-        position: { kind: "end" },
-      },
-    ],
-    dayEditor(true),
-  );
-
-  expect(effects.at(-1)).toMatchObject({
-    write: {
-      kind: "create",
-      content: { kind: "task", text: "", status: "incomplete" },
-      position: { kind: "end" },
-      pinned: true,
-    },
   });
 });
 
@@ -170,7 +143,7 @@ test("a split keeps one text, files the rest below in order, and opens the last 
   const first = entryID("new-1");
   const second = entryID("new-2");
   expect(state.editing).toEqual({ id: second, text: "eggs", caretOffset: 2 });
-  const filing = { date: milk.date, parentId: null, pinned: false };
+  const filing = { date: milk.date, parentId: null };
   expect(effects).toEqual([
     { kind: "cancelPendingSave" },
     {
@@ -183,7 +156,6 @@ test("a split keeps one text, files the rest below in order, and opens the last 
           { id: first, content: { kind: "note", text: "milk", status: null } },
           { id: second, content: { kind: "note", text: "eggs", status: null } },
         ],
-        pinned: false,
       },
       shown: [
         { kind: "text", id: milk.id, text: "buy" },

@@ -24,7 +24,7 @@ function stored(id: string, sortKey: string): Entry {
   };
 }
 
-const filing = { date: dayKey("2026-09-01"), parentId: null, pinned: false } as const;
+const filing = { date: dayKey("2026-09-01"), parentId: null } as const;
 const atEnd = { ...filing, position: { kind: "end" } } as const;
 const note = (text: string) => ({ kind: "note", text, status: null }) as const;
 
@@ -66,22 +66,6 @@ test("an unsaved row placed first comes before every stored sibling", () => {
   );
 
   expect(rows.map((row) => row.text)).toEqual(["first", "one", "two"]);
-});
-
-test("an unsaved row filed under a parent isn't pinned, though the list it was added in pins", () => {
-  const [, child] = withUnsaved(
-    [stored("parent", "a0")],
-    [
-      {
-        kind: "content",
-        id: entryID("child"),
-        content: note("child"),
-        filing: { ...atEnd, parentId: entryID("parent"), pinned: true },
-      },
-    ],
-  );
-
-  expect(child).toMatchObject({ parentId: "parent", pinned: false });
 });
 
 test("text typed into a stored row keeps the kind and status stored for it", () => {
@@ -138,7 +122,6 @@ test("a new row added after a row just nested shows behind it, not at its old pl
         filing: {
           date: nested.date,
           parentId: parent.id,
-          pinned: false,
           position: { kind: "after", entryId: nested.id },
         },
       },

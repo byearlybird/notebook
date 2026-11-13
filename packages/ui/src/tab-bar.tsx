@@ -8,9 +8,10 @@ import { useSelectorFill } from "./use-selector-fill";
 export type TabBarProps = ComponentPropsWithRef<"nav">;
 
 /**
- * The app's top-level navigation: a floating pill centred along the bottom
- * of the screen, only as wide as its destinations need, each as wide as the
- * widest so they read as even. To
+ * The app's top-level navigation: a floating pill along the bottom of the
+ * screen, as wide as its container, its destinations sharing that width
+ * evenly. Put it in a container that shrinks to it for a pill only as wide as
+ * its destinations need, each as wide as the widest. To
  * switch views within a page, reach for `SegmentedControl` instead. It is a
  * `nav`, so give it an `aria-label` when the page has more than one.
  *
@@ -34,7 +35,7 @@ export function TabBar({ className, children, ref, ...props }: TabBarProps) {
       ...props,
       ...dragHandlers,
       className: cx(
-        "relative mx-auto grid w-fit max-w-full auto-cols-fr grid-flow-col touch-none gap-1 [-webkit-touch-callout:none] rounded-control border border-vellum-edge vellum p-1 shadow-float",
+        "relative grid auto-cols-fr grid-flow-col touch-none gap-1 [-webkit-touch-callout:none] rounded-control border border-vellum-edge vellum p-1 shadow-float",
         className,
       ),
       children: (
@@ -73,7 +74,7 @@ export function TabBarItem({ active = false, className, ref, render, ...props }:
       // The fill behind the bar marks the current tab; while it's held, the tab
       // under it (`data-targeted`) takes the current tab's text colour instead.
       className: cx(
-        "relative flex min-w-18 flex-col items-center justify-center gap-0.5 rounded-control px-4 py-1.5 text-caption font-medium whitespace-nowrap text-text-muted no-underline transition-colors duration-150 outline-none select-none not-in-data-held:hover:not-aria-current:bg-surface-hover not-in-data-held:hover:not-aria-current:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring not-in-data-held:aria-current:text-accent data-targeted:text-accent motion-reduce:transition-none [&>svg]:size-5",
+        "relative flex min-w-15 flex-col items-center justify-center gap-0.5 rounded-control px-2.5 py-1.5 text-caption font-medium whitespace-nowrap text-text-muted no-underline transition-colors duration-150 outline-none select-none not-in-data-held:hover:not-aria-current:bg-surface-hover not-in-data-held:hover:not-aria-current:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring not-in-data-held:aria-current:text-accent data-targeted:text-accent motion-reduce:transition-none [&>svg]:size-5",
         className,
       ),
     },

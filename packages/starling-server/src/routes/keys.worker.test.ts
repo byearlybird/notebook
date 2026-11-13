@@ -25,9 +25,9 @@ async function signedIn(email: string) {
       },
     });
   try {
-    await request("/relay/auth/code", { method: "POST", body: JSON.stringify({ email }) });
+    await request("/api/auth/code", { method: "POST", body: JSON.stringify({ email }) });
     const code = sent.at(-1)!.match(/\b\d{6}\b/)![0];
-    const verified = await request("/relay/auth/verify", {
+    const verified = await request("/api/auth/verify", {
       method: "POST",
       body: JSON.stringify({ email, code }),
     });
@@ -37,10 +37,10 @@ async function signedIn(email: string) {
       account,
       cookie,
       readKey: (asCookie: string | undefined = cookie) =>
-        request("/relay/keys", { cookie: asCookie }),
+        request("/api/keys", { cookie: asCookie }),
       saveKey: (body: object, init: Parameters<typeof request>[1] = { cookie }) =>
-        request("/relay/keys", { ...init, method: "POST", body: JSON.stringify(body) }),
-      me: async () => (await (await request("/relay/me", { cookie })).json<{ me: User }>()).me,
+        request("/api/keys", { ...init, method: "POST", body: JSON.stringify(body) }),
+      me: async () => (await (await request("/api/me", { cookie })).json<{ me: User }>()).me,
     };
   } finally {
     log.mockRestore();
@@ -99,7 +99,7 @@ test("a new key moves the account to a new space and deletes the old one's data,
 
   // Changing the passphrase keeps the space's records.
   const push = (spaceID: string) =>
-    exports.default.fetch(new URL("/relay/sync/push", "http://localhost"), {
+    exports.default.fetch(new URL("/api/sync/push", "http://localhost"), {
       method: "POST",
       headers: { "content-type": "application/json", cookie: ada.cookie },
       body: JSON.stringify({
@@ -151,7 +151,7 @@ test("malformed bundles and cross-site saves are refused", async () => {
 test("the relay refuses plaintext payloads", async () => {
   const ada = await signedIn("ada-plaintext@example.com");
   const push = (mutationID: number, keyID: string | null) =>
-    exports.default.fetch(new URL("/relay/sync/push", "http://localhost"), {
+    exports.default.fetch(new URL("/api/sync/push", "http://localhost"), {
       method: "POST",
       headers: { "content-type": "application/json", cookie: ada.cookie },
       body: JSON.stringify({

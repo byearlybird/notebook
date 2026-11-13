@@ -86,7 +86,7 @@ export type ClientOptions<S extends Definitions> = {
   epoch?: number;
   /** Other names for what the app keeps on the device, such as names an app used before. */
   names?: Partial<StorageNames>;
-  // Each part below defaults to the browser's, named after `name`, or to the server's routes at /relay/ on the page's origin. Tests replace them.
+  // Each part below defaults to the browser's, named after `name`, or to the server's routes at /api/ on the page's origin. Tests replace them.
   relay?: Relay;
   accounts?: AccountClient;
   session?: SessionCache;

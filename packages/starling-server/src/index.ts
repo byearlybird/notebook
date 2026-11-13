@@ -31,8 +31,12 @@ export type ServerOptions<Env> = {
   accounts: (env: Env) => D1Database;
   /** How sign-in codes are delivered, such as `cloudflareEmail` deployed and `consoleEmail` in development. */
   email: (env: Env) => EmailSender;
-  /** Names the app in sign-in emails. */
-  appName?: string;
+  /**
+   * The app this server signs in to. Apps that share `accounts` share
+   * accounts and keys, and each account gets a space of its own in each app,
+   * named by `id`, which must never change. `name` names the app in sign-in emails.
+   */
+  app: { id: string; name: string };
   /**
    * Whether code requests are limited per email and per IP; "enforced" unless
    * given. Only development, where codes are printed rather than sent and
@@ -42,7 +46,7 @@ export type ServerOptions<Env> = {
 };
 
 /**
- * Everything a Starling app's Worker serves, under /relay/: sign-in with emailed codes (`auth/*`), who is signed in
+ * Everything a Starling app's Worker serves, under /api/: sign-in with emailed codes (`auth/*`), who is signed in
  * (`me`), the account's key bundle (`keys`), and the relay's sync routes.
  * Unknown paths there are refused; `serve` returns undefined for any other
  * path, which the app handles.
@@ -51,7 +55,7 @@ export function createServer<Env>({
   spaces,
   accounts,
   email,
-  appName,
+  app,
   codeRequestLimits,
 }: ServerOptions<Env>): { serve(request: Request, env: Env): Promise<Response> | undefined } {
   return {
@@ -61,7 +65,8 @@ export function createServer<Env>({
       const auth = createAuth({
         db: accounts(env),
         sendEmail: email(env),
-        appName,
+        appID: app.id,
+        appName: app.name,
         codeRequestLimits: codeRequestLimits?.(env),
       });
       // Looked up on the first call, so sign-in, which never reads the session, skips the lookup.
@@ -74,6 +79,7 @@ export function createServer<Env>({
         auth,
         keys: createKeys({
           db: accounts(env),
+          appID: app.id,
           deleteSpace: (spaceID) => spaces(env).getByName(spaceID).destroy(),
         }),
       });

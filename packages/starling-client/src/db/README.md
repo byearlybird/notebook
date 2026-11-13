@@ -25,7 +25,7 @@ const collections = {
   notes: collection({ schema: s.object({ id: s.string(), title: s.string() }), key: "id" }),
 };
 
-const relay = httpRelay(); // /relay/ on the page's origin unless given a URL
+const relay = httpRelay(); // /api/ on the page's origin unless given a URL
 const space = await openSpace({ relay, storage: sqliteStorage({ name: "notes" }), collections });
 await space.insert("notes", { id: "first", title: "Hello" }); // works offline and signed out
 await space.startSync(accountKey, spaceID); // once the user has signed in
@@ -227,7 +227,7 @@ await space.hasPendingChanges(); // whether local changes still wait for the rel
 | `leader.ts`         | Electing one syncing client per shared storage with Web Locks, and sharing its status over a `BroadcastChannel`                  |
 | `abortable.ts`      | `abortable`: settling a promise early once its signal aborts                                                                     |
 | `retry.ts`          | `retryDelayMs`: the jittered exponential delay sync waits before retrying                                                        |
-| `http.ts`           | Requests to the server's routes below `relay/`, which sign-in and keys share, and the `RelayError` their refusals reject with    |
+| `http.ts`           | Requests to the server's routes below `/api/`, which sign-in and keys share, and the `RelayError` their refusals reject with     |
 | `relay-http.ts`     | `httpRelay` and `httpTransport`: sync and change feed calls over HTTP and WebSocket                                              |
 
 ### Tables

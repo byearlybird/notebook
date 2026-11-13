@@ -107,7 +107,7 @@ export function RecapSlot({
         </button>
       </h3>
       <div id={summaryId} hidden={recap.collapsed}>
-        <p className="mt-2 whitespace-pre-line">{recap.summary}</p>
+        <p className="mt-2 whitespace-pre-line pointer-fine:select-text">{recap.summary}</p>
         <footer className="mt-3 flex items-center justify-between gap-3 text-micro text-text-muted">
           <span>
             Generated {formatCalendarDate(generatedAt, { now: today })},{" "}

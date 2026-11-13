@@ -17,7 +17,7 @@ export function CalendarEvents({ date, today }: { date: Date; today: Date }) {
   if (calendars === undefined || calendars.length === 0) return null;
 
   return (
-    // Ruled off from the month above, as Pinned is below
+    // Ruled off from the month above.
     <section aria-labelledby={headingId} className="mt-5 border-t border-border pt-3">
       <header className="mb-1 flex items-center gap-2 py-2">
         <h2 id={headingId} className="text-caption font-medium text-text-muted uppercase">

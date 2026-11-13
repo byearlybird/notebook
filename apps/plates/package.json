@@ -4,17 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler d1 migrations apply ACCOUNTS --local --env development && CLOUDFLARE_ENV=development vp dev",
+    "dev": "wrangler d1 migrations apply ACCOUNTS --local --config ../sync/wrangler.jsonc --env development --persist-to .wrangler/state && CLOUDFLARE_ENV=development vp dev",
     "build": "tsc -b && vp build",
     "test": "vp test run",
-    "preview": "wrangler d1 migrations apply ACCOUNTS --local --env development && CLOUDFLARE_ENV=development vp build && CLOUDFLARE_ENV=development vp preview",
-    "release": "vp run build && wrangler d1 migrations apply ACCOUNTS --remote && wrangler deploy --config dist/earlybird_plates/wrangler.json",
+    "preview": "wrangler d1 migrations apply ACCOUNTS --local --config ../sync/wrangler.jsonc --env development --persist-to .wrangler/state && CLOUDFLARE_ENV=development vp build && CLOUDFLARE_ENV=development vp preview",
+    "release": "vp run build && wrangler deploy --config dist/earlybird_plates/wrangler.json",
     "types": "wrangler types"
   },
   "dependencies": {
     "@byearlybird/starling-client": "workspace:*",
     "@byearlybird/starling-react": "workspace:*",
-    "@byearlybird/starling-server": "workspace:*",
     "@phosphor-icons/react": "^2.1.10",
     "@studio/app": "workspace:*",
     "@studio/ui": "workspace:*",

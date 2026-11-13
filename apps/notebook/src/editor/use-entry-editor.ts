@@ -21,7 +21,7 @@ import type { Editing, EditorState, Effect, EntryCommand } from "./entry-command
 const SAVE_DELAY_MS = 300;
 
 /**
- * An editor for the days or for Pinned. It is the same object for the life of
+ * The days' editor. It is the same object for the life of
  * the view that made it, so passing it down re-renders nothing: a component
  * reads the part of its state it shows, with `useEditingOf`.
  */
@@ -29,9 +29,6 @@ export type EntryEditor = {
   dispatch: (command: EntryCommand) => void;
   state: Atom<EditorState>;
 };
-
-/** The entry lists an editor can own: the days, or Pinned. */
-export type EntryList = "day" | "pinned";
 
 /** Every entry in the trees, by id. */
 function entriesById(nodes: EntryNode[]): Map<EntryID, Entry> {
@@ -80,7 +77,7 @@ function perform(effect: Effect, actions: EntryActions, saveSoon: PendingSave): 
  * The editor over the trees its lists show: it holds the state `applyCommand`
  * steps, and carries out the effects each step asks for.
  */
-export function useEntryEditor(list: EntryList, nodes: EntryNode[]): EntryEditor {
+export function useEntryEditor(nodes: EntryNode[]): EntryEditor {
   const actions = useEntryActions();
   // Held outside React's state so that typing re-renders the row typed in and
   // nothing above it. A command also steps the latest state this way, not the
@@ -101,14 +98,13 @@ export function useEntryEditor(list: EntryList, nodes: EntryNode[]): EntryEditor
   const dispatch = useCallback(
     (command: EntryCommand) => {
       const step = applyCommand(state.get(), command, {
-        pinsNewRoots: list === "pinned",
         newId: newEntryID,
         entries: latestEntries.current,
       });
       state.set(step.state);
       for (const effect of step.effects) perform(effect, actions, saveSoon);
     },
-    [actions, list, saveSoon, state],
+    [actions, saveSoon, state],
   );
 
   return useMemo(() => ({ dispatch, state }), [dispatch, state]);

@@ -1,79 +1,41 @@
 {
-  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "$schema": "node_modules/wrangler/config-schema.json",
   "name": "earlybird-plates",
   "main": "./worker/index.ts",
   "upload_source_maps": true,
   "compatibility_date": "2026-10-01",
   // Cloudflare serves the Vite build, and index.html for every navigation that matches no file.
-  // Requests that are not navigations and match no file, such as the client's calls to /relay/,
+  // Requests that are not navigations and match no file, such as the client's calls to /api/,
   // reach the Worker.
   "assets": {
     "not_found_handling": "single-page-application",
   },
-  // One sync log per account, each in its own SQLite-backed Durable Object
-  "durable_objects": {
-    "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
-  },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpaceObject"] }],
-  // Accounts, sessions, sign-in codes and key bundles; the schema is @byearlybird/starling-server's.
-  // Releases apply its migrations.
-  "d1_databases": [
-    {
-      "binding": "ACCOUNTS",
-      "database_name": "plates-accounts",
-      "database_id": "ff24ad2f-3eb3-431f-95ed-9d714b3f3ce2",
-      // plates-accounts-preview, so `d1 migrations apply --preview` reaches the Previews' database
-      "preview_database_id": "9a2d53e8-06bf-4025-bad1-231161012546",
-      "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
-    },
+  // Accounts and spaces live in the earlybird-sync Worker (apps/sync), which this Worker forwards to
+  "services": [{ "binding": "SYNC", "service": "earlybird-sync" }],
+  // v2 removed the spaces this Worker kept before earlybird-sync, with their data
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["SpaceObject"] },
+    { "tag": "v2", "deleted_classes": ["SpaceObject"] },
   ],
-  // Sign-in codes go out through Cloudflare Email Service, from a domain onboarded with
-  // `wrangler email sending enable byearlybird.com`
-  "send_email": [{ "name": "EMAIL" }],
-  "vars": { "SIGN_IN_EMAIL": "email-service", "EMAIL_FROM": "plates@byearlybird.com" },
   "routes": [{ "pattern": "plates.byearlybird.com", "custom_domain": true }],
-  // One origin only: installed PWAs and their local data are tied to it, and the relay refuses
+  // One origin only: installed PWAs and their local data are tied to it, and the server refuses
   // requests from other origins
   "workers_dev": false,
   // Gives Workers Previews (per-PR builds) their workers.dev URLs. A Worker's URL settings change
   // on `wrangler deploy`, not `wrangler preview`.
   "preview_urls": true,
-  // Previews get their own accounts database (plates-accounts-preview), and print sign-in codes
-  // to the Worker's logs instead of sending them.
+  // Previews sync through earlybird-sync-preview, with its own accounts, which prints sign-in codes
+  // to its logs instead of sending them
   "previews": {
-    "durable_objects": {
-      "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
-    },
-    "d1_databases": [
-      {
-        "binding": "ACCOUNTS",
-        "database_name": "plates-accounts-preview",
-        "database_id": "9a2d53e8-06bf-4025-bad1-231161012546",
-        "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
-      },
-    ],
-    "send_email": [{ "name": "EMAIL" }],
-    "vars": { "SIGN_IN_EMAIL": "console", "EMAIL_FROM": "" },
+    "services": [{ "binding": "SYNC", "service": "earlybird-sync-preview" }],
   },
   "env": {
-    // `pnpm dev:plates`. Environments don't inherit bindings, so they are repeated here.
+    // `pnpm dev:plates`, beside earlybird-sync's development environment (see vite.config.ts).
+    // Environments don't inherit bindings, so they are repeated here.
     "development": {
       // Never deployed; this keeps it from inheriting the custom domain if it ever is
       "routes": [],
-      "durable_objects": {
-        "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
-      },
-      "d1_databases": [
-        {
-          "binding": "ACCOUNTS",
-          "database_name": "plates-accounts",
-          "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
-        },
-      ],
-      "send_email": [{ "name": "EMAIL" }],
-      // Prints sign-in codes in the dev server's output instead of sending them, and lifts the
-      // limit on how many codes can be requested (see worker/index.ts)
-      "vars": { "SIGN_IN_EMAIL": "console", "EMAIL_FROM": "", "CODE_REQUEST_LIMITS": "off" },
+      "services": [{ "binding": "SYNC", "service": "earlybird-sync-development" }],
     },
   },
 }

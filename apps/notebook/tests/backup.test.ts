@@ -37,9 +37,9 @@ async function writeSample(): Promise<void> {
     date: new Date(2026, 8, 1),
     content: { kind: "note", text: "groceries", status: null },
     parentId: null,
-    pinned: true,
   });
   const [parent] = await space.query("entries");
+  await entries.setPinned(parent!.id, true);
   await entries.appendChildren(parent!.id, [{ kind: "task", text: "milk", status: "incomplete" }]);
 
   const habits = createHabitActions(space);

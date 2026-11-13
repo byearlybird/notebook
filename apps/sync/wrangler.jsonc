@@ -1,0 +1,74 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Starling's server for every app: accounts, key bundles and spaces. The web apps' Workers reach
+  // it over a service binding; the native apps call it at its own address (see src/index.ts).
+  "name": "earlybird-sync",
+  "main": "./src/index.ts",
+  "upload_source_maps": true,
+  "compatibility_date": "2026-10-01",
+  "routes": [{ "pattern": "sync.byearlybird.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  // One sync log per space, each in its own SQLite-backed Durable Object
+  "durable_objects": {
+    "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpaceObject"] }],
+  // Accounts, sessions, sign-in codes, key bundles and each account's space in each app; the schema
+  // is @byearlybird/starling-server's. Releases apply its migrations.
+  "d1_databases": [
+    {
+      "binding": "ACCOUNTS",
+      "database_name": "earlybird-accounts",
+      "database_id": "4c817995-e15b-44fc-84c0-14a5d4b64a91",
+      "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
+    },
+  ],
+  // Sign-in codes go out through Cloudflare Email Service, from each app's address on
+  // byearlybird.com, onboarded with `wrangler email sending enable byearlybird.com`
+  "send_email": [{ "name": "EMAIL" }],
+  "vars": { "SIGN_IN_EMAIL": "email-service" },
+  "env": {
+    // What app Workers' Previews bind to, deployed with production: its own accounts, so a Preview
+    // never touches real data, and sign-in codes printed to its logs instead of sent.
+    // Environments don't inherit bindings, so they are repeated here.
+    "preview": {
+      "name": "earlybird-sync-preview",
+      // Reached only by the app Previews' service bindings; this keeps it off production's domain
+      "routes": [],
+      "durable_objects": {
+        "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
+      },
+      "d1_databases": [
+        {
+          "binding": "ACCOUNTS",
+          "database_name": "earlybird-accounts-preview",
+          "database_id": "c9aa1101-6c0d-42c4-8c68-e1c9fb3cb6c5",
+          "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
+        },
+      ],
+      "send_email": [{ "name": "EMAIL" }],
+      "vars": { "SIGN_IN_EMAIL": "console" },
+    },
+    // Each app's `pnpm dev:<app>` runs it beside the app, as an auxiliary Worker. Never deployed.
+    "development": {
+      "name": "earlybird-sync-development",
+      // Never deployed; this keeps it from inheriting the custom domain if it ever is
+      "routes": [],
+      "durable_objects": {
+        "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
+      },
+      "d1_databases": [
+        {
+          "binding": "ACCOUNTS",
+          "database_name": "earlybird-accounts",
+          "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
+        },
+      ],
+      "send_email": [{ "name": "EMAIL" }],
+      // Prints sign-in codes in the dev server's output instead of sending them, and lifts the
+      // limit on how many codes can be requested
+      "vars": { "SIGN_IN_EMAIL": "console", "CODE_REQUEST_LIMITS": "off" },
+    },
+  },
+}

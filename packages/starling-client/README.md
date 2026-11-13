@@ -10,7 +10,7 @@ Starling is a local-first sync database for the browser, with a SQLite relay on 
 | ------------------------------------------------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `@byearlybird/starling-client` (this package)                      | Browser | `openClient`: the local-first database, and the session that signs in with an emailed code and syncs, end-to-end encrypted |
 | [`@byearlybird/starling-react`](../starling-react/README.md)       | Browser | `ClientProvider`, `useClient`, `useQuery` and `useSyncStatus`                                                              |
-| [`@byearlybird/starling-server`](../starling-server/README.md)     | Worker  | `createServer`: sign-in, key bundles and sync under `/relay/`, with the D1 schema                                          |
+| [`@byearlybird/starling-server`](../starling-server/README.md)     | Worker  | `createServer`: sign-in, key bundles and sync under `/api/`, with the D1 schema                                            |
 | [`@byearlybird/starling-protocol`](../starling-protocol/README.md) | Both    | The wire format between the database and the relay, and its parsing; apps don't use it directly                            |
 
 The database and the relay both use the protocol and never each other. The client's database runs on [`@byearlybird/sqlite`](../sqlite/README.md), the one published package. React builds on the client; apps use the client, React and the server. An app's Worker serves the server, and its `SpaceObject` Durable Object:
@@ -23,6 +23,7 @@ const server = createServer<Env>({
   spaces: (env) => env.SPACES,
   accounts: (env) => env.ACCOUNTS,
   email: () => consoleEmail,
+  app: { id: "todos", name: "Todos" },
 });
 export default {
   fetch: (request, env) => server.serve(request, env) ?? new Response("Not found", { status: 404 }),
@@ -66,7 +67,7 @@ await client.space.insert("todos", {
 client.subscribe(() => render(client.session));
 ```
 
-`openClient` rejects if the space cannot open, such as in a browser whose workers lack OPFS sync access handles. Once open, it asks the server who is signed in and syncs the account's space once this device holds the account's key. `client.space` works throughout, whatever the session's state; `space.status` says how sync goes, such as `update-required` when the app must reload. `close()` stops syncing and closes the space. The server's routes are at `/relay/` on the page's origin. Requests carry the session as the page's cookies. Pass `epoch` as to `openSpace`, and `names` to keep names an app used before.
+`openClient` rejects if the space cannot open, such as in a browser whose workers lack OPFS sync access handles. Once open, it asks the server who is signed in and syncs the account's space once this device holds the account's key. `client.space` works throughout, whatever the session's state; `space.status` says how sync goes, such as `update-required` when the app must reload. `close()` stops syncing and closes the space. The server's routes are at `/api/` on the page's origin. Requests carry the session as the page's cookies. Pass `epoch` as to `openSpace`, and `names` to keep names an app used before.
 
 ## The session
 
@@ -147,6 +148,6 @@ The database's tests run on plain Node, with SQLite in memory and a real relay f
 
 ### Server clients (`accounts.ts`, `keys.ts`)
 
-- Requests go to the server's routes at `/relay/` on the page's origin, with the page's cookies
+- Requests go to the server's routes at `/api/` on the page's origin, with the page's cookies
 - Responses are parsed on arrival, and refusals carry the server's message; a key saved elsewhere since this device read it is reported as such
 - The device keeps the key it unlocked so that it cannot be read back out, and its saved session survives restarts

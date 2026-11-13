@@ -36,9 +36,8 @@ const COPIED_FEEDBACK_MS = 1500;
  * A touch keyboard can't send the row's shortcuts and covers the bottom of the
  * screen, so there the toolbar spans the width just above it. Elsewhere it
  * floats at the bottom of the window, as wide as its buttons, above the tab bar
- * on a narrow window and centred under the days on a wide one -- anchored to
- * `--notes-column` (`WeekView`), so a row edited in the sidebar's Pinned gets it
- * there too. Where anchoring isn't supported it centres in the window instead.
+ * on a narrow window and centred under the days on a wide one, anchored to
+ * `--notes-column` (`WeekView`). Where anchoring isn't supported it centres in the window instead.
  * Spanning the width, a task's eight buttons only fit a 375px phone with
  * tighter gaps.
  */
@@ -49,7 +48,7 @@ const toolbar = cva(
       placement: {
         aboveKeyboard: "fixed inset-x-2 gap-0.5",
         floating:
-          "fixed bottom-6 left-1/2 w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 gap-1 [position-anchor:--notes-column] max-lg:bottom-(--tab-bar-clearance) lg:left-[anchor(center)]",
+          "fixed bottom-6 left-1/2 w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 gap-1 [position-anchor:--notes-column] max-md:bottom-(--tab-bar-clearance) md:left-[anchor(center)]",
       },
     },
   },

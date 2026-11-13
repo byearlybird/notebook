@@ -27,7 +27,7 @@ Reconsider when entries need rich text inside them (even then, try a rich-text e
 
 ## Entries are filed under a day; pins keep them in view
 
-Entries used to be filed under a day or a week (`period`). Every entry is now filed under a day, and a top-level entry can be pinned. Pinned, in the sidebar, lists every pinned entry whichever day is on screen.
+Entries used to be filed under a day or a week (`period`). Every entry is now filed under a day, and a top-level entry can be pinned. Pinned, in the nav sidebar, lists every pinned entry as a link to its day.
 
 - **What people kept in a week was meant to stay in view.** A week's entries disappeared from the sidebar once you scrolled into the next week; a pin lasts until you take it off.
 - **One filing.** Every query, move and sort key compared `period` as well as `date`. With days alone, an entry's place is its day, its parent and its rank.

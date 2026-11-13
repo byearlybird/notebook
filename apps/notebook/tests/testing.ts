@@ -20,7 +20,7 @@ export type TestNotebook = TestSpace<typeof collections>;
 export function openTestNotebook(): Promise<TestNotebook> {
   return openSpace({
     storage: memoryStorage(),
-    relay: httpRelay({ url: "http://localhost/relay/" }),
+    relay: httpRelay({ url: "http://localhost/api/" }),
     collections,
   });
 }

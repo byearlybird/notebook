@@ -9,6 +9,7 @@ const server = createServer<Env>({
   spaces: (env) => env.SPACES,
   accounts: (env) => env.ACCOUNTS,
   email: () => consoleEmail,
+  app: { id: "test", name: "Test" },
 });
 
 export default {

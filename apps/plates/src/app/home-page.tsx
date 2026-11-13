@@ -47,7 +47,7 @@ export function HomePage() {
       )}
       {/* The tabs at the left and the + at the right, on one line over the page */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 grid grid-cols-[auto_1fr_auto] gap-4 pr-[calc(var(--safe-right)+0.5rem)] pb-(--safe-bottom) pl-[calc(var(--safe-left)+0.5rem)]">
-        {/* TabBar centres itself; the wrapper shrinks to it, so it sits at the left */}
+        {/* The wrapper shrinks to the tabs, so the bar is only as wide as they need */}
         <div className="pointer-events-auto">
           <TabBar>
             <TabBarItem

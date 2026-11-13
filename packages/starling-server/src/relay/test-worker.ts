@@ -4,7 +4,7 @@ import { relayRoute } from "./http";
 import { routeName, serveRoute } from "../routes/serve";
 export { SpaceObject } from "./space";
 
-// Serves the relay at /relay/ with every request signed in as a user
+// Serves the relay at /api/ with every request signed in as a user
 // whose personal space is the one it names, so Node tests can sync with any
 // space; a request that names none is signed out. The relay's own worker tests cover identity and access.
 async function requestedSpaceID(request: Request): Promise<unknown> {

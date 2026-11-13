@@ -228,9 +228,6 @@ importers:
       '@byearlybird/starling-react':
         specifier: workspace:*
         version: link:../../packages/starling-react
-      '@byearlybird/starling-server':
-        specifier: workspace:*
-        version: link:../../packages/starling-server
       '@phosphor-icons/react':
         specifier: ^2.1.10
         version: 2.1.10(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -313,9 +310,6 @@ importers:
       '@byearlybird/starling-react':
         specifier: workspace:*
         version: link:../../packages/starling-react
-      '@byearlybird/starling-server':
-        specifier: workspace:*
-        version: link:../../packages/starling-server
       '@phosphor-icons/react':
         specifier: ^2.1.10
         version: 2.1.10(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -374,6 +368,19 @@ importers:
       workbox-window:
         specifier: ^7.4.1
         version: 7.4.1
+      wrangler:
+        specifier: 'catalog:'
+        version: 4.152.0(@types/node@24.13.3)
+
+  apps/sync:
+    dependencies:
+      '@byearlybird/starling-server':
+        specifier: workspace:*
+        version: link:../../packages/starling-server
+    devDependencies:
+      typescript:
+        specifier: ~7.0.2
+        version: 7.0.2
       wrangler:
         specifier: 'catalog:'
         version: 4.152.0(@types/node@24.13.3)

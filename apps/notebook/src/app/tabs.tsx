@@ -1,4 +1,4 @@
-import { CalendarCheckIcon, HouseIcon, ListChecksIcon } from "@phosphor-icons/react";
+import { CalendarCheckIcon, HouseIcon, ListChecksIcon, ListIcon } from "@phosphor-icons/react";
 import type { MouseEvent, ReactNode } from "react";
 import { openTab, ROUTE_PATHS } from "./router";
 import type { RouteName } from "./router";
@@ -13,11 +13,18 @@ export const VIEW_TABS: readonly TabItem[] = [
   { route: "habits", label: "Habits", icon: <CalendarCheckIcon /> },
 ];
 
-/** Last in the tab bar; on a wide screen, pinned to the foot of the sidebar. */
-export const SETTINGS_TAB: TabItem = {
-  route: "settings",
-  label: "Settings",
-  icon: <SettingsIcon />,
+/**
+ * Last in the phone's tab bar, holding Settings. A wide screen has no such tab:
+ * the sidebar's Settings opens them in a sheet, or is current while on /more.
+ */
+export const MORE_TAB: TabItem = {
+  route: "more",
+  label: "More",
+  icon: (
+    <SettingsIcon>
+      <ListIcon />
+    </SettingsIcon>
+  ),
 };
 
 /** What makes an anchor a tab's link: its URL, and a click that switches tab in the app. */

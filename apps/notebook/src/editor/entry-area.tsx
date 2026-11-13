@@ -19,7 +19,7 @@ import { extractInto } from "../extract/extraction";
 import { rowEntryID } from "./row-entry-id";
 import type { Editing, EntryCommand } from "./entry-commands";
 import { useEditingOf } from "./use-entry-editor";
-import type { EntryEditor, EntryList } from "./use-entry-editor";
+import type { EntryEditor } from "./use-entry-editor";
 
 /** Root, child, grandchild -- Tab stops indenting past this many levels. */
 const MAX_NESTING_DEPTH = 3;
@@ -30,7 +30,7 @@ const HOLD_TO_DRAG_MS = 300;
 /** How far a press may travel during the hold and still lift the row, rather than scroll or select. */
 const HOLD_SLOP_PX = 4;
 
-/** Every list, at every level of every day and of Pinned, shares one group, so entries drag between any of them. */
+/** Every list, at every level of every day, shares one group, so entries drag between any of them. */
 const DRAG_GROUP = "entries";
 
 type Dispatch = (command: EntryCommand) => void;
@@ -48,7 +48,7 @@ type DragPreview = {
   offered: Sortable.MoveEvent[];
 };
 
-/** How deep a list sits: 0 for a day's or Pinned's top level. */
+/** How deep a list sits: 0 for a day's top level. */
 function listDepth(list: HTMLElement): number {
   return Number(list.dataset.depth ?? 0);
 }
@@ -66,14 +66,6 @@ function aimAt(preview: DragPreview, event: Sortable.MoveEvent) {
   ) {
     preview.targetIds = preview.originalIds;
     preview.targetList = preview.sourceList;
-    preview.indicator.hidden = true;
-    return;
-  }
-  // Pinned's top level is in date order, not by rank, so a drop anywhere in it
-  // only pins the entry, and no line marks a place.
-  if (dropTarget(event.to)?.kind === "pinned") {
-    preview.targetIds = [preview.entryId];
-    preview.targetList = event.to;
     preview.indicator.hidden = true;
     return;
   }
@@ -246,7 +238,6 @@ function dropTarget(list: HTMLElement): MoveTarget | null {
     const id = parseEntryID(parentId);
     return id.ok ? { kind: "child", parentId: id.value } : null;
   }
-  if (list.dataset.list === "pinned") return { kind: "pinned" };
   const day = parseDayKey(dayKey, "day key");
   return day.ok ? { kind: "day", date: localDayFromKey(day.value) } : null;
 }
@@ -282,7 +273,6 @@ function rowState(
   editing: Editing | null,
   previousSibling: EntryNode | undefined,
   depth: number,
-  list: EntryList,
 ): RowState {
   const edit = editing?.id === node.id ? editing : null;
   // The row's kind and status stay as stored, so a change made elsewhere shows while it's open.
@@ -297,12 +287,7 @@ function rowState(
     collapsed,
     showChildren: hasChildren && !collapsed,
     // Indenting moves the whole subtree down a level, so its deepest row must still fit.
-    // Pinned's top level mixes days and leaves out unpinned roots, so the row
-    // above isn't the root indenting would nest under.
-    canIndent:
-      depth + 1 + height <= MAX_NESTING_DEPTH &&
-      previousSibling !== undefined &&
-      !(list === "pinned" && depth === 0),
+    canIndent: depth + 1 + height <= MAX_NESTING_DEPTH && previousSibling !== undefined,
     canOutdent: node.parentId !== null,
     // Joining a row to the one above would strand its children, so a parent can't.
     canMerge: !hasChildren,
@@ -357,7 +342,6 @@ function EntryItem({
   depth,
   editor,
   onPickDate,
-  list,
 }: {
   node: EntryNode;
   /** The row above in the same list, if any. */
@@ -365,12 +349,11 @@ function EntryItem({
   depth: number;
   editor: EntryEditor;
   onPickDate: (entry: Entry) => void;
-  list: EntryList;
 }) {
   const { appendChildren } = useEntryActions();
   const editing = useEditingOf(editor, node.id);
   const { dispatch } = editor;
-  const row = rowState(node, editing, previousSibling, depth, list);
+  const row = rowState(node, editing, previousSibling, depth);
   const current = row.content;
   const { id } = node;
   const tools: EntryTools = {
@@ -399,7 +382,6 @@ function EntryItem({
         : undefined,
   };
 
-  // Pinned mixes days, so a new sibling is filed on the day of the row it is added beside.
   const date = localDayFromKey(node.date);
   const addBeside = (position: SiblingPosition) =>
     dispatch({
@@ -421,11 +403,7 @@ function EntryItem({
       onEnter={() => addBeside({ kind: "after", entryId: id })}
       onEnterAbove={() =>
         addBeside(
-          // In Pinned the row above can be from another day; then this row
-          // is its day's first pinned one, and the start of the day sorts above it.
-          previousSibling?.date === node.date
-            ? { kind: "after", entryId: previousSibling.id }
-            : { kind: "start" },
+          previousSibling ? { kind: "after", entryId: previousSibling.id } : { kind: "start" },
         )
       }
       onSplit={(keepText, partTexts, caretOffset) =>
@@ -460,7 +438,6 @@ function EntryItem({
           depth={depth + 1}
           editor={editor}
           onPickDate={onPickDate}
-          list={list}
         />
       ) : null}
     </EntryRow>
@@ -478,7 +455,6 @@ export function EntryArea({
   depth = 0,
   editor,
   onPickDate,
-  list,
 }: {
   /** The day a day's top level files what's dropped in it under. */
   dayKey?: DayKey;
@@ -489,7 +465,6 @@ export function EntryArea({
   editor: EntryEditor;
   /** Opens the view's date picker for a top-level entry. */
   onPickDate: (entry: Entry) => void;
-  list: EntryList;
 }) {
   const listRef = useRef<HTMLUListElement>(null);
   const isRoot = parentId === null;
@@ -503,7 +478,6 @@ export function EntryArea({
     <ul
       ref={listRef}
       data-day-key={dayKey}
-      data-list={isRoot ? list : undefined}
       data-parent-id={parentId ?? undefined}
       data-depth={depth}
       data-entry-root={isRoot ? "" : undefined}
@@ -517,7 +491,6 @@ export function EntryArea({
           depth={depth}
           editor={editor}
           onPickDate={onPickDate}
-          list={list}
         />
       ))}
       {dayKey !== undefined && nodes.length === 0 ? (

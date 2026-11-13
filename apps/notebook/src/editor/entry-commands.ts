@@ -13,13 +13,9 @@ import type { UnsavedEntry, UnsavedMove } from "../entries/unsaved-entries";
  */
 export type Editing = { id: EntryID; text: string; caretOffset: number };
 
-export type EditorState = {
-  editing: Editing | null;
-  /** A new entry opens as the kind last chosen, so a run of tasks stays tasks. */
-  lastKind: EntryKind;
-};
+export type EditorState = { editing: Editing | null };
 
-export const INITIAL_EDITOR_STATE: EditorState = { editing: null, lastKind: "note" };
+export const INITIAL_EDITOR_STATE: EditorState = { editing: null };
 
 /** Writes that leave the open row as it is. Each is a command too, passed straight to storage. */
 type PlacementWrite =
@@ -48,7 +44,6 @@ export type EntryWrite =
       content: Content;
       parentId: EntryID | null;
       position: SiblingPosition;
-      pinned: boolean;
     }
   /**
    * `text`, when given, replaces the stored text, and `change` then applies to
@@ -56,7 +51,7 @@ export type EntryWrite =
    * doesn't name.
    */
   | { kind: "update"; id: EntryID; text: string | null; change: ContentChange | null }
-  | { kind: "split"; id: EntryID; keepText: string; parts: SplitPart[]; pinned: boolean }
+  | { kind: "split"; id: EntryID; keepText: string; parts: SplitPart[] }
   | { kind: "merge"; id: EntryID; intoId: EntryID; text: string }
   | { kind: "deleteEmpty"; id: EntryID }
   | { kind: "deleteEntry"; id: EntryID };
@@ -81,8 +76,7 @@ export type EntryCommand =
       kind: "add";
       date: Date;
       parentId: EntryID | null;
-      /** `lastChosen` is the kind last converted to, for a row added by Pinned's add button. */
-      entryKind: EntryKind | "lastChosen";
+      entryKind: EntryKind;
       position: SiblingPosition;
     }
   /**
@@ -113,8 +107,6 @@ export type Effect =
   | { kind: "discardUnsaved"; id: EntryID };
 
 export type EditorContext = {
-  /** Pinned's editor pins a row added at its top level, so what's typed there stays there. */
-  pinsNewRoots: boolean;
   newId: () => EntryID;
   /** The entries the editor's lists show, unsaved rows among them, by id. */
   entries: ReadonlyMap<EntryID, Entry>;
@@ -207,13 +199,12 @@ function add(
   const committed = commit(state);
   const id = context.newId();
   const content = emptyContent(entryKind);
-  const pinned = context.pinsNewRoots;
-  const filing = { date: localDayKey(date), parentId, pinned, position };
+  const filing = { date: localDayKey(date), parentId, position };
   return {
     state: { ...committed.state, editing: { id, text: "", caretOffset: 0 } },
     effects: [
       ...committed.effects,
-      write({ kind: "create", id, date, content, parentId, position, pinned }, [
+      write({ kind: "create", id, date, content, parentId, position }, [
         { kind: "content", id, content, filing },
       ]),
     ],
@@ -264,12 +255,11 @@ function split(
   const last = parts.at(-1);
   if (!last) return { state, effects: [] };
   const { date, parentId } = entry;
-  const pinned = context.pinsNewRoots;
   const shown: UnsavedEntry[] = [{ kind: "text", id: entry.id, text: keepText }];
   let previousId = entry.id;
   for (const part of parts) {
     const position = { kind: "after", entryId: previousId } as const;
-    shown.push({ kind: "content", ...part, filing: { date, parentId, pinned, position } });
+    shown.push({ kind: "content", ...part, filing: { date, parentId, position } });
     previousId = part.id;
   }
   return {
@@ -277,7 +267,7 @@ function split(
     effects: [
       // A pending save still holds the whole text, which would undo the cut.
       { kind: "cancelPendingSave" },
-      write({ kind: "split", id: entry.id, keepText, parts, pinned }, shown),
+      write({ kind: "split", id: entry.id, keepText, parts }, shown),
     ],
   };
 }
@@ -323,8 +313,7 @@ export function applyCommand(
     case "blur":
       return editing?.id === command.id ? commit(state) : unchanged;
     case "add": {
-      const { date, parentId, position } = command;
-      const entryKind = command.entryKind === "lastChosen" ? state.lastKind : command.entryKind;
+      const { date, parentId, entryKind, position } = command;
       return add(state, context, date, parentId, entryKind, position);
     }
     case "split": {
@@ -357,7 +346,7 @@ export function applyCommand(
       if (editing?.id !== command.id || !entry) return unchanged;
       const { entryKind } = command;
       const text = command.text ?? editing.text;
-      const typed = { ...state, lastKind: entryKind, editing: { ...editing, text } };
+      const typed = { ...state, editing: { ...editing, text } };
       return changeContent(typed, entry, { kind: "setKind", entryKind });
     }
     case "setStatus": {
@@ -409,8 +398,8 @@ export function runWrite(actions: EntryActions, entryWrite: EntryWrite): Promise
       });
     }
     case "split": {
-      const { id, keepText, parts, pinned } = entryWrite;
-      return actions.splitEntry(id, keepText, parts, pinned);
+      const { id, keepText, parts } = entryWrite;
+      return actions.splitEntry(id, keepText, parts);
     }
     case "merge":
       return actions.mergeEntry(entryWrite.id, entryWrite.intoId, entryWrite.text);

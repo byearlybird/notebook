@@ -28,7 +28,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("accounts sign in under /relay/, beside the relay's me, which says who the session belongs to", async () => {
+test("accounts sign in under /api/, beside the relay's me, which says who the session belongs to", async () => {
   const calls = serve((url) =>
     url.pathname.endsWith("/me")
       ? Response.json({ me: { ...ada, spaceID: "space-ada" } })
@@ -44,18 +44,18 @@ test("accounts sign in under /relay/, beside the relay's me, which says who the 
   expect(await accounts.verifyCode("ada@example.com", "123456")).toEqual(ada);
   await accounts.signOut();
   expect(calls).toEqual([
-    { url: "http://localhost:3000/relay/me", method: "GET" },
+    { url: "http://localhost:3000/api/me", method: "GET" },
     {
-      url: "http://localhost:3000/relay/auth/code",
+      url: "http://localhost:3000/api/auth/code",
       method: "POST",
       body: { email: "ada@example.com" },
     },
     {
-      url: "http://localhost:3000/relay/auth/verify",
+      url: "http://localhost:3000/api/auth/verify",
       method: "POST",
       body: { email: "ada@example.com", code: "123456" },
     },
-    { url: "http://localhost:3000/relay/auth/sign-out", method: "POST" },
+    { url: "http://localhost:3000/api/auth/sign-out", method: "POST" },
   ]);
 });
 
@@ -85,8 +85,8 @@ test("key bundles, and the account a save moves, are parsed on arrival", async (
   await expect(httpKeyClient(relayBase()).read()).rejects.toThrow();
 });
 
-test("openClient's default HTTP clients reach every route below /relay/ on the page's origin", async () => {
-  const routes = "http://localhost:3000/relay/";
+test("openClient's default HTTP clients reach every route below /api/ on the page's origin", async () => {
+  const routes = "http://localhost:3000/api/";
   const calls = serve((url) =>
     Response.json(url.pathname.endsWith("/keys") ? { bundle: null } : { me: ada }),
   );

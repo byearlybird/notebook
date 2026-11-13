@@ -55,8 +55,8 @@ function testRelay() {
       get,
       post: send,
       push: (spaceID: string, payload = "opaque") =>
-        send("/relay/sync/push", pushBody(spaceID, email, [{ ...opaque, payload }])),
-      pull: (spaceID: string) => get(`/relay/sync/pull?space=${spaceID}&device=${email}&after=0`),
+        send("/api/sync/push", pushBody(spaceID, email, [{ ...opaque, payload }])),
+      pull: (spaceID: string) => get(`/api/sync/pull?space=${spaceID}&device=${email}&after=0`),
     };
   }
   return { serve, request, post, as };
@@ -109,15 +109,13 @@ test("the relay refuses pushes with plaintext payloads", async () => {
   const spaceID = ada.spaceID;
   const plaintext = { ...opaque, label: "record-2", keyID: null, payload: '{"value":{}}' };
   const refused = await ada.post(
-    "/relay/sync/push",
+    "/api/sync/push",
     pushBody(spaceID, "device", [opaque, plaintext]),
   );
   expect(refused.status).toBe(400);
   expect(await refused.json()).toEqual({ error: "Invalid key ID: payloads must be encrypted" });
   expect(await recordCount(spaceID)).toBe(0);
-  expect(await status(ada.post("/relay/sync/push", pushBody(spaceID, "device", [opaque])))).toBe(
-    200,
-  );
+  expect(await status(ada.post("/api/sync/push", pushBody(spaceID, "device", [opaque])))).toBe(200);
   expect(await recordCount(spaceID)).toBe(1);
 });
 
@@ -125,9 +123,9 @@ test("the server stores payloads it cannot read and rejects only invalid request
   const ada = testRelay().as("ada@example.com");
   const spaceID = ada.spaceID;
 
-  const accepted = await ada.post("/relay/sync/push", pushBody(spaceID, "device", [opaque]));
+  const accepted = await ada.post("/api/sync/push", pushBody(spaceID, "device", [opaque]));
   expect(await accepted.json()).toEqual({ kind: "applied", head: 1 });
-  const pull = await ada.get(`/relay/sync/pull?space=${spaceID}&device=other&after=0`);
+  const pull = await ada.get(`/api/sync/pull?space=${spaceID}&device=other&after=0`);
   expect(pull.headers.get("cache-control")).toBe("no-store");
   const { kind: _, base: __, ...stored } = opaque;
   expect((await pull.json<{ records: unknown[] }>()).records).toEqual([
@@ -140,43 +138,41 @@ test("the server stores payloads it cannot read and rejects only invalid request
     { ...pushBody(spaceID, "device", [opaque]), deviceID: undefined },
     { ...pushBody(spaceID, "device", [opaque]), spaceID: undefined },
   ])
-    expect(await status(ada.post("/relay/sync/push", body))).toBe(400);
-  expect(await status(ada.get("/relay/sync/push", { method: "POST", body: "not json" }))).toBe(400);
-  expect(await status(ada.get(`/relay/sync/pull?space=${spaceID}&device=device&after=9`))).toBe(
-    400,
-  );
-  expect(await status(ada.get("/relay/sync/pull?after=0"))).toBe(400);
+    expect(await status(ada.post("/api/sync/push", body))).toBe(400);
+  expect(await status(ada.get("/api/sync/push", { method: "POST", body: "not json" }))).toBe(400);
+  expect(await status(ada.get(`/api/sync/pull?space=${spaceID}&device=device&after=9`))).toBe(400);
+  expect(await status(ada.get("/api/sync/pull?after=0"))).toBe(400);
   // An empty or non-decimal position is not 0.
   for (const after of ["", "0x0", "1e0", " 0"])
     expect(
-      await status(ada.get(`/relay/sync/pull?space=${spaceID}&device=device&after=${after}`)),
+      await status(ada.get(`/api/sync/pull?space=${spaceID}&device=device&after=${after}`)),
     ).toBe(400);
-  expect(await status(ada.get(`/relay/sync/events?space=${spaceID}`))).toBe(426);
+  expect(await status(ada.get(`/api/sync/events?space=${spaceID}`))).toBe(426);
   expect(await recordCount(spaceID)).toBe(1);
 });
 
 test("paths outside the routes are left to the app, and unknown paths and methods under them are refused", async () => {
   const { serve, request } = testRelay();
-  for (const path of ["/relay", "/relaysync/push", "/elsewhere/sync/push"])
+  for (const path of ["/api", "/apisync/push", "/elsewhere/sync/push"])
     expect(serve(path)).toBeUndefined();
   for (const path of [
-    "/relay/nowhere",
-    "/relay/constructor",
-    "/relay/sync/constructor",
-    "/relay/spaces",
-    "/relay/spaces/a/members",
+    "/api/nowhere",
+    "/api/constructor",
+    "/api/sync/constructor",
+    "/api/spaces",
+    "/api/spaces/a/members",
   ]) {
     expect(await status(request(path))).toBe(404);
   }
-  const wrongMethod = await request("/relay/sync/push");
+  const wrongMethod = await request("/api/sync/push");
   expect(wrongMethod.status).toBe(405);
   expect(wrongMethod.headers.get("allow")).toBe("POST");
 });
 
 test("signed out, every sync route refuses with a 401", async () => {
   const { request, post } = testRelay();
-  expect(await status(post("/relay/sync/push", pushBody("any", "device", [opaque])))).toBe(401);
-  expect(await status(request("/relay/sync/pull?space=any&device=device&after=0"))).toBe(401);
+  expect(await status(post("/api/sync/push", pushBody("any", "device", [opaque])))).toBe(401);
+  expect(await status(request("/api/sync/pull?space=any&device=device&after=0"))).toBe(401);
 });
 
 test("a user syncs only their personal space", async () => {
@@ -188,7 +184,7 @@ test("a user syncs only their personal space", async () => {
   expect(await status(grace.pull(ada.spaceID))).toBe(403);
   expect(
     await status(
-      grace.get(`/relay/sync/events?space=${ada.spaceID}`, { headers: { upgrade: "websocket" } }),
+      grace.get(`/api/sync/events?space=${ada.spaceID}`, { headers: { upgrade: "websocket" } }),
     ),
   ).toBe(403);
   expect(await recordCount(ada.spaceID)).toBe(1);
@@ -198,7 +194,7 @@ test("the change feed announces each push's new head", async () => {
   const ada = testRelay().as("ada@example.com");
   const id = ada.spaceID;
   const feed = await listen(
-    await ada.get(`/relay/sync/events?space=${id}`, { headers: { upgrade: "websocket" } }),
+    await ada.get(`/api/sync/events?space=${id}`, { headers: { upgrade: "websocket" } }),
   );
   try {
     await ada.push(id);
@@ -233,17 +229,17 @@ test("records sync for the space's own user, announcing each write", async () =>
     records,
   });
   const feed = await listen(
-    await ada.get(`/relay/sync/events?space=${id}`, { headers: { upgrade: "websocket" } }),
+    await ada.get(`/api/sync/events?space=${id}`, { headers: { upgrade: "websocket" } }),
   );
   try {
     const { keyID: _, ...plaintext } = write;
-    expect(await status(ada.post("/relay/sync/push", body([plaintext])))).toBe(400);
-    expect(await status(grace.post("/relay/sync/push", body([write])))).toBe(403);
-    const pushed = await ada.post("/relay/sync/push", body([write]));
+    expect(await status(ada.post("/api/sync/push", body([plaintext])))).toBe(400);
+    expect(await status(grace.post("/api/sync/push", body([write])))).toBe(403);
+    const pushed = await ada.post("/api/sync/push", body([write]));
     expect(await pushed.json()).toEqual({ kind: "applied", head: 1 });
     expect(await feed.received(1)).toEqual([{ kind: "head", head: 1 }]);
 
-    const pull = `/relay/sync/pull?space=${id}&device=ada-phone&after=0`;
+    const pull = `/api/sync/pull?space=${id}&device=ada-phone&after=0`;
     expect(await status(grace.get(pull))).toBe(403);
     const page = await (await ada.get(pull)).json();
     expect(page).toMatchObject({ from: 0, cursor: 1, acknowledged: 1, records: [{ label: "r1" }] });
@@ -256,7 +252,7 @@ test("records sync for the space's own user, announcing each write", async () =>
 test("posts from other sites are refused before they reach the space", async () => {
   const ada = testRelay().as("ada@example.com");
   const request = (site: string) =>
-    ada.get("/relay/sync/push", {
+    ada.get("/api/sync/push", {
       method: "POST",
       headers: { "content-type": "application/json", "sec-fetch-site": site },
       body: JSON.stringify(pushBody(ada.spaceID, "device", [opaque])),

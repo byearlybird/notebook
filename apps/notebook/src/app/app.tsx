@@ -10,7 +10,8 @@ import { TabNav } from "./tab-nav";
 import { $openDay, $route, openHomeAt } from "./router";
 import type { RouteName } from "./router";
 import { NotebookSearch } from "../search/search-palette";
-import { SettingsView } from "../settings/settings-view";
+import { SettingsSheet } from "../settings/settings-sheet";
+import { MoreView } from "./more-view";
 import { TasksView } from "../tasks/tasks-view";
 
 export function App() {
@@ -18,22 +19,25 @@ export function App() {
   const route = useAtom($route);
   const openDay = useAtom($openDay);
   return (
-    <div className="flex h-full flex-col overflow-hidden lg:flex-row lg:pt-[env(safe-area-inset-top)]">
+    <div className="flex h-full overflow-hidden lg:pt-[env(safe-area-inset-top)]">
       <NavSidebar />
-      {/* Shown in place of the tab, with the navigation still there to leave it. The key
-          starts it over on every navigation, opening a day on Home included. */}
-      <ErrorBoundary
-        key={`${route}:${openDay?.openCount ?? "today"}`}
-        fallback={
-          <p role="alert" className="p-6 text-sm">
-            Couldn't read your notebook. Reload to try again.
-          </p>
-        }
-      >
-        {route ? <Tab route={route} /> : <p className="p-6 text-sm">This page doesn't exist.</p>}
-      </ErrorBoundary>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
+        {/* Shown in place of the tab, with the navigation still there to leave it. The key
+            starts it over on every navigation, opening a day on Home included. */}
+        <ErrorBoundary
+          key={`${route}:${openDay?.openCount ?? "today"}`}
+          fallback={
+            <p role="alert" className="p-6 text-sm">
+              Couldn't read your notebook. Reload to try again.
+            </p>
+          }
+        >
+          {route ? <Tab route={route} /> : <p className="p-6 text-sm">This page doesn't exist.</p>}
+        </ErrorBoundary>
+      </div>
       <TabNav />
       <NotebookSearch />
+      <SettingsSheet />
       <WelcomeDialog app={NOTEBOOK_APP} />
       <UpdatePrompt app={NOTEBOOK_APP} />
       <SaveFailedDialog />
@@ -49,8 +53,8 @@ function Tab({ route }: { route: RouteName }) {
       return <TasksView onOpenDate={(date) => openHomeAt(localDayKey(date))} />;
     case "habits":
       return <HabitsView />;
-    case "settings":
-      return <SettingsView />;
+    case "more":
+      return <MoreView />;
     default:
       return absurd(route);
   }

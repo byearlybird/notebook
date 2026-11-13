@@ -96,11 +96,16 @@ keyboard by `useKeyboardInsetPx`, with larger hit areas.
 
 ## Tabs
 
-Home, Tasks, Habits and Settings. A wide screen switches between them from the
-nav sidebar on the left, Settings pinned to its foot; a phone, from a tab bar
-along the bottom that steps aside while the keyboard is up.
+Home, Tasks and Habits. From Tailwind's `md` breakpoint they switch
+from the nav sidebar on the left, with Search above them, Pinned below them and
+Settings at its foot; a phone, from a tab bar along the bottom at the left,
+with a search button at the right, that steps aside while the keyboard is up.
+On a phone Settings is the More tab's page, titled Settings; on a wide screen the sidebar's
+Settings opens the same sections in a wide drawer over the tab
+(`src/settings/`), or, on `/more` (a phone turned on its side, say), is the
+current item rather than opening a second copy.
 
-Each tab is a route (`/`, `/tasks`, `/habits`, `/settings`), declared with
+Each tab is a route (`/`, `/tasks`, `/habits`, `/more`), declared with
 a map of paths in `src/app/router.ts` and rendered by the `switch` in
 `src/app/app.tsx`. Switching tabs replaces the history entry rather than pushing
 one, so back never steps between tabs. Opening a date from Tasks or search
@@ -114,17 +119,17 @@ the navigation and `TabPage`, the frame a tab draws in. Each tab's screen is
 
 ### Home
 
-The days, with Pinned beside them. Days are separated by a sticky header:
+The days. Days are separated by a sticky header:
 Yesterday, Today and Tomorrow by name, other days by date with the weekday.
 The view includes every date from last week, this week and next week, opens at
 today, and advances at local midnight. Date labels come from `@studio/utils`
 (`formatCalendarDate`).
 
-On a wide screen the right sidebar holds the month calendar, the selected
-day's calendar events, and Pinned. Below Tailwind's `lg` breakpoint the
-columns stack into one, still a single component tree so the row being edited
-survives a rotation; `MobileTopBar` opens the month calendar, with its events,
-and Pinned as bottom sheets.
+On a wide screen the right sidebar holds the Days/Weeks switch, the month
+calendar and the selected day's calendar events. Below Tailwind's `lg`
+breakpoint the columns stack into one, still a single component tree so the
+row being edited survives a rotation; `MobileTopBar` holds the switch and opens
+the month calendar, with its events, as a bottom sheet.
 
 ### Calendar events
 
@@ -155,11 +160,11 @@ in the days, Tasks, Pinned or recaps.
 
 ### Pinned
 
-Every pinned entry in the notebook, oldest day first, whichever day is on
-screen. A pinned entry stays on its own day too: one record shown in both
-places. Only a top-level entry is pinned, and its nested entries come with it;
-nesting an entry unpins it. Pin or unpin from the toolbar, or drag an entry
-into Pinned; `+` there adds a pinned entry to today.
+Every pinned entry in the notebook, oldest day first, listed in the nav
+sidebar (`PinnedLinks`) and in search before anything is typed, where a phone
+keeps them. Each is a link: it
+opens Home at the entry's day, where it is edited. Only a top-level entry is
+pinned; nesting an entry unpins it. Pin or unpin from the toolbar.
 
 Pins replaced entries filed under a week. A backup from before imports each
 one pinned on the day it was created (`src/backup/pin-week-entries.ts`;
@@ -199,8 +204,9 @@ until you leave the tab. Its date opens that day in Home, where it is edited.
 ### Search
 
 A palette over the app, not a tab: Cmd+K or Ctrl+K anywhere, Search in the
-sidebar on a wide screen, or the magnifying glass in Home's top bar on a phone
-(`src/search/`, drawn by `SearchPalette` from `@studio/ui`). It finds entries
+sidebar on a wide screen, or the button beside the tab bar on a phone
+(`src/search/`, drawn by `SearchPalette` from `@studio/ui`). Before anything is
+typed it lists the pinned entries. It finds entries
 by their text as it is typed, ignoring case: newest day first, the match
 marked, a nested entry under its parent's text; the arrow keys walk the
 results and Enter opens one's day in Home, where it is edited. Every entry is
@@ -223,7 +229,7 @@ lane only in weeks it was done.
 The account panel (from `@studio/app`) covers signing in, the passphrase, and
 signing out, which removes the notes from that device. While the account waits
 on you, for a passphrase or a session that ended before everything synced,
-the Settings tab wears a dot.
+Settings wears a dot, in the sidebar or on the phone's More tab.
 
 The Calendars section adds and removes calendars (see Calendar events above),
 and says why one didn't load.
@@ -250,7 +256,7 @@ that sync to the account's other devices; the account and passphrase stay.
 Entries are stored on the device and sync, end-to-end encrypted, through
 [Starling](https://github.com/nickrmurphy/starling): `@byearlybird/starling-client`
 in the browser, `@byearlybird/starling-react` for hooks, and
-`@byearlybird/starling-server` in the Worker. The app works the same signed
+`@byearlybird/starling-server` in the shared `earlybird-sync` Worker (`apps/sync`). The app works the same signed
 out; signing in with an emailed code and choosing a passphrase starts sync,
 and notes written before sign-in join the account. Nobody can recover a
 forgotten passphrase: starting over deletes the synced notes.
@@ -274,8 +280,7 @@ forgotten passphrase: starting over deletes the synced notes.
 - **Ranks**: rows carry fractional rank keys, comparable within one sibling
   scope, so a drag or nesting change writes only the moved entry.
 - **Reads**: `useQuery` re-reads a view's filing after every commit, from this
-  tab, another tab or sync, and owns root filtering and ordering for the days
-  and for Pinned. A small tree materializer assembles the flat parent relation
+  tab, another tab or sync, and owns root filtering and ordering for the days. A small tree materializer assembles the flat parent relation
   into an arbitrary-depth tree. Edits on two devices can leave an entry whose
   parents never reach a root (its parent deleted elsewhere, two entries
   indented under each other, a child left on its root's old date); those show
@@ -307,13 +312,13 @@ pnpm exec vp run --filter notebook preview
   `@studio/app/mount` registers it as it starts the app, and `UpdatePrompt`
   asks before reloading into a new version. The dev server doesn't run the service worker, so test
   offline and install behaviour with `build` and `preview`.
-- The Worker (`worker/index.ts`) serves Starling's routes under `/relay/`:
-  sign-in, key bundles and sync. Each account's records live in a SQLite-backed
-  Durable Object, and accounts in a D1 database whose schema ships with
-  `@byearlybird/starling-server`. The relay accepts writes only from its own
-  origin, so the app and the Worker share `notebook.byearlybird.com`.
-- In development, Cloudflare's Vite plugin runs the Worker beside the client,
-  `pnpm dev:notebook` applies the D1 migrations locally first, and sign-in
+- The Worker (`worker/index.ts`) forwards what reaches it past the assets,
+  Starling's routes under `/api/`, to `earlybird-sync` (`apps/sync`) over a
+  service binding. That Worker keeps the accounts every app shares and each
+  account's spaces. The server accepts writes only from the page's own origin,
+  so the app and the Worker share `notebook.byearlybird.com`.
+- In development, Cloudflare's Vite plugin runs the Worker and `earlybird-sync`
+  beside the client, `pnpm dev:notebook` applies the D1 migrations locally first, and sign-in
   codes print in the dev server's output. Tests use `vitest.config.ts`, which
   leaves the Cloudflare plugin out. Run `pnpm exec vp run --filter notebook types`
   after changing bindings in `wrangler.jsonc`.
@@ -329,10 +334,5 @@ By hand:
 pnpm exec vp run --filter notebook release # build, apply migrations, deploy
 ```
 
-Before the first release:
-
-```sh
-wrangler d1 create notebook-accounts          # add its database_id to wrangler.jsonc
-wrangler d1 create notebook-accounts-preview  # for Workers Previews, likewise
-wrangler email sending enable byearlybird.com # sign-in codes come from EMAIL_FROM
-```
+Release `earlybird-sync` (`pnpm exec vp run --filter sync release`) before the
+first release, since the Worker binds to it.

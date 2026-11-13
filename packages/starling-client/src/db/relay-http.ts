@@ -10,7 +10,7 @@ import { parseJSON } from "./sync";
 export type Relay = SyncTransport;
 
 type HttpRelayOptions = {
-  /** Where the relay's routes are, such as `relayBase()`; relative URLs resolve against the page. Defaults to `relayBase()`, /relay/ on the page's origin. */
+  /** Where the relay's routes are, such as `relayBase()`; relative URLs resolve against the page. Defaults to `relayBase()`, /api/ on the page's origin. */
   url?: string | URL;
 };
 

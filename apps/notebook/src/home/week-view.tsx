@@ -151,7 +151,7 @@ export function WeekView({
       <ScrollArea className="flex-1">
         <ScrollAreaViewport
           ref={scrollerRef}
-          className="overscroll-contain [overflow-anchor:none] max-lg:pb-(--tab-bar-clearance)"
+          className="overscroll-contain [overflow-anchor:none] max-md:pb-(--tab-bar-clearance)"
           onScroll={followScroll}
         >
           {days.map((day, index) => (
@@ -294,13 +294,7 @@ const DayPane = memo(function DayPane({
           </span>
         }
       />
-      <EntryArea
-        dayKey={day.key}
-        nodes={day.entries}
-        editor={editor}
-        onPickDate={onPickDate}
-        list="day"
-      />
+      <EntryArea dayKey={day.key} nodes={day.entries} editor={editor} onPickDate={onPickDate} />
     </section>
   );
 });
