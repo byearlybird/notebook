@@ -1,6 +1,7 @@
 import { parseKeyBundle } from "./db/encryption";
 import type { AccountKey, KeyBundle } from "./db/encryption";
 import { getJSON, postJSON, RelayError } from "./db/http";
+import type { Fetch } from "./db/http";
 import { isRecord, orThrow } from "@studio/utils";
 import { parseUser } from "@byearlybird/starling-protocol/account";
 import type { User } from "@byearlybird/starling-protocol/account";
@@ -31,21 +32,23 @@ export interface KeyClient {
   save(bundle: KeyBundle, replaces: KeyID | null): Promise<User>;
 }
 
-/** The server's `keys` route, below `base`, a `relayBase`. */
-export function httpKeyClient(base: URL): KeyClient {
+/** The server's `keys` route, below `base`. `request` is the app shell's `fetch`. */
+export function httpKeyClient(base: URL, request: Fetch): KeyClient {
   const route = new URL("keys", base);
   return {
     async read() {
-      const { bundle } = await getJSON(route);
+      const { bundle } = await getJSON(request, route);
       if (bundle === null) return null;
       return orThrow(parseKeyBundle(bundle), "Invalid server response");
     },
     async save(bundle, replaces) {
-      const { account } = await postJSON(route, { bundle, replaces }).catch((error: unknown) => {
-        throw error instanceof RelayError && error.status === 409
-          ? new KeyConflictError(error.message)
-          : error;
-      });
+      const { account } = await postJSON(request, route, { bundle, replaces }).catch(
+        (error: unknown) => {
+          throw error instanceof RelayError && error.status === 409
+            ? new KeyConflictError(error.message)
+            : error;
+        },
+      );
       return orThrow(parseUser(account), "Invalid server response");
     },
   };
@@ -88,7 +91,7 @@ export function indexedDBDeviceKeys(name: string): DeviceKeys {
       const opened = indexedDB.open(name, 1);
       opened.onupgradeneeded = () => opened.result.createObjectStore(STORE);
       opened.onsuccess = () => {
-        // Let a deletion from another tab, such as on signing out, go ahead.
+        // Let a deletion, such as on signing out, go ahead.
         opened.result.onversionchange = () => {
           opened.result.close();
           opening = undefined;

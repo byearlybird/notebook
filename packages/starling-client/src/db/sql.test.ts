@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "vite-plus/test";
-import { openDatabase } from "@byearlybird/sqlite";
-import type { Database } from "@byearlybird/sqlite";
+import { openMemoryDatabase } from "./storage-memory";
+import type { Database } from "./sqlite";
 import { absurd } from "@studio/utils";
 import { parseWhere, readCountBy } from "./query";
 import type { Expression, QueryScalar } from "./query";
@@ -15,7 +15,7 @@ afterEach(async () => {
 });
 
 async function seed(records: readonly JsonObject[]): Promise<Database> {
-  const db = await openDatabase(":memory:");
+  const db = openMemoryDatabase();
   opened.push(db);
   for (const statement of SCHEMA) await db.exec(statement);
   await db.transaction(async (tx) => {

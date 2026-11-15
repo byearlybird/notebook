@@ -6,8 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./ai": "./src/ai.ts",
-    "./mount": "./src/mount.tsx",
-    "./pwa": "./src/pwa.ts"
+    "./mount": "./src/mount.tsx"
   },
   "scripts": {
     "build": "tsc -b"
@@ -15,11 +14,12 @@
   "dependencies": {
     "@byearlybird/starling-client": "workspace:*",
     "@byearlybird/starling-react": "workspace:*",
+    "@nanostores/react": "^2.0.1",
     "@phosphor-icons/react": "^2.1.10",
     "@studio/ui": "workspace:*",
     "@studio/utils": "workspace:*",
     "class-variance-authority": "^0.7.1",
-    "vite-plugin-pwa": "^2.0.0"
+    "nanostores": "^1.5.5"
   },
   "devDependencies": {
     "@types/react": "^19.2.18",

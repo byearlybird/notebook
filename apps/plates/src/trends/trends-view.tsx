@@ -1,11 +1,11 @@
+import { useToday } from "@studio/app";
 import { SpinnerIcon } from "@phosphor-icons/react";
-import { LineChart, SegmentedControl, SegmentedControlItem, Stat } from "@studio/ui";
+import { Card, LineChart, SegmentedControl, SegmentedControlItem, Stat } from "@studio/ui";
 import { formatCalendarDate } from "@studio/utils";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { Meal } from "../meals/meal-schema";
 import { FULLNESS, HEALTH } from "../meals/scales";
-import { useToday } from "../use-today";
 import { RANGES, summarizeMonths, summarizeRange } from "./trends";
 import type { RangeDays } from "./trends";
 
@@ -58,12 +58,11 @@ export function TrendsView({ meals }: { meals: Meal[] | undefined }) {
       <SegmentedControl
         aria-label="Range"
         intent="secondary"
-        className="self-start"
         value={rangeDays}
         onValueChange={(value) => setRangeDays(RANGES.find((days) => days === value) ?? 30)}
       >
         {RANGES.map((days) => (
-          <SegmentedControlItem key={days} value={days}>
+          <SegmentedControlItem key={days} value={days} className="flex-1">
             {days} days
           </SegmentedControlItem>
         ))}
@@ -199,10 +198,10 @@ function ChartSection({
   children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-1">
+    <Card render={<section />} className="gap-1 p-4">
       <h2 className="text-subhead">{title}</h2>
       <p className="mb-2 text-label text-text-muted">{detail}</p>
       {children}
-    </section>
+    </Card>
   );
 }

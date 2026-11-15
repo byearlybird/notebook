@@ -1,15 +1,18 @@
-import { CaretDownIcon } from "@phosphor-icons/react";
-import { Drawer, DrawerPopup, DrawerTitle } from "@studio/ui";
+import { CaretDownIcon, GearIcon } from "@phosphor-icons/react";
+import { Button, Drawer, DrawerPopup, DrawerTitle } from "@studio/ui";
 import { formatMonthYear } from "@studio/utils";
 import { useState } from "react";
 import { CalendarEvents } from "../calendar/calendar-events";
 import { HomeModeSwitch, HomeModeToggle } from "./home-mode-switch";
 import type { HomeMode } from "./home-mode-switch";
 import { MonthCalendar } from "./month-calendar";
+import { openSettings } from "../settings/settings-state";
+import { SettingsIcon } from "../settings/settings-icon";
 
 /**
  * Home's top bar on a narrow screen, for what its sidebar holds on a wide one:
- * the month opens the calendar in a sheet. Unlike the other tabs' bars, it
+ * the month opens the calendar in a sheet. On a phone, which has no sidebar, the
+ * gear at its end opens Settings. Unlike the other tabs' bars, it
  * draws its edge from the start: Home opens partway through the days, so
  * there's always content under it.
  */
@@ -43,6 +46,18 @@ export function MobileTopBar({
       </h1>
       <HomeModeToggle mode={mode} onChange={onModeChange} className="md:hidden" />
       <HomeModeSwitch mode={mode} onChange={onModeChange} className="mr-2 max-md:hidden" />
+      <Button
+        intent="ghost"
+        size="icon"
+        aria-label="Settings"
+        aria-haspopup="dialog"
+        className="md:hidden"
+        onClick={openSettings}
+      >
+        <SettingsIcon>
+          <GearIcon />
+        </SettingsIcon>
+      </Button>
 
       <Drawer side="bottom" open={calendarOpen} onOpenChange={setCalendarOpen}>
         <DrawerPopup>

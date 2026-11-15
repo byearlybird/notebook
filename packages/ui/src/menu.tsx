@@ -11,29 +11,19 @@ export const MenuTrigger = BaseMenu.Trigger;
 export interface MenuPopupProps extends Omit<BaseMenu.Popup.Props, "className"> {
   align?: BaseMenu.Positioner.Props["align"];
   className?: string;
-  /** Where the menu is portalled to. Defaults to `document.body`. */
-  container?: BaseMenu.Portal.Props["container"];
   side?: BaseMenu.Positioner.Props["side"];
-  sideOffset?: BaseMenu.Positioner.Props["sideOffset"];
 }
 
 /** The floating list, with the portal and positioner that anchor it to the trigger. */
 export function MenuPopup({
   align = "start",
   className,
-  container,
   side = "bottom",
-  sideOffset = 8,
   ...props
 }: MenuPopupProps) {
   return (
-    <BaseMenu.Portal container={container}>
-      <BaseMenu.Positioner
-        align={align}
-        className="z-50 outline-none"
-        side={side}
-        sideOffset={sideOffset}
-      >
+    <BaseMenu.Portal>
+      <BaseMenu.Positioner align={align} className="z-70 outline-none" side={side} sideOffset={8}>
         <BaseMenu.Popup {...props} className={popupVariants({ className })} />
       </BaseMenu.Positioner>
     </BaseMenu.Portal>
@@ -56,25 +46,6 @@ export function MenuItem({ className, intent, ...props }: MenuItemProps) {
       className={optionVariants({
         intent,
         className: cx("[&>svg]:text-text-muted data-highlighted:[&>svg]:text-current", className),
-      })}
-    />
-  );
-}
-
-export interface MenuLinkItemProps extends Omit<BaseMenu.LinkItem.Props, "className"> {
-  className?: string;
-}
-
-/** An item that navigates rather than acts; it renders an anchor. */
-export function MenuLinkItem({ className, ...props }: MenuLinkItemProps) {
-  return (
-    <BaseMenu.LinkItem
-      {...props}
-      className={optionVariants({
-        className: cx(
-          "no-underline [&>svg]:text-text-muted data-highlighted:[&>svg]:text-current",
-          className,
-        ),
       })}
     />
   );

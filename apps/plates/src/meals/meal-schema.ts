@@ -1,11 +1,16 @@
 import { s } from "@byearlybird/starling-client";
 import type { Infer } from "@byearlybird/starling-client";
-import type { Branded } from "@studio/utils";
+import { parseID } from "@studio/utils";
+import type { Branded, ParseError, Result } from "@studio/utils";
 
 /** A meal's ID, made by the device that logged it. */
 type MealID = Branded<string, "MealID">;
 
 const newMealID = (): MealID => crypto.randomUUID() as MealID;
+
+function parseMealID(value: unknown): Result<MealID, ParseError> {
+  return parseID<MealID>(value, "meal ID");
+}
 
 const eaten = {
   id: s.default(s.string<MealID>(), newMealID),
@@ -36,5 +41,5 @@ const mealSchema = s.union("kind", {
 });
 type Meal = Infer<typeof mealSchema>;
 
-export { mealSchema };
+export { mealSchema, parseMealID };
 export type { Meal, MealID };

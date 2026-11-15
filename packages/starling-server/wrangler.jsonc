@@ -1,4 +1,4 @@
-// A Worker that serves `createServer`, for this package's tests. Apps serve it from their own Worker.
+// A Worker that serves `createServer`, for this package's tests. The studio serves it from `apps/sync`.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "starling-server",

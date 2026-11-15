@@ -8,10 +8,8 @@ type DayLabel = { primary: string; secondary: string | null };
  * date and retain the weekday as useful context. The compact label leaves out
  * the month, which the narrow layout's top bar already shows.
  */
-function formatDayHeader(
-  date: Date,
-  now: Date = new Date(),
-): { full: DayLabel; compact: DayLabel } {
+function formatDayHeader(date: Date): { full: DayLabel; compact: DayLabel } {
+  const now = new Date();
   const formattedDate = formatCalendarDate(date, { month: "long", now });
   // Composed by hand: Intl orders weekday-with-day as "12 Monday" in en-US.
   const weekdayAndDay = `${formatWeekday(date)} ${date.getDate()}`;

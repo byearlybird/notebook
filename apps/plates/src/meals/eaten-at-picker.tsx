@@ -15,7 +15,7 @@ function toInputValue(date: Date) {
 }
 
 /**
- * A quiet line under the sheet's title, "Today, now" until a time is picked,
+ * A quiet label at the end of the sheet's title line, "Today, now" until a time is picked,
  * with a native date-and-time input laid invisibly over it, so a tap opens the
  * phone's own picker. iOS ignores the input's `max`
  * (https://bugs.webkit.org/show_bug.cgi?id=223128), so a time still to come
@@ -32,7 +32,7 @@ export function EatenAtPicker({
   value: Date | undefined;
   onChange: (value: Date) => void;
   now: Date;
-  /** Marks the line once it differs from what the sheet opened with */
+  /** Marks the label once it differs from what the sheet opened with */
   changed: boolean;
   /** Shown as "Use now" when given */
   onReset?: () => void;
@@ -40,11 +40,11 @@ export function EatenAtPicker({
   const at = value ?? now;
 
   return (
-    <div className="-mt-3 mb-2 flex flex-col gap-1">
+    <div className="flex flex-col items-end gap-1">
       <div className="flex items-center gap-2">
         <span
           className={cx(
-            "relative -ms-1.5 flex items-center gap-1 self-start rounded-detail px-1.5 text-label transition-colors duration-150 has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-focus-ring hover:bg-surface-hover motion-reduce:transition-none",
+            "relative -me-1.5 flex items-center gap-1 rounded-detail px-1.5 text-label transition-colors duration-150 has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-focus-ring hover:bg-surface-hover motion-reduce:transition-none",
             changed ? "text-accent" : "text-text-muted",
           )}
         >

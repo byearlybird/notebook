@@ -6,17 +6,6 @@ import { optionVariants, popupVariants } from "./popup";
 
 export const Select = BaseSelect.Root;
 
-export interface SelectLabelProps extends Omit<BaseSelect.Label.Props, "className"> {
-  className?: string;
-}
-
-/** Reads as a `FieldLabel`; use it when the select isn't inside a `Field`. */
-export function SelectLabel({ className, ...props }: SelectLabelProps) {
-  return (
-    <BaseSelect.Label {...props} className={cx("text-label font-medium text-text", className)} />
-  );
-}
-
 export interface SelectTriggerProps extends Omit<BaseSelect.Trigger.Props, "className"> {
   className?: string;
 }
@@ -83,20 +72,18 @@ export function SelectValue({ className, ...props }: SelectValueProps) {
 
 export interface SelectPopupProps extends Omit<BaseSelect.Popup.Props, "className"> {
   className?: string;
-  /** Where the list is portalled to. Defaults to `document.body`. */
-  container?: BaseSelect.Portal.Props["container"];
 }
 
 /**
  * The listbox, opened below the trigger rather than over it, so it reads the
  * same as `MenuPopup` and `ComboboxPopup`.
  */
-export function SelectPopup({ children, className, container, ...props }: SelectPopupProps) {
+export function SelectPopup({ children, className, ...props }: SelectPopupProps) {
   return (
-    <BaseSelect.Portal container={container}>
+    <BaseSelect.Portal>
       <BaseSelect.Positioner
         alignItemWithTrigger={false}
-        className="z-50 outline-none"
+        className="z-70 outline-none"
         sideOffset={8}
       >
         <BaseSelect.Popup {...props} className={popupVariants({ className })}>

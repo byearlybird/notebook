@@ -2,6 +2,7 @@ import { XIcon } from "@phosphor-icons/react";
 import { Drawer as BaseDrawer } from "@base-ui/react/drawer";
 import { cva, cx } from "class-variance-authority";
 import { createContext, use } from "react";
+import type { ReactNode } from "react";
 
 import { Button } from "./button";
 
@@ -26,8 +27,12 @@ export function Drawer({ side = "right", ...props }: DrawerProps) {
 
 // Unstyled, as with `DialogTrigger`: `<DrawerTrigger render={<Button />}>`.
 export const DrawerTrigger = BaseDrawer.Trigger;
-export const DrawerClose = BaseDrawer.Close;
 
+// A bottom sheet stays put when the software keyboard opens, and the keyboard
+// covers its lower part. Base UI's `VirtualKeyboardProvider` instead pads the
+// sheet's scrolling area and scrolls the focused field above the keyboard. The
+// viewport could end at the keyboard's top (`--drawer-keyboard-inset`), but
+// then the whole sheet jumped up as the keyboard opened.
 const drawerViewportVariants = cva("pointer-events-none fixed inset-0 z-50 flex", {
   variants: {
     side: {
@@ -67,7 +72,7 @@ const drawerPopupVariants = cva(
         right:
           "[--drawer-padding:2rem] h-full [transform:translateX(var(--drawer-swipe-movement-x,0px))] border-s border-vellum-edge shadow-[3rem_0_0_var(--color-vellum-opaque),var(--shadow-float)] data-ending-style:[transform:translateX(100%)] data-starting-style:[transform:translateX(100%)]",
         bottom:
-          "[--drawer-padding:1rem] w-full [transform:translateY(var(--drawer-swipe-movement-y,0px))] rounded-t-content border-t border-vellum-edge shadow-[0_3rem_0_var(--color-vellum-opaque),var(--shadow-float)] data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)]",
+          "[--drawer-padding:1rem] w-full [transform:translateY(var(--drawer-swipe-movement-y,0px))] rounded-t-overlay border-t border-vellum-edge shadow-[0_3rem_0_var(--color-vellum-opaque),var(--shadow-float)] data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)]",
       },
       // How much of the screen it takes: a side drawer's width, a bottom sheet's height.
       size: {
@@ -82,9 +87,15 @@ const drawerPopupVariants = cva(
         className: "w-[min(22.5rem,calc(100vw-2.5rem))]",
       },
       { side: ["left", "right"], size: "large", className: "w-[min(40rem,calc(100vw-2.5rem))]" },
-      { side: "bottom", size: "default", className: "h-(--drawer-natural-height) max-h-[85dvh]" },
+      {
+        side: "bottom",
+        size: "default",
+        className:
+          "h-(--drawer-natural-height) max-h-[min(85dvh,calc(100%-var(--safe-top,0px)-0.5rem))]",
+      },
       // As tall as the screen allows, short of the status bar, whatever it holds.
-      { side: "bottom", size: "large", className: "h-[calc(100dvh-var(--safe-top,0px)-0.5rem)]" },
+      // 100% is the drawer viewport, the screen.
+      { side: "bottom", size: "large", className: "h-[calc(100%-var(--safe-top,0px)-0.5rem)]" },
     ],
     defaultVariants: { size: "default" },
   },
@@ -96,8 +107,8 @@ export interface DrawerPopupProps extends Omit<BaseDrawer.Popup.Props, "classNam
   className?: string;
   /** `large` for a page's worth of content: a wide side drawer, or a full-height bottom sheet. */
   size?: DrawerSize;
-  /** Where the drawer is portalled to. Defaults to `document.body`. */
-  container?: BaseDrawer.Portal.Props["container"];
+  /** Above the content, such as the title. A bottom sheet drags from here as well as from its handle. */
+  header?: ReactNode;
 }
 
 /**
@@ -109,7 +120,7 @@ export function DrawerPopup({
   children,
   className,
   size = "default",
-  container,
+  header,
   ...props
 }: DrawerPopupProps) {
   const side = use(DrawerSideContext);
@@ -117,24 +128,39 @@ export function DrawerPopup({
   const fitsContent = side === "bottom" && size === "default";
 
   return (
-    <BaseDrawer.Portal container={container}>
+    <BaseDrawer.Portal>
       <BaseDrawer.Backdrop className="fixed inset-0 z-50 bg-scrim/70 opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-450 ease-drawer data-swiping:duration-0 data-ending-style:opacity-0 data-ending-style:duration-[calc(var(--drawer-swipe-strength,1)*400ms)] data-starting-style:opacity-0 motion-reduce:transition-none" />
-      <BaseDrawer.Viewport className={drawerViewportVariants({ side })}>
-        <BaseDrawer.Popup {...props} className={drawerPopupVariants({ side, size, className })}>
-          {side === "bottom" && (
-            <span
-              aria-hidden="true"
-              className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-border-strong"
-            />
-          )}
-          <BaseDrawer.Content
-            ref={fitsContent ? observeContentHeight : undefined}
-            className="flex flex-col gap-4"
-          >
-            {children}
-          </BaseDrawer.Content>
-        </BaseDrawer.Popup>
-      </BaseDrawer.Viewport>
+      <BaseDrawer.VirtualKeyboardProvider>
+        <BaseDrawer.Viewport className={drawerViewportVariants({ side })}>
+          <BaseDrawer.Popup {...props} className={drawerPopupVariants({ side, size, className })}>
+            {side === "bottom" && (
+              <span
+                aria-hidden="true"
+                className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-border-strong"
+              />
+            )}
+            <BaseDrawer.Content
+              ref={fitsContent ? observeContentHeight : undefined}
+              // A sheet of fixed height lets its content fill it, so a caller can pin
+              // actions to the bottom with `mt-auto`. One sized to its content can't:
+              // the content would never shrink below the height it set.
+              className={cx("flex flex-col gap-4", !fitsContent && "grow")}
+            >
+              {header}
+              <div
+                // A bottom sheet drags from its top (the handle's strip and the header),
+                // not from its body, so dragging a slider or scrolling a list inside it
+                // can't pull the sheet along. Base UI skips a swipe that starts under
+                // this attribute.
+                data-base-ui-swipe-ignore={side === "bottom" ? "" : undefined}
+                className={cx("flex flex-col gap-4", !fitsContent && "grow")}
+              >
+                {children}
+              </div>
+            </BaseDrawer.Content>
+          </BaseDrawer.Popup>
+        </BaseDrawer.Viewport>
+      </BaseDrawer.VirtualKeyboardProvider>
     </BaseDrawer.Portal>
   );
 }
@@ -187,17 +213,20 @@ export function DrawerDescription({ className, ...props }: DrawerDescriptionProp
   );
 }
 
-export type DrawerCloseButtonProps = Omit<BaseDrawer.Close.Props, "className" | "render">;
+export type DrawerCloseButtonProps = Omit<
+  BaseDrawer.Close.Props,
+  "children" | "className" | "render"
+>;
 
 /** The corner × that dismisses the drawer. */
-export function DrawerCloseButton({ children, ...props }: DrawerCloseButtonProps) {
+export function DrawerCloseButton(props: DrawerCloseButtonProps) {
   return (
     <BaseDrawer.Close
       aria-label="Close"
       {...props}
       render={<Button className="absolute top-4 right-4" intent="ghost" size="icon-sm" />}
     >
-      {children ?? <XIcon />}
+      <XIcon />
     </BaseDrawer.Close>
   );
 }

@@ -10,7 +10,6 @@ import { rebaseRecord, recordKey, recordWrites, replay, settleOutbox } from "./s
 import type { ConfirmedRecord, PulledRecord, RecordWrite } from "./sync";
 import { sameValue } from "./state";
 import type { EntityValue, Mutation, PendingTransaction } from "./state";
-import { epoch } from "@byearlybird/starling-protocol/test-utils";
 
 // The record store must reach the state the log did: every transaction's mutations folded in the
 // order the server accepted them. These histories run devices against a relay that keeps records
@@ -101,7 +100,7 @@ function modelDevice(deviceID: string) {
       return outbox;
     },
     commit(mutations: Mutation[]) {
-      outbox.push({ mutationID: nextID, mutations, epoch: epoch(1) });
+      outbox.push({ mutationID: nextID, mutations });
       nextID = nextMutationID(nextID);
     },
     /** A push of the whole outbox, computed now. */
@@ -159,7 +158,7 @@ function randomMutation(next: () => number): Mutation {
   const collection = pick(["notes", "tasks"]);
   const entityID = pick(["a", "b", "c"]);
   const amount = Math.floor(next() * 7) - 3;
-  switch (pick(["create", "create", "update", "update", "unset", "increment", "delete"])) {
+  switch (pick(["create", "create", "update", "update", "unset", "delete"])) {
     case "create":
       return {
         kind: "create",
@@ -171,8 +170,6 @@ function randomMutation(next: () => number): Mutation {
       return { kind: "update", collection, entityID, value: { title: pick(["x", "y", "z"]) } };
     case "unset":
       return { kind: "update", collection, entityID, value: { done: true }, unset: ["title"] };
-    case "increment":
-      return { kind: "increment", collection, entityID, value: { n: amount } };
     default:
       return { kind: "delete", collection, entityID };
   }

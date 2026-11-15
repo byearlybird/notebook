@@ -69,23 +69,6 @@ async function recordCount(spaceID: string) {
   return result.page.records.length;
 }
 
-/** Listens to a space's change feed, collecting what it sends. */
-async function listen(response: Response) {
-  expect(response.status).toBe(101);
-  const socket = response.webSocket!;
-  const messages: unknown[] = [];
-  socket.addEventListener("message", ({ data }) => {
-    messages.push(JSON.parse(data as string));
-  });
-  socket.accept();
-  const received = async (count: number) => {
-    for (let i = 0; i < 100 && messages.length < count; i++)
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    return messages;
-  };
-  return { messages, received, close: () => socket.close() };
-}
-
 const opaque = {
   kind: "write",
   label: "record-1",
@@ -147,11 +130,10 @@ test("the server stores payloads it cannot read and rejects only invalid request
     expect(
       await status(ada.get(`/api/sync/pull?space=${spaceID}&device=device&after=${after}`)),
     ).toBe(400);
-  expect(await status(ada.get(`/api/sync/events?space=${spaceID}`))).toBe(426);
   expect(await recordCount(spaceID)).toBe(1);
 });
 
-test("paths outside the routes are left to the app, and unknown paths and methods under them are refused", async () => {
+test("paths outside the routes name no route, and unknown paths and methods under them are refused", async () => {
   const { serve, request } = testRelay();
   for (const path of ["/api", "/apisync/push", "/elsewhere/sync/push"])
     expect(serve(path)).toBeUndefined();
@@ -182,33 +164,10 @@ test("a user syncs only their personal space", async () => {
   expect(await status(ada.push(ada.spaceID))).toBe(200);
   expect(await status(grace.push(ada.spaceID))).toBe(403);
   expect(await status(grace.pull(ada.spaceID))).toBe(403);
-  expect(
-    await status(
-      grace.get(`/api/sync/events?space=${ada.spaceID}`, { headers: { upgrade: "websocket" } }),
-    ),
-  ).toBe(403);
   expect(await recordCount(ada.spaceID)).toBe(1);
 });
 
-test("the change feed announces each push's new head", async () => {
-  const ada = testRelay().as("ada@example.com");
-  const id = ada.spaceID;
-  const feed = await listen(
-    await ada.get(`/api/sync/events?space=${id}`, { headers: { upgrade: "websocket" } }),
-  );
-  try {
-    await ada.push(id);
-    expect(await feed.received(1)).toEqual([{ kind: "head", head: 1 }]);
-    // A resend appends nothing, so it announces nothing.
-    await ada.push(id);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(feed.messages).toHaveLength(1);
-  } finally {
-    feed.close();
-  }
-});
-
-test("records sync for the space's own user, announcing each write", async () => {
+test("records sync for the space's own user", async () => {
   const relay = testRelay();
   const ada = relay.as("ada@example.com");
   const grace = relay.as("grace@example.com");
@@ -228,25 +187,17 @@ test("records sync for the space's own user, announcing each write", async () =>
     epoch: 1,
     records,
   });
-  const feed = await listen(
-    await ada.get(`/api/sync/events?space=${id}`, { headers: { upgrade: "websocket" } }),
-  );
-  try {
-    const { keyID: _, ...plaintext } = write;
-    expect(await status(ada.post("/api/sync/push", body([plaintext])))).toBe(400);
-    expect(await status(grace.post("/api/sync/push", body([write])))).toBe(403);
-    const pushed = await ada.post("/api/sync/push", body([write]));
-    expect(await pushed.json()).toEqual({ kind: "applied", head: 1 });
-    expect(await feed.received(1)).toEqual([{ kind: "head", head: 1 }]);
+  const { keyID: _, ...plaintext } = write;
+  expect(await status(ada.post("/api/sync/push", body([plaintext])))).toBe(400);
+  expect(await status(grace.post("/api/sync/push", body([write])))).toBe(403);
+  const pushed = await ada.post("/api/sync/push", body([write]));
+  expect(await pushed.json()).toEqual({ kind: "applied", head: 1 });
 
-    const pull = `/api/sync/pull?space=${id}&device=ada-phone&after=0`;
-    expect(await status(grace.get(pull))).toBe(403);
-    const page = await (await ada.get(pull)).json();
-    expect(page).toMatchObject({ from: 0, cursor: 1, acknowledged: 1, records: [{ label: "r1" }] });
-    expect(await status(ada.get(pull.replace("after=0", "after=2")))).toBe(400);
-  } finally {
-    feed.close();
-  }
+  const pull = `/api/sync/pull?space=${id}&device=ada-phone&after=0`;
+  expect(await status(grace.get(pull))).toBe(403);
+  const page = await (await ada.get(pull)).json();
+  expect(page).toMatchObject({ from: 0, cursor: 1, acknowledged: 1, records: [{ label: "r1" }] });
+  expect(await status(ada.get(pull.replace("after=0", "after=2")))).toBe(400);
 });
 
 test("posts from other sites are refused before they reach the space", async () => {

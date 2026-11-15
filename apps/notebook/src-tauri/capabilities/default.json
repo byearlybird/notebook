@@ -1,0 +1,22 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "What the page may ask of the app: dragging the window by its title bar strip, earlybird-sync's routes and the calendars' feeds, on any https host, through the HTTP plugin, its records through the SQLite plugin, haptic taps, and saving a backup where the user chooses",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "https://*"
+        }
+      ]
+    },
+    "sqlite:default",
+    "haptics:allow-impact-feedback",
+    "dialog:allow-save",
+    "fs:allow-write-text-file"
+  ]
+}

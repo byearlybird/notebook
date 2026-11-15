@@ -1,6 +1,6 @@
 # Database
 
-A local-first database: apps read and write locally, even offline, and sync through a server that puts every change in one order. Records live in SQLite, through [`@byearlybird/sqlite`](../../../sqlite/README.md): a file in the browser's private file system (OPFS), or memory in tests ([sql-storage](../../../../docs/decisions/sql-storage.md)).
+A local-first database: apps read and write locally, even offline, and sync through a server that puts every change in one order. Records live in SQLite: a file in a Tauri app's data directory, through [`tauri-plugin-sqlite`](../../../../plugins/tauri-plugin-sqlite/README.md), or memory in tests, through Node's own SQLite ([sql-storage](../../../../docs/decisions/sql-storage.md)).
 
 It lives in this folder of [`@byearlybird/starling-client`](../../README.md), which re-exports what apps use from it and adds sign-in and key handling around `openSpace`. This README is the guide to the database itself; its examples import from this folder's modules, such as `./space`.
 
@@ -9,7 +9,6 @@ It lives in this folder of [`@byearlybird/starling-client`](../../README.md), wh
 Each client records local edits as small **mutations**: create a record, update some of its fields, or delete it. Edits apply locally at once and wait in an outbox, grouped by the transaction that made them. The server keeps **one encrypted current value per record**, each with a version, a space-wide count of writes ([record-store](../../../../docs/decisions/record-store.md)). A push writes whole records, each computed by replaying pending mutations over the value at the version the client last pulled, and the relay applies it only if every record is still at that version: otherwise the client pulls, rebases and pushes again. So each push lands on the state it was computed from, and every client reaches the same data. Unconfirmed local mutations are replayed on top of whatever the client has pulled, so local edits stay visible until the server confirms them. There are no clocks.
 
 - **Updates merge per field.** When two clients edit different fields of a record concurrently, both edits survive; for the same field, the one later in server order wins. JSON null remains a value. The protocol can also remove a field; the database API does not expose that yet. Fields that must agree belong in one field, and values derived from other fields, such as a slug from a title, should be computed on read: a merge can leave a stored one stale.
-- **Increments add.** An increment adds to number fields rather than setting them, so increments on several clients at once all count. A field's value is the last update to it in server order, plus every increment after that update. Use them for amounts that several devices change by some quantity, such as money moved between categories; use an update to set an amount outright.
 - **Transactions travel whole.** A push carries whole transactions, its records apply together or not at all, and a pull applies only once it reaches the relay's head, so other clients never see part of one.
 - **Deletion permanently retires an entity ID within its collection.** Updates ordered after a deletion are ignored, inserting a deleted ID again rejects, and a replacement record must use a new ID. Deleted IDs are retained locally and the relay keeps every deleted record's row, so deletion keeps winning after any amount of offline time.
 - **The server never reads change contents.** Every payload is encrypted end to end with the account's key; there is no plaintext mode. The server stores, versions and returns ciphertext under opaque labels, using only envelope metadata. Validation and merging happen on clients, which skip invalid records the same way.
@@ -17,16 +16,24 @@ Each client records local edits as small **mutations**: create a record, update 
 ## Getting started
 
 ```ts
-import { collection, openSpace, s } from "./space";
+import { collection } from "./database";
+import { s } from "./schema";
+import { openSpace } from "./space";
 import { httpRelay } from "./relay-http";
-import { sqliteStorage } from "./storage-sqlite";
+import { invoke } from "@tauri-apps/api/core";
+import { fetch } from "@tauri-apps/plugin-http";
+import { tauriStorage } from "./storage-tauri";
 
 const collections = {
   notes: collection({ schema: s.object({ id: s.string(), title: s.string() }), key: "id" }),
 };
 
-const relay = httpRelay(); // /api/ on the page's origin unless given a URL
-const space = await openSpace({ relay, storage: sqliteStorage({ name: "notes" }), collections });
+const relay = httpRelay({ url: "https://sync.example/api/", fetch });
+const space = await openSpace({
+  relay,
+  storage: tauriStorage({ name: "notes", invoke }),
+  collections,
+});
 await space.insert("notes", { id: "first", title: "Hello" }); // works offline and signed out
 await space.startSync(accountKey, spaceID); // once the user has signed in
 await space.close();
@@ -34,7 +41,7 @@ await space.close();
 
 A **space** is one record store and one local database ([accounts-and-spaces](../../../../docs/decisions/accounts-and-spaces.md)). `openSpace` opens the storage and rejects if it cannot open or holds other data. Sync waits for `startSync()`, so the app decides when, such as once the user signs in; what the space already holds, such as notes made before signing in, syncs then. `stopSync()` stops it again, such as on signing out. The caller names the space: the server gives each account its own, and `openClient` syncs the one the session names.
 
-A `StorageDescriptor` says where records live, and making one does no I/O: `open()` gives a `Database` from `@byearlybird/sqlite`, `delete()` removes the records for every tab, as signing out does, and `sharedName`, when tabs share the storage, names the channel they announce changes on. `sqliteStorage({ name })` (`storage-sqlite.ts`) is the file `<name>.sqlite3` in OPFS, shared by every tab of the origin; `memoryStorage()` is SQLite in memory, empty each time it opens. A space owns the database it opened. Closing stops sync, drains accepted work and rejects new calls.
+A `StorageDescriptor` says where records live, and making one does no I/O: `open()` gives a `Database` (`sqlite.ts`), and `delete()` removes the records for every handle, as signing out does. `tauriStorage({ name, invoke })` (`storage-tauri.ts`) is the file `<name>.sqlite3` in a Tauri app's data directory: the app's `tauri-plugin-sqlite` runs each statement on it, reached with Tauri's `invoke`, which the app passes. Its values are text, numbers and null, which is all the database stores. `memoryStorage()` (`storage-memory.ts`) is Node's SQLite (`node:sqlite`) in memory, empty each time it opens. A space owns the database it opened. Closing stops sync, drains accepted work and rejects new calls.
 
 ## Declaring collections
 
@@ -44,7 +51,7 @@ A `StorageDescriptor` says where records live, and making one does no I/O: `open
 - **Local writes are checked against the schema; nothing else is** ([schema-validation](../../../../docs/decisions/schema-validation.md)). An insert's absent defaulted fields are filled first, then it must fit whole; the key field may be one of them. A field set to `undefined` is absent in an insert, at any depth the schema declares, as JSON has none (inside an `s.json()` value it is refused, as any value JSON cannot hold); a patch refuses one with a `SchemaError` naming it, since it could mean unchanged or cleared, and a patch cannot clear a field. A patch may name only declared fields. Each field a patch names is checked as written against that field as the record's variant declares it, or, for a variant this client does not know, as some variant does: with nested defaulted fields required, since a patch never fills. Fields it does not name are not checked, so a record that fails elsewhere, such as a newer version's variant or a damaged value, stays editable and cannot poison a transaction that touches it. The record it makes, as reads return it, decides the variant, and a patch naming a union's tag must leave a whole record that fits the new variant: a field alone cannot tell whether it fits the other fields it joins, as `{ kind: "task" }` on a note whose `status` is null. A write that does not fit rejects with a `SchemaError`, whose `issues` say which fields fail and why, and writes nothing. `SchemaError` is thrown, not returned as a `Result`: a form checks user input with `~standard` first, which returns its issues, so a write that does not fit is a bug in the app. Pulled changes are applied unchecked, since a client on a newer app version writes shapes an older one's schema does not know, and every client must apply the same records; reads are unchecked too, and see records as stored. So a record may hold fields the schema does not declare, which writes leave alone. A schema never changes a value, and an insert fills only absent defaulted fields, so what is stored is what was written and per-field merging holds. That is why validators from outside, such as Zod, are not accepted as a collection's schema: their `validate` may change a present value, and the database cannot read their fields to check a patch or fill an insert.
 - **Every schema is a [Standard Schema](https://standardschema.dev)**, through its `~standard` property, so a form library or router validates input with the schema the collection was declared with, before the write. Validating fills absent defaulted fields, as an insert does and as Zod's `.default()` does, so its output is the record type and its input `Input<typeof schema>`; an insert is this same validation. A form for some of a record's fields builds its schema from the collection's, as in `s.object({ title: todo.fields.title })`, rather than validating with the whole one.
 - **`key` names the string field that identifies a record.** `insert(collection, record)` stores the record under the ID in that field, which must be a non-empty string, and resolves to the record as stored, so an ID the schema defaults, such as `s.default(s.string<TodoID>(), newTodoID)`, can be used next; `update`, `delete` and `get` take the ID after the collection. Patches cannot hold the key field, so a record's ID never changes. Reads always return the key field holding the record's ID, even for records synced without it.
-- **An ID made from the record's own fields can be created on two devices at once.** A random ID, such as `crypto.randomUUID()`, is never made twice. An ID built from what a record is about, such as `${month}:${categoryId}` for one record per category per month, is made by every device that needs that record. Each device that finds no record, with `state` saying `absent`, inserts one, and once they sync, the later create is dropped: a create applies only to an ID not yet created, so whatever it carried is lost with it, and no device is told. So create such a record with only the fields every device would give it alike, its ID and what the ID is made from, and set everything else by `update` or `increment` after the insert, in the same transaction. Those are kept whichever create wins.
+- **An ID made from the record's own fields can be created on two devices at once.** A random ID, such as `crypto.randomUUID()`, is never made twice. An ID built from what a record is about, such as `${month}:${categoryId}` for one record per category per month, is made by every device that needs that record. Each device that finds no record, with `state` saying `absent`, inserts one, and once they sync, the later create is dropped: a create applies only to an ID not yet created, so whatever it carried is lost with it, and no device is told. So create such a record with only the fields every device would give it alike, its ID and what the ID is made from, and set everything else by `update` after the insert, in the same transaction. Those are kept whichever create wins.
 
 ## Evolving the schema
 
@@ -53,7 +60,7 @@ Values must be JSON, and records are read exactly as stored: there is no migrati
 - **Prefer adding fields to renaming them.** A field added later is absent from older records, so declare it with `s.optional`, or write it in. `s.default` fills inserts only: reads never call `create`, since every read would make another value, so older records stay without the field until a write sets it.
 - **A change that must rewrite records is an ordinary write,** run by the app, such as on opening; it syncs like any other edit.
 - **The epoch protects breaking changes.** Every push carries the client's `epoch` (1 by default). Raise it only when clients on an earlier epoch cannot safely keep writing, such as after a rename. Adding a field or a collection needs no new epoch: updates merge per field, so older clients never erase fields they do not know.
-- **Older clients pause sync, not the app.** Epochs never decrease along versions: the relay refuses pushes from an earlier epoch than its latest write's, and a client applies nothing from a pull holding a record from a newer one. Sync then reports `update-required`. Local reads and writes keep working, and pending writes push once the app updates. Pending changes record the epoch that made them, so with two app versions open in tabs of one browser, the older tab never sends the newer tab's changes.
+- **Older clients pause sync, not the app.** Epochs never decrease along versions: the relay refuses pushes from an earlier epoch than its latest write's, and a client applies nothing from a pull holding a record from a newer one. Sync then reports `update-required`. Local reads and writes keep working, and pending writes push once the app updates.
 
 ## Reads
 
@@ -121,25 +128,9 @@ openByList.get(listID) ?? 0;
 
 Groups follow the same rules as conditions: null and a missing field are apart, and values of different types, such as `1`, `"1"` and `true`, never share a group. Records without a single value in the field, missing it or holding an object or array, count under `undefined`, so the counts always sum to the number of matches. A count costs what a query does, but reads no records into JavaScript.
 
-## Increments
-
-`space.increment("todos", id, { estimate: 2 })` adds to number fields of an existing record; a negative amount subtracts. An update sets a field, which two devices doing at once resolve by keeping the later one; increments made at once all count:
-
-```ts
-await space.transaction(async (tx) => {
-  await tx.increment("assignments", groceries, { amountMilli: -20_000 });
-  await tx.increment("assignments", eatingOut, { amountMilli: 20_000 });
-});
-```
-
-- **Updates and increments order by the server.** An update to a field replaces it, increments before it included, and increments after it in the server's order add to it.
-- **A missing field counts from zero.** One that holds something other than a number, as another app version may have written, is left as it is, and so is a sum too large for a number.
-- **Amounts must be finite numbers** naming declared fields that hold numbers, as an update of those fields would be checked; the key field is refused. Adding zero changes nothing and records nothing. A missing record rejects, as for an update.
-- **Floating-point sums can drift,** as they do in JavaScript, though every client computes the same drift. Integers, such as cents, add exactly up to `Number.MAX_SAFE_INTEGER`.
-
 ## Transactions and reactive reads
 
-`space.transaction` commits several writes together. Calls are serialized; reads see earlier writes; a failure rolls everything back. A transaction that leaves a record over 1 MiB once encrypted, or whose records together pass 16 MiB, the most the relay accepts, rejects with a `RangeError` and changes nothing; keep large content, such as files, out of records. Inside the callback, await only `tx` operations: transactions run one at a time for every tab, so waiting on a network request or timer holds up all of them.
+`space.transaction` commits several writes together. Calls are serialized; reads see earlier writes; a failure rolls everything back. A transaction that leaves a record over 1 MiB once encrypted, or whose records together pass 16 MiB, the most the relay accepts, rejects with a `RangeError` and changes nothing; keep large content, such as files, out of records. Inside the callback, await only `tx` operations: transactions run one at a time, so waiting on a network request or timer holds up all of them.
 
 ```ts
 await space.transaction(async (tx) => {
@@ -151,19 +142,20 @@ await space.transaction(async (tx) => {
 
 `space.read` reads several collections from one consistent snapshot, with only `get` and `query`. It is a transaction too, so it waits its turn behind writes.
 
-`space.subscribe(callback)` calls back once per commit with the set of collections it changed. Pulls that change nothing visible, read-only transactions and rollbacks do not notify. Each commit is also announced on a `BroadcastChannel` named after the storage, so other handles on the same storage, such as other browser tabs, notify too. In-memory databases are independent.
+`space.subscribe(callback)` calls back once per commit with the set of collections it changed. Pulls that change nothing visible, read-only transactions and rollbacks do not notify. Only the handle that committed notifies: the apps open one, in one webview.
 
 `space.watch(read, onData, onError?)` keeps a `space.read` callback live: it delivers the result, then reruns after each commit to a collection the latest read used. Only the latest read delivers. It returns a function that stops watching. The React hook over it, `useQuery`, lives in [`@byearlybird/starling-react`](../../../starling-react/README.md) so the database has no React dependency.
 
 ## Sync
 
-Every database exposes its side of sync, a `SyncPort`, as `db["~sync"]`; the tilde marks it as meant for sync code rather than apps. The server keeps a record store per space, each a `SpaceObject` Durable Object in [the server's relay](../../../starling-server/src/relay/README.md), and the [sync client](#sync-client) connects the two.
+Every database exposes its side of sync, a `SyncPort`, as `db["~sync"]`; the tilde marks it as meant for sync code rather than apps. The server keeps a record store per space, each a `SpaceObject` Durable Object in [the server's relay](../../../starling-server/src/api/README.md), and the [sync client](#sync-client) connects the two.
 
 - **Spaces:** each space has its own records, such as one per account. A database syncs with exactly one: the first sync binds it (`bindSpace`), and binding it to another space afterwards throws, since its cursor and device ID mean nothing elsewhere. A database that has never synced is bound to nothing, so data made before signing in joins whichever space it first syncs with. An app with several spaces opens a database for each.
 
 - **Push:** a client sends the oldest pending transactions that fit about 1 MiB, at least one, as `{ deviceID, mutationID, epoch, records }`: `mutationID` is the last transaction's, and each record is a `write` of its whole encrypted value or, for one the transactions leave as it was, a `check`, both naming its `label` and the `base` version they build on. The relay answers `applied`, `stale` when a record moved past its base, or `outdated` with a newer epoch. Mutation IDs increase per device, and a push ending at one the relay already holds writes nothing, so retrying never duplicates a change. A payload may be up to 1 MiB in UTF-8.
 - **Pull:** the client asks for records written after its cursor, a version, page by page to the head, and applies them together. Each record carries its version, writer, epoch, format, key ID and payload, the caller's own too; the last page names `acknowledged`, the caller's last mutation ID the relay applied. A new device downloads each live record once.
-- **Mutations** in the outbox are `{ kind: "create", collection, entityID, value }`, `{ kind: "update", collection, entityID, value, unset? }`, `{ kind: "increment", collection, entityID, value }`, whose `value` maps fields to the finite numbers to add, or `{ kind: "delete", collection, entityID }`. Space, device and key IDs, labels, versions, mutation IDs and epochs are branded types from `@byearlybird/starling-protocol/ids`, so one cannot be passed for another ([code-conventions](../../../../docs/decisions/code-conventions.md)).
+- **Storage behind the relay:** a database restored from a backup, copied from a device still in use, or missing its last commits after a power loss would reuse mutation IDs the relay already holds from its device, and the relay would take each push for a retry and write nothing. So an attempt pulls before it pushes, the database notes each push's last mutation ID before sending it (`pushedThrough`), and a pull that acknowledges a later one gives the database a new device ID, with everything in its outbox still pending. Two copies that share a device ID and push at the same moment can still lose one transaction between them.
+- **Mutations** in the outbox are `{ kind: "create", collection, entityID, value }`, `{ kind: "update", collection, entityID, value, unset? }` or `{ kind: "delete", collection, entityID }`. Space, device and key IDs, labels, versions, mutation IDs and epochs are branded types from `@byearlybird/starling-protocol/ids`, so one cannot be passed for another ([code-conventions](../../../../docs/decisions/code-conventions.md)).
 - **Apply:** a pull rebases atomically (see [below](#following-an-operation)). A record whose payload fails authentication, does not parse or names another record than its label is skipped, keeping only its version, so pushes to it still build on the latest. A payload in an unknown `format` stops the pull instead, so an older client never silently diverges.
 
 ## Encryption
@@ -171,7 +163,7 @@ Every database exposes its side of sync, a `SyncPort`, as `db["~sync"]`; the til
 Everything that syncs is encrypted end to end, and sync cannot start without the account's key ([encryption](../../../../docs/decisions/encryption.md)). A payload is one record, `{ collection, entityID, value }` with `value` null once deleted, encrypted just before pushing and decrypted just after pulling:
 
 ```ts
-import { createAccountKey, unlockAccountKey } from "./space";
+import { createAccountKey, unlockAccountKey } from "./encryption";
 
 const { key, bundle } = await createAccountKey(passphrase, userID); // once per account; the server stores `bundle`
 const unlocked = await unlockAccountKey(bundle, passphrase, userID); // on each other device
@@ -185,7 +177,7 @@ await space.startSync(unlocked, spaceID);
 
 ## The relay
 
-`httpRelay({ url? })`, from `relay-http.ts`, speaks to the routes [the server's relay](../../../starling-server/src/relay/README.md) serves, sending the page's cookies. `openSpace` makes its sync calls through it. Responses are parsed with `@byearlybird/starling-protocol`, whose parsers return a `Result`; one that fails rejects with a `TypeError` saying why, and refusals reject with a `RelayError` carrying the status and the relay's message.
+`httpRelay({ url, fetch })`, from `relay-http.ts`, speaks to the routes [the server's relay](../../../starling-server/src/relay/README.md) serves at `url`, through the app shell's `fetch`, which keeps the session cookie. `openSpace` makes its sync calls through it. Responses are parsed with `@byearlybird/starling-protocol`, whose parsers return a `Result`; one that fails rejects with a `TypeError` saying why, and refusals reject with a `RelayError` carrying the status and the relay's message.
 
 ## Sync client
 
@@ -201,12 +193,11 @@ await space.hasPendingChanges(); // whether local changes still wait for the rel
 
 - **One space per database.** `startSync(accountKey, spaceID)` syncs the space it is given; which space an account has, the server decides. The first start binds the database to that space, with no request, so sync starts offline too. A database bound to another space, such as another account's data left on the device, never syncs: `startSync` rejects with a `SpaceMismatchError` and `status` stays `stopped`, because a cursor in one space's versions means nothing in another.
 - **`syncNow()`** rejects until sync has started. It makes one attempt and settles with its result. It joins an attempt that has not begun; during one in progress, it waits for a follow-up that sends changes made before the call. Attempts never overlap.
-- **Background sync** follows local commits, the change feed and polling until it stops or the space closes, which cancels attempts in progress. `status.kind` is `stopped`, `syncing`, `idle`, `retrying` (with the error) or `update-required`.
-- **One tab syncs.** Tabs of one browser share storage, so each started client asks for a Web Lock named after the storage. The holder leads, syncing other tabs' commits too, which reach it through the database's cross-tab notifications. The others follow: their `status` mirrors the leader's over a `BroadcastChannel`, whose messages are told apart by `kind` and parsed on arrival, so unknown ones are ignored; tabs on code from before a change to that format must reload. When the leader stops or closes, the browser hands the lock on. A leader that needs an app update resigns so a newer tab can lead. Without `navigator.locks` every client leads.
-- **Transports only move requests:** `push`, `pull`, an optional `events` change feed, whose messages say the space has a new head. A `Relay` is a transport; `httpRelay` speaks to the routes and WebSocket that the server's `createServer` serves. The client checks every result and enforces the deadline itself, so a transport cannot corrupt local state or stall sync.
-- **Timing:** each request of an attempt has a 15-second deadline (`timeoutMs`) covering it, its body read and the local reads before it, so an attempt catching up on many records keeps going while each page arrives in time. Once applying a pull starts, it finishes its atomic commit. A push gone stale five times in a row, each time another device writing one of the same records first, fails the attempt, which retries later. Failures retry with jittered exponential delays capped near a minute; local changes and polls respect a scheduled retry. With the change feed connected, clients poll every 60 seconds as a fallback; otherwise every 5.
+- **Background sync** follows local commits and polling until it stops or the space closes, which cancels attempts in progress. `status.kind` is `stopped`, `syncing`, `idle`, `retrying` (with the error and how many attempts in a row have failed) or `update-required`.
+- **Transports only move requests:** `push` and `pull`. `httpRelay` is the one the apps use: it speaks to the routes that the server's `createServer` serves. The client checks every result and enforces the deadline itself, so a transport cannot corrupt local state or stall sync.
+- **Timing:** each request of an attempt has a 15-second deadline (`timeoutMs`) covering it, its body read and the local reads before it, so an attempt catching up on many records keeps going while each page arrives in time. Once applying a pull starts, it finishes its atomic commit. A push gone stale five times in a row, each time another device writing one of the same records first, fails the attempt, which retries later. Failures retry with jittered exponential delays capped near a minute; local changes and polls respect a scheduled retry. Clients poll every 5 seconds.
 - **Records a merge outgrows:** a commit keeps each record within 1 MiB once encrypted, but another device's fields and this one's can together exceed it after a rebase. Such a push is never sent, since the relay would refuse it for good: the attempt still pulls, pushes once more in case that shrank the record, then fails with a `RecordTooLargeError` naming the record, and retries later. Transactions behind it wait until a write elsewhere shrinks the record.
-- **Update required:** once the space needs a newer epoch, background sync stops, restarting does not clear it, and `syncNow()` rejects without a request. The app shows a reload notice.
+- **Update required:** once the space needs a newer epoch, background sync stops, restarting does not clear it, and `syncNow()` rejects without a request. The app says it needs updating.
 
 ## Internals
 
@@ -218,28 +209,29 @@ await space.hasPendingChanges(); // whether local changes still wait for the rel
 | `query.ts`          | Parsing `where` and order, running a query's SQL, and document assembly                                                          |
 | `sql.ts`            | The engine's tables, and compiling a query to SQL                                                                                |
 | `storage.ts`        | `StorageDescriptor`, canonical serialization, and the transaction queue                                                          |
-| `storage-sqlite.ts` | `sqliteStorage` and `memoryStorage`                                                                                              |
+| `storage-tauri.ts`  | `tauriStorage`: a `Database` over the commands of `tauri-plugin-sqlite`                                                          |
+| `storage-memory.ts` | `memoryStorage`: a `Database` on Node's own SQLite, for tests                                                                    |
+| `sqlite.ts`         | `Database`: the statements and transactions a storage runs                                                                       |
 | `sync.ts`           | Whole-record writes over confirmed versions, encrypting pushes, and decoding and rebasing pulled records                         |
 | `encryption.ts`     | Account keys wrapped with a passphrase, record labels, and encrypting and decrypting payloads                                    |
 | `watch.ts`          | `db.watch`: rerunning reads after commits                                                                                        |
 | `space.ts`          | `openSpace`: storage, database and sync client for one space                                                                     |
 | `sync-client.ts`    | The sync loop: attempts, pushing and pulling, retries, background triggers                                                       |
-| `leader.ts`         | Electing one syncing client per shared storage with Web Locks, and sharing its status over a `BroadcastChannel`                  |
 | `abortable.ts`      | `abortable`: settling a promise early once its signal aborts                                                                     |
 | `retry.ts`          | `retryDelayMs`: the jittered exponential delay sync waits before retrying                                                        |
 | `http.ts`           | Requests to the server's routes below `/api/`, which sign-in and keys share, and the `RelayError` their refusals reject with     |
-| `relay-http.ts`     | `httpRelay` and `httpTransport`: sync and change feed calls over HTTP and WebSocket                                              |
+| `relay-http.ts`     | `httpRelay`: sync calls over HTTP                                                                                                |
 
 ### Tables
 
-| Table       | Columns                             | Holds                                                                                                                                                                                                      |
-| ----------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `records`   | `collection`, `id`, `value`         | The visible document of each live entity, as canonical JSON                                                                                                                                                |
-| `deleted`   | `collection`, `id`                  | Each permanently retired entity ID                                                                                                                                                                         |
-| `confirmed` | `collection`, `id`, `value`         | The server-confirmed value of an entity with pending mutations: SQL NULL while the server does not know the entity yet, `'null'` once deleted, otherwise its JSON                                          |
-| `outbox`    | `mutation_id`, `epoch`, `mutations` | One local transaction the server has not acknowledged, and the epoch of the handle that made it                                                                                                            |
-| `versions`  | `label`, `version`                  | The relay's version of each record's confirmed value, by label: the base of its next push                                                                                                                  |
-| `meta`      | `key`, `value`                      | The row `sync`: `{ spaceID, deviceID, nextMutationID, cursor }`, the server space this client syncs with (null before its first sync), its identity there, its next mutation ID, and the version pulled to |
+| Table       | Columns                     | Holds                                                                                                                                                                                                                                           |
+| ----------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `records`   | `collection`, `id`, `value` | The visible document of each live entity, as canonical JSON                                                                                                                                                                                     |
+| `deleted`   | `collection`, `id`          | Each permanently retired entity ID                                                                                                                                                                                                              |
+| `confirmed` | `collection`, `id`, `value` | The server-confirmed value of an entity with pending mutations: SQL NULL while the server does not know the entity yet, `'null'` once deleted, otherwise its JSON                                                                               |
+| `outbox`    | `mutation_id`, `mutations`  | One local transaction the server has not acknowledged                                                                                                                                                                                           |
+| `versions`  | `label`, `version`          | The relay's version of each record's confirmed value, by label: the base of its next push                                                                                                                                                       |
+| `meta`      | `key`, `value`              | The row `sync`: `{ spaceID, deviceID, nextMutationID, pushedThrough, cursor }`, the server space this client syncs with (null before its first sync), its identity there, its next mutation ID, the last one it sent, and the version pulled to |
 
 Live and deleted records are separate tables, so queries read live documents directly. Visible state is confirmed state with pending local mutations applied on top; entities without pending mutations need no separate confirmed copy. The tables are `STRICT` and have no indexes beyond their primary keys.
 
@@ -247,7 +239,7 @@ Live and deleted records are separate tables, so queries read live documents dir
 
 - **Write:** a transaction opens one storage write transaction and runs its operations one at a time. Each operation validates and copies its input, fills an insert's defaults and checks it against the collection's schema, reads the visible entity, checks the fields a patch changes against the variant of the record it makes, writes the next visible value, and records a mutation. Updates record only fields that change; an update that changes nothing writes nothing. The first pending mutation of an entity saves its confirmed value. At the end, the transaction's mutations become one outbox entry, and affected collections notify after commit.
 - **Read:** a read parses the filter and order and compiles them to one `SELECT` over `records` (`sql.ts`): conditions read fields with `json_extract` and `json_type`, and a sort orders by the field's type rank, value and ID.
-- **Sync:** pushing reads the oldest pending transactions, labels their records, reads each one's confirmed value and version, replays the mutations over them, and encrypts each changed record whole. A pull decodes every page to the head, keeping each record's latest row, and applies nothing if one is from a newer epoch. Applying it is one write transaction: our transactions up to `acknowledged` leave the outbox, each pulled record's value becomes its confirmed one, its remaining pending mutations replay on top to give the visible value, and its version is kept. The affected entities are read in one statement, over a JSON list of them.
+- **Sync:** an attempt pulls, then pushes and pulls until nothing is pending. Pushing reads the oldest pending transactions, labels their records, reads each one's confirmed value and version, replays the mutations over them, and encrypts each changed record whole. A pull decodes every page to the head, keeping each record's latest row, and applies nothing if one is from a newer epoch. Applying it is one write transaction: our transactions up to `acknowledged` leave the outbox (none, and the device ID is replaced, when `acknowledged` is past `pushedThrough`), each pulled record's value becomes its confirmed one, its remaining pending mutations replay on top to give the visible value, and its version is kept. The affected entities are read in one statement, over a JSON list of them.
 - **Open:** opening creates the tables if absent; empty storage gets sync metadata with a new device ID, and later opens reuse it.
 
 Tests run on SQLite in memory. `test-utils.ts` shares setup, inspection and mutation fixtures across the tests; `sql.test.ts` checks the compiled SQL against the same rules written out in JavaScript, for values of every type. Sync tests use a real relay: `@byearlybird/starling-server/test-utils` runs the relay's test Worker in local workerd with `createTestHarness()`; `sync.test.ts` calls its relay objects directly, and `http-transport.test.ts` syncs over HTTP with `testSyncURL()`.
@@ -260,7 +252,6 @@ Tests run on SQLite in memory. `test-utils.ts` shares setup, inspection and muta
 - Local edits are recorded so they can be shared later, and are kept until the server confirms them
 - Clients apply changes from the server in the server's order, so every client reaches the same data
 - Concurrent edits to different fields of one record all survive; for the same field, the later edit in server order wins
-- Number fields can be incremented, and concurrent increments to one field all count; an increment names only declared number fields, and adding zero records nothing
 - Local edits that the server has not confirmed yet stay visible on top of confirmed changes
 - Creating an existing record or updating a missing one is rejected; deleting an absent one is safe
 - Data can be queried in a way that is memory efficient
@@ -270,7 +261,7 @@ Tests run on SQLite in memory. `test-utils.ts` shares setup, inspection and muta
 - A record is written whole with its key, and the key cannot change afterwards; reads return records with their key, even when synced without it
 - Record lookups inside a transaction reflect its earlier writes, and a transaction cannot be used after it completes
 - Reads across several collections can see one consistent snapshot
-- Subscribers hear once per committed change, with the collections it changed, made through any handle on the same stored data, including other browser tabs; failed operations and operations that change nothing do not notify
+- Subscribers hear once per committed change, with the collections it changed, made through that handle; failed operations and operations that change nothing do not notify
 - A failing subscriber does not block other subscribers or fail the write that notified it
 - Conflict resolution does not require synchronized clocks
 - Delayed updates do not resurrect deleted records
@@ -278,7 +269,7 @@ Tests run on SQLite in memory. `test-utils.ts` shares setup, inspection and muta
 - Contents of deleted records are removed while their deletion is retained
 - Local transactions and incoming changes are applied atomically, and other clients receive each local transaction whole
 - A transaction too large for the relay to accept is rejected when it is made, so it never blocks sync
-- Records are stored in SQLite: a file shared by every tab in the browser, or memory in tests; apps choose which with a storage descriptor
+- Records are stored in SQLite: a file in a Tauri app's data directory, or memory in tests; apps choose which with a storage descriptor
 - Persistent storage retains data, pending edits and synchronization progress across restarts
 - Storage holding other data is rejected without changing it
 
@@ -295,12 +286,11 @@ Tests run on SQLite in memory. `test-utils.ts` shares setup, inspection and muta
 
 ### State (`state.ts`)
 
-- A record changes through creation, updates to some of its fields, increments to some of its number fields, or deletion
+- A record changes through creation, updates to some of its fields, or deletion
 - Applying the same changes in the same order always produces the same result
 - Updates change only the fields they name, so concurrent edits to different fields all survive
 - Updates can remove fields; a removed field is missing, and a later update can set it again
 - When changes set the same field, the later one in order wins
-- Increments add to a field: one counts a missing field from zero, and leaves a field without a number, or a sum too large for one, unchanged
 - Deletion permanently retires a record ID within its collection
 - Changes ordered after a deletion cannot restore or reuse the deleted ID
 - Creating an ID that already exists, or updating a record that does not exist, has no effect
@@ -330,10 +320,9 @@ Tests run on SQLite in memory. `test-utils.ts` shares setup, inspection and muta
 
 - Records live in SQLite, opened through a storage descriptor that does no I/O until opened, so it can open again
 - Writes within a transaction either all succeed or leave stored data unchanged, and transactions run one at a time
-- Text, numbers, bigints, null and binary values round-trip
-- Persistent storage retains data across restarts and is shared by every tab, while in-memory databases stay isolated
-- Storage that other handles can open names itself, so handles can tell each other about changes
-- Deleting storage empties it for every handle, so signing out removes the records from every tab
+- Text, numbers and null round-trip in every storage; bigints and binary values too in memory, and the file in a Tauri app refuses them
+- Persistent storage retains data across restarts, while in-memory databases stay isolated
+- Deleting storage empties it for every handle, so signing out removes the records
 - Record IDs and collection names are well-formed Unicode, since SQLite's text is UTF-8
 
 ### Sync (`sync.ts`)
@@ -344,7 +333,7 @@ Tests run on SQLite in memory. `test-utils.ts` shares setup, inspection and muta
 - Every client that has applied the same changes holds the same confirmed data
 - Unconfirmed local changes are reapplied on top of newly received changes, and are dropped once the server confirms them
 - Each local transaction travels and applies as one unit: other clients never see part of it, even when a later write moves one of its records past a page
-- Concurrent edits to different fields survive; for the same field, the later write wins, and increments written after it add to it
+- Concurrent edits to different fields survive; for the same field, the later write wins
 - Updates can remove fields, and the removal synchronizes like any other field change
 - Deletion wins over concurrent and later updates, and deleted IDs are never reused
 - Invalid records are skipped the same way on every client, which still push over their version
@@ -369,7 +358,6 @@ Tests run on SQLite in memory. `test-utils.ts` shares setup, inspection and muta
 - Each change records the schema compatibility epoch of the client that made it
 - Once the space holds changes from a newer epoch, clients on an earlier epoch apply nothing from a pull that holds them, then stop synchronizing until they update; their local reads and writes keep working and their changes stay pending
 - Changes from earlier epochs remain readable by later clients
-- Each pending local change records the epoch of the client that made it; a client never sends changes made on a newer epoch, such as by a newer version open in another tab, and stops before them until it updates. Pending changes from earlier epochs are sent on the sending client's epoch
 
 ### Spaces (`space.ts`, `relay-http.ts`)
 
@@ -380,7 +368,7 @@ Tests run on SQLite in memory. `test-utils.ts` shares setup, inspection and muta
 - Collections are named by string, and unknown names do not compile
 - Relay responses are parsed on arrival, and refusals carry the relay's message
 
-### Sync client (`sync-client.ts`, `leader.ts`)
+### Sync client (`sync-client.ts`)
 
 - Local and remote changes synchronize automatically once synchronization is started for a database
 - A database syncs with one server space, bound on its first synchronization; synchronizing it with another space fails without contacting the server
@@ -391,20 +379,17 @@ Tests run on SQLite in memory. `test-utils.ts` shares setup, inspection and muta
 - Clients send their pending changes to the server and receive changes from other clients
 - Connection failures do not prevent local changes
 - Synchronization can recover after a connection failure
-- The server can announce new changes so clients synchronize promptly, with polling as a fallback
+- Clients poll for other devices' changes
 - Synchronization needs the account's key, which encrypts what it sends and decrypts what it receives
 - Stalled requests and response bodies cannot prevent later synchronization attempts indefinitely
 - Failed attempts retry with increasing, bounded delays that spread retries between clients
 - Local changes and regular polling do not bypass a scheduled retry delay
 - Changes made during synchronization are sent by a subsequent attempt
 - Invalid server responses are rejected, whatever transport carried them
-- Synchronization runs over any transport that can push records and pull them; a change feed is optional
+- Synchronization runs over any transport that can push records and pull them
 - When the server holds changes from a newer schema epoch, synchronization stops without retrying, including after a restart, and reports that the app must update
 - Stopping synchronization prevents further exchanges and application of pending responses
 - Stopping synchronization cancels scheduled retries and releases pending network work
-- Of all clients on one shared storage, such as tabs of one browser, only one synchronizes in the background, including changes the others make; when it stops or closes, another takes over
-- Clients that are not synchronizing show the synchronizing client's status
-- A synchronizing client that needs an app update hands over to another client, and clients on an earlier epoch than the synchronizing one report that they must update
 
 ### Watch (`watch.ts`)
 

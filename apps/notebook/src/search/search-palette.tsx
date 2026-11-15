@@ -1,16 +1,15 @@
-import { useAtom, useLastRead, useLiveQuery } from "@studio/app";
+import { useStore } from "@nanostores/react";
+import { useLastRead, useLiveQuery, useToday } from "@studio/app";
 import { SearchPalette } from "@studio/ui";
 import { formatCalendarDate, formatRelativeDay, localDayFromKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { findMatch, readSearchableEntries, searchEntries, searchNeedle } from "./entry-search";
 import type { SearchableEntry } from "./entry-search";
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { matchesShortcut } from "../editor/entry-keys";
+import { useDeferredValue, useMemo, useState } from "react";
 import { openHomeAt } from "../app/router";
-import { $search, $searchOpen, SEARCH_SHORTCUT } from "./search-state";
+import { $search, $searchOpen } from "./search-state";
 import { useNotebookSpace } from "../entries/use-notebook";
 import { usePinnedEntries } from "../entries/use-pinned-entries";
-import { useToday } from "../use-today";
 
 /** Rows drawn at most; a search this broad is narrowed by typing more, not by scrolling. */
 const SHOWN_LIMIT = 50;
@@ -21,25 +20,15 @@ function dayLabel(dayKey: DayKey, today: Date): string {
 }
 
 /**
- * Search over the whole app: Cmd+K or Ctrl+K, the sidebar's Search, or the
+ * Search over the whole app: Cmd+K, the sidebar's Search, or the
  * phone's search button opens it. Empty, it lists the pinned entries; typed
  * into, it finds entries by their text as it is typed, newest day first, the
  * match marked. Choosing one opens its day in Home, where it is edited.
  */
 export function NotebookSearch() {
-  const open = useAtom($searchOpen);
+  const open = useStore($searchOpen);
   const today = useToday();
-  const search = useAtom($search);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!matchesShortcut(event, SEARCH_SHORTCUT)) return;
-      event.preventDefault();
-      $searchOpen.set(!$searchOpen.get());
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  const search = useStore($search);
 
   // Until the palette has finished closing, so its results stay while it fades.
   const [present, setPresent] = useState(false);

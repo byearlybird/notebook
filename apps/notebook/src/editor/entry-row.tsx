@@ -99,7 +99,6 @@ export function EntryRow({
   onMergeInto,
   onFocusEntry,
   onCaretKept,
-  onStartEdit,
   glyph,
   tools,
   toolbar,
@@ -124,7 +123,10 @@ export function EntryRow({
   onSplit: (keepText: string, partTexts: string[], caretOffset: number) => void;
   /** Backspace at the start of the text: this row joins the end of the row above, intoId. */
   onMergeInto?: (intoId: EntryID) => void;
-  /** Hands editing to the row above or below, wherever it sits in the tree. */
+  /**
+   * Opens a row with the caret at caretOffset: this one where it was clicked,
+   * or the row above or below, wherever it sits in the tree.
+   */
   onFocusEntry: (id: EntryID, caretOffset: number) => void;
   /**
    * Where the caret was when the row unmounted while still being edited, as
@@ -132,8 +134,6 @@ export function EntryRow({
    * place picks up there.
    */
   onCaretKept: (caretOffset: number) => void;
-  /** Opens the row with the caret at caretOffset, where it was clicked. */
-  onStartEdit: (caretOffset: number) => void;
   /** The mark that leads the row: a task's checkbox or a note's bullet. */
   glyph: ReactNode;
   /** What the toolbar's buttons do, and so the row's shortcuts for them. */
@@ -398,7 +398,8 @@ export function EntryRow({
               // The input sets the text exactly as this does, so the caret
               // opens where the click landed; off the text, it goes to the end.
               onClick={(event) =>
-                onStartEdit(
+                onFocusEntry(
+                  id,
                   offsetUnderPoint(event.currentTarget, event.clientX, event.clientY) ??
                     content.text.length,
                 )

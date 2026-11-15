@@ -1,12 +1,13 @@
-import type { DayKey } from "@studio/utils";
-import { useAtom } from "@studio/app";
-import { atom, localDayKey } from "@studio/utils";
+import { useStore } from "@nanostores/react";
+import { postToAi } from "@studio/app/ai";
+import { Err, localDayKey, Ok, orThrow, parseJSON } from "@studio/utils";
+import type { DayKey, Result } from "@studio/utils";
+import { map } from "nanostores";
 import type { EntryDay } from "../entries/entry-model";
 import { useRecapActions } from "../entries/use-notebook";
 import type { HabitLane } from "../habits/habit-lanes";
 import type { RecapActions } from "./recap-actions";
 import { weekOutline } from "./recap-week";
-import { AiRequestError, requestFromAi } from "../ai-service";
 import { parseRecapResponse } from "./recap-response";
 
 /** A recap under way or failed, for the week it was asked of; settled ones are dropped. */
@@ -16,14 +17,8 @@ export type Recapping =
 
 // Module state rather than component state: the week's slot can scroll out of the
 // window and unmount while the request is out, and the recap still lands.
-const $recappings = atom<ReadonlyMap<DayKey, Recapping>>(new Map());
-
-function setRecapping(weekStart: DayKey, recapping: Recapping | null): void {
-  const next = new Map($recappings.get());
-  if (recapping) next.set(weekStart, recapping);
-  else next.delete(weekStart);
-  $recappings.set(next);
-}
+// A key for each week, so a change to one re-renders only that week's slot.
+const $recappings = map<Partial<Record<DayKey, Recapping>>>({});
 
 /**
  * A week's recap request: whether one is out or failed, and how to send one,
@@ -35,7 +30,7 @@ export function useRecapRequest(
   lanes: readonly HabitLane[],
 ): { recapping: Recapping | undefined; request: () => void } {
   const weekKey = localDayKey(weekStart);
-  const recapping = useAtom($recappings).get(weekKey);
+  const recapping = useStore($recappings, { keys: [weekKey] })[weekKey];
   const { saveRecap } = useRecapActions();
   return {
     recapping,
@@ -53,24 +48,47 @@ async function recapWeek(
   outline: string,
   saveRecap: RecapActions["saveRecap"],
 ): Promise<void> {
-  if ($recappings.get().get(weekStart)?.kind === "working") return;
+  if ($recappings.get()[weekStart]?.kind === "working") return;
   if (outline === "") {
-    setRecapping(weekStart, { kind: "failed", message: "Nothing was written that week." });
+    $recappings.setKey(weekStart, { kind: "failed", message: "Nothing was written that week." });
     return;
   }
-  setRecapping(weekStart, { kind: "working" });
+  $recappings.setKey(weekStart, { kind: "working" });
   try {
-    const summary = await requestFromAi("recap", outline, parseRecapResponse, {
-      refused: "That week has too much written to recap in one go.",
-      failed: "The ai service couldn't recap that week. Try again in a moment.",
-    });
-    await saveRecap(weekStart, summary, new Date());
-    setRecapping(weekStart, null);
+    const summary = await requestSummary(outline);
+    if (!summary.ok) {
+      console.error("Failed to recap the week", summary.error);
+      $recappings.setKey(weekStart, { kind: "failed", message: summary.error });
+      return;
+    }
+    await saveRecap(weekStart, summary.value, new Date());
+    $recappings.setKey(weekStart, undefined);
   } catch (failure) {
     console.error("Failed to recap the week", failure);
     // A reply of the wrong shape, or a failed write, is a bug; the user can still try again.
-    const message =
-      failure instanceof AiRequestError ? failure.message : "Couldn't recap that week. Try again.";
-    setRecapping(weekStart, { kind: "failed", message });
+    $recappings.setKey(weekStart, {
+      kind: "failed",
+      message: "Couldn't recap that week. Try again.",
+    });
   }
+}
+
+/**
+ * Asks the ai Worker to summarise an outline. The error is a sentence to show:
+ * the Worker refuses text it can't take with a 400. A reply that isn't the
+ * expected shape is a bug in the service, not bad input, so it throws.
+ */
+async function requestSummary(outline: string): Promise<Result<string, string>> {
+  const reply = await postToAi("recap", { text: outline });
+  if (!reply.ok) return reply;
+  const { ok, status, body } = reply.value;
+  if (!ok) {
+    return Err(
+      status === 400
+        ? "That week has too much written to recap in one go."
+        : "The ai service couldn't recap that week. Try again in a moment.",
+    );
+  }
+  const json = parseJSON(body, "recap response");
+  return Ok(orThrow(json.ok ? parseRecapResponse(json.value) : json, "recap response"));
 }

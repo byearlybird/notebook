@@ -9,7 +9,6 @@ import {
 import { memorySessionCache } from "./accounts";
 import type { SavedSession } from "./accounts";
 import { memoryDeviceKeys } from "./keys";
-import { version } from "@byearlybird/starling-protocol/test-utils";
 import {
   accountKeys,
   ada,
@@ -62,7 +61,6 @@ test("a signed-in device holding the account's key syncs its personal space, sen
   } finally {
     await client.close();
   }
-  expect(state.feeds.size).toBe(0);
 });
 
 test("a device without the account's key is locked until it unlocks with the passphrase", async () => {
@@ -529,10 +527,10 @@ test("a session that ends while the app is open is noticed when the relay refuse
   try {
     await waitForSyncing(client);
     await waitFor(() => pulledSpaces(relay).has("space-ada"));
-    // The server ends the session, as by expiry, and announces a change the device then asks for.
+    // The server ends the session, as by expiry, which the device finds at its next sync.
     await accounts.signOut();
     state.signedOut = true;
-    state.feeds.get("space-ada")!({ kind: "head", head: version(1) });
+    await client.space.syncNow().catch(() => {});
     await waitFor(() => device.resetLocalData.mock.calls.length > 0);
     expect(client.space.status.kind).toBe("stopped");
   } finally {
@@ -609,9 +607,9 @@ test("offline devices with a saved session keep syncing its space, and fresh one
     relay: fresh.relay,
   });
   try {
-    // The stored note goes first, so the attempt fails at its push.
+    // An attempt pulls first, so it fails there.
     await waitFor(() =>
-      online.relay.push.mock.calls.some(([{ spaceID }]) => spaceID === "space-ada"),
+      online.relay.pull.mock.calls.some(([{ spaceID }]) => spaceID === "space-ada"),
     );
     expect(offline.session.read()).toEqual(saved);
     expect(freshDevice.client.session).toEqual({ kind: "starting", account: null });
@@ -683,36 +681,6 @@ test("deleting the account removes this device's data only once the server has d
   }
 });
 
-test("a tab that unlocks the key tells the others, which sync with it too", async () => {
-  const accounts = fakeAccounts(ada);
-  const keys = fakeKeys(accounts.who);
-  const deviceKeys = memoryDeviceKeys();
-  const storage = reopenableStorage();
-  const first = await openTestClient({
-    accounts,
-    keys,
-    relay: fakeRelay().relay,
-    storage,
-    deviceKeys,
-  });
-  const second = await openTestClient({
-    accounts,
-    keys,
-    relay: fakeRelay().relay,
-    storage,
-    deviceKeys,
-  });
-  try {
-    await waitForEncryption(first.client, "locked");
-    await waitForEncryption(second.client, "locked");
-    await first.client.encryption.unlock(passphrases[ada.userID]!);
-    await waitForSyncing(second.client);
-  } finally {
-    await first.client.close();
-    await second.client.close();
-  }
-});
-
 test("actions refuse the states they do not belong to, and a closed session stops notifying", async () => {
   const { client } = await openTestClient({
     accounts: fakeAccounts(null),
@@ -732,7 +700,7 @@ test("actions refuse the states they do not belong to, and a closed session stop
 });
 
 test("a device that never synced starts syncing its saved session's space before the server confirms it", async () => {
-  const { relay, state } = fakeRelay();
+  const { relay } = fakeRelay();
   let reachable = false;
   const accounts = fakeAccounts(ada);
   accounts.current.mockImplementation(async () => {
@@ -752,11 +720,12 @@ test("a device that never synced starts syncing its saved session's space before
       confirmed: false,
       encryption: { kind: "ready" },
     });
-    const feed = state.feeds.get("space-ada");
+    const pulls = relay.pull.mock.calls.length;
     reachable = true;
     await waitFor(() => client.session.kind === "signed-in" && client.session.confirmed);
-    // The confirmed session names the same space, so sync carries on rather than starting again.
-    expect(state.feeds.get("space-ada")).toBe(feed);
+    // The confirmed session names the same space, so sync carries on rather than starting again,
+    // which would pull at once.
+    expect(relay.pull.mock.calls.length).toBe(pulls);
   } finally {
     await client.close();
   }

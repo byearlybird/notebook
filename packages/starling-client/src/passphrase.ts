@@ -45,12 +45,10 @@ export type PassphraseActions = {
 };
 
 /** Whose data this device holds, as far as the key it kept tells: the signed-in account's, another account's, or it cannot tell. */
-export type DataOwner = "this" | "other" | "unknown";
+type DataOwner = "this" | "other" | "unknown";
 
 /** What the session gives the passphrase when it opens. */
 export type PassphraseContext = {
-  /** The app's `name`, which names the channel tabs tell each other of key changes on. */
-  name: string;
   device: Device;
   keys: KeyClient;
   deviceKeys: DeviceKeys;
@@ -162,24 +160,23 @@ const CHECK_RETRY = { baseMs: 5_000, maxMs: 60_000 };
  * Opens the account's key on this device, unlocked by a passphrase. A signed-in
  * device checks its key against the server's bundle before syncing, so a key
  * reset on another device never syncs; offline, it syncs with the key it holds.
- * Tabs that unlock or reset tell the others, over a `BroadcastChannel` named `<name>:keys`.
  */
 export function openPassphrase(context: PassphraseContext): OpenedPassphrase {
-  const { name, device, keys, deviceKeys } = context;
+  const { device, keys, deviceKeys } = context;
 
   let key: KeyState = { kind: "checking" };
   // Found by each key check and kept until the next, so unlocking a key here does not make another account's data this one's.
   let owner: DataOwner = "unknown";
   // Whether the key was checked since the server confirmed the session.
   let confirmed = false;
-  // Raised to check the key again, such as after another tab unlocked or reset it.
+  // Raised to check the key again with nothing else changed, as a check that could not reach the server does.
   let keyVersion = 0;
   let generation = 0;
   let lastInput: string | undefined;
   let account: { userID: string; confirmed: boolean } | null = null;
   let closed = false;
   const stateListeners = listeners();
-  // A check of a confirmed session that could not reach the server runs again when this fires, or once the browser is online.
+  // A check of a confirmed session that could not reach the server runs again when this fires, or once the device is online.
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let failedChecks = 0;
   const checkAgain = () => {
@@ -189,12 +186,6 @@ export function openPassphrase(context: PassphraseContext): OpenedPassphrase {
     refresh();
   };
   globalThis.addEventListener?.("online", checkAgain);
-
-  // Tabs share the device's key, so one that unlocks or resets tells the others to look again.
-  // A channel does not hear its own messages, so this one posts on the one it listens with.
-  const keyChannel =
-    typeof BroadcastChannel === "function" ? new BroadcastChannel(`${name}:keys`) : undefined;
-  if (keyChannel) keyChannel.onmessage = () => void context.reconfirm().then(refresh);
 
   function notify() {
     if (!closed) stateListeners.notify();
@@ -267,13 +258,12 @@ export function openPassphrase(context: PassphraseContext): OpenedPassphrase {
     return account.userID;
   }
 
-  /** Keeps the key on this device and unlocks with it, and tells the other tabs. */
+  /** Keeps the key on this device and unlocks with it. */
   async function keep(userID: string, found: AccountKey) {
     await deviceKeys.write({ userID, key: found });
     await context.reconfirm();
     confirmed = true;
     setKey({ kind: "unlocked", key: found });
-    keyChannel?.postMessage("changed");
   }
 
   /**
@@ -308,8 +298,7 @@ export function openPassphrase(context: PassphraseContext): OpenedPassphrase {
       const { keyID } = key.bundle;
       const created = await createAccountKey(passphrase, userID);
       await saveBundle(created.bundle, keyID);
-      // The new key stays, so the reloaded app syncs the account's new, empty space. Other tabs are not told:
-      // they reload with this one, and would otherwise sync the old data with the new key until then.
+      // The new key stays, so the reloaded app syncs the account's new, empty space.
       await deviceKeys.write({ userID, key: created.key });
       await device.clearData();
     },
@@ -348,7 +337,6 @@ export function openPassphrase(context: PassphraseContext): OpenedPassphrase {
       stateListeners.clear();
       clearTimeout(retryTimer);
       globalThis.removeEventListener?.("online", checkAgain);
-      keyChannel?.close();
     },
   };
 }

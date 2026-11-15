@@ -44,7 +44,7 @@ export function Page({
 /**
  * The header of a top-level screen: a sticky bar of actions and a large title,
  * on the page itself. As the title scrolls under the bar, the bar draws its
- * edge and echoes the title, as `PageHeader` does.
+ * edge and echoes the title.
  */
 export function PageCover({ title, actions }: { title: string; actions?: ReactNode }) {
   return (

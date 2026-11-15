@@ -15,4 +15,4 @@ Keep our own database and sync client (`packages/starling-client/src/db/`), not 
 
 ## Consequences
 
-We maintain the engine's schema, queries and sync ourselves, compiled to SQL over `@byearlybird/sqlite` ([sql-storage](sql-storage.md)). The Dexie benchmark went with the IndexedDB backend.
+We maintain the engine's schema, queries and sync ourselves, compiled to SQL ([sql-storage](sql-storage.md)). The Dexie benchmark went with the IndexedDB backend.

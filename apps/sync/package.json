@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "wrangler d1 migrations apply ACCOUNTS --local --env development && wrangler dev --env development --port 8788",
     "build": "tsc -b",
-    "release": "wrangler d1 migrations apply ACCOUNTS --remote && wrangler deploy && wrangler d1 migrations apply ACCOUNTS --remote --env preview && wrangler deploy --env preview",
+    "release": "wrangler d1 migrations apply ACCOUNTS --remote && wrangler deploy",
     "types": "wrangler types"
   },
   "dependencies": {

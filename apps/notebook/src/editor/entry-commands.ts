@@ -1,6 +1,6 @@
 import { absurd, localDayKey } from "@studio/utils";
 import type { EntryActions, MoveTarget, SplitPart } from "../entries/entry-actions";
-import { compareEntries, contentOfKind, emptyContent, withKind } from "../entries/entry-model";
+import { compareEntries, contentOfKind, withKind } from "../entries/entry-model";
 import type { Content, SiblingPosition } from "../entries/entry-model";
 import type { Entry, EntryID, EntryKind, TaskStatus } from "../entries/entry-schema";
 import type { UnsavedEntry, UnsavedMove } from "../entries/unsaved-entries";
@@ -198,7 +198,7 @@ function add(
 ): Step {
   const committed = commit(state);
   const id = context.newId();
-  const content = emptyContent(entryKind);
+  const content = contentOfKind(entryKind, "");
   const filing = { date: localDayKey(date), parentId, position };
   return {
     state: { ...committed.state, editing: { id, text: "", caretOffset: 0 } },

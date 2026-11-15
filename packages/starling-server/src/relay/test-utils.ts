@@ -34,11 +34,13 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(() => harness.close());
 
-/** Where the test Worker serves sync over HTTP, for `httpTransport`; every request is signed in as a user whose personal space is the one it names. */
-export function testSyncURL(): URL {
+/** Where the test Worker serves its routes over HTTP, for `httpRelay`; every request is signed in as a user whose personal space is the one it names. */
+export function testServerURL(): URL {
   if (!serverURL)
-    throw new Error("The test relay starts before the first test; call testSyncURL inside a test");
-  return new URL(`${API_PATH}sync/`, serverURL);
+    throw new Error(
+      "The test relay starts before the first test; call testServerURL inside a test",
+    );
+  return new URL(API_PATH, serverURL);
 }
 
 /** The relay's RPC methods, as the harness exposes them to Node. */

@@ -84,8 +84,6 @@ export type PullPage = {
 };
 
 export type PullRequest = { deviceID: DeviceID; after: Version; limit: number };
-/** What a space's change feed sends: the new head after a push that wrote. */
-export type FeedMessage = { readonly kind: "head"; readonly head: Version };
 /** A page, or a refusal when the client claims a version the space has not reached. */
 export type PullResult =
   | { readonly kind: "page"; readonly page: PullPage }
@@ -257,12 +255,4 @@ export function parsePullPage(
     acknowledged: acknowledged.value,
     records: records.value,
   });
-}
-
-/** Parses a message from a space's change feed. */
-export function parseFeedMessage(value: unknown): Result<FeedMessage, ParseError> {
-  if (!isRecord(value) || value.kind !== "head")
-    return Err({ kind: "invalid", label: "change feed message" });
-  const head = parseVersion(value.head, "head");
-  return head.ok ? Ok({ kind: "head", head: head.value }) : head;
 }

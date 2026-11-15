@@ -94,10 +94,6 @@ test("signing in with an emailed code opens the account's own space and nothing 
     expect((await pull(ada.account.spaceID, grace.cookie)).status).toBe(403);
     expect((await pull(ada.account.spaceID)).status).toBe(401);
     expect(
-      (await request(`/api/sync/events?space=${ada.account.spaceID}`, { cookie: grace.cookie }))
-        .status,
-    ).toBe(403);
-    expect(
       (await (await pull(grace.account.spaceID, grace.cookie)).json<{ records: unknown[] }>())
         .records,
     ).toEqual([]);
@@ -208,17 +204,14 @@ test("wrong codes, malformed input, cross-site requests and repeated requests ar
   }
 });
 
-test("every route lives under /api/, unknown paths and methods there are refused, and other paths are the app's", async () => {
+test("every route lives under /api/, and unknown paths, there or elsewhere, and unknown methods are refused", async () => {
   const { request, restore } = testWorker();
   try {
     expect((await request("/api/auth/session")).status).toBe(404);
     expect((await request("/api/nowhere")).status).toBe(404);
     expect((await request("/api/auth/code")).status).toBe(405);
     expect((await request("/api/keys", { method: "PUT" })).status).toBe(405);
-    // The test Worker answers whatever `serve` leaves to it with its own 404, as an app's assets would.
-    for (const path of ["/api", "/elsewhere"]) {
-      expect(await (await request(path)).text()).toBe("Not found");
-    }
+    for (const path of ["/api", "/elsewhere"]) expect((await request(path)).status).toBe(404);
   } finally {
     restore();
   }

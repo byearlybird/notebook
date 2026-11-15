@@ -1,12 +1,17 @@
 name: Test
 
-# Called by preview.yml before a PR's Previews and by deploy.yml before a release, so both run the
-# same checks
+# Runs on every pull request, and deploy.yml calls it before a release, so both run the same checks
 on:
+  pull_request:
   workflow_call:
 
 permissions:
   contents: read
+
+# A newer push to a pull request replaces the run of an older one. A release's run is never cancelled.
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -23,3 +28,12 @@ jobs:
       - run: pnpm test
       - run: pnpm typecheck
       - run: pnpm build
+
+  # The apps' Rust side is only compiled on a Mac (docs/decisions/tauri-apps.md). This crate holds
+  # their data and needs no Tauri, so it is tested here.
+  sqlite-store:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked
+        working-directory: plugins/tauri-plugin-sqlite/store

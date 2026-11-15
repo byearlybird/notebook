@@ -1,5 +1,5 @@
 import { isCount, isRecord } from "@studio/utils";
-import type { Transaction } from "@byearlybird/sqlite";
+import type { Transaction } from "./sqlite";
 import { countRecordsBy, selectRecords } from "./sql";
 import type { Order } from "./sql";
 import type { JsonObject, JsonValue } from "./storage";

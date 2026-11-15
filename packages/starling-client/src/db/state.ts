@@ -1,14 +1,8 @@
 import { absurd, Err, isRecord, Ok } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import { parseMutationID } from "@byearlybird/starling-protocol/ids";
-import type {
-  DeviceID,
-  Epoch,
-  MutationID,
-  SpaceID,
-  Version,
-} from "@byearlybird/starling-protocol/ids";
-import type { Row, SqlValue, Transaction } from "@byearlybird/sqlite";
+import type { DeviceID, MutationID, SpaceID, Version } from "@byearlybird/starling-protocol/ids";
+import type { Row, SqlValue, Transaction } from "./sqlite";
 import type { Sql } from "./sql";
 import { canonicalJSON } from "./storage";
 import type { JsonObject } from "./storage";
@@ -34,21 +28,14 @@ export type Mutation =
       readonly value: JsonObject;
       readonly unset?: string[];
     }
-  | { readonly kind: "delete"; readonly collection: string; readonly entityID: string }
-  | {
-      readonly kind: "increment";
-      readonly collection: string;
-      readonly entityID: string;
-      /** What to add to each field: finite numbers, negative to subtract */
-      readonly value: Readonly<Record<string, number>>;
-    };
+  | { readonly kind: "delete"; readonly collection: string; readonly entityID: string };
 /** One record's mutations, in order; a group is made from its first mutation, so it is never empty. */
 export type MutationGroup = [Mutation, ...Mutation[]];
 /**
  * One local transaction's mutations, waiting for the server. They travel and
- * apply together. `epoch` is the schema epoch of the client that made it.
+ * apply together.
  */
-export type PendingTransaction = { mutationID: MutationID; mutations: Mutation[]; epoch: Epoch };
+export type PendingTransaction = { mutationID: MutationID; mutations: Mutation[] };
 
 /**
  * Whether text is well-formed Unicode, with no lone surrogate. SQLite holds text as UTF-8, which
@@ -102,8 +89,7 @@ export function parseRecordPayload(input: unknown): Result<RecordPayload, ParseE
 
 /**
  * The deterministic merge rule. Creation only applies to unknown IDs, updates
- * merge their fields into a live record, increments add to its fields, and
- * deletion is permanent.
+ * merge their fields into a live record, and deletion is permanent.
  */
 export function applyMutation(current: EntityValue, mutation: Mutation): EntityValue {
   switch (mutation.kind) {
@@ -115,18 +101,6 @@ export function applyMutation(current: EntityValue, mutation: Mutation): EntityV
       if (!current) return current;
       const next = { ...current, ...mutation.value };
       for (const field of mutation.unset ?? []) delete next[field];
-      return next;
-    }
-    case "increment": {
-      if (!current) return current;
-      const next = { ...current };
-      for (const [field, amount] of Object.entries(mutation.value)) {
-        // A missing field counts from zero. One holding anything but a number, as another app
-        // version may have written, is left alone, as is a sum too large to hold.
-        const base = Object.hasOwn(current, field) ? current[field] : 0;
-        const sum = typeof base === "number" ? base + amount : undefined;
-        if (sum !== undefined && Number.isFinite(sum)) next[field] = sum;
-      }
       return next;
     }
     default:
@@ -247,39 +221,43 @@ export const sameValue = (left: EntityValue, right: EntityValue) =>
 
 /**
  * `spaceID` is the server space this database syncs with, null until it first
- * syncs; `cursor` is the version of its records this database has pulled to.
+ * syncs; `cursor` is the version of its records this database has pulled to;
+ * `pushedThrough` is the last mutation ID it has sent the relay, 0 before any.
  */
 export type SyncMeta = {
   spaceID: SpaceID | null;
   deviceID: DeviceID;
   nextMutationID: MutationID;
+  pushedThrough: MutationID | 0;
   cursor: Version;
 };
 export async function readSyncMeta(tx: Transaction): Promise<SyncMeta> {
   const [row] = await tx.exec("SELECT value FROM meta WHERE key = 'sync'");
   // Written once, when storage is initialized, and only ever replaced by another SyncMeta.
   if (!row) throw new Error("Synchronization metadata not found");
-  return JSON.parse(row.value as string) as SyncMeta;
+  const meta = JSON.parse(row.value as string) as Omit<SyncMeta, "pushedThrough"> & {
+    pushedThrough?: MutationID | 0;
+  };
+  // Builds before 2026-11-15 kept no `pushedThrough`: any transaction of theirs may have been sent.
+  const pushedThrough = meta.pushedThrough ?? ((meta.nextMutationID - 1) as MutationID | 0);
+  return { ...meta, pushedThrough };
 }
 export const writeSyncMeta = (meta: SyncMeta): Sql => ({
   sql: "INSERT OR REPLACE INTO meta VALUES ('sync', ?)",
   params: [canonicalJSON(meta)],
 });
 
-/** An outbox row: one local transaction's mutations and the epoch that made them. */
-export const insertOutbox = (mutationID: MutationID, entry: OutboxEntry): Sql => ({
-  sql: "INSERT INTO outbox VALUES (?, ?, ?)",
-  params: [mutationID, entry.epoch, JSON.stringify(entry.mutations)],
+/** An outbox row: one local transaction's mutations. */
+export const insertOutbox = (mutationID: MutationID, mutations: Mutation[]): Sql => ({
+  sql: "INSERT INTO outbox VALUES (?, ?)",
+  params: [mutationID, JSON.stringify(mutations)],
 });
-/** An outbox entry, as a transaction holds it. */
-export type OutboxEntry = { epoch: Epoch; mutations: Mutation[] };
 /** The transaction an outbox row holds. Its mutation ID always parses, so one that does not is a bug. */
 export function readOutbox(row: Row): PendingTransaction {
   const mutationID = parseMutationID(row.mutation_id);
   if (!mutationID.ok) throw new Error(`Invalid outbox row: ${String(row.mutation_id)}`);
   return {
     mutationID: mutationID.value,
-    epoch: row.epoch as Epoch,
     mutations: JSON.parse(row.mutations as string) as Mutation[],
   };
 }

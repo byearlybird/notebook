@@ -16,5 +16,4 @@ Apps should work without an account, and sign-up should take as little as possib
 
 - Anonymous use needs no server and no account rows.
 - Account recovery is the same as sign-in.
-- Revoking a session does not close open WebSockets; a revoked client stops at its next push or pull.
 - Nothing is shared between accounts. Sharing, when it comes, will likely be collections that opt into it, with a key per share wrapped for each member; the earlier design with shared spaces is kept on the `archive/shared-spaces` branch.

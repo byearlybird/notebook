@@ -80,7 +80,7 @@ export function parseNullable<T>(
 }
 
 /** Whether a value is an ID string: non-empty, and at most 128 characters. */
-export const isID = (value: unknown): value is string =>
+const isID = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= 128;
 
 /** An ID string, branded as `ID`. Each brand's parser is the one caller for its brand. */

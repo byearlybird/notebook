@@ -1,16 +1,16 @@
 // Fakes of the server and fixtures for tests of sessions, here and in apps and packages built on this one.
 // Not published: `@byearlybird/starling-client/testing` is the public part.
 import { vi } from "vite-plus/test";
-import { openDatabase } from "@byearlybird/sqlite";
-import type { Database } from "@byearlybird/sqlite";
-import { collection, s } from "./db/database";
+import { openMemoryDatabase } from "./db/storage-memory";
+import type { Database } from "./db/sqlite";
+import { collection } from "./db/database";
+import { s } from "./db/schema";
 import { createAccountKey } from "./db/encryption";
 import type { KeyBundle } from "./db/encryption";
 import { RelayError } from "./db/http";
-import type { Relay } from "./db/relay-http";
+import type { SyncTransport } from "./db/sync-client";
 import { openSpace } from "./db/space";
 import type { StorageDescriptor } from "./db/storage";
-import type { FeedMessage } from "@byearlybird/starling-protocol/sync";
 import { spaceID } from "@byearlybird/starling-protocol/test-utils";
 import type { User } from "@byearlybird/starling-protocol/account";
 import type { KeyID } from "@byearlybird/starling-protocol/ids";
@@ -20,11 +20,9 @@ import type { Device } from "./device";
 import { KeyConflictError, memoryDeviceKeys } from "./keys";
 import type { DeviceKeys, KeyClient } from "./keys";
 import { openClient } from "./client";
+import { unusedRelay } from "./testing";
 import type { Session, Client } from "./client";
 import type { PassphraseState } from "./passphrase";
-
-// The database's own parts that apps' tests reach for beyond the published `testing` entry.
-export { unlockAccountKey } from "./db/encryption";
 
 export type Note = { id: string; body: string };
 export const collections = {
@@ -140,49 +138,31 @@ export function fakeRelay() {
     epoch: 1,
     offline: false,
     signedOut: false,
-    feeds: new Map<string, (message: FeedMessage) => void>(),
   };
   const reach = () => {
     if (state.offline) throw new TypeError("Failed to fetch");
     if (state.signedOut) throw new RelayError(401, "Sign in to sync");
   };
   const relay = {
-    push: vi.fn<Relay["push"]>(async ({ spaceID, records, epoch }) => {
+    push: vi.fn<SyncTransport["push"]>(async ({ spaceID, records, epoch }) => {
       reach();
       if (epoch < state.epoch) return { kind: "outdated", epoch: state.epoch };
       state.pushed.set(spaceID, (state.pushed.get(spaceID) ?? 0) + records.length);
       return { kind: "applied", head: 0 };
     }),
-    pull: vi.fn<Relay["pull"]>(async ({ after }) => {
+    pull: vi.fn<SyncTransport["pull"]>(async ({ after }) => {
       reach();
       return { from: after, cursor: after, hasMore: false, epoch: 1, acknowledged: 0, records: [] };
     }),
-    events(spaceID, onMessage, onConnection) {
-      state.feeds.set(spaceID, onMessage);
-      onConnection(true);
-      return () => {
-        state.feeds.delete(spaceID);
-      };
-    },
-  } satisfies Relay;
+  } satisfies SyncTransport;
   return { relay, state };
 }
 
-/** A relay for spaces that never start syncing. */
-export const unusedRelay: Relay = {
-  push: () => Promise.reject(new Error("This test does not sync")),
-  pull: () => Promise.reject(new Error("This test does not sync")),
-};
-
 /** Memory storage that reopens the same data, as a SQLite file reopens by name, until it is deleted. */
 export function reopenableStorage(): StorageDescriptor {
-  let kept: Promise<Database> | undefined;
+  let kept: Database | undefined;
   return {
-    open: () =>
-      (kept ??= openDatabase(":memory:").then((database) => ({
-        ...database,
-        close: async () => {},
-      }))),
+    open: async () => (kept ??= { ...openMemoryDatabase(), close: async () => {} }),
     delete: async () => {
       kept = undefined;
     },
@@ -203,9 +183,15 @@ export type TestOptions = {
   keys?: KeyClient;
   /** This device's key; by default, Ada's. */
   deviceKeys?: DeviceKeys;
-  relay: Relay;
+  relay: SyncTransport;
   storage?: StorageDescriptor;
   session?: SessionCache;
+};
+
+/** A server no test reaches, since fakes stand in for each of its clients. */
+const unreachableServer = {
+  url: "https://server.test/api/",
+  fetch: () => Promise.reject(new Error("This test's server is its fakes")),
 };
 
 /** Opens a session on fakes; close it with `client.close()`. */
@@ -215,6 +201,7 @@ export async function openTestClient(options: TestOptions) {
   const client = await openClient({
     name: "test",
     collections,
+    server: unreachableServer,
     storage: options.storage ?? reopenableStorage(),
     relay: options.relay,
     accounts: options.accounts,

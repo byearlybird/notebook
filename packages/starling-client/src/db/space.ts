@@ -1,10 +1,9 @@
 import { createDB } from "./database";
 import type { DB, DBOptions, Definitions } from "./database";
-import type { Relay } from "./relay-http";
 import type { SpaceID } from "@byearlybird/starling-protocol/ids";
 import type { StorageDescriptor } from "./storage";
 import { createSyncClient } from "./sync-client";
-import type { SyncClient, SyncStatus } from "./sync-client";
+import type { SyncClient, SyncStatus, SyncTransport } from "./sync-client";
 import type { Mutation } from "./state";
 import { newSpaceID } from "@byearlybird/starling-protocol/ids";
 import { newLabelKey } from "./encryption";
@@ -15,7 +14,7 @@ import { listeners } from "@studio/utils";
 export type SpaceOptions<S extends Definitions> = {
   storage: StorageDescriptor;
   /** Where the space syncs once `startSync` is called. */
-  relay: Relay;
+  relay: SyncTransport;
   /** The schema's compatibility epoch, 1 by default; see `DBOptions`. */
   epoch?: number;
   collections: DBOptions<S>["collections"];
@@ -94,7 +93,7 @@ async function open<const S extends Definitions>({
   const database = await storage.open();
   let db: DB<S>;
   try {
-    db = createDB({ storage: database, sharedName: storage.sharedName, epoch, collections });
+    db = createDB({ storage: database, epoch, collections });
   } catch (error) {
     await database.close();
     throw error;
@@ -116,7 +115,7 @@ type Opened<S extends Definitions> = {
 
 type Running = { sync: SyncClient; stop: () => void; unsubscribe: () => void };
 
-function spaceOf<S extends Definitions>(db: DB<S>, relay: Relay): Opened<S> {
+function spaceOf<S extends Definitions>(db: DB<S>, relay: SyncTransport): Opened<S> {
   const { "~sync": port, close, ...data } = db;
   const { notify, subscribe } = listeners();
 

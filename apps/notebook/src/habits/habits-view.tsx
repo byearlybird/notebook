@@ -1,5 +1,5 @@
 import { CalendarCheckIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
-import { save } from "@studio/app";
+import { save, useToday } from "@studio/app";
 import { Button, DrawerCloseButton, EmptyState, Sheet, useIsDesktop } from "@studio/ui";
 import {
   addDays,
@@ -12,11 +12,11 @@ import {
   startOfWeek,
 } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
+import { impactFeedback } from "@tauri-apps/plugin-haptics";
 import { cva } from "class-variance-authority";
 import { useMemo, useState } from "react";
 import { useHabitActions } from "../entries/use-notebook";
 import { TabPage } from "../app/tab-page";
-import { useToday } from "../use-today";
 import { HabitIcon } from "./habit-icon";
 import { habitWeeks, laneCount } from "./habit-lanes";
 import type { HabitLane, HabitWeek } from "./habit-lanes";
@@ -206,7 +206,10 @@ function Lane({
             aria-pressed={day.state === "done"}
             aria-label={`${habit.name}, ${formatCalendarDate(day.date, { weekday: true, now: today })}`}
             className="flex h-7 items-center justify-center rounded-detail transition-colors pointer-coarse:h-9 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none [&>svg]:size-4"
-            onClick={() => onToggle(habit.id, day.dayKey)}
+            onClick={() => {
+              void impactFeedback("light");
+              onToggle(habit.id, day.dayKey);
+            }}
           >
             {day.state === "done" ? (
               <HabitIcon icon={habit.icon} done />

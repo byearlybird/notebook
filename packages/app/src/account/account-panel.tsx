@@ -24,6 +24,7 @@ import { noRecovery, newPassphraseProblem } from "./passphrase";
 import { NewPassphraseFields, PassphraseStep } from "./passphrase-step";
 import { SignInForm } from "./sign-in-form";
 import { useAccount } from "./use-account";
+import { useSyncProblem } from "./use-sync-problem";
 import type { AccountActions, AccountSession } from "./use-account";
 
 /** The dialog the account panel has open. */
@@ -37,6 +38,7 @@ type AccountDialog =
   | { readonly kind: "reset-passphrase" }
   | { readonly kind: "change-passphrase" }
   | { readonly kind: "sign-out"; readonly unsynced: "none" | "some" | "unknown" }
+  | { readonly kind: "sign-out-failed" }
   /** Confirms deleting the account signed in as `email`, which the user types to go on. */
   | { readonly kind: "delete-account"; readonly email: string };
 
@@ -78,6 +80,7 @@ export function WelcomeDialog({ app }: { app: AppIdentity }) {
 export function AccountPanel({ app }: { app: AppIdentity }) {
   const { space, session, actions } = useAccount();
   const status = useSyncStatus(space);
+  const syncProblem = useSyncProblem();
   const [dialog, setDialog] = useAccountDialog(session, CLOSED);
 
   const confirmSignOut = () => {
@@ -101,15 +104,23 @@ export function AccountPanel({ app }: { app: AppIdentity }) {
         onSignOut={confirmSignOut}
       />
       {status.kind === "update-required" && (
-        <div role="status" className="flex flex-col gap-2">
-          <p className="text-caption text-text-muted">
-            A newer version of {app.name} is syncing your {app.data}. Reload to keep syncing; your
-            changes are saved on this device.
-          </p>
-          <Button size="sm" intent="secondary" onClick={() => window.location.reload()}>
-            Reload
-          </Button>
-        </div>
+        // Only a newer build of the app can sync again: reloading the page loads the same code.
+        <p role="status" className="text-caption text-text-muted">
+          A newer version of {app.name} is syncing your {app.data}. Update {app.name} to keep
+          syncing; your changes are saved on this device.
+        </p>
+      )}
+      {syncProblem?.kind === "record-too-large" && (
+        <p role="status" className="text-caption text-text-muted">
+          Something in your {app.data} is too large to sync, and later changes wait behind it.
+          Shorten your longest entry; your changes are saved on this device.
+        </p>
+      )}
+      {syncProblem?.kind === "failing" && (
+        <p role="status" className="text-caption text-text-muted">
+          {app.name} hasn&apos;t been able to sync for a while and keeps trying. Your changes are
+          saved on this device.
+        </p>
       )}
       <AccountDialogs
         app={app}
@@ -169,7 +180,7 @@ function AccountStatus({ app, session, actions, onOpen, onSignOut }: AccountStat
               </Button>
               <Button
                 size="sm"
-                intent="ghost-danger"
+                intent="outline-danger"
                 onClick={() => void actions.removeLocalData()}
               >
                 Remove them
@@ -193,7 +204,7 @@ function AccountStatus({ app, session, actions, onOpen, onSignOut }: AccountStat
               </Button>
               <Button
                 size="sm"
-                intent="ghost-danger"
+                intent="outline-danger"
                 onClick={() => openDeleteAccount(session.account.email)}
               >
                 Delete account
@@ -220,7 +231,7 @@ function AccountStatus({ app, session, actions, onOpen, onSignOut }: AccountStat
               </Button>
               <Button
                 size="sm"
-                intent="ghost-danger"
+                intent="outline-danger"
                 onClick={() => openDeleteAccount(session.account.email)}
               >
                 Delete account
@@ -279,8 +290,14 @@ type AccountDialogsProps = {
 };
 
 /** The account's one dialog, showing the step `dialog` names. */
-function AccountDialogs({ app, dialog, session, actions, onOpen }: AccountDialogsProps) {
+function AccountDialogs({ app, dialog: current, session, actions, onOpen }: AccountDialogsProps) {
   const onDone = () => onOpen(CLOSED);
+
+  // Once closed, keep rendering the last step until the dialog's exit animation ends:
+  // unmounting its content at the same moment would cut the animation off.
+  const [lastOpen, setLastOpen] = useState<AccountDialog>(CLOSED);
+  if (current.kind !== "closed" && current !== lastOpen) setLastOpen(current);
+  const dialog = current.kind === "closed" ? lastOpen : current;
 
   const content = (): ReactNode => {
     switch (dialog.kind) {
@@ -387,12 +404,24 @@ function AccountDialogs({ app, dialog, session, actions, onOpen }: AccountDialog
                   onDone();
                   actions.signOut().catch((error: unknown) => {
                     console.error("Sign out failed", error);
-                    window.alert("Couldn't sign out. Check your connection and try again.");
+                    // Shows only while this dialog's host is still mounted: closing
+                    // Settings before sign-out fails leaves the failure to the log alone.
+                    onOpen({ kind: "sign-out-failed" });
                   });
                 }}
               >
                 Sign out and remove
               </Button>
+            </DialogActions>
+          </DialogPopup>
+        );
+      case "sign-out-failed":
+        return (
+          <DialogPopup>
+            <DialogTitle>Couldn't sign out</DialogTitle>
+            <DialogDescription>Check your connection and try again.</DialogDescription>
+            <DialogActions>
+              <DialogCancel>OK</DialogCancel>
             </DialogActions>
           </DialogPopup>
         );
@@ -426,7 +455,7 @@ function AccountDialogs({ app, dialog, session, actions, onOpen }: AccountDialog
 
   return (
     <Dialog
-      open={dialog.kind !== "closed"}
+      open={current.kind !== "closed"}
       onOpenChange={(open) => {
         if (!open) onDone();
       }}

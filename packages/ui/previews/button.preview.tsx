@@ -7,7 +7,7 @@ export function Intents() {
       <Button>Primary</Button>
       <Button intent="secondary">Secondary</Button>
       <Button intent="ghost">Ghost</Button>
-      <Button intent="ghost-danger">Ghost danger</Button>
+      <Button intent="outline-danger">Outline danger</Button>
       <Button intent="danger">Danger</Button>
     </div>
   );
@@ -44,7 +44,7 @@ export function WithIcons() {
         <PlusIcon />
         New entry
       </Button>
-      <Button intent="ghost-danger">
+      <Button intent="outline-danger">
         <TrashIcon />
         Delete
       </Button>

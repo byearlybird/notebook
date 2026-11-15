@@ -1,13 +1,8 @@
 import { expect, test, vi } from "vite-plus/test";
 import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { memoryDeviceKeys } from "@byearlybird/starling-client/testing";
-import {
-  fakeAccounts,
-  fakeKeys,
-  openTestClient,
-  unusedRelay,
-} from "@byearlybird/starling-client/test-utils";
+import { memoryDeviceKeys, unusedRelay } from "@byearlybird/starling-client/testing";
+import { fakeAccounts, fakeKeys, openTestClient } from "@byearlybird/starling-client/test-utils";
 import { ClientProvider, useClient, useSyncStatus } from "./client";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

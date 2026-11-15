@@ -1,6 +1,6 @@
 import { localDayFromKey, parseDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import Sortable from "sortablejs";
 import type { MoveTarget } from "../entries/entry-actions";
@@ -99,13 +99,10 @@ function useSortableList(
   listRef: RefObject<HTMLUListElement | null>,
   onDrop: (entryId: EntryID, targetList: HTMLElement, orderedIds: EntryID[]) => void,
 ) {
-  const latestRef = useRef({ listRef, onDrop });
-  useEffect(() => {
-    latestRef.current.onDrop = onDrop;
-  });
+  const drop = useEffectEvent(onDrop);
 
   useEffect(() => {
-    const list = latestRef.current.listRef.current;
+    const list = listRef.current;
     if (!list) return;
     let preview: DragPreview | null = null;
     // A press held until its row lifts ends in a click on that row, which
@@ -116,10 +113,6 @@ function useSortableList(
       heldPress = false;
       event.preventDefault();
       event.stopPropagation();
-    }
-
-    function removeIndicator() {
-      preview?.indicator.remove();
     }
 
     const sortable = Sortable.create(list, {
@@ -199,7 +192,7 @@ function useSortableList(
         ) {
           return;
         }
-        latestRef.current.onDrop(completed.entryId, completed.targetList, completed.targetIds);
+        drop(completed.entryId, completed.targetList, completed.targetIds);
       },
     });
 
@@ -217,12 +210,12 @@ function useSortableList(
     list.addEventListener("click", swallowHeldClick, true);
 
     return () => {
-      removeIndicator();
+      preview?.indicator.remove();
       list.removeEventListener("pointerdown", notePress, true);
       list.removeEventListener("click", swallowHeldClick, true);
       sortable.destroy();
     };
-  }, []);
+  }, [listRef]);
 }
 
 /**
@@ -270,15 +263,14 @@ function rowState(
   previousSibling: EntryNode | undefined,
   depth: number,
 ): RowState {
-  const edit = editing?.id === node.id ? editing : null;
   // The row's kind and status stay as stored, so a change made elsewhere shows while it's open.
-  const content: Content = edit ? { ...node, text: edit.text } : node;
+  const content: Content = editing ? { ...node, text: editing.text } : node;
   const hasChildren = node.children.length > 0;
   const collapsed = hasChildren && node.collapsed;
   const height = treeHeight(node);
   return {
     content,
-    caretOffset: edit ? edit.caretOffset : null,
+    caretOffset: editing ? editing.caretOffset : null,
     treeHeight: height,
     collapsed,
     showChildren: hasChildren && !collapsed,
@@ -401,7 +393,6 @@ function EntryItem({
       onMergeInto={row.canMerge ? (intoId) => dispatch({ kind: "merge", id, intoId }) : undefined}
       onFocusEntry={(entryId, caretOffset) => dispatch({ kind: "open", id: entryId, caretOffset })}
       onCaretKept={(caretOffset) => dispatch({ kind: "keepCaret", id, caretOffset })}
-      onStartEdit={(caretOffset) => dispatch({ kind: "open", id, caretOffset })}
       glyph={glyphFor(node, current, row.collapsed, dispatch)}
       tools={tools}
       toolbar={

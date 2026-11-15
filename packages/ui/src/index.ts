@@ -14,6 +14,8 @@ export { Checkbox } from "./checkbox";
 export { Chip } from "./chip";
 export type { ChipProps } from "./chip";
 export type { CheckboxProps } from "./checkbox";
+export { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "./collapsible";
+export type { CollapsiblePanelProps, CollapsibleTriggerProps } from "./collapsible";
 export {
   Combobox,
   ComboboxEmpty,
@@ -21,15 +23,12 @@ export {
   ComboboxItem,
   ComboboxList,
   ComboboxPopup,
-  CreatableCombobox,
 } from "./combobox";
 export type {
   ComboboxEmptyProps,
   ComboboxInputProps,
   ComboboxItemProps,
   ComboboxPopupProps,
-  CreatableChoice,
-  CreatableComboboxProps,
 } from "./combobox";
 export {
   Dialog,
@@ -50,7 +49,6 @@ export type {
 } from "./dialog";
 export {
   Drawer,
-  DrawerClose,
   DrawerCloseButton,
   DrawerDescription,
   DrawerPopup,
@@ -76,24 +74,23 @@ export type {
   InputProps,
   TextareaProps,
 } from "./input";
-export { InputDialog } from "./input-dialog";
-export type { InputDialogProps } from "./input-dialog";
 export { LineChart } from "./line-chart";
 export type { LineChartProps } from "./line-chart";
-export { Menu, MenuItem, MenuLinkItem, MenuPopup, MenuSeparator, MenuTrigger } from "./menu";
-export type { MenuItemProps, MenuLinkItemProps, MenuPopupProps, MenuSeparatorProps } from "./menu";
+export { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "./menu";
+export type { MenuItemProps, MenuPopupProps, MenuSeparatorProps } from "./menu";
 export { Radio, RadioGroup } from "./radio";
 export type { RadioGroupProps, RadioProps } from "./radio";
+export { ResizeHandle } from "./resize-handle";
+export type { ResizeHandleProps } from "./resize-handle";
 export { SearchPalette } from "./search-palette";
 export type { SearchPaletteProps } from "./search-palette";
 export { SegmentedControl, SegmentedControlItem } from "./segmented-control";
 export type { SegmentedControlItemProps, SegmentedControlProps } from "./segmented-control";
 export { ScrollArea, ScrollAreaViewport } from "./scroll-area";
 export type { ScrollAreaProps, ScrollAreaViewportProps } from "./scroll-area";
-export { Select, SelectItem, SelectLabel, SelectPopup, SelectTrigger, SelectValue } from "./select";
+export { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "./select";
 export type {
   SelectItemProps,
-  SelectLabelProps,
   SelectPopupProps,
   SelectTriggerProps,
   SelectValueProps,

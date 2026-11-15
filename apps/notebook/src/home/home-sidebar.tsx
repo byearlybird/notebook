@@ -23,9 +23,11 @@ export function HomeSidebar({
   onSelectDate: (date: Date) => void;
 }) {
   return (
+    // Reaches up through the band the app leaves above the tabs, so its border
+    // runs to the window's top edge; its padding keeps the switch in line.
     <aside
       aria-label="Calendar"
-      className="h-full w-85 shrink-0 overflow-y-auto border-l border-border px-5 pt-4 pb-6 max-lg:hidden"
+      className="-mt-5 h-[calc(100%+--spacing(5))] w-85 shrink-0 overflow-y-auto border-l border-border px-5 pt-9 pb-6 max-lg:hidden"
     >
       <div className="mb-4">
         <HomeModeSwitch mode={mode} onChange={onModeChange} className="flex w-full" />

@@ -108,9 +108,11 @@
      mid-swipe carries on at the finger's speed instead of restarting from rest. */
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
-  /* Surfaces (cards, sheets, dialogs, menus) take `content`; what sits inside
-     one (checkboxes, calendar days, a highlighted row or menu item) takes
-     `detail`, since a surface's radius would turn a 20px box into a circle. */
+  /* Surfaces (cards, menus) take `content`; what sits inside one (checkboxes,
+     calendar days, a highlighted row or menu item) takes `detail`, since a
+     surface's radius would turn a 20px box into a circle. Sheets and dialogs,
+     which float over the whole page, take the rounder `overlay`. */
+  --radius-overlay: 16px;
   --radius-content: 12px;
   --radius-detail: 6px;
   --radius-control: 999px;
@@ -203,7 +205,7 @@
      `<html>`, so two apps on one home screen don't read as the same app.
      Only the accent moves to the hue; the neutrals are the same in every app, so
      the accent is the one place an app's colour shows. Notebook keeps the
-     default yellow and Plates is a softer green. */
+     default yellow and Plates is a soft green. */
 
   :root[data-app="plates"] {
     --color-accent: #7fd1a8;
@@ -241,6 +243,8 @@
        select labels. Text meant to be copied opts back in with `select-text`. */
     -webkit-user-select: none;
     user-select: none;
+    /* iOS's grey tap box gives away a web page; tappables show their own pressed states. */
+    -webkit-tap-highlight-color: transparent;
   }
 
   /* WebKit won't take typing in a field that inherits `user-select: none`. */

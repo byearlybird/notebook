@@ -7,8 +7,8 @@ import type { RelayContext } from "../routes/context";
 import { failure, invalid, readBody } from "../routes/serve";
 import type { Route } from "../routes/serve";
 
-// The relay's HTTP side: sync by RPC to each space's object and its WebSocket
-// change feed, served by `createServer` beside sign-in and keys. Each
+// The relay's HTTP side: sync by RPC to each space's object, served by
+// `createServer` beside sign-in and keys. Each
 // account syncs only its personal space, the one its `User` names.
 // `httpRelay` in the client's database speaks to it, and both put every route below /api/.
 
@@ -64,7 +64,7 @@ async function syncQuery(context: RelayContext): Promise<
 }
 
 /** Sync with the account's personal space, below `relay/sync/`. */
-export const syncRoutes: Record<string, Route<RelayContext>> = {
+const syncRoutes: Record<string, Route<RelayContext>> = {
   "sync/push": {
     async POST(context) {
       const request = await syncBody(context);
@@ -90,13 +90,6 @@ export const syncRoutes: Record<string, Route<RelayContext>> = {
         default:
           return absurd(result);
       }
-    },
-  },
-  "sync/events": {
-    async GET(context) {
-      const query = await syncQuery(context);
-      if (query instanceof Response) return query;
-      return query.space.fetch(context.request);
     },
   },
 };

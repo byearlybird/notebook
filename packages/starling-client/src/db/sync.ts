@@ -41,7 +41,7 @@ import type {
   SpaceID,
   Version,
 } from "@byearlybird/starling-protocol/ids";
-import type { Database, Transaction } from "@byearlybird/sqlite";
+import type { Database, Transaction } from "./sqlite";
 import type { Sql } from "./sql";
 import { decryptRecord, encryptedLength, encryptRecord, labelRecord } from "./encryption";
 import type { AccountKey } from "./encryption";
@@ -96,29 +96,13 @@ export class RecordTooLargeError extends Error {
   }
 }
 
-export function parseJSON(text: string | undefined): unknown {
+function parseJSON(text: string | undefined): unknown {
   if (text === undefined) return undefined;
   try {
     return JSON.parse(text);
   } catch {
     return undefined;
   }
-}
-
-/**
- * The pending transactions a client on `epoch` may send: everything before the
- * first one made on a newer epoch, by another handle on the same storage. Like
- * a pull, it then names that epoch in `requiredEpoch`. Transactions from earlier
- * epochs travel on this client's epoch.
- */
-export function sendablePending(
-  pending: readonly PendingTransaction[],
-  epoch: Epoch,
-): { pending: PendingTransaction[]; requiredEpoch?: Epoch } {
-  const newer = pending.findIndex((transaction) => transaction.epoch > epoch);
-  return newer === -1
-    ? { pending: [...pending] }
-    : { pending: pending.slice(0, newer), requiredEpoch: pending[newer]!.epoch };
 }
 
 /** One key per record, for maps of records across collections. */
@@ -201,11 +185,8 @@ const recordPayload = (collection: string, entityID: string, value: JsonObject |
   JSON.stringify({ collection, entityID, value } satisfies RecordPayload);
 const utf8 = new TextEncoder();
 /** How long a record's payload is once encrypted. */
-export const recordPayloadLength = (
-  collection: string,
-  entityID: string,
-  value: JsonObject | null,
-) => encryptedLength(utf8.encode(recordPayload(collection, entityID, value)).byteLength);
+const recordPayloadLength = (collection: string, entityID: string, value: JsonObject | null) =>
+  encryptedLength(utf8.encode(recordPayload(collection, entityID, value)).byteLength);
 
 /**
  * The longest run of pending transactions, from the first, whose writes fit `maxBytes` of
@@ -412,6 +393,7 @@ export async function initializeSyncState(tx: Transaction): Promise<void> {
     spaceID: null,
     deviceID: newDeviceID(),
     nextMutationID: FIRST_MUTATION_ID,
+    pushedThrough: 0,
     cursor: UNWRITTEN,
   };
   await execAll(tx, [writeSyncMeta(meta)]);
@@ -427,15 +409,7 @@ export type SyncPosition = {
   cursor: Version;
   epoch: Epoch;
 };
-/** What the relay last confirmed of some records, and the outbox's first transaction, read together. */
-export type ConfirmedRead = {
-  /** By `recordKey`. */
-  records: Map<string, ConfirmedRecord>;
-  firstPending: MutationID | undefined;
-};
 export interface SyncPort {
-  /** Names the storage that other handles, such as other tabs, share; sync clients on one name elect a leader. */
-  readonly sharedName?: string;
   getSyncPosition(): Promise<SyncPosition>;
   /**
    * Records the server space this database syncs with. Cursors and device IDs only
@@ -445,11 +419,10 @@ export interface SyncPort {
   bindSpace(spaceID: SpaceID): Promise<void>;
   /** The first `limit` unacknowledged local transactions, in the order they were made. */
   readPendingTransactions(limit: number): Promise<PendingTransaction[]>;
-  /**
-   * The confirmed value and version of each target, read with the outbox's first transaction, so a
-   * push can tell whether a pull elsewhere moved the outbox on since it read it.
-   */
-  readConfirmed(targets: readonly RecordTarget[]): Promise<ConfirmedRead>;
+  /** Records that a push ending at `through` is about to be sent, before it is. */
+  beginPush(through: MutationID): Promise<void>;
+  /** The confirmed value and version of each target, by `recordKey`. */
+  readConfirmed(targets: readonly RecordTarget[]): Promise<Map<string, ConfirmedRecord>>;
   /** Applies a decoded pull atomically. Returns false, changing nothing, if the cursor has moved on since `from`. */
   applyPull(pull: DecodedPull): Promise<boolean>;
 }
@@ -478,7 +451,7 @@ export async function receiveAsPull(
   const { collection, entityID } = mutation;
   const label = await labelRecord(labelKey, collection, entityID);
   const { cursor } = await port.getSyncPosition();
-  const { records } = await port.readConfirmed([{ collection, entityID, label }]);
+  const records = await port.readConfirmed([{ collection, entityID, label }]);
   const value = replay(records.get(recordKey(collection, entityID))?.value, [mutation]);
   if (value === undefined) return true;
   const version = nextVersion(cursor);
@@ -495,7 +468,7 @@ export async function readPendingTransactions(
   limit: number,
 ): Promise<PendingTransaction[]> {
   const rows = await storage.exec(
-    "SELECT mutation_id, epoch, mutations FROM outbox ORDER BY mutation_id LIMIT ?",
+    "SELECT mutation_id, mutations FROM outbox ORDER BY mutation_id LIMIT ?",
     [limit],
   );
   return rows.map(readOutbox);
@@ -518,7 +491,7 @@ async function readVersions(
 export function readConfirmed(
   storage: Database,
   targets: readonly RecordTarget[],
-): Promise<ConfirmedRead> {
+): Promise<Map<string, ConfirmedRecord>> {
   return storage.transaction(async (tx) => {
     const versions = await readVersions(
       tx,
@@ -532,10 +505,7 @@ export function readConfirmed(
         value: confirmed === false ? value : confirmed,
       });
     }
-    const [first] = await tx.exec(
-      "SELECT mutation_id, epoch, mutations FROM outbox ORDER BY mutation_id LIMIT 1",
-    );
-    return { records, firstPending: first && readOutbox(first).mutationID };
+    return records;
   });
 }
 
@@ -552,6 +522,20 @@ type PullTarget = {
  * one, and its pending mutations replay on top to give the visible value. Our own transactions the
  * relay applied leave the outbox. The pull reaches the relay's head, so it shows every transaction
  * whole.
+ *
+ * The relay acknowledging a mutation ID this database never sent means the storage is behind what
+ * its device ID did: restored from a backup, copied from a device still in use, or missing commits
+ * after a power loss. The relay would answer a push of those IDs as a retry and write nothing, so
+ * the database takes a new device ID, and everything in its outbox stays pending to be sent under
+ * it. A transaction the relay did hold is then sent again and replays over its records' current
+ * values, as an edit made offline would: a create or delete changes nothing, and an update sets
+ * its fields once more.
+ *
+ * Two live copies sharing a device ID are caught only when one pulls after the other pushed. If
+ * the other pushes between this one's pull and its push of the same mutation ID, the relay takes
+ * this push for a retry, the next pull acknowledges an ID this database did send, and its
+ * transaction leaves the outbox unsynced. Closing that needs the relay to compare a retried
+ * mutation with the one it holds.
  */
 export function applyPull(
   storage: Database,
@@ -559,25 +543,34 @@ export function applyPull(
 ): Promise<{ applied: boolean; changedCollections: Set<string> }> {
   return storage.transaction(async (tx) => {
     const changedCollections = new Set<string>();
-    const meta = await readSyncMeta(tx);
-    if (meta.cursor !== pull.from) return { applied: false, changedCollections };
+    const storedMeta = await readSyncMeta(tx);
+    if (storedMeta.cursor !== pull.from) return { applied: false, changedCollections };
+    const behindRelay = pull.acknowledged > storedMeta.pushedThrough;
+    if (behindRelay)
+      console.warn(
+        `The relay holds transaction ${pull.acknowledged} of this device, which sent only up to ${storedMeta.pushedThrough}; syncing as a new device`,
+      );
+    const meta: SyncMeta = behindRelay
+      ? { ...storedMeta, deviceID: newDeviceID(), pushedThrough: 0 }
+      : storedMeta;
+    const acknowledged = behindRelay ? 0 : pull.acknowledged;
     // Most pulls, such as each idle sync attempt's, bring nothing and acknowledge nothing new:
     // skip scanning the outbox and writing the unchanged cursor.
-    if (!pull.rows.length && pull.cursor === meta.cursor) {
-      const acknowledged = await tx.exec("SELECT 1 FROM outbox WHERE mutation_id <= ? LIMIT 1", [
-        pull.acknowledged,
+    if (!behindRelay && !pull.rows.length && pull.cursor === meta.cursor) {
+      const confirmed = await tx.exec("SELECT 1 FROM outbox WHERE mutation_id <= ? LIMIT 1", [
+        acknowledged,
       ]);
-      if (!acknowledged.length) return { applied: true, changedCollections };
+      if (!confirmed.length) return { applied: true, changedCollections };
     }
 
     const outbox = (
-      await tx.exec("SELECT mutation_id, epoch, mutations FROM outbox ORDER BY mutation_id")
+      await tx.exec("SELECT mutation_id, mutations FROM outbox ORDER BY mutation_id")
     ).map(readOutbox);
-    const { confirmedOutbox, pending } = settleOutbox(outbox, pull.acknowledged);
+    const { confirmedOutbox, pending } = settleOutbox(outbox, acknowledged);
     const targets = new Map<string, PullTarget>();
     // Records our acknowledged transactions wrote are pulled too; these only lose their pending copy.
     for (const { mutationID, mutations } of outbox) {
-      if (mutationID > pull.acknowledged) break;
+      if (mutationID > acknowledged) break;
       for (const { collection, entityID } of mutations)
         targets.set(recordKey(collection, entityID), {
           collection,
@@ -633,6 +626,14 @@ export function applyPull(
       writeSyncMeta({ ...meta, cursor: pull.cursor }),
     ]);
     return { applied: true, changedCollections };
+  });
+}
+
+export function beginPush(storage: Database, through: MutationID): Promise<void> {
+  return storage.transaction(async (tx) => {
+    const meta = await readSyncMeta(tx);
+    if (through <= meta.pushedThrough) return;
+    await execAll(tx, [writeSyncMeta({ ...meta, pushedThrough: through })]);
   });
 }
 

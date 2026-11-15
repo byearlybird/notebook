@@ -45,26 +45,14 @@ const MEAL_ICONS = {
   "fork-knife": "anything that fits none of the others",
 } as const;
 
-type MealIconKey = keyof typeof MEAL_ICONS;
-
-const ICON_LINES = Object.entries(MEAL_ICONS)
-  .map(([key, covers]) => `- "${key}": ${covers}`)
-  .join("\n");
-
-export const MEAL_ICON_PROMPT = `You pick the icon for a food journal entry from the name the person gave what they ate. The name is short and may be misspelled, a brand, or several foods at once. Pick the one icon that best stands for the main thing eaten: the protein or the dish's form over its sides and sauces, so "chicken caesar salad" is a salad and "salmon with rice" is fish. The icons:
-${ICON_LINES}
-
-Reply with JSON only, in this shape:
-{"icon": "fish"}`;
-
 /**
- * The JSON Schema the model's reply is held to: one of the keys. Plates parses
- * the reply again anyway.
+ * The question Clef Flash answers for a meal's name: a choice among the keys,
+ * each described by the food it stands for. The model can only answer with a
+ * key, so the reply needs no schema; Plates parses it again anyway.
  */
-export const MEAL_ICON_SCHEMA = {
-  type: "object",
-  properties: {
-    icon: { type: "string", enum: Object.keys(MEAL_ICONS) as MealIconKey[] },
-  },
-  required: ["icon"],
+export const MEAL_ICON_QUESTION = {
+  type: "choice",
+  instructions:
+    'Which icon should a food journal show for this entry? The state is the name the person gave what they ate. It is short and may be misspelled, a brand, or several foods at once. Pick the one icon that best stands for the main thing eaten: the protein or the dish\'s form over its sides and sauces, so "chicken caesar salad" is a salad and "salmon with rice" is fish.',
+  criteria: MEAL_ICONS,
 } as const;

@@ -2,6 +2,7 @@ import { describeParseError, isRecord, orThrow } from "@studio/utils";
 import { parseUser } from "@byearlybird/starling-protocol/account";
 import type { User } from "@byearlybird/starling-protocol/account";
 import { getJSON, postJSON, send } from "./db/http";
+import type { Fetch } from "./db/http";
 
 /** The server's sign-in routes. Every method rejects with a RelayError carrying the server's message when it refuses a request. */
 export interface AccountClient {
@@ -16,27 +17,30 @@ export interface AccountClient {
 
 /**
  * The `auth/*` routes `createServer` in `@byearlybird/starling-server` serves, and the
- * relay's `me` for the current session, below `base`, a `relayBase`. Signing in sets
- * the session cookie, which scripts cannot read.
+ * relay's `me` for the current session, below `base`. Signing in sets the session
+ * cookie, which `request`, the app shell's `fetch`, keeps and scripts cannot read.
  */
-export function httpAccountClient(base: URL): AccountClient {
+export function httpAccountClient(base: URL, request: Fetch): AccountClient {
   return {
     async current() {
-      const { me } = await getJSON(new URL("me", base));
+      const { me } = await getJSON(request, new URL("me", base));
       return me === null ? null : orThrow(parseUser(me), "Invalid server response");
     },
     async requestCode(email) {
-      await postJSON(new URL("auth/code", base), { email });
+      await postJSON(request, new URL("auth/code", base), { email });
     },
     async verifyCode(email, code) {
-      const { account } = await postJSON(new URL("auth/verify", base), { email, code });
+      const { account } = await postJSON(request, new URL("auth/verify", base), { email, code });
       return orThrow(parseUser(account), "Invalid server response");
     },
     async signOut() {
-      await send(new URL("auth/sign-out", base), { method: "POST", cache: "no-store" });
+      await send(request, new URL("auth/sign-out", base), { method: "POST", cache: "no-store" });
     },
     async deleteAccount() {
-      await send(new URL("auth/delete-account", base), { method: "POST", cache: "no-store" });
+      await send(request, new URL("auth/delete-account", base), {
+        method: "POST",
+        cache: "no-store",
+      });
     },
   };
 }
@@ -52,7 +56,7 @@ export interface SessionCache {
   write(session: SavedSession | null): void;
 }
 
-/** Keeps the session in `localStorage`, which every tab of the origin shares. */
+/** Keeps the session in `localStorage`. */
 export function localSessionCache(storage: Storage, key: string): SessionCache {
   return {
     read() {

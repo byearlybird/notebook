@@ -1,5 +1,5 @@
 import { absurd } from "@studio/utils";
-import type { SqlValue } from "@byearlybird/sqlite";
+import type { SqlValue } from "./sqlite";
 import type { Expression, QueryScalar } from "./query";
 
 // The engine's tables and the SQL its queries compile to. Records are stored as canonical JSON
@@ -23,7 +23,7 @@ export const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS records (collection TEXT NOT NULL, id TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (collection, id)) STRICT, WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS deleted (collection TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (collection, id)) STRICT, WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS confirmed (collection TEXT NOT NULL, id TEXT NOT NULL, value TEXT, PRIMARY KEY (collection, id)) STRICT, WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS outbox (mutation_id INTEGER PRIMARY KEY, epoch INTEGER NOT NULL, mutations TEXT NOT NULL) STRICT",
+  "CREATE TABLE IF NOT EXISTS outbox (mutation_id INTEGER PRIMARY KEY, mutations TEXT NOT NULL) STRICT",
   "CREATE TABLE IF NOT EXISTS versions (label TEXT PRIMARY KEY, version INTEGER NOT NULL) STRICT, WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID",
 ] as const;
@@ -130,7 +130,7 @@ function rankOf(value: QueryScalar): number {
  * Binds a string or number as SQLite reads it from a record and returns its placeholder. A whole
  * number beyond safe integers is bound as the JSON text a record holds for it, read the same way:
  * JavaScript prints 2 ** 60 as 1152921504606847000, which SQLite reads as that exact integer, and
- * SQLite's wasm would bind 1e21 as a 64-bit integer, which wraps.
+ * a driver may bind 1e21 as a 64-bit integer, which wraps.
  */
 function bind(value: string | number, params: SqlValue[]): string {
   if (typeof value === "number" && Number.isInteger(value) && !Number.isSafeInteger(value)) {

@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, expect, test, vi } from "vite-plus/test";
-import { relayBase } from "./db/http";
+import { expect, test, vi } from "vite-plus/test";
 import { httpAccountClient } from "./accounts";
 import { httpKeyClient, KeyConflictError } from "./keys";
 import { accountKeys, ada, collections, fakeDevice, waitForEncryption } from "./test-utils";
@@ -8,28 +7,25 @@ import { openClient } from "./client";
 import { memorySessionCache } from "./accounts";
 import { memoryDeviceKeys, memoryStorage } from "./testing";
 
-/** Answers each request with `respond`, recording what was asked. */
+const routes = new URL("https://sync.example/api/");
+
+/** A shell's `fetch` that answers each request with `respond`, recording what was asked. */
 function serve(respond: (url: URL, init: RequestInit) => Response) {
   const calls: { url: string; method: string; body?: unknown }[] = [];
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (input: URL, init: RequestInit = {}) => {
-      calls.push({
-        url: input.href,
-        method: init.method ?? "GET",
-        body: typeof init.body === "string" ? JSON.parse(init.body) : undefined,
-      });
-      return respond(input, init);
-    }),
-  );
-  return calls;
+  const fetch = async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    calls.push({
+      url: url.href,
+      method: init.method ?? "GET",
+      body: typeof init.body === "string" ? JSON.parse(init.body) : undefined,
+    });
+    return respond(url, init);
+  };
+  return { calls, fetch };
 }
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 test("accounts sign in under /api/, beside the relay's me, which says who the session belongs to", async () => {
-  const calls = serve((url) =>
+  const { calls, fetch } = serve((url) =>
     url.pathname.endsWith("/me")
       ? Response.json({ me: { ...ada, spaceID: "space-ada" } })
       : Response.json(
@@ -38,72 +34,72 @@ test("accounts sign in under /api/, beside the relay's me, which says who the se
             : { kind: "sent" },
         ),
   );
-  const accounts = httpAccountClient(relayBase());
+  const accounts = httpAccountClient(routes, fetch);
   expect(await accounts.current()).toEqual(ada);
   await accounts.requestCode("ada@example.com");
   expect(await accounts.verifyCode("ada@example.com", "123456")).toEqual(ada);
   await accounts.signOut();
   await accounts.deleteAccount();
   expect(calls).toEqual([
-    { url: "http://localhost:3000/api/me", method: "GET" },
+    { url: "https://sync.example/api/me", method: "GET" },
     {
-      url: "http://localhost:3000/api/auth/code",
+      url: "https://sync.example/api/auth/code",
       method: "POST",
       body: { email: "ada@example.com" },
     },
     {
-      url: "http://localhost:3000/api/auth/verify",
+      url: "https://sync.example/api/auth/verify",
       method: "POST",
       body: { email: "ada@example.com", code: "123456" },
     },
-    { url: "http://localhost:3000/api/auth/sign-out", method: "POST" },
-    { url: "http://localhost:3000/api/auth/delete-account", method: "POST" },
+    { url: "https://sync.example/api/auth/sign-out", method: "POST" },
+    { url: "https://sync.example/api/auth/delete-account", method: "POST" },
   ]);
 });
 
 test("refusals reject with the server's message, and a key that changed elsewhere with KeyConflictError", async () => {
-  serve((url) =>
+  const { fetch } = serve((url) =>
     url.pathname.endsWith("/keys")
       ? Response.json({ error: "Your key changed on another device" }, { status: 409 })
       : Response.json({ error: "That code is wrong or has expired" }, { status: 400 }),
   );
   await expect(
-    httpAccountClient(relayBase()).verifyCode("ada@example.com", "000000"),
+    httpAccountClient(routes, fetch).verifyCode("ada@example.com", "000000"),
   ).rejects.toThrow("That code is wrong or has expired");
   await expect(
-    httpKeyClient(relayBase()).save(accountKeys[ada.userID]!.bundle, null),
+    httpKeyClient(routes, fetch).save(accountKeys[ada.userID]!.bundle, null),
   ).rejects.toThrow(KeyConflictError);
 });
 
 test("key bundles, and the account a save moves, are parsed on arrival", async () => {
   const { bundle } = accountKeys[ada.userID]!;
-  serve(() => Response.json({ bundle }));
-  expect(await httpKeyClient(relayBase()).read()).toEqual(bundle);
-  serve(() => Response.json({ account: ada }));
-  expect(await httpKeyClient(relayBase()).save(bundle, null)).toEqual(ada);
-  serve(() => Response.json({}));
-  await expect(httpKeyClient(relayBase()).save(bundle, null)).rejects.toThrow();
-  serve(() => Response.json({ bundle: { keyID: "k" } }));
-  await expect(httpKeyClient(relayBase()).read()).rejects.toThrow();
+  const keys = (answer: object) => httpKeyClient(routes, serve(() => Response.json(answer)).fetch);
+  expect(await keys({ bundle }).read()).toEqual(bundle);
+  expect(await keys({ account: ada }).save(bundle, null)).toEqual(ada);
+  await expect(keys({}).save(bundle, null)).rejects.toThrow();
+  await expect(keys({ bundle: { keyID: "k" } }).read()).rejects.toThrow();
 });
 
-test("openClient's default HTTP clients reach every route below /api/ on the page's origin", async () => {
-  const routes = "http://localhost:3000/api/";
-  const calls = serve((url) =>
+test("openClient reaches every route through the server's fetch, at its URL, and never the page's", async () => {
+  const page = vi.spyOn(globalThis, "fetch");
+  const { calls, fetch } = serve((url) =>
     Response.json(url.pathname.endsWith("/keys") ? { bundle: null } : { me: ada }),
   );
   const client = await openClient({
-    name: "based",
+    name: "shelled",
     collections,
     storage: memoryStorage(),
     deviceKeys: memoryDeviceKeys(),
     session: memorySessionCache(),
     device: fakeDevice(),
+    server: { url: routes, fetch },
   });
   try {
     await waitForEncryption(client, "needs-passphrase");
     expect(new Set(calls.map(({ url }) => url))).toEqual(new Set([`${routes}me`, `${routes}keys`]));
+    expect(page).not.toHaveBeenCalled();
   } finally {
     await client.close();
+    page.mockRestore();
   }
 });

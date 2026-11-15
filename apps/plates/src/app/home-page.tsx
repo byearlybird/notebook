@@ -1,4 +1,4 @@
-import { ChartLineIcon, ListIcon, PlusIcon } from "@phosphor-icons/react";
+import { ChartLineIcon, ListBulletsIcon, PlusIcon } from "@phosphor-icons/react";
 import { Page, PageCover, useLiveQuery } from "@studio/app";
 import { Button, TabBar, TabBarItem } from "@studio/ui";
 import { useState } from "react";
@@ -24,14 +24,18 @@ export function HomePage() {
   useMealIcons(meals);
   const [view, setView] = useState<View>("timeline");
   // The target outlives `open`, so the sheet keeps its content while it slides away.
-  // `session` counts openings, so each one starts a fresh form.
-  const [sheet, setSheet] = useState<{ open: boolean; target: MealTarget; session: number }>({
-    open: false,
-    target: { kind: "new" },
-    session: 0,
-  });
-  const openSheet = (target: MealTarget) =>
-    setSheet((current) => ({ open: true, target, session: current.session + 1 }));
+  // `session` counts openings, so each one starts a fresh form, and `openedAt` is
+  // when, taken here because rendering the sheet must not read the clock.
+  const [sheet, setSheet] = useState<{
+    open: boolean;
+    target: MealTarget;
+    session: number;
+    openedAt: Date;
+  }>(() => ({ open: false, target: { kind: "new" }, session: 0, openedAt: new Date() }));
+  const openSheet = (target: MealTarget) => {
+    const openedAt = new Date();
+    setSheet((current) => ({ open: true, target, session: current.session + 1, openedAt }));
+  };
 
   return (
     <Page
@@ -46,7 +50,7 @@ export function HomePage() {
         <TrendsView meals={meals} />
       )}
       {/* The tabs at the left and the + at the right, on one line over the page */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 grid grid-cols-[auto_1fr_auto] gap-4 pr-[calc(var(--safe-right)+0.5rem)] pb-(--safe-bottom) pl-[calc(var(--safe-left)+0.5rem)]">
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 grid grid-cols-[auto_1fr_auto] gap-4 pr-[calc(var(--safe-right)+0.5rem)] pb-[calc(var(--safe-bottom)-0.75rem)] pl-[calc(var(--safe-left)+0.5rem)]">
         {/* The wrapper shrinks to the tabs, so the bar is only as wide as they need */}
         <div className="pointer-events-auto">
           <TabBar>
@@ -55,7 +59,7 @@ export function HomePage() {
               active={view === "timeline"}
               onClick={() => setView("timeline")}
             >
-              <ListIcon />
+              <ListBulletsIcon />
               Timeline
             </TabBarItem>
             <TabBarItem
@@ -79,6 +83,7 @@ export function HomePage() {
       </div>
       <MealSheet
         session={sheet.session}
+        openedAt={sheet.openedAt}
         open={sheet.open}
         target={sheet.target}
         meals={meals ?? []}

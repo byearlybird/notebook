@@ -6,6 +6,10 @@ was. A snack takes only the health rating. The timeline shows every meal under i
 land on target and how that moves month to month. Synced end-to-end encrypted
 through Starling.
 
+Plates is an iOS app: this page, bundled and shown in the system webview by
+Tauri (`src-tauri`). It signs in and syncs through `earlybird-sync`
+(`apps/sync`, `docs/decisions/tauri-apps.md`).
+
 ## The two ratings
 
 `src/meals/scales.ts` holds both scales, their wording and their targets.
@@ -62,28 +66,80 @@ same number of days before. The charts and stat cards are `@studio/ui`'s
 `src/db.ts` declares one collection, `meals`, keyed by a branded `MealID`. Its
 records are a union on `kind`: a `meal` has `fullness`, a `snack` doesn't.
 Either may have an `icon`, the key of its thumbnail.
-Sign-in, the account panel, the update prompt and PWA registration come from
-`@studio/app`, as in the other apps.
+Sign-in and the account panel come from `@studio/app`, as in the other apps.
+`openPlates` reaches `earlybird-sync` at `sync.byearlybird.com` through Tauri's
+HTTP plugin, which keeps the session cookie, and sync polls. The
+meals are in `plates-records.sqlite3` in the app's data directory, through
+`plugins/tauri-plugin-sqlite`.
+
+Settings exports every meal and snack as one JSON file and imports one back
+(`src/backup/`). Export asks where to save with the system's dialog, since the
+webview ignores a download link; choosing a path is what lets the page write
+there (`dialog:allow-save`, `fs:allow-write-text-file`). Importing only adds:
+a meal already here is left as it is, so importing a file twice adds nothing.
+A meal deleted since the export comes back under a derived ID, as Starling
+never reuses a deleted one. An import commits in batches that each fit one
+Starling transaction; one that fails partway keeps what it added. Delete all data, after a confirmation, deletes
+every meal here and, through sync, on the account's other devices.
 
 ## Running
 
-From the repo root:
+The app needs a Mac with Xcode and Rust's iOS targets
+([Tauri's prerequisites](https://v2.tauri.app/start/prerequisites/#ios)). From
+the repo root:
 
 ```sh
 pnpm install
-pnpm dev:plates                         # browser at http://localhost:1426
+pnpm dev:sync                           # earlybird-sync on port 8788, to sign in and sync in development
+pnpm --filter plates tauri ios init     # once: generates src-tauri/gen/apple, the Xcode project
+pnpm --filter plates tauri ios dev      # the app in the simulator, on the dev server
+pnpm --filter plates tauri ios build    # the app to ship
 pnpm exec vp run --filter plates test   # unit tests (Vitest)
-pnpm exec vp run --filter plates build  # production bundle: client and Worker
-pnpm exec vp run --filter plates preview
+pnpm exec vp run --filter plates build  # the page (dist), which Tauri bundles
 ```
 
-In development the Worker and `earlybird-sync` (`apps/sync`), which it forwards
-`/api/` to, run beside the client, D1 migrations apply locally
-first, and sign-in codes print in the dev server's output. Run
-`pnpm exec vp run --filter plates types` after changing bindings in
-`wrangler.jsonc`.
+`tauri ios dev` starts the page's dev server itself (`pnpm dev`, port 1426). In
+development the app signs in and syncs through `pnpm dev:sync`,
+`earlybird-sync`'s development Worker on port 8788, run beside it, naming itself
+in the `earlybird-app` header as it does to `sync.byearlybird.com`
+(`src/db.ts`): D1 migrations apply locally first, and sign-in codes print in its
+output. Sign in there in the simulator; a phone gets no session, since
+`localhost` there is the phone and the cookie is only kept on loopback outside
+HTTPS. The page alone does not work in a browser: its requests go through Tauri.
+
+Change the Tauri project with its CLI where it can (`pnpm --filter plates tauri
+add <plugin>`, `tauri icon app-icon.png`). `src-tauri/capabilities/default.json`
+lists the URLs the page may reach through the HTTP plugin, and allows the
+SQLite plugin.
+
+The iOS icon has light, dark and tinted versions, which `tauri icon` does not
+make: they are the three 1024px images in
+`src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset`, named in its
+`Contents.json`. The dark one is `app-icon.png` itself.
+
+The icons come from two pictures. `app-icon.png` fills its square, as iOS
+wants; iOS rounds it. macOS draws an icon as given, so `app-icon-macos.png` is
+the same art inset in macOS's rounded square, and the desktop icons
+(`icons/*.png`, `icon.icns`, `icon.ico`) come from it:
+`tauri icon app-icon-macos.png -o <dir>`, then copy those files over. The iOS
+icon is the asset catalog's own, above, not one of these.
 
 ## Releasing
 
-Merging to `main` releases Plates to `plates.byearlybird.com`, after
-`earlybird-sync`. Sign-in codes come from `plates@byearlybird.com`.
+The page ships in the app, built with `tauri ios build`; nothing of Plates
+deploys. Sign-in codes come from `plates@byearlybird.com`, which
+`earlybird-sync` sends.
+
+A build for App Store Connect (TestFlight and the App Store) is exported for
+it, with a build number that rises with every upload:
+
+```sh
+pnpm --filter plates tauri ios build --export-method app-store-connect --build-number <n>
+```
+
+The CLI writes the export options on each build, so
+`gen/apple/ExportOptions.plist` (`debugging`) is not what decides this.
+`gen/apple/plates_iOS/PrivacyInfo.xcprivacy` is the privacy manifest: the
+email address sign-in collects, and the reasons for the system APIs the Rust
+side calls. If an upload's email names an API it misses (ITMS-91053), add it
+there.

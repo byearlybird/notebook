@@ -1,21 +1,27 @@
-import { useAtom, useLiveQuery } from "@studio/app";
-import { postToAi } from "@studio/app/ai";
+import { useStore } from "@nanostores/react";
+import { useLiveQuery } from "@studio/app";
+import { fetch as shellFetch } from "@tauri-apps/plugin-http";
 import { compareCalendars } from "./calendar-schema";
 import type { Calendar, CalendarID } from "./calendar-schema";
-import { atom, Err, isRecord, parseJSON } from "@studio/utils";
+import { Err } from "@studio/utils";
+import { atom } from "nanostores";
 import type { Result } from "@studio/utils";
 import { useEffect, useMemo } from "react";
 import { useNotebookSpace } from "../entries/use-notebook";
 import type { Occurrence } from "./calendar-day";
 import type { ReadReply, ReadRequest } from "./calendar-worker";
+import { readCapped } from "./read-capped";
 
 const REFRESH_AFTER_MS = 15 * 60 * 1000;
 /**
- * A request to the ai Worker that never answers, such as behind a captive
- * portal, would keep its calendar loading until the page reloads. Above the
- * Worker's own 10-second fetch of the feed, with room to send it back.
+ * A host that never answers, such as behind a captive portal, would keep its
+ * calendar loading until the app restarts.
  */
 const REQUEST_TIMEOUT_MS = 30 * 1000;
+/** Far more than a busy calendar's feed, which is a few megabytes at most. */
+const MAX_FEED_BYTES = 10 * 1024 * 1024;
+/** A feed not read by then is taken for one that never will be. */
+const READ_TIMEOUT_MS = 30 * 1000;
 /** How often to check whether REFRESH_AFTER_MS has passed. A 15-minute timer would miss by the length of a fetch and wait 15 more. */
 const CHECK_EVERY_MS = 60 * 1000;
 
@@ -42,7 +48,7 @@ const LOADING: CalendarFeed = { kind: "loading" };
 export type CalendarWithFeed = { readonly calendar: Calendar; readonly feed: CalendarFeed };
 
 /** The account's calendars, oldest first. Undefined while they load. */
-export function useCalendars(): Calendar[] | undefined {
+function useCalendars(): Calendar[] | undefined {
   return useLiveQuery(
     useNotebookSpace(),
     async (tx) => (await tx.query("calendars")).toSorted(compareCalendars),
@@ -53,7 +59,7 @@ export function useCalendars(): Calendar[] | undefined {
 /** Each calendar with its feed, kept current by useCalendarRefresh. Undefined while they load. */
 export function useCalendarFeeds(): CalendarWithFeed[] | undefined {
   const calendars = useCalendars();
-  const feeds = useAtom($feeds);
+  const feeds = useStore($feeds);
   // Kept the same between renders, so the day's events are only merged again when something changed
   return useMemo(
     () => calendars?.map((calendar) => ({ calendar, feed: feeds.get(calendar.id) ?? LOADING })),
@@ -138,27 +144,31 @@ async function refreshCalendar({ id, link }: Calendar): Promise<void> {
 
 /**
  * The calendar's occurrences from the start of last year to the end of next.
- * Browsers can't fetch most calendars' feeds themselves, so the ai Worker
- * fetches it (docs/decisions/ai-worker.md). The error is a sentence to show.
+ * Tauri's fetch runs in Rust, so it reads feeds the webview's own could not:
+ * most calendars' hosts send no CORS headers (docs/decisions/tauri-apps.md).
+ * The link is a secret, so it goes to its host alone and is never logged. The
+ * error is a sentence to show.
  */
 async function loadCalendar(link: string): Promise<Result<Occurrence[], string>> {
-  const reply = await postToAi("calendar", { url: link }, AbortSignal.timeout(REQUEST_TIMEOUT_MS));
-  if (!reply.ok) return reply;
-  const { ok, status, body } = reply.value;
-  if (!ok) return Err(errorOf(body) ?? `Couldn't load the calendar (${status}).`);
+  let text: string;
+  try {
+    const feed = await shellFetch(link, {
+      headers: { Accept: "text/calendar" },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!feed.ok) return Err(`That calendar didn't load (${feed.status}).`);
+    const read = await readCapped(feed, MAX_FEED_BYTES);
+    if (read === undefined) return Err("That calendar is too large to show.");
+    text = read;
+  } catch {
+    return Err("Couldn't reach that calendar. Are you online?");
+  }
   const year = new Date().getFullYear();
   return readInWorker({
-    text: body,
+    text,
     fromMs: new Date(year - 1, 0, 1).getTime(),
     toMs: new Date(year + 2, 0, 1).getTime(),
   });
-}
-
-/** The `error` the Worker sends with a failure, if the body is one. */
-function errorOf(body: string): string | null {
-  const json = parseJSON(body, "error");
-  const value = json.ok ? json.value : null;
-  return isRecord(value) && typeof value.error === "string" ? value.error : null;
 }
 
 const READ_FAILED = "Couldn't read the calendar.";
@@ -166,7 +176,7 @@ const READ_FAILED = "Couldn't read the calendar.";
 /**
  * Reads a feed in a worker of its own, which ends once it has replied. A
  * worker that can't start, such as one a content security policy refuses,
- * fails the read rather than leaving it loading.
+ * or that takes too long, fails the read rather than leaving it loading.
  */
 function readInWorker(request: ReadRequest): Promise<ReadReply> {
   return new Promise((resolve) => {
@@ -178,11 +188,19 @@ function readInWorker(request: ReadRequest): Promise<ReadReply> {
       resolve(Err(READ_FAILED));
       return;
     }
+    // A feed can hold a rule that never finishes expanding; the worker would spin for good.
+    const timeout = setTimeout(() => {
+      worker.terminate();
+      console.error("The calendar worker took too long");
+      resolve(Err(READ_FAILED));
+    }, READ_TIMEOUT_MS);
     worker.onmessage = (event: MessageEvent<ReadReply>) => {
+      clearTimeout(timeout);
       worker.terminate();
       resolve(event.data);
     };
     worker.onerror = (event) => {
+      clearTimeout(timeout);
       worker.terminate();
       console.error("The calendar worker failed", event.message);
       resolve(Err(READ_FAILED));

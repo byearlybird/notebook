@@ -3,17 +3,18 @@ import type { Space, SpaceOptions } from "./db/space";
 import type { Definitions } from "./db/database";
 import type { AccountKey } from "./db/encryption";
 import { httpRelay } from "./db/relay-http";
-import type { Relay } from "./db/relay-http";
+import type { SyncTransport } from "./db/sync-client";
 import type { StorageDescriptor } from "./db/storage";
 import { SpaceMismatchError } from "./db/sync";
 import type { User } from "@byearlybird/starling-protocol/account";
 import type { SpaceID } from "@byearlybird/starling-protocol/ids";
 import { absurd, listeners } from "@studio/utils";
-import { isSessionRefused, relayBase } from "./db/http";
+import { isSessionRefused } from "./db/http";
+import type { Fetch } from "./db/http";
 import { retryDelayMs } from "./db/retry";
 import { httpAccountClient, localSessionCache } from "./accounts";
 import type { AccountClient, SavedSession, SessionCache } from "./accounts";
-import { browserDevice } from "./device";
+import { webviewDevice } from "./device";
 import type { Device, StorageNames } from "./device";
 import { httpKeyClient, indexedDBDeviceKeys } from "./keys";
 import type { DeviceKeys, KeyClient } from "./keys";
@@ -86,14 +87,19 @@ export type ClientOptions<S extends Definitions> = {
   /** Names what the app keeps on the device besides its records, as `<name>:keys` and `<name>:session`. */
   name: string;
   collections: SpaceOptions<S>["collections"];
-  /** Where the space's records live: `sqliteStorage({ name })` in an app, `memoryStorage()` in tests. */
+  /** Where the space's records live: `tauriStorage({ name, invoke })` in an app, `memoryStorage()` in tests. */
   storage: StorageDescriptor;
   /** The schema's compatibility epoch; see `openSpace`. */
   epoch?: number;
   /** Other names for what the app keeps on the device, such as names an app used before. */
   names?: Partial<StorageNames>;
-  // Each part below defaults to the browser's, named after `name`, or to the server's routes at /api/ on the page's origin. Tests replace them.
-  relay?: Relay;
+  /**
+   * The server: where its routes are, and the app shell's `fetch`, such as the one from Tauri's
+   * HTTP plugin, which keeps the session cookie; see `Fetch`.
+   */
+  server: { url: string | URL; fetch: Fetch };
+  // Each part below defaults to the webview's, named after `name`, or to the server's routes. Tests replace them.
+  relay?: SyncTransport;
   accounts?: AccountClient;
   session?: SessionCache;
   device?: Device;
@@ -193,14 +199,15 @@ export async function openClient<const S extends Definitions>(
   options: ClientOptions<S>,
 ): Promise<Client<S>> {
   const { name, collections, epoch, storage } = options;
-  const routes = relayBase();
+  const { server } = options;
+  const routes = new URL(server.url);
   const names: StorageNames = {
     keys: `${name}:keys`,
     session: `${name}:session`,
     ...options.names,
   };
-  const relay = options.relay ?? httpRelay();
-  const accounts = options.accounts ?? httpAccountClient(routes);
+  const relay = options.relay ?? httpRelay({ url: routes, fetch: server.fetch });
+  const accounts = options.accounts ?? httpAccountClient(routes, server.fetch);
   const sessionCache = options.session ?? localSessionCache(localStorage, names.session);
   // Asked while the space opens, so starting waits for one of them, not both. Handled once the space is open.
   const currentAccount = accounts.current();
@@ -211,7 +218,7 @@ export async function openClient<const S extends Definitions>(
     epoch,
     collections,
   });
-  const device = options.device ?? browserDevice(names, storage, sessionCache, `${name}:reload`);
+  const device = options.device ?? webviewDevice(names, storage, sessionCache);
 
   let account: AccountState = { kind: "unconfirmed", saved: sessionCache.read() };
   let closed = false;
@@ -225,11 +232,10 @@ export async function openClient<const S extends Definitions>(
   let removingResetData = false;
 
   const encryption = openPassphrase({
-    name,
     device,
     reconfirm,
     signedIn: signedInIfCurrent,
-    keys: options.keys ?? httpKeyClient(routes),
+    keys: options.keys ?? httpKeyClient(routes, server.fetch),
     deviceKeys: options.deviceKeys ?? indexedDBDeviceKeys(names.keys),
   });
   const unsubscribeEncryption = encryption.subscribe(() => update());
@@ -477,7 +483,6 @@ export async function openClient<const S extends Definitions>(
       unsubscribeEncryption();
       unsubscribeStatus();
       encryption.close();
-      device.close?.();
       await space.close();
     },
   };

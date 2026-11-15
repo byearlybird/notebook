@@ -4,30 +4,36 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler d1 migrations apply ACCOUNTS --local --config ../sync/wrangler.jsonc --env development --persist-to .wrangler/state && CLOUDFLARE_ENV=development vp dev",
+    "dev": "vp dev",
+    "tauri": "tauri",
     "build": "tsc -b && vp build",
-    "test": "vp test run",
-    "preview": "wrangler d1 migrations apply ACCOUNTS --local --config ../sync/wrangler.jsonc --env development --persist-to .wrangler/state && CLOUDFLARE_ENV=development vp build && CLOUDFLARE_ENV=development vp preview",
-    "release": "vp run build && wrangler deploy --config dist/earlybird_notebook/wrangler.json",
-    "types": "wrangler types"
+    "test": "vp test run"
   },
   "dependencies": {
     "@byearlybird/starling-client": "workspace:*",
     "@byearlybird/starling-react": "workspace:*",
+    "@nanostores/react": "^2.0.1",
+    "@nanostores/router": "^2.0.1",
     "@phosphor-icons/react": "^2.1.10",
     "@studio/app": "workspace:*",
     "@studio/ui": "workspace:*",
     "@studio/utils": "workspace:*",
+    "@tauri-apps/api": "~2.12.4",
+    "@tauri-apps/plugin-dialog": "~2.8.4",
+    "@tauri-apps/plugin-fs": "~2.7.1",
+    "@tauri-apps/plugin-haptics": "~2.4.2",
+    "@tauri-apps/plugin-http": "~2.9.0",
     "class-variance-authority": "^0.7.1",
     "ical.js": "^2.2.1",
     "jittered-fractional-indexing": "^1.0.1",
+    "nanostores": "^1.5.5",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "sortablejs": "^1.15.7"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.63.2",
     "@tailwindcss/vite": "^4.3.3",
+    "@tauri-apps/cli": "^2.12.4",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
@@ -35,10 +41,6 @@
     "@vitejs/plugin-react": "^6.1.0",
     "typescript": "~7.0.2",
     "vite": "catalog:",
-    "vite-plugin-pwa": "^2.0.0",
-    "vite-plus": "catalog:",
-    "workbox-build": "^7.4.1",
-    "workbox-window": "^7.4.1",
-    "wrangler": "catalog:"
+    "vite-plus": "catalog:"
   }
 }

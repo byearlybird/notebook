@@ -58,14 +58,12 @@ const FULLNESS = {
   min: 1,
   max: FULLNESS_LEVELS.length,
   target: [6, 7],
-  targetText: "6–7",
   start: 6,
 } as const;
 const HEALTH = {
   min: 1,
   max: HEALTH_LEVELS.length,
   target: [4, 5],
-  targetText: "4+",
   mixed: 3,
   start: 3,
 } as const;

@@ -3,8 +3,7 @@ import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { collection, s } from "@byearlybird/starling-client";
 import type { Infer, Watchable } from "@byearlybird/starling-client";
-import { memoryStorage, openSpace } from "@byearlybird/starling-client/testing";
-import { unusedRelay } from "@byearlybird/starling-client/test-utils";
+import { memoryStorage, openSpace, unusedRelay } from "@byearlybird/starling-client/testing";
 import { useQuery } from "./use-query";
 import type { QueryState } from "./use-query";
 

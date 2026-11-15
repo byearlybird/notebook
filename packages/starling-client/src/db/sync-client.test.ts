@@ -1,13 +1,13 @@
 import * as ids from "@byearlybird/starling-protocol/test-utils";
 import { expect, test, vi } from "vite-plus/test";
-import { collection, createDB, s, SyncUpdateRequiredError } from "./database";
-import { openDatabase } from "@byearlybird/sqlite";
+import { collection, createDB } from "./database";
+import { s } from "./schema";
+import { SyncUpdateRequiredError } from "./sync";
+import { openMemoryDatabase } from "./storage-memory";
 import { testRelay } from "@byearlybird/starling-server/test-utils";
 import type { TestRelay } from "@byearlybird/starling-server/test-utils";
-import type { FeedMessage } from "@byearlybird/starling-protocol/sync";
 import { createSyncClient } from "./sync-client";
 import type { SyncTransport } from "./sync-client";
-import type { LockManagerLike } from "./leader";
 import { sealed, testAccountKey } from "./test-utils";
 
 // The client's scheduling against a relay in this process. HTTP itself is
@@ -15,9 +15,9 @@ import { sealed, testAccountKey } from "./test-utils";
 
 const todoSchema = s.object({ id: s.string(), title: s.string(), completed: s.boolean() });
 const labelSchema = s.object({ id: s.string(), name: s.string() });
-const unboundDB = async () =>
+const unboundDB = async (storage = openMemoryDatabase()) =>
   createDB({
-    storage: await openDatabase(":memory:"),
+    storage,
     collections: {
       todos: collection({ schema: todoSchema, key: "id" }),
       labels: collection({ schema: labelSchema, key: "id" }),
@@ -66,12 +66,10 @@ const logged = async (relay: TestRelay) => (await loggedEpochs(relay)).length;
 
 type LinkState = "online" | "offline" | "hanging";
 /**
- * Connects clients to a relay in this process, with one change feed for all of
- * them. Each connection counts its requests, and can go offline or hang,
+ * Connects clients to a relay in this process. Each connection counts its requests, and can go offline or hang,
  * ignoring cancellation, until released.
  */
 function connector(relay: TestRelay) {
-  const feeds = new Set<(message: FeedMessage) => void>();
   return () => {
     const hanging: (() => void)[] = [];
     async function reach() {
@@ -83,21 +81,11 @@ function connector(relay: TestRelay) {
       // The relay's parser leaves out the space ID, which the route reads.
       push: async (request) => {
         await reach();
-        const result = await relay.push(request);
-        if (result.kind === "applied")
-          for (const feed of feeds) feed({ kind: "head", head: result.head });
-        return result;
+        return relay.push(request);
       },
       pull: async ({ deviceID, after, limit }) => {
         await reach();
         return relay.pull(deviceID, after, limit);
-      },
-      events(_spaceID, onMessage, onConnection) {
-        feeds.add(onMessage);
-        onConnection(true);
-        return () => {
-          feeds.delete(onMessage);
-        };
       },
     };
     const link = {
@@ -209,18 +197,25 @@ test("a hanging request times out even when the transport ignores cancellation, 
   try {
     await db.insert("todos", todo("local"));
     const before = await localState(db);
-    link.state = "hanging";
     await expect(
       createSyncClient(db, {
         accountKey,
         spaceID: ids.spaceID("space"),
-        transport: link.transport,
+        // The attempt's first pull is answered; the push after it hangs.
+        transport: {
+          ...link.transport,
+          pull: async (request, signal) => {
+            const page = await link.transport.pull(request, signal);
+            link.state = "hanging";
+            return page;
+          },
+        },
         // The deadline runs from the attempt's start, so it must outlast the local reads and
         // encryption before the request, or the attempt times out before anything hangs.
         timeoutMs: 250,
       }).sync(),
     ).rejects.toThrow("Sync attempt timed out");
-    expect(link.requests).toBe(1);
+    expect(link.requests).toBe(2);
     link.release();
     await eventually(async () => (await logged(relay)) === 1);
     expect(await localState(db)).toEqual(before);
@@ -252,8 +247,8 @@ test("the deadline applies to each request, so an attempt of several requests ma
         push: async (request, signal) => (await slow(550), link.transport.push(request, signal)),
         pull: async (request, signal) => (await slow(550), link.transport.pull(request, signal)),
       },
-      // Each request leaves ~450ms for local SQLite work, which a cold wasm engine on CI makes
-      // slow; 100ms was not enough there.
+      // Each request leaves ~450ms for local SQLite work, which a cold engine on CI makes slow;
+      // 100ms was not enough there.
       timeoutMs: 1000,
     }).sync();
     expect((await db.query("todos")).map(({ id }) => id).sort()).toEqual(["local", "remote"]);
@@ -303,7 +298,7 @@ test("background sync stops once an update is required, even when restarted, and
     await eventually(() => client.status.kind === "update-required");
     const requests = link.requests;
     await db.insert("todos", todo("local"));
-    // Only a reload brings code that can sync again.
+    // Only a newer build of the app can sync again.
     stop();
     stop = client.start();
     await pause();
@@ -331,7 +326,7 @@ test("background sync retries failures, follows local changes in every collectio
   try {
     expect(() => client.start()).toThrow("already running");
     await eventually(() => client.status.kind === "retrying");
-    expect(client.status).toMatchObject({ error: new Error("Offline") });
+    expect(client.status).toMatchObject({ error: new Error("Offline"), failures: 1 });
     // sync() skips the scheduled retry delay, and its failures reject.
     await expect(client.sync()).rejects.toThrow("Offline");
     link.state = "online";
@@ -356,32 +351,6 @@ test("background sync retries failures, follows local changes in every collectio
     stop();
     warning.mockRestore();
     await db.close();
-  }
-});
-
-test("a running client syncs when the change feed announces another client's push", async () => {
-  const connectTo = connector(await testRelay());
-  const [listener, writer] = [await newDB(), await newDB()];
-  const listening = createSyncClient(listener, {
-    accountKey,
-    spaceID: ids.spaceID("space"),
-    transport: connectTo().transport,
-  });
-  const stop = listening.start();
-  try {
-    await eventually(() => listening.status.kind === "idle");
-    await writer.insert("todos", todo("a"));
-    await createSyncClient(writer, {
-      accountKey,
-      spaceID: ids.spaceID("space"),
-      transport: connectTo().transport,
-    }).sync();
-    // Well before the next poll.
-    await eventually(async () => (await listener.get("todos", "a")) !== undefined);
-  } finally {
-    stop();
-    await listener.close();
-    await writer.close();
   }
 });
 
@@ -433,7 +402,8 @@ test("sync() joins an attempt that has not begun, and otherwise waits for a foll
     expect(followUp).not.toBe(first);
     link.release();
     await first;
-    expect(await logged(relay)).toBe(0);
+    // The first attempt may send the change itself, once its hanging pull is answered; the
+    // follow-up is what promises it.
     await followUp;
     expect(await logged(relay)).toBe(1);
     // Without start, status returns to stopped rather than idle.
@@ -443,174 +413,42 @@ test("sync() joins an attempt that has not begun, and otherwise waits for a foll
   }
 });
 
-/** Like navigator.locks: one holder per name, and the others wait their turn or give up when aborted. */
-function fakeLocks(): LockManagerLike {
-  const tails = new Map<string, Promise<unknown>>();
-  return {
-    request(name, { signal }, callback) {
-      const previous = tails.get(name) ?? Promise.resolve();
-      const granted = new Promise<void>((resolve, reject) => {
-        signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
-        void previous.then(() => resolve());
-      });
-      const held = granted.then(() => callback());
-      tails.set(name, Promise.all([previous, held.catch(() => {})]));
-      return held;
-    },
-  };
-}
-
-/** Database handles on one shared storage, like tabs of one browser. */
-async function tabs(count: number, epochs: number[] = []) {
-  const name = `tabs-${crypto.randomUUID()}`;
-  const collections = {
-    todos: collection({ schema: todoSchema, key: "id" }),
-    labels: collection({ schema: labelSchema, key: "id" }),
-  };
-  // One database for every tab, as tabs share one SQLite file; each handle's close leaves it open.
-  const database = await openDatabase(":memory:");
-  return Array.from({ length: count }, (_, index) =>
-    createDB({
-      storage: { ...database, close: async () => {} },
-      sharedName: name,
-      collections,
-      epoch: epochs[index] ?? 1,
-    }),
-  );
-}
-
-test("one client per shared storage syncs, the others share its status, and one takes over when it stops", async () => {
+test("storage restored from before its device's last push syncs as a new device, and its later writes reach the relay", async () => {
   const relay = await testRelay();
-  const connectTo = connector(relay);
-  const locks = fakeLocks();
-  const [a, b] = await tabs(2);
-  const [linkA, linkB] = [connectTo(), connectTo()];
-  const clientA = createSyncClient(a!, {
-    accountKey,
-    spaceID: ids.spaceID("space"),
-    transport: linkA.transport,
-    locks,
-  });
-  const clientB = createSyncClient(b!, {
-    accountKey,
-    spaceID: ids.spaceID("space"),
-    transport: linkB.transport,
-    locks,
-  });
-  const stopA = clientA.start();
-  let stopB = () => {};
-  try {
-    await eventually(() => clientA.leader && clientA.status.kind === "idle");
-    stopB = clientB.start();
-    await eventually(() => clientB.status.kind === "idle");
-    expect(clientB.leader).toBe(false);
-
-    // The leader sends a follower's commits.
-    await b!.insert("todos", todo("from-b"));
-    await eventually(async () => (await logged(relay)) === 1);
-    expect(linkB.requests).toBe(0);
-
-    stopA();
-    await eventually(() => clientB.leader);
-    expect(clientA.status.kind).toBe("stopped");
-    await a!.insert("todos", todo("from-a"));
-    await eventually(async () => (await logged(relay)) === 2);
-    expect(linkB.requests).toBeGreaterThan(0);
-  } finally {
-    stopA();
-    stopB();
-    await a!.close();
-    await b!.close();
-  }
-});
-
-test("a leader on an out-of-date epoch hands over to a newer client, and older followers learn they must update", async () => {
-  const relay = await testRelay();
-  await remoteCreate(relay, 1, "from-newer", 2);
-  const connectTo = connector(relay);
-  const locks = fakeLocks();
-  const [old, newer, otherOld] = await tabs(3, [1, 2, 1]);
-  const clients = [old, newer, otherOld].map((db) =>
-    createSyncClient(db!, {
+  const connect = connector(relay);
+  const syncNow = (db: Awaited<ReturnType<typeof newDB>>) =>
+    createSyncClient(db, {
       accountKey,
       spaceID: ids.spaceID("space"),
-      transport: connectTo().transport,
-      locks,
-    }),
-  );
-  const [oldClient, newerClient, otherOldClient] = clients;
-  const stops: (() => void)[] = [];
+      transport: connect().transport,
+    }).sync();
+  const original = await newDB();
+  const restoredStorage = openMemoryDatabase();
+  const restored = await unboundDB(restoredStorage);
   try {
-    // The old client leads first, finds a newer epoch in the space, and resigns.
-    stops.push(oldClient!.start());
-    await eventually(() => oldClient!.status.kind === "update-required");
-    stops.push(newerClient!.start(), otherOldClient!.start());
-    await eventually(() => newerClient!.leader && newerClient!.status.kind === "idle");
-    // A client joining later learns from the newer leader's epoch.
-    await eventually(() => otherOldClient!.status.kind === "update-required");
-    expect(otherOldClient!.status).toMatchObject({
-      kind: "update-required",
-      error: { epoch: 1, requiredEpoch: 2 },
-    });
-    expect(oldClient!.leader).toBe(false);
-    expect(otherOldClient!.leader).toBe(false);
-
-    await newer!.insert("todos", todo("new"));
-    await eventually(async () => (await logged(relay)) === 2);
+    await syncNow(original);
+    const backup = await original["~sync"].getSyncPosition();
+    await original.insert("todos", todo("before"));
+    await syncNow(original);
+    // What restoring a backup leaves: the device ID and counters of before that push.
+    await restoredStorage.exec("INSERT OR REPLACE INTO meta VALUES ('sync', ?)", [
+      JSON.stringify({
+        spaceID: backup.spaceID,
+        deviceID: backup.deviceID,
+        nextMutationID: 1,
+        pushedThrough: 0,
+        cursor: backup.cursor,
+      }),
+    ]);
+    // Takes the mutation ID the relay already holds from this device.
+    await restored.insert("todos", todo("after"));
+    await syncNow(restored);
+    expect((await restored.query("todos")).map(({ id }) => id).sort()).toEqual(["after", "before"]);
+    expect(await restored["~sync"].readPendingTransactions(10)).toEqual([]);
+    expect(await logged(relay)).toBe(2);
+    expect((await restored["~sync"].getSyncPosition()).deviceID).not.toBe(backup.deviceID);
   } finally {
-    for (const stop of stops) stop();
-    for (const db of [old, newer, otherOld]) await db!.close();
-  }
-});
-
-test("without a lock manager, every started client leads", async () => {
-  const [a, b] = await tabs(2);
-  const connectTo = connector(await testRelay());
-  const clients = [a, b].map((db) =>
-    createSyncClient(db!, {
-      accountKey,
-      spaceID: ids.spaceID("space"),
-      transport: connectTo().transport,
-      locks: false,
-    }),
-  );
-  const stops = clients.map((client) => client.start());
-  try {
-    await eventually(() =>
-      clients.every((client) => client.leader && client.status.kind === "idle"),
-    );
-  } finally {
-    for (const stop of stops) stop();
-    await a!.close();
-    await b!.close();
-  }
-});
-
-test("a newer client waiting behind an out-of-date leader takes over when it resigns", async () => {
-  const relay = await testRelay();
-  await remoteCreate(relay, 1, "from-newer", 2);
-  const connectTo = connector(relay);
-  const locks = fakeLocks();
-  const [old, newer, otherOld] = await tabs(3, [1, 2, 1]);
-  const clients = [old, newer, otherOld].map((db) =>
-    createSyncClient(db!, {
-      accountKey,
-      spaceID: ids.spaceID("space"),
-      transport: connectTo().transport,
-      locks,
-    }),
-  );
-  const stops = clients.map((client) => client.start());
-  try {
-    await eventually(() => clients[1]!.leader && clients[1]!.status.kind === "idle");
-    await eventually(
-      () =>
-        clients[0]!.status.kind === "update-required" &&
-        clients[2]!.status.kind === "update-required",
-    );
-    expect(clients.map((client) => client.leader)).toEqual([false, true, false]);
-  } finally {
-    for (const stop of stops) stop();
-    for (const db of [old, newer, otherOld]) await db!.close();
+    await original.close();
+    await restored.close();
   }
 });

@@ -33,7 +33,7 @@ function syncWith(
   { key = accountKey, pageSize }: { key?: AccountKey; pageSize?: number } = {},
 ): Promise<void> {
   const transport = relayTransport(relay, pageSize);
-  return createSyncClient(db, { spaceID: SPACE, transport, accountKey: key, locks: false }).sync();
+  return createSyncClient(db, { spaceID: SPACE, transport, accountKey: key }).sync();
 }
 
 /** A push from another device, writing whole records over the versions given. */
@@ -132,12 +132,12 @@ describe("convergence through the record store", () => {
       dbs: [first, second],
     } = await clients(2);
     await first!.insert("notes", { id: "a", title: "A", score: 1 });
-    await first!.increment("notes", "a", { score: 2 });
+    await first!.update("notes", "a", { score: 3 });
     const port = first!["~sync"];
     const { deviceID } = await port.getSyncPosition();
     const pending = await port.readPendingTransactions(10);
     const targets = await recordTargets(pending, accountKey.labelKey);
-    const { records } = await port.readConfirmed(targets);
+    const records = await port.readConfirmed(targets);
     const labels = new Map(targets.map((t) => [recordKey(t.collection, t.entityID), t.label]));
     const request = await encodePush(
       planPush(pending, (c, id) => records.get(recordKey(c, id))!, Infinity),
@@ -145,10 +145,11 @@ describe("convergence through the record store", () => {
       { spaceID: SPACE, deviceID, epoch: ids.epoch(1) },
       accountKey,
     );
+    await port.beginPush(request.mutationID);
     expect(await relay.push(request)).toEqual({ kind: "applied", head: 1 });
     // The answer was lost; the client retries the same push, then makes another change.
     expect(await relay.push(request)).toEqual({ kind: "applied", head: 1 });
-    await first!.increment("notes", "a", { score: 10 });
+    await first!.update("notes", "a", { score: 13 });
     await syncWith(relay, first!);
     await syncWith(relay, second!);
     expect(await second!.get("notes", "a")).toEqual({ id: "a", title: "A", score: 13 });
@@ -308,33 +309,6 @@ describe("convergence through the record store", () => {
       expect(await db.get("notes", "a")).toEqual({ id: "a", title: "A", score: 2 });
   });
 
-  test("concurrent increments all count, and a set orders with them by write", async () => {
-    const {
-      relay,
-      dbs: [first, second],
-      syncAll,
-    } = await clients(2);
-    await first!.insert("notes", { id: "a", title: "A", score: 10 });
-    await syncAll();
-    await first!.increment("notes", "a", { score: 5 });
-    await second!.increment("notes", "a", { score: -3 });
-    await syncAll();
-    for (const db of [first!, second!]) expect((await db.get("notes", "a"))?.score).toBe(12);
-
-    // The first device pushes first each round, so the second's change writes over it.
-    await first!.update("notes", "a", { score: 100 });
-    await second!.increment("notes", "a", { score: 1 });
-    await syncAll();
-    for (const db of [first!, second!]) expect((await db.get("notes", "a"))?.score).toBe(101);
-
-    await first!.increment("notes", "a", { score: 1 });
-    await second!.update("notes", "a", { score: 50 });
-    await syncAll();
-    for (const db of [first!, second!]) expect((await db.get("notes", "a"))?.score).toBe(50);
-    // The relay holds one row for the record, whatever its history.
-    expect((await relay.pull("observer", 0)).records).toHaveLength(1);
-  });
-
   test("an unknown payload format stops the pull without changing local data", async () => {
     const {
       relay,
@@ -411,34 +385,5 @@ describe("schema epochs", () => {
       done: false,
     });
     expect(await current.get("notes", "a")).toEqual(await updated.get("notes", "a"));
-  });
-
-  test("a handle on an older epoch never sends changes another handle made on a newer epoch", async () => {
-    const relay = await testRelay();
-    // Two tabs of one browser: one storage, one device, different app versions.
-    const { db: old, name } = await testDB();
-    const updated = await reopenDB(name, epochTwo);
-    const { db: reader } = await testDB(epochTwo);
-    await old.insert("notes", { id: "a", title: "A", status: "open" });
-    await updated.insert("notes", { id: "b", title: "B", done: true });
-    await old.insert("notes", { id: "c", title: "C", status: "done" });
-    expect((await old["~sync"].readPendingTransactions(10)).map(({ epoch }) => epoch)).toEqual([
-      1, 2, 1,
-    ]);
-    const epochs = async () => (await relay.pull("observer", 0)).records.map(({ epoch }) => epoch);
-
-    // The older handle sends what came before the newer change, then stops.
-    await expect(syncWith(relay, old)).rejects.toMatchObject({ epoch: 1, requiredEpoch: 2 });
-    expect(await epochs()).toEqual([1]);
-    // The newer handle sends the rest on its epoch, the older change included.
-    await syncWith(relay, updated);
-    expect(await epochs()).toEqual([1, 2, 2]);
-    expect(await updated["~sync"].readPendingTransactions(10)).toEqual([]);
-    await syncWith(relay, reader);
-    expect((await reader.query("notes")).map(({ id, done }) => ({ id, done }))).toEqual([
-      { id: "a", done: undefined },
-      { id: "b", done: true },
-      { id: "c", done: undefined },
-    ]);
   });
 });

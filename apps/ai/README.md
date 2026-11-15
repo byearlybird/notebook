@@ -9,12 +9,9 @@ nothing and know nothing about who asked.
   under 70 words, on what the week held, written with Workers AI (Gemma 4 26B).
 - `POST /icon`, behind the thumbnail on Plates' timeline. It takes a meal's
   name and returns `{ icon }`: the one of about thirty food icons that suits it
-  best, picked by the same model. Plates asks, while online, for each name it
+  best, picked by Workers AI's Clef Flash, a decision model that can only
+  answer with one of the icons. Plates asks, while online, for each name it
   has no icon for yet.
-- `POST /calendar`, behind the notebook's calendar link. It takes `{ url }`, a
-  calendar's private iCal link, fetches it, and returns the feed unchanged if
-  it is an iCalendar file. The notebook reads the events itself. Most
-  calendars' feeds can't be fetched by a browser.
 
 ```bash
 pnpm dev:ai
@@ -22,19 +19,17 @@ pnpm dev:ai
 
 Serves on port 8787. The AI binding always runs on Cloudflare, even in
 development, so `wrangler login` is needed first and each request spends
-neurons from the account's daily allowance. `pnpm dev:notebook` points its
-recaps and calendar here.
+neurons from the account's daily allowance. In development the notebook's
+recaps and Plates' icons come here.
 
 ```bash
-pnpm exec vp run --filter ai test   # the request and origin parsers, the calendar check and capped reads
+pnpm exec vp run --filter ai test   # the request parser
 pnpm exec vp run --filter ai types  # regenerate worker-configuration.d.ts after editing wrangler.jsonc
 pnpm exec vp run --filter ai release
 ```
 
-It deploys to `ai.byearlybird.com` on every merge, like the apps. A pull
-request that touches it gets a Preview, and the same PR's notebook and Plates
-Previews are built to call that Preview rather than production (`VITE_AI_URL`, set in
-`.github/workflows/preview.yml`).
+It deploys to `ai.byearlybird.com` on every merge. The Tauri apps call
+production, or `pnpm dev:ai` in development.
 
 ## What it promises
 
@@ -42,23 +37,18 @@ We never store what you send or anything that identifies you. Our AI provider
 doesn't keep it either, and never trains on it.
 
 - **It can't tell who you are.** There is no sign-in and no account database.
-  The apps send their requests with `credentials: "omit"`, so the browser
-  attaches no cookies and no auth header. The body is `{ text }` or `{ url }`
-  and nothing else.
+  The apps send their requests with `credentials: "omit"`, so the webview
+  attaches no cookies and no auth header. The body is `{ text }` and nothing
+  else.
 - **It keeps nothing.** Its only binding is Workers AI: no KV, D1, R2 or
   Durable Object to write to. Workers Logs, which are on by default for a new
   Worker and retain request metadata for days, are off
-  (`observability.enabled: false`), and the handler never logs the text or the
-  link.
+  (`observability.enabled: false`), and the handler never logs the text.
 - **The model keeps nothing.** Cloudflare's
   [Workers AI data-usage terms](https://developers.cloudflare.com/workers-ai/platform/data-usage/)
   commit to zero data retention and no training for standard inference, which
   is all this uses. Only operational metadata (token counts, timing, request
   source) is retained.
-- **The feed never comes back as anything else.** `/calendar` replies with an
-  iCalendar file or nothing, so it can't serve as a general proxy, and the
-  calendar's host sees a request from Cloudflare, not the person's address or
-  browser.
 - **The replies are saved by the apps.** A recap goes back to the notebook,
   which saves it as the week's recap record through its normal path, encrypted
   and synced like typed data. Plates saves an icon the same way.
@@ -68,27 +58,21 @@ doesn't keep it either, and never trains on it.
 - Cloudflare's edge sees the client's IP address on every request, as it does
   for the notebook itself. Hiding that would need an oblivious relay.
 - Nothing meters an anonymous caller. Caps bound what one request can cost (690,000
-  characters to recap, a 200-character meal name; a 2,048-character link, a 10 MB calendar, and 10 seconds), and
-  the origin allowlist (byearlybird.com and its subdomains, the notebook's
-  and Plates' per-PR Previews on workers.dev, and their dev servers on localhost)
+  characters to recap, a 200-character meal name), and
+  the origin allowlist (the Tauri apps, and the notebook's and Plates' dev
+  servers on localhost)
   refuses other sites' pages with a 403, since CORS alone only hides the reply.
   Anything that isn't a browser can leave out the Origin and send what it likes. Rate limiting that doesn't identify users is a follow-up.
-- The calendar's host sees its feed fetched every 15 minutes or so while the
-  notebook is open, from Cloudflare's address, and keeps whatever its own logs keep.
 - The model will sometimes be wrong. Nothing is reviewed before saving; a
   recap or an icon is replaced like any other.
 
 ## Where things live
 
-- `src/index.ts`: the handler. Routing, CORS, the request's parse, the model call or feed fetch, the reply.
+- `src/index.ts`: the handler. Routing, CORS, the request's parse, the model calls, the reply.
 - `src/origin.ts`: the CORS origin allowlist, shared by every feature.
-- `src/text-request.ts`: the `{ text }` request parser, shared by the model routes.
+- `src/text-request.ts`: the `{ text }` request parser, shared by every feature.
 - `src/recap.ts`: recap's pure parts: its cap, the prompt, and the reply's
   JSON Schema.
 - `src/meal-icon.ts`: the icons a meal can get and what food each stands for,
-  the prompt, and the reply's JSON Schema.
-- `src/calendar.ts`: what counts as a calendar, read from a feed's first line.
-- `src/url-request.ts`: the calendar's `{ url }` request parser.
-- `src/read-capped.ts`: reads a fetched body up to a size cap, and for a
-  calendar stops at its first characters if they aren't one.
-- `tests/`: the pure parts, through their exports.
+  and the question Clef Flash answers.
+- `tests/`: the request parser.

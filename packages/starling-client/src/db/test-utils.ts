@@ -1,5 +1,5 @@
-import { openDatabase } from "@byearlybird/sqlite";
-import type { Database } from "@byearlybird/sqlite";
+import { openMemoryDatabase } from "./storage-memory";
+import type { Database } from "./sqlite";
 import type { JsonObject } from "./storage";
 import type { PushedRecord } from "@byearlybird/starling-protocol/sync";
 import * as ids from "@byearlybird/starling-protocol/test-utils";
@@ -8,8 +8,10 @@ import type { MutationID } from "@byearlybird/starling-protocol/ids";
 import { encryptRecord, labelRecord, newLabelKey } from "./encryption";
 import type { AccountKey } from "./encryption";
 import { afterEach } from "vite-plus/test";
-import { collection, createDB, s } from "./database";
-import type { DB, Infer } from "./database";
+import { collection, createDB } from "./database";
+import type { DB } from "./database";
+import { s } from "./schema";
+import type { Infer } from "./schema";
 import { getEntity, readSyncMeta } from "./state";
 import type { EntityValue, Mutation } from "./state";
 import { receiveAsPull, recordKey, recordTargets, recordWrites } from "./sync";
@@ -23,16 +25,6 @@ export const create = (entityID: string, value: JsonObject, collection = "notes"
 });
 export const update = (entityID: string, value: JsonObject, collection = "notes"): Mutation => ({
   kind: "update",
-  collection,
-  entityID,
-  value,
-});
-export const increment = (
-  entityID: string,
-  value: Record<string, number>,
-  collection = "notes",
-): Mutation => ({
-  kind: "increment",
   collection,
   entityID,
   value,
@@ -74,7 +66,7 @@ export async function acknowledge(db: SyncPort, mutationID: MutationID): Promise
     (transaction) => transaction.mutationID <= mutationID,
   );
   const targets = await recordTargets(pending, localLabelKey);
-  const { records } = await db.readConfirmed(targets);
+  const records = await db.readConfirmed(targets);
   const { cursor: from } = await db.getSyncPosition();
   let cursor = from;
   const rows: DecodedRow[] = [];
@@ -87,6 +79,7 @@ export async function acknowledge(db: SyncPort, mutationID: MutationID): Promise
     const label = await localLabel(collection, entityID);
     rows.push({ kind: "record", label, version: cursor, collection, entityID, value });
   }
+  await db.beginPush(mutationID);
   return db.applyPull({ from, cursor, acknowledged: mutationID, rows });
 }
 
@@ -109,8 +102,7 @@ export type Note = Infer<typeof noteSchema>;
 export type Task = Infer<typeof taskSchema>;
 export type TestDB = DB<ReturnType<typeof testCollections>>;
 
-/** `sharedName` names the storage when several handles open it, as tabs share a SQLite file. */
-export type TestDBOptions = { epoch?: number; sharedName?: string };
+export type TestDBOptions = { epoch?: number };
 export const testCollections = () => ({
   notes: collection({ schema: noteSchema, key: "id" }),
   tasks: collection({ schema: taskSchema, key: "id" }),
@@ -137,20 +129,20 @@ afterEach(async () => {
 export async function openStorage(name: string = crypto.randomUUID()): Promise<Database> {
   let database = databases.get(name);
   if (!database) {
-    database = await openDatabase(":memory:");
+    database = openMemoryDatabase();
     databases.set(name, database);
   }
   return { ...database, close: async () => {} };
 }
-/** A database on fresh storage, whose handles announce changes to each other under its name. */
+/** A database on fresh storage, which `reopenDB` reopens by its name. */
 export async function testDB(options: TestDBOptions = {}) {
   const name = `test-${crypto.randomUUID()}`;
   const storage = await openStorage(name);
-  return { name, storage, db: openTestDB(storage, { sharedName: name, ...options }) };
+  return { name, storage, db: openTestDB(storage, options) };
 }
-/** Another handle on the database `testDB` named `name`, as another tab opens it. */
+/** Another handle on the database `testDB` named `name`, as the app opens it again. */
 export async function reopenDB(name: string, options: TestDBOptions = {}) {
-  return openTestDB(await openStorage(name), { sharedName: name, ...options });
+  return openTestDB(await openStorage(name), options);
 }
 
 /** Reads the engine's tables, for tests that check what a write left behind. */

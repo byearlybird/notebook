@@ -43,12 +43,14 @@ function groupByDay(meals: readonly Meal[]): TimelineDay[] {
   }));
 }
 
+const MAX_SUGGESTIONS = 4;
+
 /**
  * Names to log again with a tap: the most often eaten first, narrowed to those
  * containing what's typed. A name typed out in full is no longer suggested.
  * Names differing only in case are one food, shown as first spelled in `meals`.
  */
-function suggestNames(meals: readonly Meal[], typed: string, limit = 4): string[] {
+function suggestNames(meals: readonly Meal[], typed: string): string[] {
   const query = typed.trim().toLowerCase();
   const foods = new Map<string, { name: string; count: number }>();
   for (const meal of meals) {
@@ -60,9 +62,8 @@ function suggestNames(meals: readonly Meal[], typed: string, limit = 4): string[
   return [...foods]
     .filter(([key]) => query === "" || (key.includes(query) && key !== query))
     .sort(([, a], [, b]) => b.count - a.count)
-    .slice(0, limit)
+    .slice(0, MAX_SUGGESTIONS)
     .map(([, food]) => food.name);
 }
 
 export { average, fullnessRatings, groupByDay, suggestNames };
-export type { TimelineDay };

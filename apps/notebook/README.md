@@ -2,6 +2,9 @@
 
 A minimal notebook: a ruled list of entries you edit in place, grouped under
 the day each is filed under, synced end-to-end encrypted through Starling.
+It is a macOS and iOS app: this page, bundled and shown in the system webview
+by Tauri (`src-tauri`). It signs in and syncs through `earlybird-sync`
+(`apps/sync`, `docs/decisions/tauri-apps.md`).
 `docs/decisions/notebook-records.md` says why rows are records rather than one
 document.
 
@@ -11,7 +14,7 @@ Rows behave like lines in a text editor. The keys are decided by a pure
 function, `commandFor` in `src/editor/entry-keys.ts`, and pastes by `planPaste`
 in `src/editor/entry-paste.ts`; both are unit tested. The DOM measuring they
 depend on (which visual line the caret is on, which column to land in) is in
-`caret-geometry.ts` and is checked by hand in a browser.
+`caret-geometry.ts` and is checked by hand in the app.
 
 Every edit, from a key, the toolbar, a drag or a view's `+`, is an
 `EntryCommand`: plain data handed to the editor's `dispatch`, naming its entry
@@ -92,7 +95,7 @@ Every action has a shortcut while the row is edited (`SHORTCUTS` in
 `src/editor/entry-keys.ts`); with a mouse, each button's tooltip shows it.
 With a mouse the toolbar floats at the bottom of the window, centred under the
 days. Where the primary pointer is coarse it spans the screen, held above the
-keyboard by `useKeyboardInsetPx`, with larger hit areas.
+keyboard by `$keyboardInsetPx`, with larger hit areas.
 
 ## Tabs
 
@@ -100,17 +103,17 @@ Home, Tasks and Habits. From Tailwind's `md` breakpoint they switch
 from the nav sidebar on the left, with Search above them, Pinned below them and
 Settings at its foot; a phone, from a tab bar along the bottom at the left,
 with a search button at the right, that steps aside while the keyboard is up.
-On a phone Settings is the More tab's page, titled Settings; on a wide screen the sidebar's
-Settings opens the same sections in a wide drawer over the tab
-(`src/settings/`), or, on `/more` (a phone turned on its side, say), is the
-current item rather than opening a second copy.
+Settings (`src/settings/`) opens over the tab: on a phone from the gear at the
+right of Home's top bar, as a full-height sheet; on a wide screen from the
+sidebar's Settings, as a wide drawer. The Mac app's window has no
+title bar: the sidebar leaves a strip for its traffic lights, and that strip
+and the band above the tab drag the window.
 
-Each tab is a route (`/`, `/tasks`, `/habits`, `/more`), declared with
-a map of paths in `src/app/router.ts` and rendered by the `switch` in
-`src/app/app.tsx`. Switching tabs replaces the history entry rather than pushing
-one, so back never steps between tabs. Opening a date from Tasks or search
-carries the day in an atom (`$openDay`), not the URL, so a reload is back at
-today; Home's date isn't in the URL yet.
+Each tab is a route of a [Nano Stores router](https://github.com/nanostores/router)
+(`$router` in `src/app/router.ts`), read from the URL's path and rendered by the
+`switch` in `src/app/app.tsx`. The app's page has no address bar and always
+loads `/`, so it opens at Home, at today; a reload keeps the tab. Opening a date
+from Tasks, search or a pinned entry goes to Home's other route, `/day/<day>`.
 
 The shell, everything that knows about every tab, is `src/app/`: the routes,
 the navigation and `TabPage`, the frame a tab draws in. Each tab's screen is
@@ -146,10 +149,11 @@ in the days, Tasks, Pinned or recaps.
   collection (`src/calendar/calendar-schema.ts`), so it's
   added once per account. The link is a secret, so Settings shows only its
   host, and backups leave calendars out.
-- A browser can't fetch most calendars' feeds, so the ai Worker's `/calendar`
-  fetches each (`docs/decisions/ai-worker.md`): on opening and when one is
-  added, then every 15 minutes while the app is in view, never in a background
-  tab (`useCalendarRefresh`, mounted in the root layout). Feeds are kept in
+- The app fetches each feed from its host through Tauri's HTTP plugin, since
+  most hosts send no CORS headers and the webview's own `fetch` couldn't
+  (`docs/decisions/tauri-apps.md`): on opening and when one is added, then
+  every 15 minutes while the app is in view, never in the background
+  (`useCalendarRefresh`, mounted in the root layout). Feeds are kept in
   memory, not stored; after a failed refresh the last copy stays.
 - `ical.js` reads each feed, with its time zones, repeats, and moved or
   cancelled occurrences, in a Web Worker (`calendar-worker.ts`). Expanding a
@@ -161,7 +165,7 @@ in the days, Tasks, Pinned or recaps.
 ### Pinned
 
 Every pinned entry in the notebook, oldest day first, listed in the nav
-sidebar (`PinnedLinks`) and in search before anything is typed, where a phone
+sidebar (`NavPinned`) and in search before anything is typed, where a phone
 keeps them. Each is a link: it
 opens Home at the entry's day, where it is edited. Only a top-level entry is
 pinned; nesting an entry unpins it. Pin or unpin from the toolbar.
@@ -203,7 +207,7 @@ until you leave the tab. Its date opens that day in Home, where it is edited.
 
 ### Search
 
-A palette over the app, not a tab: Cmd+K or Ctrl+K anywhere, Search in the
+A palette over the app, not a tab: Cmd+K anywhere, Search in the
 sidebar on a wide screen, or the button beside the tab bar on a phone
 (`src/search/`, drawn by `SearchPalette` from `@studio/ui`). Before anything is
 typed it lists the pinned entries. It finds entries
@@ -229,7 +233,7 @@ lane only in weeks it was done.
 The account panel (from `@studio/app`) covers signing in, the passphrase, and
 signing out, which removes the notes from that device. While the account waits
 on you, for a passphrase or a session that ended before everything synced,
-Settings wears a dot, in the sidebar or on the phone's More tab.
+Settings wears a dot, in the sidebar or on the gear in Home's top bar.
 
 The Calendars section adds and removes calendars (see Calendar events above),
 and says why one didn't load.
@@ -255,15 +259,15 @@ that sync to the account's other devices; the account and passphrase stay.
 
 Entries are stored on the device and sync, end-to-end encrypted, through
 [Starling](https://github.com/nickrmurphy/starling): `@byearlybird/starling-client`
-in the browser, `@byearlybird/starling-react` for hooks, and
+in the webview, `@byearlybird/starling-react` for hooks, and
 `@byearlybird/starling-server` in the shared `earlybird-sync` Worker (`apps/sync`). The app works the same signed
 out; signing in with an emailed code and choosing a passphrase starts sync,
 and notes written before sign-in join the account. Nobody can recover a
 forgotten passphrase: starting over deletes the synced notes.
 
 - **Collections** (`src/db.ts`): `entries`, `habits`, `habitCompletions` and
-  `recaps`, each keyed by id, in a SQLite file in the browser's private file
-  system (`sqliteStorage`). Each record is stored whole, in the shape the app
+  `recaps`, each keyed by id, in a SQLite file in the app's data directory
+  (`tauriStorage`). Each record is stored whole, in the shape the app
   uses.
 - **Schema** (`src/entries/entry-schema.ts`): written by hand. Notes and
   tasks are a union on `kind`, which keeps `kind` and `status` a valid
@@ -279,8 +283,8 @@ forgotten passphrase: starting over deletes the synced notes.
   Conflicting edits to one field resolve by the server's order: later wins.
 - **Ranks**: rows carry fractional rank keys, comparable within one sibling
   scope, so a drag or nesting change writes only the moved entry.
-- **Reads**: `useQuery` re-reads a view's filing after every commit, from this
-  tab, another tab or sync, and owns root filtering and ordering for the days. A small tree materializer assembles the flat parent relation
+- **Reads**: `useQuery` re-reads a view's filing after every commit, from the
+  app or sync, and owns root filtering and ordering for the days. A small tree materializer assembles the flat parent relation
   into an arbitrary-depth tree. Edits on two devices can leave an entry whose
   parents never reach a root (its parent deleted elsewhere, two entries
   indented under each other, a child left on its root's old date); those show
@@ -297,42 +301,71 @@ the color palette is deliberately closed.
 
 ## Running
 
-From the repo root:
+The apps need a Mac with Xcode and Rust, with its iOS targets for the phone
+([Tauri's prerequisites](https://v2.tauri.app/start/prerequisites/)). From the
+repo root:
 
 ```sh
 pnpm install
-pnpm dev:notebook                         # browser at http://localhost:1420
-pnpm exec vp run --filter notebook build  # production bundle: client and Worker
+pnpm dev:sync                             # earlybird-sync on port 8788, to sign in and sync in development
+pnpm --filter notebook tauri dev          # the macOS app, on the dev server
+pnpm --filter notebook tauri build        # the macOS app to ship
+pnpm --filter notebook tauri ios init     # once: generates src-tauri/gen/apple, the Xcode project
+pnpm --filter notebook tauri ios dev      # the iOS app in the simulator, on the dev server
+pnpm --filter notebook tauri ios build    # the iOS app to ship
+pnpm exec vp run --filter notebook build  # the page (dist), which Tauri bundles
 pnpm exec vp run --filter notebook test   # unit tests (Vitest)
-pnpm exec vp run --filter notebook preview
 ```
 
-- The app installs as a PWA: `vite-plugin-pwa` generates the manifest and a
-  Workbox service worker that precaches the shell. `mountApp` from
-  `@studio/app/mount` registers it as it starts the app, and `UpdatePrompt`
-  asks before reloading into a new version. The dev server doesn't run the service worker, so test
-  offline and install behaviour with `build` and `preview`.
-- The Worker (`worker/index.ts`) forwards what reaches it past the assets,
-  Starling's routes under `/api/`, to `earlybird-sync` (`apps/sync`) over a
-  service binding. That Worker keeps the accounts every app shares and each
-  account's spaces. The server accepts writes only from the page's own origin,
-  so the app and the Worker share `notebook.byearlybird.com`.
-- In development, Cloudflare's Vite plugin runs the Worker and `earlybird-sync`
-  beside the client, `pnpm dev:notebook` applies the D1 migrations locally first, and sign-in
-  codes print in the dev server's output. Tests use `vitest.config.ts`, which
-  leaves the Cloudflare plugin out. Run `pnpm exec vp run --filter notebook types`
-  after changing bindings in `wrangler.jsonc`.
+- `openNotebook` reaches `earlybird-sync` at `sync.byearlybird.com` through
+  Tauri's HTTP plugin, which keeps the session cookie, naming the notebook in
+  the `earlybird-app` header, and sync polls.
+  Records are in `notebook-records.sqlite3` in the app's data directory,
+  through `plugins/tauri-plugin-sqlite`.
+  Exporting a backup asks where to save with the system's dialog. The page
+  alone does not work in a browser: these go through Tauri.
+- Change the Tauri project with its CLI where it can (`pnpm --filter notebook
+  tauri add <plugin>`, `tauri icon app-icon.png`).
+  `src-tauri/capabilities/default.json` lists what the page may ask of the app.
+- The iOS icon has light, dark and tinted versions, which `tauri icon` does
+  not make: they are the three 1024px images in
+  `src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset`, named in its
+  `Contents.json`. The dark one is `app-icon.png` itself.
+- The icons come from two pictures. `app-icon.png` fills its square, as iOS
+  wants; iOS rounds it. macOS draws an icon as given, so
+  `app-icon-macos.png` is the same art inset in macOS's rounded square, and the
+  desktop icons (`icons/*.png`, `icon.icns`, `icon.ico`) come from it:
+  `tauri icon app-icon-macos.png -o <dir>`, then copy those files over. The
+  iOS icon is the asset catalog's own, above, not one of these.
+- On macOS 26 and later the icon is `src-tauri/icons/AppIcon.icon`, an Icon
+  Composer document with a light and a dark book, which the system also tints.
+  `tauri build` compiles it with Xcode 26's `actool`; without that it only
+  logs, and the app ships `icon.icns` alone, which is also what older macOS
+  shows. Open the document in Icon Composer to change it.
+- `tauri dev` and `tauri ios dev` start the page's dev server themselves
+  (`pnpm dev`, port 1420). In development the app signs in and syncs through
+  `pnpm dev:sync`, `earlybird-sync`'s development Worker on port 8788, run
+  beside it: the D1 migrations apply locally first, and sign-in codes print in
+  its output. Without it the app still works, signed out. A phone gets no
+  session, since `localhost` there is the phone and the cookie is only kept
+  on loopback outside HTTPS.
 
 ## Releasing
 
-In production Cloudflare serves the built client, with navigations that match
-no file falling back to `index.html`, and runs the Worker for other requests.
-Merging to `main` releases once CI's checks pass (`.github/workflows/deploy.yml`).
-By hand:
+The page ships in the apps, built with `tauri build` and `tauri ios build`;
+nothing of the notebook deploys. Sign-in codes come from
+`notebook@byearlybird.com`, which `earlybird-sync` sends.
+
+An iOS build for App Store Connect (TestFlight and the App Store) is exported
+for it, with a build number that rises with every upload:
 
 ```sh
-pnpm exec vp run --filter notebook release # build, apply migrations, deploy
+pnpm --filter notebook tauri ios build --export-method app-store-connect --build-number <n>
 ```
 
-Release `earlybird-sync` (`pnpm exec vp run --filter sync release`) before the
-first release, since the Worker binds to it.
+The CLI writes the export options on each build, so
+`gen/apple/ExportOptions.plist` (`debugging`) is not what decides this.
+`gen/apple/notebook_iOS/PrivacyInfo.xcprivacy` is the iOS privacy manifest:
+the email address sign-in collects, and the reasons for the system APIs the
+Rust side calls. If an upload's email names an API it misses (ITMS-91053), add
+it there.

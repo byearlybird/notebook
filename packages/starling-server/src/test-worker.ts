@@ -1,4 +1,5 @@
-import { consoleEmail, createServer } from "./index";
+import { consoleEmail } from "./email";
+import { createServer } from "./index";
 
 // Spaces that compact after a few entries, which the relay's worker tests rely on.
 export { SpaceObject } from "./relay/space";
@@ -13,5 +14,5 @@ const server = createServer<Env>({
 });
 
 export default {
-  fetch: (request, env) => server.serve(request, env) ?? new Response("Not found", { status: 404 }),
+  fetch: (request, env) => server.serve(request, env),
 } satisfies ExportedHandler<Env>;

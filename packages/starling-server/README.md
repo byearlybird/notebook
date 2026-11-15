@@ -1,17 +1,17 @@
 # Server
 
-`@byearlybird/starling-server`: the Worker side of a Starling app. One `createServer` call serves sign-in with emailed codes, each account's key bundle, and [the relay](src/relay/README.md)'s sync routes, all under `/api/`; the browser side is [`@byearlybird/starling-client`](../starling-client/README.md). It runs on Cloudflare: spaces in SQLite-backed Durable Objects, accounts in D1, email through Cloudflare Email Service. See [starling-packages](../../docs/decisions/starling-packages.md).
+`@byearlybird/starling-server`: the Worker side of Starling. One `createServer` call serves sign-in with emailed codes, each account's key bundle, and [the relay](src/relay/README.md)'s sync routes, all under `/api/`; the app side is [`@byearlybird/starling-client`](../starling-client/README.md). It runs on Cloudflare: spaces in SQLite-backed Durable Objects, accounts in D1, email through Cloudflare Email Service. See [starling-packages](../../docs/decisions/starling-packages.md).
 
-| Export                         | File                | Contents                                                                                                                                                                                                                                                               |
-| ------------------------------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@byearlybird/starling-server` | `src/index.ts`      | `createServer({ spaces, accounts, email, app, codeRequestLimits? })`; `SpaceObject`, the relay's Durable Object; the email senders `cloudflareEmail`, `consoleEmail` and `unconfiguredEmail`, and `signInEmail(env, { from })`, which picks one from a Worker's `vars` |
-| `migrations/`                  | `0001_starling.sql` | The accounts schema, for `wrangler d1 migrations apply`                                                                                                                                                                                                                |
+| Export                         | File                | Contents                                                                                                                                                                                                         |
+| ------------------------------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@byearlybird/starling-server` | `src/index.ts`      | `createServer({ spaces, accounts, email, app, codeRequestLimits? })`; `SpaceObject`, the relay's Durable Object; and `signInEmail(env, { from })`, which picks how sign-in codes are sent from a Worker's `vars` |
+| `migrations/`                  | `0001_starling.sql` | The accounts schema, for `wrangler d1 migrations apply`                                                                                                                                                          |
 
 ## Serving it
 
 ```ts
 // worker/index.ts
-import { cloudflareEmail, consoleEmail, createServer } from "@byearlybird/starling-server";
+import { createServer, signInEmail } from "@byearlybird/starling-server";
 
 export { SpaceObject } from "@byearlybird/starling-server";
 
@@ -19,12 +19,11 @@ const server = createServer<Env>({
   spaces: (env) => env.SPACES,
   accounts: (env) => env.ACCOUNTS,
   app: { id: "my-app", name: "My App" },
-  email: (env) =>
-    env.EMAIL_FROM ? cloudflareEmail(env.EMAIL, { from: env.EMAIL_FROM }) : consoleEmail,
+  email: (env) => signInEmail(env, { from: "my-app@example.com" }),
 });
 
 export default {
-  fetch: (request, env) => server.serve(request, env) ?? new Response("Not found", { status: 404 }),
+  fetch: (request, env) => server.serve(request, env),
 } satisfies ExportedHandler<Env>;
 ```
 
@@ -32,8 +31,6 @@ export default {
 // wrangler.jsonc
 {
   "main": "./worker/index.ts",
-  // Navigations get the app's page; the client's calls to /api/ match no file and are not navigations, so they reach the Worker.
-  "assets": { "not_found_handling": "single-page-application" },
   "durable_objects": { "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpaceObject"] }],
   "d1_databases": [
@@ -45,13 +42,13 @@ export default {
     },
   ],
   "send_email": [{ "name": "EMAIL" }],
-  "vars": { "EMAIL_FROM": "hello@my-app.com" },
+  "vars": { "SIGN_IN_EMAIL": "email-service" },
 }
 ```
 
 Create the database once with `wrangler d1 create my-app-accounts`, apply the schema with `wrangler d1 migrations apply ACCOUNTS` (`--local` for development, `--remote` before deploying), and run `wrangler types` for `Env`. `EMAIL_FROM` must be on a domain onboarded with `wrangler email sending enable <domain>`. Give Starling a D1 database of its own: its table names (`users`, `sessions`, …) are generic. Servers for several apps can share one database and one `SpaceObject` namespace, as the studio's `apps/sync` does: each `app.id` gives every account a space of its own in that app, and accounts, sessions and keys are shared.
 
-Every route is below `/api/`, so neither side needs configuring. `wrangler.jsonc` needs no routing rule, since nothing navigates to these paths. `serve` answers requests there and returns `undefined` for every other path, which the app handles. Every route gets one context, whose `user()` looks up the session on the first call, and one `serveRoute` serves them all, so errors, JSON and cross-site refusal work the same everywhere. Unknown paths under `/api/` are refused:
+Every route is below `/api/`, and `serve` answers every request, with a 404 for a path outside it. Every route gets one context, whose `user()` looks up the session on the first call, and one `serveRoute` serves them all, so errors, JSON and cross-site refusal work the same everywhere. Unknown paths under `/api/` are refused:
 
 | Route                      | Does                                                                                                                                                              |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -69,7 +66,7 @@ POSTs that a browser marks as cross-site (`Sec-Fetch-Site`) are refused. A malfo
 
 Users sign in with a six-digit code emailed to them; there are no passwords. The first sign-in creates the account and its personal space.
 
-- **Email** goes through the `email` function, picked per request from `env`: `cloudflareEmail(binding, { from })` sends through Cloudflare Email Service, `consoleEmail` prints codes in the server's output for development, and `unconfiguredEmail` refuses. Never print codes in production, which would let anyone who reads the logs sign in as anyone. Any provider is one `EmailSender` function. `appName` names the app in the subject, as in "123456 is your My App sign-in code".
+- **Email** goes through the `email` function, picked per request from `env`. `signInEmail(env, { from })` reads the Worker's `SIGN_IN_EMAIL` var: `email-service` sends through Cloudflare Email Service's `EMAIL` binding, `console` prints codes in the server's output for development, and anything else refuses. Never print codes in production, which would let anyone who reads the logs sign in as anyone. `appName` names the app in the subject, as in "123456 is your My App sign-in code".
 - **Apps** sharing a database share accounts and keys. `app.id` names the account's space in the app: made on the account's first sign-in there, and again by `me` after a new key removed it, until when its sync and key routes answer 401 so the client asks `me`. Never change an app's ID, which would strand its spaces.
 - **Sessions** are random tokens in an `HttpOnly`, `SameSite=Lax` cookie named `session`, stored only as hashes, for 90 days from when they were last in use: `me`, which clients ask at each start, extends the session and its cookie, at most once a day. The cookie is `Secure` except on `localhost`, `127.0.0.1` and `[::1]`, where browsers may drop secure cookies over plain HTTP. No route answers with the token, so scripts in a page never see it.
 - **Limits:** a code lasts 10 minutes and allows 5 guesses; each email may request 5 codes an hour and each IP 20, and each email gets 20 guesses a day across all its codes, since every new code brings fresh guesses. The IP is Cloudflare's `CF-Connecting-IP`. `codeRequestLimits` answering `"off"` lifts the request limits, for development only: codes are printed there, and every request shares one IP.
@@ -93,7 +90,7 @@ Tests named `*.worker.test.ts` run inside workerd through `@cloudflare/vitest-pl
 
 ### Server (`src/index.ts`)
 
-- An app's Worker serves sign-in, key bundles and sync with one call, under `/api/`, and handles every other path itself
+- A Worker serves sign-in, key bundles and sync with one call, under `/api/`, and refuses every other path
 - Clients can exchange changes through the server, which orders them
 - Unknown paths and methods under `/api/` are refused
 

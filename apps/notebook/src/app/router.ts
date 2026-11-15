@@ -1,54 +1,39 @@
-import { atom } from "@studio/utils";
+import { createRouter, openPage } from "@nanostores/router";
 import type { DayKey } from "@studio/utils";
+import { atom, computed } from "nanostores";
 
-const ROUTE_NAMES = ["home", "tasks", "habits", "more"] as const;
+export type TabName = "home" | "tasks" | "habits";
 
-/** Each tab is a route. */
-export type RouteName = (typeof ROUTE_NAMES)[number];
-
-export const ROUTE_PATHS: Record<RouteName, string> = {
+/**
+ * The page on screen, read from the URL's path. The app's page has no address bar and the app
+ * always loads `/`, so it opens at Home, at today; the path is what a reload keeps.
+ */
+export const $router = createRouter({
   home: "/",
+  /** Home, opened at a day by Tasks, search or a pinned entry. */
+  day: "/day/:dayKey",
   tasks: "/tasks",
   habits: "/habits",
-  more: "/more",
-};
+});
 
-/** The route `pathname` names, ignoring a trailing slash, or `undefined` when it names none. */
-function matchRoute(pathname: string): RouteName | undefined {
-  const path = pathname.replace(/\/$/, "") || "/";
-  return ROUTE_NAMES.find((route) => ROUTE_PATHS[route] === path);
-}
-
-/** The route on screen, or `undefined` when the URL names none. */
-export const $route = atom(matchRoute(window.location.pathname));
-
-// Tabs replace their entry, but back and forward can still land on another URL
-// of the app, such as one loaded before this page.
-window.addEventListener("popstate", () => $route.set(matchRoute(window.location.pathname)));
+/** The tab the page belongs to. A path no route matches shows Home. */
+export const $tab = computed($router, (page): TabName => {
+  if (page === undefined || page.route === "day") return "home";
+  return page.route;
+});
 
 /**
- * The day Tasks or search opened Home at; without one Home opens at today.
- * Kept here rather than in the URL, so a reload is back at today. `openCount`
- * tells one opening from the next, so opening a day while Home is on screen
- * starts Home over at it.
+ * How many times a day has been opened, which tells one opening from the next: opening the day
+ * Home is already at leaves the path as it was, and must still start Home over at it.
  */
-export const $openDay = atom<{ dayKey: DayKey; openCount: number } | undefined>(undefined);
+export const $dayOpenCount = atom(0);
 
-/**
- * Switches to a tab, replacing the history entry rather than pushing one, so a
- * tab is never something to swipe back to. Home opens at today.
- */
-export function openTab(route: RouteName): void {
-  $openDay.set(undefined);
-  showRoute(route);
+/** Switches to a tab. Home opens at today. */
+export function openTab(tab: TabName): void {
+  openPage($router, tab);
 }
 
 export function openHomeAt(dayKey: DayKey): void {
-  $openDay.set({ dayKey, openCount: ($openDay.get()?.openCount ?? 0) + 1 });
-  showRoute("home");
-}
-
-function showRoute(route: RouteName): void {
-  window.history.replaceState(null, "", ROUTE_PATHS[route]);
-  $route.set(route);
+  $dayOpenCount.set($dayOpenCount.get() + 1);
+  openPage($router, "day", { dayKey });
 }

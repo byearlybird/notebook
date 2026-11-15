@@ -15,11 +15,16 @@ export const consoleEmail: EmailSender = async ({ to, subject, text }) => {
  * Sends through Cloudflare Email Service's `send_email` binding, from an
  * address on a domain onboarded with `wrangler email sending enable <domain>`.
  */
-export const cloudflareEmail =
+const cloudflareEmail =
   (binding: SendEmail, { from }: { from: string }): EmailSender =>
   async ({ to, subject, text }) => {
     await binding.send({ to, from, subject, text });
   };
+
+/** Refuses to send, for when no provider is configured. Production never falls back to printing codes, which would let anyone who reads the logs sign in as anyone. */
+const unconfiguredEmail: EmailSender = async () => {
+  throw new Error("No email provider is configured, so sign-in codes cannot be sent");
+};
 
 /**
  * The sender a Worker's `vars` name: `SIGN_IN_EMAIL` of "console" prints codes
@@ -36,8 +41,3 @@ export function signInEmail(
     return cloudflareEmail(env.EMAIL, { from });
   return unconfiguredEmail;
 }
-
-/** Refuses to send, for when no provider is configured. Production never falls back to printing codes, which would let anyone who reads the logs sign in as anyone. */
-export const unconfiguredEmail: EmailSender = async () => {
-  throw new Error("No email provider is configured, so sign-in codes cannot be sent");
-};

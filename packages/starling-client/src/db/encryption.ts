@@ -30,7 +30,7 @@ import type {
  */
 export const RECORD_FORMAT = 3;
 /** The shortest passphrase that can wrap an account key. Anyone with the key bundle can guess offline, so length is the defense. */
-export const MIN_PASSPHRASE_LENGTH = 12;
+const MIN_PASSPHRASE_LENGTH = 12;
 /** PBKDF2-HMAC-SHA256 iterations for new bundles, OWASP's recommendation. Bundles record theirs, so it can rise later. */
 export const PBKDF2_ITERATIONS = 600_000;
 const MAX_ITERATIONS = 10_000_000;

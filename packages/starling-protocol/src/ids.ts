@@ -107,9 +107,7 @@ export function fromBase64url(text: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-const randomBase64url = (bytes: number): string =>
-  toBase64url(crypto.getRandomValues(new Uint8Array(bytes)));
-
 export const newSpaceID = (): SpaceID => crypto.randomUUID() as SpaceID;
 export const newDeviceID = (): DeviceID => crypto.randomUUID() as DeviceID;
-export const newKeyID = (): KeyID => randomBase64url(16) as KeyID;
+export const newKeyID = (): KeyID =>
+  toBase64url(crypto.getRandomValues(new Uint8Array(16))) as KeyID;

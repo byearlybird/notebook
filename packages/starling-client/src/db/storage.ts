@@ -1,38 +1,24 @@
-import type { Database } from "@byearlybird/sqlite";
+import type { Database } from "./sqlite";
 
 /**
  * Where a database keeps its records, before it is opened: a SQLite database
- * from `@byearlybird/sqlite`, whose tables and statements are the engine's.
- * Creating one does no I/O, so the same descriptor can be opened again, such as
- * with a relay once the user signs in.
+ * (`./sqlite`), whose tables and statements are the engine's.
+ * Creating one does no I/O.
  */
 export type StorageDescriptor = {
   open(): Promise<Database>;
-  /** Removes the records for every handle, such as every tab; signing out and resets call it. */
+  /** Removes the records for every handle; signing out and resets call it. */
   delete(): Promise<void>;
-  /** Names the shared store for cross-tab change announcements, when tabs share it. */
-  readonly sharedName?: string;
 };
-
-/** Serializes calls without retrying callbacks. */
-class SerialQueue {
-  #tail: Promise<unknown> = Promise.resolve();
-  run<T>(action: () => T | Promise<T>): Promise<T> {
-    const task = this.#tail.then(action);
-    this.#tail = task.catch(() => {});
-    return task;
-  }
-}
 
 /** Sticky failure and lifetime control for a database transaction. */
 export function transactionQueue() {
-  const serial = new SerialQueue();
   let accepting = true;
   let failure: { error: unknown } | undefined;
   let tail: Promise<unknown> = Promise.resolve();
   const enqueue = <T>(action: () => T | Promise<T>): Promise<T> => {
     if (!accepting) return Promise.reject(new Error("Transaction callback has finished"));
-    const task = serial.run(async () => {
+    const task = tail.then(async () => {
       if (failure) throw failure.error;
       try {
         return await action();

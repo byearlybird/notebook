@@ -1,3 +1,4 @@
+import { useToday } from "@studio/app";
 import { BowlFoodIcon, LeafIcon, SpinnerIcon } from "@phosphor-icons/react";
 import { Chip, EmptyState } from "@studio/ui";
 import { formatCalendarDate, formatRelativeDay } from "@studio/utils";
@@ -6,7 +7,6 @@ import type { Meal } from "./meal-schema";
 import { MealThumbnail } from "./meal-thumbnail";
 import { RatingChips } from "./rating-chips";
 import { groupByDay } from "./timeline";
-import { useToday } from "../use-today";
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 

@@ -126,4 +126,4 @@ function summarizeMonths(meals: readonly Meal[]): MonthSummary[] {
 }
 
 export { RANGES, summarizeMonths, summarizeRange };
-export type { DayAverage, MonthSummary, PeriodSummary, RangeDays };
+export type { RangeDays };

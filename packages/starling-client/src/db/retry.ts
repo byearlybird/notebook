@@ -6,7 +6,6 @@
 export function retryDelayMs(
   failures: number,
   { baseMs, maxMs }: { baseMs: number; maxMs: number },
-  random: () => number = Math.random,
 ): number {
-  return Math.min(maxMs, baseMs * 2 ** Math.min(failures, 4)) * (0.5 + random() * 0.5);
+  return Math.min(maxMs, baseMs * 2 ** Math.min(failures, 4)) * (0.5 + Math.random() * 0.5);
 }

@@ -1,4 +1,4 @@
-import { save } from "@studio/app";
+import { save, useToday } from "@studio/app";
 import { addDays, dateRange, isSameDay, localDayKey, startOfWeek } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { useCallback, useMemo, useState } from "react";
@@ -16,7 +16,6 @@ import { MobileTopBar } from "./mobile-top-bar";
 import { MoveToDatePicker } from "../editor/move-to-date-picker";
 import { useDatePick } from "../editor/use-date-pick";
 import { useEntryEditor } from "../editor/use-entry-editor";
-import { useToday } from "../use-today";
 import { WeekView } from "./week-view";
 import { WeeksView } from "./weeks-view";
 
@@ -35,12 +34,12 @@ function windowAround(date: Date): DateWindow {
   return { start: addDays(startOfWeek(date), -7), days: DAYS_PER_PAGE };
 }
 
-/** The days, scrolled to initialDate when the view opens. */
-export function DailyNotesView({ initialDate }: { initialDate: Date }) {
+/** The days, scrolled to initialDate when the view opens, or to today without one. */
+export function DailyNotesView({ initialDate }: { initialDate?: Date }) {
   const today = useToday();
-  const [selectedDate, setSelectedDate] = useState(initialDate);
-  const [scrollTargetDate, setScrollTargetDate] = useState(initialDate);
-  const [dateWindow, setDateWindow] = useState(() => windowAround(initialDate));
+  const [selectedDate, setSelectedDate] = useState(initialDate ?? today);
+  const [scrollTargetDate, setScrollTargetDate] = useState(initialDate ?? today);
+  const [dateWindow, setDateWindow] = useState(() => windowAround(initialDate ?? today));
   const [scrollRequest, setScrollRequest] = useState(0);
   const [mode, setMode] = useState<HomeMode>("days");
 

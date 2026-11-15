@@ -7,6 +7,8 @@ export default defineConfig({
   fmt: {
     ignorePatterns: [
       ".agents/**",
+      // Icon Composer writes these in its own style
+      "apps/*/src-tauri/icons/*.icon/**",
       "apps/*/worker-configuration.d.ts",
       "packages/starling-server/worker-configuration.d.ts",
     ],
@@ -41,15 +43,8 @@ export default defineConfig({
     },
     overrides: [
       {
-        // Route files hold route definitions beside the components they mount
-        files: ["apps/*/src/routes/**"],
-        rules: {
-          "react/only-export-components": "off",
-        },
-      },
-      {
         // A library, so fast refresh doesn't apply; its hooks take caller-supplied deps (useQuery)
-        // or key on a stable ID rather than a fresh object (useFileStatus) on purpose
+        // on purpose
         files: ["packages/starling-react/src/**"],
         rules: {
           "react/only-export-components": "off",

@@ -31,8 +31,8 @@ test("⌥⌘ and a number sets the kind, read from the digit key since ⌥ chang
     kind: "setKind",
     entryKind: "task",
   });
-  const windowsNote = press("1", { code: "Digit1", ctrlKey: true, altKey: true });
-  expect(commandFor(windowsNote, caret("ab|c"), "task")).toEqual({
+  const macNote = press("¡", { code: "Digit1", metaKey: true, altKey: true });
+  expect(commandFor(macNote, caret("ab|c"), "task")).toEqual({
     kind: "setKind",
     entryKind: "note",
   });
@@ -46,7 +46,7 @@ test("⌘C with nothing selected copies the entry; over a selection it copies as
 
 test("⌘↵ and ⇧⌘↵ complete and cancel a task, and do nothing to another kind", () => {
   const complete = press("Enter", { metaKey: true });
-  const cancel = press("Enter", { ctrlKey: true, shiftKey: true });
+  const cancel = press("Enter", { metaKey: true, shiftKey: true });
   expect(commandFor(complete, caret("call|"), "task")).toEqual({
     kind: "toggleStatus",
     status: "complete",
@@ -78,11 +78,9 @@ test("⇧⌘⌫ deletes; ⌘⌫ is left to the textarea", () => {
   expect(commandFor(deleteToStart, anywhere, "note")).toEqual({ kind: "native" });
 });
 
-test("a shortcut's hint is written as each platform's menus write it", () => {
-  expect(shortcutLabel(SHORTCUTS.cancel, true)).toBe("⇧⌘↩");
-  expect(shortcutLabel(SHORTCUTS.cancel, false)).toBe("Ctrl+Shift+Enter");
-  expect(shortcutLabel(SHORTCUTS.note, true)).toBe("⌥⌘1");
-  expect(shortcutLabel(SHORTCUTS.note, false)).toBe("Ctrl+Alt+1");
+test("a shortcut's hint is written as the Mac's menus write it", () => {
+  expect(shortcutLabel(SHORTCUTS.cancel)).toBe("⇧⌘↩");
+  expect(shortcutLabel(SHORTCUTS.note)).toBe("⌥⌘1");
 });
 
 test("Backspace at the very start of a task clears its kind", () => {

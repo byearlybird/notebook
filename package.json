@@ -7,6 +7,7 @@
   "scripts": {
     "dev:notebook": "vp run --filter notebook dev",
     "dev:ai": "vp run --filter ai dev",
+    "dev:sync": "vp run --filter sync dev",
     "dev:ui": "vp run --filter ui dev",
     "dev:plates": "vp run --filter plates dev",
     "build": "vp run -r build",
@@ -16,6 +17,9 @@
     "lint": "vp lint",
     "fmt": "vp fmt",
     "typecheck": "vp run -r typecheck",
+    "release": "node scripts/release.ts",
+    "testflight": "node --env-file-if-exists=.env scripts/testflight.ts",
+    "testflight-macos": "node --env-file-if-exists=.env scripts/testflight-macos.ts",
     "types": "vp run -r types"
   },
   "devDependencies": {

@@ -3,7 +3,7 @@ import {
   parsePullPage,
   parsePushResult,
 } from "@byearlybird/starling-protocol/sync";
-import type { FeedMessage, PushRequest } from "@byearlybird/starling-protocol/sync";
+import type { PushRequest } from "@byearlybird/starling-protocol/sync";
 import type { DeviceID, Epoch, Label, SpaceID, Version } from "@byearlybird/starling-protocol/ids";
 import { absurd, isCount, listeners, orThrow } from "@studio/utils";
 import {
@@ -13,19 +13,14 @@ import {
   planPush,
   recordKey,
   recordTargets,
-  sendablePending,
   SyncUpdateRequiredError,
 } from "./sync";
 import type { ConfirmedRecord, DecodedRow, RecordTooLargeError, SyncPort } from "./sync";
 import type { AccountKey } from "./encryption";
 import { abortable } from "./abortable";
 import { retryDelayMs } from "./retry";
-import { electLeader } from "./leader";
-import type { LockManagerLike } from "./leader";
 
 const POLL_INTERVAL_MS = 5_000;
-/** While the change feed is connected, polling only guards against missed signals. */
-const CONNECTED_POLL_EVERY = 12;
 const DEFAULT_SYNC_TIMEOUT_MS = 15_000;
 const MAX_RETRY_DELAY_MS = 60_000;
 const PUSH_BATCH = 500;
@@ -49,16 +44,6 @@ export interface SyncTransport {
     request: { spaceID: SpaceID; deviceID: DeviceID; after: Version; limit: number },
     signal: AbortSignal,
   ): Promise<unknown>;
-  /**
-   * Calls `onMessage` when the server announces new writes to the space, and
-   * reports whether the feed is connected.
-   * Returns a function that disconnects. Without it, background sync only polls.
-   */
-  events?(
-    spaceID: SpaceID,
-    onMessage: (message: FeedMessage) => void,
-    onConnection: (connected: boolean) => void,
-  ): () => void;
 }
 
 type AttemptOptions = {
@@ -74,7 +59,6 @@ type AttemptContext = {
   node: SyncPort;
   transport: SyncTransport;
   spaceID: SpaceID;
-  deviceID: DeviceID;
   epoch: Epoch;
   accountKey: AccountKey;
   signal: AbortSignal;
@@ -82,14 +66,13 @@ type AttemptContext = {
 };
 
 /**
- * What one push did. `done`: nothing was left to send, short of changes from the newer
- * `requiredEpoch`. `pushed`: the relay holds the push; `more` says pending transactions are
- * left. `stale`: another device wrote a record first, or another handle moved the outbox on, so
+ * What one push did. `done`: nothing was left to send. `pushed`: the relay holds the push;
+ * `more` says pending transactions are left. `stale`: another device wrote a record first, so
  * the client pulls and pushes again. `outdated`: the space is on the newer `epoch`.
  */
 type PushOutcome =
-  | { readonly kind: "done"; readonly requiredEpoch?: Epoch }
-  | { readonly kind: "pushed"; readonly more: boolean; readonly requiredEpoch?: Epoch }
+  | { readonly kind: "done" }
+  | { readonly kind: "pushed"; readonly more: boolean }
   | { readonly kind: "stale" }
   | { readonly kind: "outdated"; readonly epoch: Epoch }
   /** The first transaction outgrew what the relay accepts once rebased; nothing was sent. */
@@ -100,20 +83,17 @@ async function pushOnce({
   node,
   transport,
   spaceID,
-  deviceID,
   epoch,
   accountKey,
   signal,
   restartDeadline,
 }: AttemptContext): Promise<PushOutcome> {
-  const read = await abortable(() => node.readPendingTransactions(PUSH_BATCH), signal);
-  const { pending, requiredEpoch } = sendablePending(read, epoch);
-  const first = pending[0];
-  if (!first)
-    return requiredEpoch === undefined ? { kind: "done" } : { kind: "done", requiredEpoch };
+  // Read for each push: the pull before it may have given the database a new device ID.
+  const { deviceID } = await abortable(() => node.getSyncPosition(), signal);
+  const pending = await abortable(() => node.readPendingTransactions(PUSH_BATCH), signal);
+  if (!pending.length) return { kind: "done" };
   const targets = await abortable(() => recordTargets(pending, accountKey.labelKey), signal);
-  const { records, firstPending } = await abortable(() => node.readConfirmed(targets), signal);
-  if (firstPending !== first.mutationID) return { kind: "stale" };
+  const records = await abortable(() => node.readConfirmed(targets), signal);
   const labels = new Map<string, Label>();
   for (const { collection, entityID, label } of targets)
     labels.set(recordKey(collection, entityID), label);
@@ -140,6 +120,8 @@ async function pushOnce({
       ),
     signal,
   );
+  // Before sending, so the relay never holds a transaction the database does not know it sent.
+  await abortable(() => node.beginPush(request.mutationID), signal);
   restartDeadline();
   const result = orThrow(
     parsePushResult(await abortable(() => transport.push({ spaceID, ...request }, signal), signal)),
@@ -147,10 +129,8 @@ async function pushOnce({
   );
   switch (result.kind) {
     case "applied": {
-      const more = batch.transactions.length < pending.length || read.length === PUSH_BATCH;
-      return requiredEpoch === undefined
-        ? { kind: "pushed", more }
-        : { kind: "pushed", more, requiredEpoch };
+      const more = batch.transactions.length < pending.length || pending.length === PUSH_BATCH;
+      return { kind: "pushed", more };
     }
     case "stale":
       return { kind: "stale" };
@@ -171,13 +151,12 @@ async function pullUntilCaughtUp({
   node,
   transport,
   spaceID,
-  deviceID,
   epoch,
   accountKey,
   signal,
   restartDeadline,
 }: AttemptContext): Promise<void> {
-  const { cursor: from } = await abortable(() => node.getSyncPosition(), signal);
+  const { cursor: from, deviceID } = await abortable(() => node.getSyncPosition(), signal);
   const rows = new Map<Label, DecodedRow>();
   let after = from;
   for (;;) {
@@ -205,24 +184,22 @@ async function pullUntilCaughtUp({
 }
 
 /**
- * Pushes and pulls until nothing is pending: each push is followed by a pull, which confirms
- * it or, for a stale one, brings what the next push builds on.
+ * Pulls, then pushes and pulls until nothing is pending: each push is followed by a pull, which
+ * confirms it or, for a stale one, brings what the next push builds on. The pull comes first so
+ * that a database behind what the relay holds of its device (`applyPull`) learns so before it
+ * pushes, since the relay would take such a push for a retry and write nothing.
  */
-async function pushAndPull(context: AttemptContext): Promise<void> {
+async function pullAndPush(context: AttemptContext): Promise<void> {
+  await pullUntilCaughtUp(context);
   let tooLarge = false;
   for (let stale = 0; ;) {
     const pushed = await pushOnce(context);
+    if (pushed.kind === "done") return;
     await pullUntilCaughtUp(context);
     switch (pushed.kind) {
-      case "done":
-        if (pushed.requiredEpoch !== undefined)
-          throw new SyncUpdateRequiredError(context.epoch, pushed.requiredEpoch);
-        return;
       case "pushed":
         stale = 0;
         if (pushed.more) continue;
-        if (pushed.requiredEpoch !== undefined)
-          throw new SyncUpdateRequiredError(context.epoch, pushed.requiredEpoch);
         return;
       case "stale":
         if (++stale >= MAX_STALE_PUSHES)
@@ -243,8 +220,8 @@ async function pushAndPull(context: AttemptContext): Promise<void> {
 }
 
 /**
- * One sync attempt: binds the database to the space on its first, then pushes pending local
- * transactions and pulls the relay's records until nothing is pending. Throws
+ * One sync attempt: binds the database to the space on its first, then pulls the relay's records
+ * and pushes pending local transactions until nothing is pending. Throws
  * SyncUpdateRequiredError once the space holds changes from a newer schema epoch.
  */
 async function syncOnce(
@@ -267,17 +244,12 @@ async function syncOnce(
   };
   restartDeadline();
   try {
-    const {
-      spaceID: boundSpaceID,
-      deviceID,
-      epoch,
-    } = await abortable(() => node.getSyncPosition(), signal);
+    const { spaceID: boundSpaceID, epoch } = await abortable(() => node.getSyncPosition(), signal);
     if (boundSpaceID !== spaceID) await abortable(() => node.bindSpace(spaceID), signal);
-    await pushAndPull({
+    await pullAndPush({
       node,
       transport,
       spaceID,
-      deviceID,
       epoch,
       accountKey,
       signal,
@@ -297,8 +269,8 @@ export type SyncStatus =
   | { readonly kind: "syncing" }
   /** Started and caught up. */
   | { readonly kind: "idle" }
-  /** Started; the last attempt failed and another is scheduled. */
-  | { readonly kind: "retrying"; readonly error: unknown }
+  /** Started; the last `failures` attempts in a row failed, and another is scheduled. */
+  | { readonly kind: "retrying"; readonly error: unknown; readonly failures: number }
   /** Sync stopped because this client's schema epoch is out of date. Local use continues. */
   | { readonly kind: "update-required"; readonly error: SyncUpdateRequiredError };
 
@@ -307,8 +279,8 @@ type FinalStatus = Extract<SyncStatus, { kind: "update-required" }>;
 const isFinal = (status: SyncStatus): status is FinalStatus => status.kind === "update-required";
 /**
  * What a failed attempt leads to. `final`: retrying cannot help until the app
- * updates. `retry`: the leader tries again later. `stop`: the attempt was
- * cancelled, or made by a client that does not lead, so nothing follows it.
+ * updates. `retry`: a started client tries again later. `stop`: the attempt was
+ * cancelled, or made by a client that is not started, so nothing follows it.
  */
 type AttemptFailure =
   | { readonly kind: "final"; readonly status: FinalStatus }
@@ -317,12 +289,12 @@ type AttemptFailure =
 
 function attemptFailure(
   error: unknown,
-  { aborted, leading }: { aborted: boolean; leading: boolean },
+  { aborted, started }: { aborted: boolean; started: boolean },
 ): AttemptFailure {
   if (error instanceof SyncUpdateRequiredError) {
     return { kind: "final", status: { kind: "update-required", error } };
   }
-  if (!aborted && leading) return { kind: "retry" };
+  if (!aborted && started) return { kind: "retry" };
   return { kind: "stop" };
 }
 
@@ -335,19 +307,14 @@ export interface SyncClient {
    */
   sync(): Promise<void>;
   /**
-   * Syncs in the background, or follows the client that does: of all started
-   * clients on one shared storage, such as tabs of one browser, one leads. The
-   * leader syncs now, after each local commit from any of them, when the
-   * transport announces changes, and by polling, retrying failures with backoff.
-   * Returns a function that stops, cancels attempts in progress and hands
-   * leadership on. Throws if already started.
+   * Syncs in the background: now, after each local commit and by polling,
+   * retrying failures with backoff. Returns
+   * a function that stops and cancels attempts in progress. Throws if already
+   * started.
    */
   start(): () => void;
-  /** The status of the leading client, which followers share. */
   readonly status: SyncStatus;
-  /** Whether this client is the one syncing in the background. */
-  readonly leader: boolean;
-  /** Calls back whenever `status` or `leader` changes. */
+  /** Calls back whenever `status` changes. */
   subscribe(callback: () => void): () => void;
 }
 
@@ -361,48 +328,33 @@ type SyncClientOptions = {
   timeoutMs?: number;
   /** The account's key, which encrypts every payload this client sends and decrypts what it receives. */
   accountKey: AccountKey;
-  /**
-   * Elects the leader among clients on one shared storage. The browser's lock
-   * manager by default; false, or a storage without a shared name, makes every
-   * started client lead.
-   */
-  locks?: LockManagerLike | false;
 };
 
 /**
- * This client's part in background sync. A started client follows, waiting for
- * the lock or after resigning, until it leads. `resign` gives up leading, or
- * waiting to lead, once this client cannot sync. `share` tells followers the
- * leader's status, when other clients share the storage.
+ * Background sync. `endTriggers` stops what starts its attempts: commits
+ * and polls. A started client that must update has ended them,
+ * and stays started until it is stopped.
  */
-type Role =
+type Background =
   | { readonly kind: "stopped" }
-  | {
-      readonly kind: "following" | "leading";
-      readonly resign: () => void;
-      readonly share?: (status: SyncStatus) => void;
-    };
+  | { readonly kind: "started"; readonly endTriggers: () => void };
 
 /** A sync client for a database, or anything else with a `~sync` port and commit notifications. */
 export function createSyncClient(
   db: { readonly "~sync": SyncPort; subscribe(callback: () => void): () => void },
-  { spaceID, transport, timeoutMs = DEFAULT_SYNC_TIMEOUT_MS, accountKey, locks }: SyncClientOptions,
+  { spaceID, transport, timeoutMs = DEFAULT_SYNC_TIMEOUT_MS, accountKey }: SyncClientOptions,
 ): SyncClient {
   if (!isCount(timeoutMs, 1) || timeoutMs > 0x7fffffff) {
     throw new RangeError("Sync timeout must be a positive integer within the timer range");
   }
   let status: SyncStatus = { kind: "stopped" };
   const { notify, subscribe } = listeners();
-  let role: Role = { kind: "stopped" };
-  const resign = () => {
-    if (role.kind !== "stopped") role.resign();
-  };
+  let background: Background = { kind: "stopped" };
   const setStatus = (next: SyncStatus) => {
     // A new error is news even in the same kind of status.
     const hasError = next.kind === "retrying" || next.kind === "update-required";
     if (next.kind === status.kind && !hasError) return;
     status = next;
-    if (role.kind === "leading") role.share?.(next);
     notify();
   };
 
@@ -417,9 +369,8 @@ export function createSyncClient(
   async function attempt(signal: AbortSignal): Promise<void> {
     if (isFinal(status)) throw status.error;
     signal.throwIfAborted();
-    // A follower's status is the leader's, so its own attempts do not report.
     const report = (next: SyncStatus) => {
-      if (!signal.aborted && role.kind !== "following") setStatus(next);
+      if (!signal.aborted) setStatus(next);
     };
     report({ kind: "syncing" });
     try {
@@ -427,21 +378,21 @@ export function createSyncClient(
       failures = 0;
       clearTimeout(retryTimer);
       retryTimer = undefined;
-      report(role.kind === "leading" ? { kind: "idle" } : { kind: "stopped" });
+      report(background.kind === "started" ? { kind: "idle" } : { kind: "stopped" });
     } catch (error) {
       const failure = attemptFailure(error, {
         aborted: signal.aborted,
-        leading: role.kind === "leading",
+        started: background.kind === "started",
       });
       switch (failure.kind) {
         case "final":
-          // Stop syncing and let another client lead, which may be on newer code.
-          if (!signal.aborted) setStatus(failure.status);
-          resign();
+          // This client cannot sync again: only a newer build of the app can.
+          report(failure.status);
+          if (background.kind === "started") background.endTriggers();
           break;
         case "retry": {
           if (failures === 0) console.warn("Sync failed; will retry", error);
-          report({ kind: "retrying", error });
+          report({ kind: "retrying", error, failures: failures + 1 });
           const delayMs = retryDelayMs(failures, {
             baseMs: POLL_INTERVAL_MS,
             maxMs: MAX_RETRY_DELAY_MS,
@@ -450,7 +401,7 @@ export function createSyncClient(
           clearTimeout(retryTimer);
           retryTimer = setTimeout(() => {
             retryTimer = undefined;
-            background();
+            syncInBackground();
           }, delayMs);
           break;
         }
@@ -476,86 +427,43 @@ export function createSyncClient(
     return run;
   }
 
-  // Commits, announcements and polls respect a scheduled retry; failures land in `status`.
-  function background(): void {
-    if (role.kind !== "leading" || retryTimer !== undefined || isFinal(status)) return;
+  // Commits and polls respect a scheduled retry; failures land in `status`.
+  function syncInBackground(): void {
+    if (background.kind !== "started" || retryTimer !== undefined || isFinal(status)) return;
     enqueue().catch(() => {});
   }
 
-  /** Turns a started client into the leader. Returns a function that makes it follow again. */
-  function lead(): () => void {
-    if (role.kind === "stopped") throw new Error("Only a started client can lead");
-    role = { ...role, kind: "leading" };
-    notify();
-    const unsubscribe = db.subscribe(background);
-    let connected = false;
-    let ticks = 0;
-    const disconnect =
-      transport.events?.(
-        spaceID,
-        background,
-        // A reconnecting feed may have missed announcements, so catch up.
-        (value) => {
-          connected = value;
-          if (value) background();
-        },
-      ) ?? (() => {});
-    const timer = setInterval(() => {
-      ticks++;
-      if (!connected || ticks % CONNECTED_POLL_EVERY === 0) background();
-    }, POLL_INTERVAL_MS);
-    background();
+  /** Syncs after commits and polls. Returns a function that ends them. */
+  function startTriggers(): () => void {
+    const unsubscribe = db.subscribe(syncInBackground);
+    const timer = setInterval(syncInBackground, POLL_INTERVAL_MS);
+    let ended = false;
     return () => {
-      if (role.kind === "leading") role = { ...role, kind: "following" };
+      // Ended once it must update, and again when stopped.
+      if (ended) return;
+      ended = true;
       clearInterval(timer);
       clearTimeout(retryTimer);
       retryTimer = undefined;
       unsubscribe();
-      disconnect();
-      notify();
     };
   }
 
   function start(): () => void {
-    if (role.kind !== "stopped") throw new Error("Sync is already running");
-    // This client cannot sync again until the app reloads with newer code.
+    if (background.kind !== "stopped") throw new Error("Sync is already running");
+    // This client cannot sync again: only a newer build of the app can.
     if (isFinal(status)) return () => {};
     const { signal } = session;
-    const name = db["~sync"].sharedName;
-    const lockManager =
-      locks === false
-        ? undefined
-        : (locks ?? (globalThis.navigator as { locks?: LockManagerLike } | undefined)?.locks);
-    let end: () => void;
-    if (name === undefined || !lockManager) {
-      role = {
-        kind: "following",
-        resign: () => {
-          if (role.kind === "leading") stopLeading();
-        },
-      };
-      const stopLeading = lead();
-      end = resign;
-    } else {
-      const election = electLeader({
-        name,
-        lockManager,
-        signal,
-        epoch: db["~sync"].getSyncPosition().then(({ epoch }) => epoch),
-        status: () => status,
-        onLead: lead,
-        onStatus: setStatus,
-      });
-      role = { kind: "following", resign: election.resign, share: election.share };
-      end = election.stop;
-    }
+    const endTriggers = startTriggers();
+    background = { kind: "started", endTriggers };
+    syncInBackground();
 
     return () => {
       if (signal !== session.signal) return;
       session.abort();
       session = new AbortController();
-      end();
-      role = { kind: "stopped" };
+      endTriggers();
+      background = { kind: "stopped" };
       if (!isFinal(status)) setStatus({ kind: "stopped" });
     };
   }
@@ -565,9 +473,6 @@ export function createSyncClient(
     start,
     get status() {
       return status;
-    },
-    get leader() {
-      return role.kind === "leading";
     },
     subscribe,
   };

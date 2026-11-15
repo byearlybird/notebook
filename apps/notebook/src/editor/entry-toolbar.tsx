@@ -1,3 +1,4 @@
+import { useStore } from "@nanostores/react";
 import {
   CalendarBlankIcon,
   CheckIcon,
@@ -21,7 +22,7 @@ import type { Content } from "../entries/entry-model";
 import type { EntryKind } from "../entries/entry-schema";
 import type { EntryTools } from "./entry-keys";
 import { ToolButton, ToolTooltip } from "./tool-button";
-import { useKeyboardInsetPx } from "./use-keyboard-inset";
+import { $keyboardInsetPx } from "./keyboard-inset";
 
 /** The toolbar floats clear of the keyboard rather than docking to it. */
 const FLOAT_GAP_PX = 8;
@@ -89,7 +90,7 @@ export function EntryToolbar({
   pinned: boolean;
   tools: EntryTools;
 }) {
-  const keyboardInsetPx = useKeyboardInsetPx();
+  const keyboardInsetPx = useStore($keyboardInsetPx);
   const {
     onSetKind,
     onIndent,

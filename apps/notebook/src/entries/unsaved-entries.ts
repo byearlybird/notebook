@@ -1,5 +1,6 @@
-import { save, useAtom } from "@studio/app";
-import { absurd, atom } from "@studio/utils";
+import { save } from "@studio/app";
+import { absurd } from "@studio/utils";
+import { atom } from "nanostores";
 import type { DayKey } from "@studio/utils";
 import { compareEntries, withContent } from "./entry-model";
 import type { Content, SiblingPosition } from "./entry-model";
@@ -39,7 +40,7 @@ export type UnsavedMove = {
 
 // Shared by the editor and every view, so each view finds the unsaved rows it
 // shows without the editor passing them down.
-const $unsavedEntries = atom<UnsavedEntry[]>([]);
+export const $unsavedEntries = atom<UnsavedEntry[]>([]);
 
 // Unsaved rows whose write has committed. Every query read after that shows the
 // write or something newer, such as another device's edit. A write that changed
@@ -72,10 +73,6 @@ export function showMoveUntilSaved(move: UnsavedMove, write: Promise<boolean>): 
       },
     ),
   );
-}
-
-export function useUnsavedEntries(): UnsavedEntry[] {
-  return useAtom($unsavedEntries);
 }
 
 function dropUnsaved(isDone: (entry: UnsavedEntry) => boolean): void {

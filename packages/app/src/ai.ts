@@ -4,16 +4,12 @@ import type { Result } from "@studio/utils";
 /**
  * The ai Worker (apps/ai), on its own origin: it has no account database and
  * keeps no logs, so a request to it can't be tied to anyone
- * (docs/decisions/ai-worker.md). `pnpm dev:ai` serves it on 8787. The preview
- * workflow sets VITE_AI_URL so a PR's app Preview calls the ai Preview from the
- * same PR rather than production.
+ * (docs/decisions/ai-worker.md). `pnpm dev:ai` serves it on 8787.
  */
-const AI_URL =
-  import.meta.env.VITE_AI_URL ??
-  (import.meta.env.DEV ? "http://localhost:8787/" : "https://ai.byearlybird.com/");
+const AI_URL = import.meta.env.DEV ? "http://localhost:8787/" : "https://ai.byearlybird.com/";
 
 /** The Worker's answer, read in full: `ok` for a 2xx, else `body` is `{ error }` saying why. */
-export type AiReply = { readonly ok: boolean; readonly status: number; readonly body: string };
+type AiReply = { readonly ok: boolean; readonly status: number; readonly body: string };
 
 /**
  * Posts `body` as JSON to one of the Worker's routes. The request is
@@ -22,7 +18,7 @@ export type AiReply = { readonly ok: boolean; readonly status: number; readonly 
  * show when no answer came back.
  */
 export async function postToAi(
-  route: "recap" | "icon" | "calendar",
+  route: "recap" | "icon",
   body: object,
   signal?: AbortSignal,
 ): Promise<Result<AiReply, string>> {

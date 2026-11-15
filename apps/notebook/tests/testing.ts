@@ -1,5 +1,4 @@
-import { httpRelay } from "@byearlybird/starling-client";
-import { memoryStorage, openSpace } from "@byearlybird/starling-client/testing";
+import { memoryStorage, openSpace, unusedRelay } from "@byearlybird/starling-client/testing";
 import type { TestSpace } from "@byearlybird/starling-client/testing";
 import { orThrow, parseDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
@@ -20,7 +19,7 @@ export type TestNotebook = TestSpace<typeof collections>;
 export function openTestNotebook(): Promise<TestNotebook> {
   return openSpace({
     storage: memoryStorage(),
-    relay: httpRelay({ url: "http://localhost/api/" }),
+    relay: unusedRelay,
     collections,
   });
 }

@@ -1,6 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
 import type {
-  FeedMessage,
   PullRequest,
   PullResult,
   PushRequest,
@@ -58,10 +57,9 @@ function hasRoom(count: number, length: number, itemLength: number, pageSize: nu
 /**
  * A space: its records in a SQLite-backed Durable Object, addressed by the space ID.
  * Push and pull are RPC, taking input already parsed by `parsePush` and
- * `parsePull` from `@byearlybird/starling-protocol/sync`. `fetch` accepts the space's change feed, a WebSocket that is told
- * the new head whenever a push writes.
+ * `parsePull` from `@byearlybird/starling-protocol/sync`.
  */
-// The relay reads no bindings, so it takes whatever env the app's Worker has.
+// The relay reads no bindings, so it takes whatever env the Worker serving it has.
 export class SpaceObject extends DurableObject<unknown> {
   private readonly sql: SqlStorage;
 
@@ -112,11 +110,9 @@ export class SpaceObject extends DurableObject<unknown> {
 
   /**
    * Deletes the space's records, such as when its account's key is replaced
-   * and what it encrypted can never be read again. Closes its change feeds; the
-   * space is empty afterwards.
+   * and what it encrypted can never be read again. The space is empty afterwards.
    */
   async destroy(): Promise<void> {
-    for (const socket of this.ctx.getWebSockets()) socket.close(1000, "The space was deleted");
     await this.ctx.storage.deleteAll();
     this.ctx.storage.transactionSync(() => this.createSchema());
   }
@@ -148,8 +144,7 @@ export class SpaceObject extends DurableObject<unknown> {
    * versions after the head; checks only had to hold.
    */
   async push({ deviceID: device, mutationID, epoch, records }: PushRequest): Promise<PushResult> {
-    let wrote = false;
-    const result = this.ctx.storage.transactionSync((): PushResult => {
+    return this.ctx.storage.transactionSync((): PushResult => {
       const tail = this.tail();
       if (mutationID <= this.lastMutation(device)) return { kind: "applied", head: tail.version };
       if (epoch < tail.epoch) return { kind: "outdated", epoch: tail.epoch };
@@ -174,7 +169,6 @@ export class SpaceObject extends DurableObject<unknown> {
           record.keyID,
           record.payload,
         );
-        wrote = true;
       }
       this.sql.exec(
         "INSERT OR REPLACE INTO devices (device_id, mutation_id) VALUES (?, ?)",
@@ -183,13 +177,6 @@ export class SpaceObject extends DurableObject<unknown> {
       );
       return { kind: "applied", head };
     });
-    if (wrote && result.kind === "applied") this.announce({ kind: "head", head: result.head });
-    return result;
-  }
-
-  private announce(message: FeedMessage) {
-    const text = JSON.stringify(message);
-    for (const socket of this.ctx.getWebSockets()) socket.send(text);
   }
 
   /**
@@ -220,14 +207,5 @@ export class SpaceObject extends DurableObject<unknown> {
     const cursor = records.at(-1)?.version ?? after;
     const acknowledged = this.lastMutation(device);
     return { kind: "page", page: { from: after, cursor, hasMore, epoch, acknowledged, records } };
-  }
-
-  override async fetch(request: Request): Promise<Response> {
-    if (request.headers.get("upgrade") !== "websocket")
-      return new Response("Expected a WebSocket upgrade", { status: 426 });
-    const { 0: client, 1: server } = new WebSocketPair();
-    // Hibernatable: the object can leave memory while sockets stay open.
-    this.ctx.acceptWebSocket(server);
-    return new Response(null, { status: 101, webSocket: client });
   }
 }

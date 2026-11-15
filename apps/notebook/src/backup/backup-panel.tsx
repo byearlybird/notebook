@@ -9,6 +9,8 @@ import {
   DialogTitle,
 } from "@studio/ui";
 import { describeParseError, localDayKey, parseJSON } from "@studio/utils";
+import { save as chooseSavePath } from "@tauri-apps/plugin-dialog";
+import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { useRef, useState } from "react";
 import { useNotebookSpace } from "../entries/use-notebook";
 import { deleteAllData, exportNotebook, importNotebook } from "./backup-actions";
@@ -33,12 +35,11 @@ export function BackupPanel() {
     setStatus({ kind: "busy" });
     try {
       const { backup, skipped } = await exportNotebook(space);
-      download(
-        new File([JSON.stringify(backup, null, 2)], `notebook-${localDayKey(new Date())}.json`, {
-          type: "application/json",
-        }),
+      const saved = await saveFile(
+        `notebook-${localDayKey(new Date())}.json`,
+        JSON.stringify(backup, null, 2),
       );
-      if (skipped.length === 0) {
+      if (!saved || skipped.length === 0) {
         setStatus({ kind: "idle" });
         return;
       }
@@ -109,7 +110,7 @@ export function BackupPanel() {
           Import
         </Button>
         <Button
-          intent="ghost-danger"
+          intent="outline-danger"
           size="sm"
           disabled={busy}
           onClick={() => setStatus({ kind: "confirming-delete" })}
@@ -184,13 +185,17 @@ function describeImport({ entries, habits, habitCompletions, recaps }: ImportCou
   return `Added ${added.join(", ")}.`;
 }
 
-function download(file: File) {
-  const url = URL.createObjectURL(file);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = file.name;
-  link.click();
-  // Revoked later rather than at once, since Safari can still be reading the
-  // URL after click() returns; FileSaver.js waits the same 40 seconds.
-  setTimeout(() => URL.revokeObjectURL(url), 40_000);
+/**
+ * Asks where to save `text`, suggesting `name`, and writes it there; false when the user
+ * cancels. The system's dialog, since the webview ignores a download link. Choosing a path
+ * in it is what lets the page write there (src-tauri/capabilities/default.json).
+ */
+async function saveFile(name: string, text: string): Promise<boolean> {
+  const path = await chooseSavePath({
+    defaultPath: name,
+    filters: [{ name: "JSON", extensions: ["json"] }],
+  });
+  if (path === null) return false;
+  await writeTextFile(path, text);
+  return true;
 }

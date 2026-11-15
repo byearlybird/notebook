@@ -1,4 +1,4 @@
-import { atom } from "@studio/utils";
+import { atom } from "nanostores";
 
 /** Set by the first local write that fails, until the person dismisses the notice. */
 export const $saveFailed = atom(false);

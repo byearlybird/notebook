@@ -1,68 +1,76 @@
-import { ErrorBoundary, SaveFailedDialog, UpdatePrompt, useAtom, WelcomeDialog } from "@studio/app";
-import { absurd, localDayFromKey, localDayKey } from "@studio/utils";
-import { useState } from "react";
+import { useStore } from "@nanostores/react";
+import { ErrorBoundary, SaveFailedDialog, WelcomeDialog } from "@studio/app";
+import { Button } from "@studio/ui";
+import { absurd, localDayFromKey, parseDayKey } from "@studio/utils";
 import { useCalendarRefresh } from "../calendar/calendar-store";
 import { NOTEBOOK_APP } from "../db";
 import { HabitsView } from "../habits/habits-view";
 import { DailyNotesView } from "../home/daily-notes-view";
 import { NavSidebar } from "./nav-sidebar";
 import { TabNav } from "./tab-nav";
-import { $openDay, $route, openHomeAt } from "./router";
-import type { RouteName } from "./router";
+import { $dayOpenCount, $router } from "./router";
 import { NotebookSearch } from "../search/search-palette";
 import { SettingsSheet } from "../settings/settings-sheet";
-import { MoreView } from "./more-view";
 import { TasksView } from "../tasks/tasks-view";
+import { useKeyboardAvoidance } from "../editor/keyboard-inset";
 
 export function App() {
   useCalendarRefresh();
-  const route = useAtom($route);
-  const openDay = useAtom($openDay);
+  useKeyboardAvoidance();
+  const page = useStore($router);
+  const dayOpenCount = useStore($dayOpenCount);
   return (
-    <div className="flex h-full overflow-hidden lg:pt-[env(safe-area-inset-top)]">
+    // Ends at the software keyboard's top (`useKeyboardAvoidance`)
+    <div className="flex h-[calc(100%-var(--keyboard-inset,0px))] overflow-hidden lg:pt-[env(safe-area-inset-top)]">
       <NavSidebar />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
+      {/* Starts as far down as the nav's first item, below the strip that holds the
+          Mac app's traffic lights, so the columns' first rows line up. That band
+          drags the window too. */}
+      <div
+        data-tauri-drag-region
+        className="flex min-h-0 min-w-0 flex-1 flex-col md:pt-5 lg:flex-row"
+      >
         {/* Shown in place of the tab, with the navigation still there to leave it. The key
             starts it over on every navigation, opening a day on Home included. */}
         <ErrorBoundary
-          key={`${route}:${openDay?.openCount ?? "today"}`}
+          key={`${page?.path}:${dayOpenCount}`}
           fallback={
-            <p role="alert" className="p-6 text-sm">
-              Couldn't read your notebook. Reload to try again.
-            </p>
+            <div role="alert" className="flex flex-col items-start gap-3 p-6 text-sm">
+              <p>Couldn't read your notebook.</p>
+              {/* Loading the page again reads the notebook afresh */}
+              <Button size="sm" intent="secondary" onClick={() => window.location.reload()}>
+                Try again
+              </Button>
+            </div>
           }
         >
-          {route ? <Tab route={route} /> : <p className="p-6 text-sm">This page doesn't exist.</p>}
+          <Tab page={page} />
         </ErrorBoundary>
       </div>
       <TabNav />
       <NotebookSearch />
       <SettingsSheet />
       <WelcomeDialog app={NOTEBOOK_APP} />
-      <UpdatePrompt app={NOTEBOOK_APP} />
       <SaveFailedDialog />
     </div>
   );
 }
 
-function Tab({ route }: { route: RouteName }) {
-  switch (route) {
+function Tab({ page }: { page: ReturnType<typeof $router.get> }) {
+  if (page === undefined) return <DailyNotesView />;
+  switch (page.route) {
     case "home":
-      return <Home />;
+      return <DailyNotesView />;
+    case "day": {
+      // A path with something other than a day in it opens at today, as Home does
+      const day = parseDayKey(page.params.dayKey, "day");
+      return <DailyNotesView initialDate={day.ok ? localDayFromKey(day.value) : undefined} />;
+    }
     case "tasks":
-      return <TasksView onOpenDate={(date) => openHomeAt(localDayKey(date))} />;
+      return <TasksView />;
     case "habits":
       return <HabitsView />;
-    case "more":
-      return <MoreView />;
     default:
-      return absurd(route);
+      return absurd(page);
   }
-}
-
-/** Opens at the day `$openDay` holds, or today. The error boundary's key remounts it for each opening. */
-function Home() {
-  const openDay = useAtom($openDay);
-  const [initialDate] = useState(() => (openDay ? localDayFromKey(openDay.dayKey) : new Date()));
-  return <DailyNotesView initialDate={initialDate} />;
 }

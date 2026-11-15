@@ -2,15 +2,15 @@ import * as ids from "@byearlybird/starling-protocol/test-utils";
 import { expect, test } from "vite-plus/test";
 import { testRelay } from "@byearlybird/starling-server/test-utils";
 import type { TestRelay } from "@byearlybird/starling-server/test-utils";
-import type { FeedMessage } from "@byearlybird/starling-protocol/sync";
-import { collection, s } from "./database";
-import type { Relay } from "./relay-http";
+import { collection } from "./database";
+import { s } from "./schema";
+import type { SyncTransport } from "./sync-client";
 import { openSpace, openTestSpace } from "./space";
 import { SpaceMismatchError } from "./sync";
 import { testAccountKey } from "./test-utils";
 
 const accountKey = await testAccountKey();
-import { openDatabase } from "@byearlybird/sqlite";
+import { openMemoryDatabase } from "./storage-memory";
 import type { StorageDescriptor } from "./storage";
 
 const collections = {
@@ -19,7 +19,7 @@ const collections = {
 
 /** Storage that reopens the same database, as a SQLite file reopens by name; closing it is a no-op until `dispose`. */
 async function reopenableStorage(): Promise<StorageDescriptor & { dispose(): Promise<void> }> {
-  const database = await openDatabase(":memory:");
+  const database = openMemoryDatabase();
   const kept = { ...database, close: async () => {} };
   return { open: async () => kept, delete: async () => {}, dispose: () => database.close() };
 }
@@ -47,25 +47,14 @@ async function fakeRelay() {
       );
     return spaces.get(spaceID)!;
   };
-  const feeds = new Set<(message: FeedMessage) => void>();
-  const relay: Relay = {
+  const relay: SyncTransport = {
     async push(request) {
       const space = await spaceFor(request.spaceID);
-      const result = await serial(() => space.push(request));
-      if (result.kind === "applied")
-        for (const feed of feeds) feed({ kind: "head", head: result.head });
-      return result;
+      return serial(() => space.push(request));
     },
     async pull({ spaceID, deviceID, after, limit }) {
       const space = await spaceFor(spaceID);
       return serial(() => space.pull(deviceID, after, limit));
-    },
-    events(_spaceID, onMessage, onConnection) {
-      feeds.add(onMessage);
-      onConnection(true);
-      return () => {
-        feeds.delete(onMessage);
-      };
     },
   };
   return { relay };
@@ -93,9 +82,10 @@ test("a space keeps data before sync starts, then syncs until it stops", async (
     const statuses: string[] = [];
     a.onStatus((status) => statuses.push(status.kind));
     await Promise.all([a.startSync(accountKey, s1), a.startSync(accountKey, s1)]);
+    // Once the relay has it, since another device only learns of a change at its next sync.
+    await eventually(async () => !(await a.hasPendingChanges()));
     await b.startSync(accountKey, s1);
     await eventually(async () => (await b.get("todos", "t1")) !== undefined);
-    await eventually(async () => !(await a.hasPendingChanges()));
     expect(statuses).toContain("idle");
 
     a.stopSync();

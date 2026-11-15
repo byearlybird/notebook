@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Starling's server for every app: accounts, key bundles and spaces. The web apps' Workers reach
-  // it over a service binding; the native apps call it at its own address (see src/index.ts).
+  // Starling's server for every app: accounts, key bundles and spaces. The Tauri apps call it at
+  // sync.byearlybird.com (see src/index.ts).
   "name": "earlybird-sync",
   "main": "./src/index.ts",
   "upload_source_maps": true,
@@ -29,31 +29,10 @@
   "send_email": [{ "name": "EMAIL" }],
   "vars": { "SIGN_IN_EMAIL": "email-service" },
   "env": {
-    // What app Workers' Previews bind to, deployed with production: its own accounts, so a Preview
-    // never touches real data, and sign-in codes printed to its logs instead of sent.
-    // Environments don't inherit bindings, so they are repeated here.
-    "preview": {
-      "name": "earlybird-sync-preview",
-      // Reached only by the app Previews' service bindings; this keeps it off production's domain
-      "routes": [],
-      "durable_objects": {
-        "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
-      },
-      "d1_databases": [
-        {
-          "binding": "ACCOUNTS",
-          "database_name": "earlybird-accounts-preview",
-          "database_id": "c9aa1101-6c0d-42c4-8c68-e1c9fb3cb6c5",
-          "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
-        },
-      ],
-      "send_email": [{ "name": "EMAIL" }],
-      "vars": { "SIGN_IN_EMAIL": "console" },
-    },
-    // Each app's `pnpm dev:<app>` runs it beside the app, as an auxiliary Worker. Never deployed.
+    // `pnpm dev:sync` serves it on port 8788, where the apps reach it in development. Never deployed.
     "development": {
       "name": "earlybird-sync-development",
-      // Never deployed; this keeps it from inheriting the custom domain if it ever is
+      // Keeps it from inheriting the custom domain if it is ever deployed
       "routes": [],
       "durable_objects": {
         "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
@@ -66,7 +45,7 @@
         },
       ],
       "send_email": [{ "name": "EMAIL" }],
-      // Prints sign-in codes in the dev server's output instead of sending them, and lifts the
+      // Prints sign-in codes in its output instead of sending them, and lifts the
       // limit on how many codes can be requested
       "vars": { "SIGN_IN_EMAIL": "console", "CODE_REQUEST_LIMITS": "off" },
     },

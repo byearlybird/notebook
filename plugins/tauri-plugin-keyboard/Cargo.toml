@@ -1,0 +1,14 @@
+[package]
+name = "tauri-plugin-keyboard"
+version = "0.1.0"
+description = "Keyboard tuning for the studio apps' iOS webview: scroll pinning, no accessory bar, keyboard on programmatic focus."
+edition = "2024"
+rust-version = "1.90"
+publish = false
+links = "tauri-plugin-keyboard"
+
+[dependencies]
+tauri = "2.12.5"
+
+[build-dependencies]
+tauri-plugin = { version = "2.7.2", features = ["build"] }

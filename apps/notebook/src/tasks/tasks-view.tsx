@@ -5,7 +5,7 @@ import {
   ListChecksIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
-import { save } from "@studio/app";
+import { save, useToday } from "@studio/app";
 import { EmptyState, Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "@studio/ui";
 import { formatCalendarDate, formatRelativeDay, isSameDay, localDayFromKey } from "@studio/utils";
 import { cva } from "class-variance-authority";
@@ -17,8 +17,8 @@ import { useEntryActions } from "../entries/use-notebook";
 import { TaskCheckbox } from "../editor/entry-glyph";
 import { MoveToDatePicker } from "../editor/move-to-date-picker";
 import type { DatePick } from "../editor/use-date-pick";
+import { openHomeAt } from "../app/router";
 import { TabPage } from "../app/tab-page";
-import { useToday } from "../use-today";
 import { taskSections } from "./task-queries";
 import { useListedTasks } from "./use-listed-tasks";
 import type { ListedTask, TaskEntry } from "./task-queries";
@@ -56,7 +56,7 @@ function filedLabel(task: TaskEntry, today: Date): string | null {
  * closes. Tapping a task opens its actions; its text is edited in Home, which
  * a task's date opens at that day.
  */
-export function TasksView({ onOpenDate }: { onOpenDate: (date: Date) => void }) {
+export function TasksView() {
   const today = useToday();
   const { deleteEntry, moveEntryToDay, updateEntry } = useEntryActions();
   const [keptIds, setKeptIds] = useState<readonly EntryID[]>([]);
@@ -108,7 +108,6 @@ export function TasksView({ onOpenDate }: { onOpenDate: (date: Date) => void }) 
           onToggle={toggle}
           onMoveToDate={setMovingTask}
           onDelete={(task) => save(deleteEntry(task.id))}
-          onOpenDate={onOpenDate}
         />
       ))}
       <MoveToDatePicker datePick={datePick} today={today} />
@@ -147,14 +146,12 @@ type TaskActions = {
 function TaskSection({
   section: { title, detail, tasks },
   today,
-  onOpenDate,
   onToggle,
   onMoveToDate,
   onDelete,
 }: TaskActions & {
   section: Section;
   today: Date;
-  onOpenDate: (date: Date) => void;
 }) {
   return (
     <section aria-label={title}>
@@ -174,7 +171,7 @@ function TaskSection({
                     type="button"
                     className="rounded-detail text-caption font-medium text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none"
                     aria-label={`${label}: open in Home`}
-                    onClick={() => onOpenDate(localDayFromKey(filed.date))}
+                    onClick={() => openHomeAt(filed.date)}
                   >
                     {label}
                   </button>

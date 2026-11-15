@@ -87,8 +87,8 @@ export type EntryTools = {
 
 /**
  * A key and the modifiers held with it, exactly: a shortcut with Shift doesn't
- * fire without it, nor one without Shift with it. `mod` is ⌘ on a Mac and Ctrl
- * elsewhere; either is taken, so the platform needn't be known to match it.
+ * fire without it, nor one without Shift with it. `mod` is ⌘: the app runs on
+ * macOS and iOS alone, where Ctrl is another key and never part of a shortcut.
  */
 export type Shortcut = { key: string; mod: boolean; shift: boolean; alt: boolean };
 
@@ -131,29 +131,25 @@ function shortcutKey(press: KeyPress): string {
 export function matchesShortcut(press: KeyPress, shortcut: Shortcut): boolean {
   return (
     shortcutKey(press) === shortcut.key &&
-    (press.metaKey || press.ctrlKey) === shortcut.mod &&
+    press.metaKey === shortcut.mod &&
+    !press.ctrlKey &&
     press.shiftKey === shortcut.shift &&
     press.altKey === shortcut.alt
   );
 }
 
-const OTHER_KEY_LABELS: Record<string, string> = { ArrowUp: "↑", ArrowDown: "↓" };
-const MAC_KEY_LABELS: Record<string, string> = { ...OTHER_KEY_LABELS, Enter: "↩", Backspace: "⌫" };
+const KEY_LABELS: Record<string, string> = {
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  Enter: "↩",
+  Backspace: "⌫",
+};
 
-/** A shortcut as the platform's menus write it: ⌥⇧⌘ and glyphs on a Mac, Ctrl+Alt+Shift+ elsewhere. */
-export function shortcutLabel(shortcut: Shortcut, isMac: boolean): string {
+/** A shortcut as the Mac's menus write it, such as ⌥⇧⌘↩: the app runs on macOS and iOS alone. */
+export function shortcutLabel(shortcut: Shortcut): string {
   const key = shortcut.key.length === 1 ? shortcut.key.toUpperCase() : shortcut.key;
-  if (isMac) {
-    const modifiers = [shortcut.alt ? "⌥" : "", shortcut.shift ? "⇧" : "", shortcut.mod ? "⌘" : ""];
-    return modifiers.join("") + (MAC_KEY_LABELS[key] ?? key);
-  }
-  const parts = [
-    shortcut.mod ? "Ctrl" : null,
-    shortcut.alt ? "Alt" : null,
-    shortcut.shift ? "Shift" : null,
-    OTHER_KEY_LABELS[key] ?? key,
-  ];
-  return parts.filter((part) => part !== null).join("+");
+  const modifiers = [shortcut.alt ? "⌥" : "", shortcut.shift ? "⇧" : "", shortcut.mod ? "⌘" : ""];
+  return modifiers.join("") + (KEY_LABELS[key] ?? key);
 }
 
 /** Enter, Backspace and the arrows act only on the bare key; `allowShift` lets Shift through. */

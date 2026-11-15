@@ -1,20 +1,19 @@
 import type { Client } from "@byearlybird/starling-client";
 import { ClientProvider } from "@byearlybird/starling-react";
 import { IconContext } from "@phosphor-icons/react";
+import { Button } from "@studio/ui";
 import { StrictMode } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { AppIdentity } from "./app-identity";
-import { registerServiceWorker } from "./pwa";
 
 /** Icons default to 24px; a container or class sizes one where it needs another size. */
 const ICONS = { size: 24 };
 
 /**
- * Starts an app from its `main.tsx`: registers the service worker, opens its
- * client and renders `children` under it in `#root`, or says the data couldn't be
- * opened. The client stays open for the page's life; its session decides when
- * it syncs. Its own entry, `@studio/app/mount`, for the same reason as `pwa`.
+ * Starts an app from its `main.tsx`: opens its client and renders `children`
+ * under it in `#root`, or says the data couldn't be opened. The client stays
+ * open for the page's life; its session decides when it syncs.
  */
 export function mountApp({
   app,
@@ -26,10 +25,10 @@ export function mountApp({
   open: () => Promise<Client>;
   children: ReactNode;
 }): void {
-  registerServiceWorker();
   const element = document.getElementById("root");
   if (!element) throw new Error("Missing #root element");
   const root = createRoot(element);
+  document.addEventListener("contextmenu", keepSystemMenuToText);
 
   open().then(
     (client) => {
@@ -44,8 +43,28 @@ export function mountApp({
     (error: unknown) => {
       console.error(`Could not open the ${app.data}`, error);
       root.render(
-        <p className="p-6 text-body">Could not open your {app.data}. Reload to try again.</p>,
+        <div role="alert" className="flex flex-col items-start gap-3 p-6 text-body">
+          <p>Could not open your {app.data}.</p>
+          {/* Loading the page again opens the data afresh */}
+          <Button size="sm" intent="secondary" onClick={() => window.location.reload()}>
+            Try again
+          </Button>
+        </div>,
       );
     },
   );
+}
+
+/**
+ * A right-click anywhere else would open the webview's own menu, which offers
+ * to reload the page. Where there is text to act on, a field or a selection,
+ * the system's menu stays: it holds cut, copy, paste and spelling.
+ */
+function keepSystemMenuToText(event: MouseEvent): void {
+  const onField =
+    event.target instanceof Element &&
+    event.target.closest("input, textarea, [contenteditable]") !== null;
+  const selection = document.getSelection();
+  const hasSelection = selection !== null && !selection.isCollapsed;
+  if (!onField && !hasSelection) event.preventDefault();
 }

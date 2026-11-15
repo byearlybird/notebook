@@ -9,8 +9,5 @@
   },
   "routes": [{ "pattern": "ui.byearlybird.com", "custom_domain": true }],
   "workers_dev": false,
-  // Gives Workers Previews (per-PR builds) their workers.dev URLs. A Worker's URL settings change
-  // on `wrangler deploy`, not `wrangler preview`.
-  "preview_urls": true,
-  "previews": {},
+  "preview_urls": false,
 }

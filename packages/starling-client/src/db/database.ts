@@ -1,5 +1,5 @@
 import { absurd, isRecord } from "@studio/utils";
-import type { Database, Transaction as SqlTransaction } from "@byearlybird/sqlite";
+import type { Database, Transaction as SqlTransaction } from "./sqlite";
 import { canonicalJSON, transactionQueue } from "./storage";
 import type { JsonObject, JsonValue } from "./storage";
 import {
@@ -20,6 +20,7 @@ import type { CountOptions, FieldOfType, QueryOptions, QueryScalar, RecordState 
 import { SCHEMA } from "./sql";
 import {
   applyPull,
+  beginPush,
   bindSpace,
   initializeSyncState,
   readConfirmed,
@@ -28,7 +29,7 @@ import {
   recordKey,
   findOversize,
 } from "./sync";
-import type { ConfirmedRead, DecodedPull, RecordTarget, SyncPort, SyncPosition } from "./sync";
+import type { ConfirmedRecord, DecodedPull, RecordTarget, SyncPort, SyncPosition } from "./sync";
 import { checkPatch, isSchema, SchemaError } from "./schema";
 import type { Infer, Input, Schema } from "./schema";
 import { watch } from "./watch";
@@ -40,7 +41,7 @@ import {
   nextMutationID,
   parseEpoch,
 } from "@byearlybird/starling-protocol/ids";
-import type { Epoch, SpaceID } from "@byearlybird/starling-protocol/ids";
+import type { MutationID, SpaceID } from "@byearlybird/starling-protocol/ids";
 
 /** What a collection holds and how its records are identified. */
 export interface CollectionDefinition<
@@ -122,16 +123,6 @@ export interface Transaction<S extends Definitions> extends ReadTransaction<S> {
     id: string,
     patch: Partial<Omit<RecordOf<S[C]>, KeyOf<S[C]>>>,
   ): Promise<void>;
-  /**
-   * Adds to number fields of an existing record: negative amounts subtract. Unlike an update,
-   * concurrent increments on other devices all count; an update to the field sets it, and the
-   * increments after it in the server's order add to that. A field the record lacks counts from 0.
-   */
-  increment<C extends Name<S>>(
-    collection: C,
-    id: string,
-    amounts: Partial<Record<FieldOfType<Omit<RecordOf<S[C]>, KeyOf<S[C]>>, number>, number>>,
-  ): Promise<void>;
   /** Deletes a record, if it exists. Deletion is permanent. */
   delete<C extends Name<S>>(collection: C, id: string): Promise<void>;
 }
@@ -145,7 +136,7 @@ export type DB<S extends Definitions = Definitions> = Transaction<S> & {
    * `run` may await only reads through `tx`, never timers or other I/O.
    */
   read<Result>(run: (tx: ReadTransaction<S>) => Result | Promise<Result>): Promise<Result>;
-  /** Calls back after each commit, through any handle on the same storage, with the collections it changed. */
+  /** Calls back after each commit through this handle, with the collections it changed. */
   subscribe: (callback: (collections: ReadonlySet<string>) => void) => () => void;
   close: () => Promise<void>;
   /** The engine's side of sync, for sync clients. Apps use a sync client instead. */
@@ -155,8 +146,6 @@ export type DB<S extends Definitions = Definitions> = Transaction<S> & {
 export type DBOptions<S extends Definitions> = {
   /** An open database whose tables are this engine's; it creates them if absent. */
   storage: Database;
-  /** Names the storage when other handles, such as other tabs, open it too; see `StorageDescriptor`. */
-  sharedName?: string;
   /**
    * The schema's compatibility epoch, 1 by default. Raise it only for a change
    * that clients on an earlier epoch cannot safely keep writing, such as a
@@ -171,7 +160,6 @@ export type DBOptions<S extends Definitions> = {
 /** Opens a database holding the declared collections. */
 export function createDB<const S extends Definitions>({
   storage,
-  sharedName,
   epoch,
   collections,
 }: DBOptions<S>): DB<S> {
@@ -185,17 +173,16 @@ export function createDB<const S extends Definitions>({
     }
     definitions.set(name, definition);
   }
-  const engine = createEngine({ storage, sharedName, epoch, definitions });
+  const engine = createEngine({ storage, epoch, definitions });
   const port: SyncPort = {
-    ...(sharedName === undefined ? {} : { sharedName }),
     getSyncPosition: engine.getSyncPosition,
     bindSpace: engine.bindSpace,
     readPendingTransactions: engine.readPendingTransactions,
+    beginPush: engine.beginPush,
     readConfirmed: engine.readConfirmed,
     applyPull: engine.applyPull,
   };
   const { read, definitionOf } = engine;
-  const write = <Out>(run: (tx: UntypedTransaction) => Promise<Out>) => engine.transaction(run);
   const db: UntypedDB = {
     get: engine.get,
     state: engine.state,
@@ -205,17 +192,13 @@ export function createDB<const S extends Definitions>({
     // write waits; the transaction checks the copy again, which fills nothing more.
     insert: async (collection, record) => {
       const { document } = insertDocument(collection, definitionOf(collection), record);
-      return write((tx) => tx.insert(collection, document));
+      return engine.transaction((tx) => tx.insert(collection, document));
     },
     update: async (collection, id, patch) => {
       const copy = patchDocument(collection, definitionOf(collection), patch);
-      return write((tx) => tx.update(collection, id, copy));
+      return engine.transaction((tx) => tx.update(collection, id, copy));
     },
-    increment: async (collection, id, amounts) => {
-      const copy = incrementAmounts(collection, definitionOf(collection), amounts);
-      return write((tx) => tx.increment(collection, id, copy));
-    },
-    delete: (collection, id) => write((tx) => tx.delete(collection, id)),
+    delete: (collection, id) => engine.transaction((tx) => tx.delete(collection, id)),
     transaction: (run) => engine.transaction(run),
     read,
     watch: (run, onData, onError) =>
@@ -277,23 +260,6 @@ function patchDocument(
   return validateDocument(patch as JsonObject);
 }
 
-/** An increment's amounts, checked and copied: finite numbers, never for the key field. */
-function incrementAmounts(
-  collection: string,
-  definition: CollectionDefinition,
-  amounts: object,
-): Record<string, number> {
-  if (!isRecord(amounts)) throw new TypeError("Expected the amounts to add, by field");
-  checkKeyUnchanged(collection, definition.key, amounts);
-  const copy: Record<string, number> = {};
-  for (const [field, amount] of Object.entries(amounts)) {
-    if (typeof amount !== "number" || !Number.isFinite(amount))
-      throw new TypeError(`An increment must be a finite number: ${collection}.${field}`);
-    copy[field] = amount;
-  }
-  return copy;
-}
-
 /** The ID of a record about to be inserted, from its key field. */
 function recordID(collection: string, keyField: string, record: object): string {
   if (!isRecord(record)) throw new TypeError("Expected a JSON document");
@@ -324,7 +290,6 @@ interface EngineReader {
 interface UntypedTransaction extends EngineReader {
   insert(collection: string, record: object): Promise<JsonObject>;
   update(collection: string, id: string, patch: object): Promise<void>;
-  increment(collection: string, id: string, amounts: object): Promise<void>;
   delete(collection: string, id: string): Promise<void>;
 }
 
@@ -340,12 +305,10 @@ type UntypedDB = UntypedTransaction & {
 /** Storage, transactions, sync state and notifications, addressed by collection name and entity ID. */
 function createEngine({
   storage,
-  sharedName,
   epoch: epochOption = FIRST_EPOCH,
   definitions,
 }: {
   storage: Database;
-  sharedName: string | undefined;
   epoch?: number;
   definitions: ReadonlyMap<string, CollectionDefinition>;
 }) {
@@ -367,7 +330,9 @@ function createEngine({
   void ready.catch(() => {});
 
   const subscribers = new Set<(collections: ReadonlySet<string>) => void>();
-  function notifySubscribers(collections: Iterable<string>): void {
+  /** Runs after a commit. */
+  function notify(collections: ReadonlySet<string>): void {
+    if (collections.size === 0) return;
     const changed: ReadonlySet<string> = new Set(collections);
     for (const callback of Array.from(subscribers)) {
       // A callback may unsubscribe another listener during notification.
@@ -378,24 +343,6 @@ function createEngine({
         console.error("Database subscriber failed", error);
       }
     }
-  }
-
-  /** Announces committed changes to other handles on the same storage, such as other tabs. */
-  let channel: BroadcastChannel | undefined;
-  if (sharedName !== undefined && typeof BroadcastChannel === "function") {
-    channel = new BroadcastChannel(`db-changes:${sharedName}`);
-    channel.onmessage = ({ data }: MessageEvent) => {
-      const collections = isRecord(data) ? data.collections : undefined;
-      if (Array.isArray(collections) && collections.every((name) => typeof name === "string"))
-        notifySubscribers(collections);
-    };
-  }
-
-  /** Runs after a commit: tells this handle's subscribers, then every other handle on the same storage. */
-  function notify(collections: Set<string>): void {
-    if (!collections.size) return;
-    notifySubscribers(collections);
-    channel?.postMessage({ collections: [...collections] });
   }
 
   let closePromise: Promise<void> | undefined;
@@ -445,7 +392,7 @@ function createEngine({
     ): Promise<Result> {
       return run(async () => {
         const { result, changedCollections } = await storage.transaction((tx) =>
-          runDBTransaction(tx, callback, { definitionOf, epoch }),
+          runDBTransaction(tx, callback, definitionOf),
         );
         notify(changedCollections);
         return result;
@@ -458,7 +405,8 @@ function createEngine({
     bindSpace: (spaceID: SpaceID): Promise<void> => run(() => bindSpace(storage, spaceID)),
     readPendingTransactions: (limit: number): Promise<PendingTransaction[]> =>
       run(() => readPendingTransactions(storage, limit)),
-    readConfirmed: (targets: readonly RecordTarget[]): Promise<ConfirmedRead> =>
+    beginPush: (through: MutationID): Promise<void> => run(() => beginPush(storage, through)),
+    readConfirmed: (targets: readonly RecordTarget[]): Promise<Map<string, ConfirmedRecord>> =>
       run(() => readConfirmed(storage, targets)),
     applyPull: (pull: DecodedPull): Promise<boolean> =>
       run(async () => {
@@ -477,8 +425,6 @@ function createEngine({
     close: (): Promise<void> => {
       closePromise ??= Promise.allSettled([ready, ...pending]).then(async () => {
         await storage.close();
-        channel?.close();
-        channel = undefined;
         subscribers.clear();
       });
       return closePromise;
@@ -490,7 +436,6 @@ function createEngine({
 type LocalWrite =
   | { readonly kind: "insert"; readonly document: JsonObject }
   | { readonly kind: "update"; readonly document: JsonObject }
-  | { readonly kind: "increment"; readonly amounts: Readonly<Record<string, number>> }
   | { readonly kind: "delete" };
 
 /**
@@ -525,14 +470,6 @@ function localMutation(
         ? { kind: "update", collection, entityID, value: changed }
         : undefined;
     }
-    case "increment": {
-      if (!current) throw new Error(`Record does not exist: ${collection}/${entityID}`);
-      // Adding zero changes nothing, so it is left out, as an update leaves out unchanged fields.
-      const amounts = Object.entries(write.amounts).filter(([, amount]) => amount !== 0);
-      return amounts.length
-        ? { kind: "increment", collection, entityID, value: Object.fromEntries(amounts) }
-        : undefined;
-    }
     default:
       return absurd(write);
   }
@@ -541,15 +478,8 @@ function localMutation(
 async function runDBTransaction<Result>(
   state: SqlTransaction,
   run: (tx: UntypedTransaction) => Result | Promise<Result>,
-  {
-    definitionOf,
-    epoch,
-  }: {
-    /** A declared collection's definition; throws for any other. */
-    definitionOf: (collection: string) => CollectionDefinition;
-    /** This client's schema epoch, recorded with the transaction's outbox entry. */
-    epoch: Epoch;
-  },
+  /** A declared collection's definition; throws for any other. */
+  definitionOf: (collection: string) => CollectionDefinition,
 ): Promise<{ result: Result; changedCollections: Set<string> }> {
   const queue = transactionQueue();
   const changedCollections = new Set<string>();
@@ -588,14 +518,6 @@ async function runDBTransaction<Result>(
             );
             if (issues.length) throw new SchemaError(collection, issues);
           }
-          // An increment's amounts are checked as a patch would be, so it names only declared
-          // fields that hold numbers.
-          if (request.kind === "increment" && next) {
-            const issues = checkPatch(definitionOf(collection).schema, request.amounts, () =>
-              readRecord(next, keyOf(collection), entityID),
-            );
-            if (issues.length) throw new SchemaError(collection, issues);
-          }
           if (!mutation) return result;
           const statements = entityChanges(collection, entityID, current, next);
           // The first pending mutation of an entity keeps its confirmed value for rebasing.
@@ -621,11 +543,6 @@ async function runDBTransaction<Result>(
           const document = patchDocument(collection, definitionOf(collection), patch);
           return { entityID: id, request: { kind: "update", document }, result: undefined };
         }),
-      increment: (collection, id, amounts) =>
-        write(collection, () => {
-          const copy = incrementAmounts(collection, definitionOf(collection), amounts);
-          return { entityID: id, request: { kind: "increment", amounts: copy }, result: undefined };
-        }),
       delete: (collection, id) =>
         write(collection, () => {
           // Throws for an undeclared collection.
@@ -647,7 +564,7 @@ async function runDBTransaction<Result>(
       checkSyncable(written.values());
       const mutationID = meta.nextMutationID;
       await execAll(state, [
-        insertOutbox(mutationID, { epoch, mutations }),
+        insertOutbox(mutationID, mutations),
         writeSyncMeta({ ...meta, nextMutationID: nextMutationID(mutationID) }),
       ]);
     }
@@ -677,20 +594,3 @@ function checkSyncable(
     `This transaction's records take ${oversize.length} bytes once encrypted; a transaction can sync at most ${MAX_PUSH_BYTES}`,
   );
 }
-
-export type { QueryOptions, CountOptions, OrderBy, RecordState } from "./query";
-export type { Where } from "./query";
-export type { Watchable } from "./watch";
-export {
-  s,
-  SchemaError,
-  type DefaultSchema,
-  type Infer,
-  type Input,
-  type ObjectSchema,
-  type OptionalSchema,
-  type Schema,
-  type SchemaIssue,
-  type UnionSchema,
-} from "./schema";
-export { SpaceMismatchError, SyncUpdateRequiredError } from "./sync";

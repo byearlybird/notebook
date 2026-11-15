@@ -1,14 +1,10 @@
+import { useStore } from "@nanostores/react";
 import { save, useDebouncedSave } from "@studio/app";
-import { absurd, atom } from "@studio/utils";
-import type { Atom } from "@studio/utils";
-import {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { absurd } from "@studio/utils";
+import type { Debounced } from "@studio/utils";
+import { atom, computed } from "nanostores";
+import type { WritableAtom } from "nanostores";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { EntryActions } from "../entries/entry-actions";
 import type { EntryNode } from "../entries/entry-model";
 import { newEntryID } from "../entries/entry-schema";
@@ -27,7 +23,7 @@ const SAVE_DELAY_MS = 300;
  */
 export type EntryEditor = {
   dispatch: (command: EntryCommand) => void;
-  state: Atom<EditorState>;
+  state: WritableAtom<EditorState>;
 };
 
 /** Every entry in the trees, by id. */
@@ -41,13 +37,11 @@ function entriesById(nodes: EntryNode[]): Map<EntryID, Entry> {
   return entries;
 }
 
-type PendingSave = {
-  call: (id: EntryID, text: string) => void;
-  cancel: () => void;
-  flush: () => void;
-};
-
-function perform(effect: Effect, actions: EntryActions, saveSoon: PendingSave): void {
+function perform(
+  effect: Effect,
+  actions: EntryActions,
+  saveSoon: Debounced<[EntryID, string]>,
+): void {
   switch (effect.kind) {
     case "saveTextSoon":
       return saveSoon.call(effect.id, effect.text);
@@ -112,8 +106,9 @@ export function useEntryEditor(nodes: EntryNode[]): EntryEditor {
 
 /** How id's row is being edited, or null while it isn't; only a change to that re-renders the caller. */
 export function useEditingOf(editor: EntryEditor, id: EntryID): Editing | null {
-  return useSyncExternalStore(editor.state.subscribe, () => {
-    const { editing } = editor.state.get();
-    return editing?.id === id ? editing : null;
-  });
+  const $editing = useMemo(
+    () => computed(editor.state, ({ editing }) => (editing?.id === id ? editing : null)),
+    [editor, id],
+  );
+  return useStore($editing);
 }

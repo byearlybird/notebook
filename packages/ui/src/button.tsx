@@ -3,7 +3,7 @@ import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 focus-within:outline rounded-control whitespace-nowrap select-none pop focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:text-text-disabled [&>svg]:size-4",
+  "inline-flex items-center justify-center gap-2 rounded-control whitespace-nowrap select-none pop focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:text-text-disabled [&>svg]:size-4",
   {
     variants: {
       intent: {
@@ -11,8 +11,8 @@ const buttonVariants = cva(
           "bg-danger text-on-fill hover:bg-danger-hover disabled:bg-fill-disabled disabled:hover:bg-fill-disabled",
         ghost:
           "text-text-muted hover:bg-surface-hover hover:text-text disabled:hover:bg-transparent disabled:hover:text-text-disabled",
-        "ghost-danger":
-          "text-text-disabled hover:bg-surface-hover hover:text-danger disabled:hover:bg-transparent disabled:hover:text-text-disabled",
+        "outline-danger":
+          "border border-danger-border text-danger hover:bg-surface-hover disabled:border-border disabled:hover:bg-transparent",
         primary:
           "bg-action text-on-fill hover:bg-action-hover disabled:bg-fill-disabled disabled:hover:bg-fill-disabled",
         secondary:

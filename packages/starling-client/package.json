@@ -12,7 +12,6 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@byearlybird/sqlite": "workspace:*",
     "@byearlybird/starling-protocol": "workspace:*",
     "@studio/utils": "workspace:*"
   },
@@ -20,7 +19,6 @@
     "@byearlybird/starling-server": "workspace:*",
     "happy-dom": "^20.14.5",
     "typescript": "~7.0.2",
-    "vite": "catalog:",
     "vite-plus": "catalog:"
   }
 }

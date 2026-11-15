@@ -55,10 +55,9 @@ type KeysOptions = {
   appID: string;
   /** Deletes a space's records, once nothing names it. */
   deleteSpace: (spaceID: SpaceID) => Promise<void>;
-  nowMs?: () => number;
 };
 
-export function createKeys({ db, appID, deleteSpace, nowMs = Date.now }: KeysOptions): Keys {
+export function createKeys({ db, appID, deleteSpace }: KeysOptions): Keys {
   return {
     async bundleFor(userID) {
       const row = await db
@@ -72,7 +71,7 @@ export function createKeys({ db, appID, deleteSpace, nowMs = Date.now }: KeysOpt
       const bundle = parseBundle(bundleInput);
       if (!bundle.ok) return bundle;
       const { keyID, json } = bundle.value;
-      const now = nowMs();
+      const now = Date.now();
       // Conditional in SQL, so two devices saving at once cannot both win.
       const save =
         replaces === null

@@ -1,5 +1,5 @@
 import * as ids from "@byearlybird/starling-protocol/test-utils";
-import type { Database } from "@byearlybird/sqlite";
+import type { Database } from "./sqlite";
 import { describe, expect, test, vi } from "vite-plus/test";
 import {
   openStorage,
@@ -13,12 +13,12 @@ import {
   localLabel,
   create,
   update,
-  increment,
   remove,
 } from "./test-utils";
 import type { Note, Task } from "./test-utils";
 import { noteSchema } from "./test-utils";
-import { collection, createDB, s, SchemaError } from "./database";
+import { collection, createDB } from "./database";
+import { s, SchemaError } from "./schema";
 import type { DB } from "./database";
 
 /** `storage`, with every statement that `fails` names rejecting while it does. */
@@ -398,29 +398,6 @@ describe("transactions", () => {
     ).toEqual([[update("a", { done: true })]]);
   });
 
-  test("increments add to number fields, record only nonzero amounts, and refuse anything else", async () => {
-    const { db } = await testDB();
-    await db.insert("notes", { id: "a", title: "A" });
-    await db.increment("notes", "a", { score: 5 });
-    await db.increment("notes", "a", { score: -2 });
-    expect((await db.get("notes", "a"))?.score).toBe(3);
-
-    await db.increment("notes", "a", { score: 0 });
-    await expect(db.increment("notes", "a", { title: 1 } as never)).rejects.toThrow(
-      "Invalid notes record: title",
-    );
-    await expect(db.increment("notes", "a", { id: 1 } as never)).rejects.toThrow(
-      "Records cannot change their key",
-    );
-    await expect(db.increment("notes", "a", { score: Number.NaN })).rejects.toThrow(
-      "An increment must be a finite number",
-    );
-    await expect(db.increment("notes", "missing", { score: 1 })).rejects.toThrow("does not exist");
-    expect(
-      (await db["~sync"].readPendingTransactions(10)).slice(1).map(({ mutations }) => mutations),
-    ).toEqual([[increment("a", { score: 5 })], [increment("a", { score: -2 })]]);
-  });
-
   test("pending local edits keep the confirmed value until the server acknowledges them", async () => {
     const { storage, db } = await testDB();
     await receive(db["~sync"], create("a", { title: "Remote" }));
@@ -653,13 +630,6 @@ describe("collections", () => {
       void db.update("notes", "a", { id: "b" });
       // @ts-expect-error Only declared collections can be named.
       void db.get("missing", "a");
-      // @ts-expect-error Only number fields can be incremented.
-      void db.increment("notes", "a", { title: 1 });
-      // @ts-expect-error Not even a number field's absent neighbours.
-      void db.increment("notes", "a", { missing: 1 });
-      // @ts-expect-error Amounts are numbers.
-      void db.increment("notes", "a", { score: "1" });
-      void db.increment("notes", "a", { score: 1 });
       void db.read(async (tx) => {
         // @ts-expect-error Reads cannot write.
         await tx.insert("notes", { id: "a", title: "A" });
@@ -669,8 +639,6 @@ describe("collections", () => {
       void db.transaction(async (tx) => {
         // @ts-expect-error Records in a transaction need their key too.
         await tx.insert("tasks", { title: "No key" });
-        // @ts-expect-error Nor in a transaction.
-        await tx.increment("notes", "a", { done: 1 });
         const note: Note | undefined = await tx.get("notes", "a");
         return note;
       });
@@ -991,67 +959,4 @@ test("invalid epochs are rejected", async () => {
   for (const epoch of [0, 1.5, -1, Number.NaN]) {
     expect(() => openTestDB(storage, { epoch })).toThrow("Epoch");
   }
-});
-
-describe("notifications across handles", () => {
-  const until = async (condition: () => boolean) => {
-    for (let attempt = 0; attempt < 100 && !condition(); attempt++)
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    expect(condition()).toBe(true);
-  };
-
-  test("commits through one handle notify subscribers of another, such as another tab", async () => {
-    const { name, db } = await testDB();
-    const other = await reopenDB(name);
-    const seen: string[] = [];
-    let own = 0;
-    db.subscribe(on("notes", () => own++));
-    other.subscribe(on("notes", () => seen.push("notes")));
-    other.subscribe(on("tasks", () => seen.push("tasks")));
-    await db.insert("notes", { id: "a", title: "A" });
-    await until(() => seen.length === 1);
-    expect(seen).toEqual(["notes"]);
-    // The writing handle notifies its own subscribers once, not again through the channel.
-    expect(own).toBe(1);
-    expect(await other.get("notes", "a")).toEqual({ id: "a", title: "A" });
-    // Pulled changes announce the collections they changed, once per commit.
-    await receive(db["~sync"], create("t", { title: "T" }, "tasks"), create("b", { title: "B" }));
-    await until(() => seen.length === 3);
-    expect(seen.slice(1).sort()).toEqual(["notes", "tasks"]);
-    // Commits that change nothing announce nothing.
-    await db.transaction(() => {});
-    await db.update("notes", "a", { title: "A" });
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(seen).toHaveLength(3);
-  });
-
-  test("closed handles stop listening, and malformed announcements are ignored", async () => {
-    const { name, db } = await testDB();
-    const other = await reopenDB(name);
-    const seen: string[] = [];
-    other.subscribe(on("notes", () => seen.push("notes")));
-    const stranger = new BroadcastChannel(`db-changes:${name}`);
-    try {
-      for (const data of [null, "notes", { collections: "notes" }, { collections: [1] }])
-        stranger.postMessage(data);
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      expect(seen).toEqual([]);
-      await other.close();
-      await db.insert("notes", { id: "a", title: "A" });
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      expect(seen).toEqual([]);
-    } finally {
-      stranger.close();
-    }
-  });
-
-  test("independent databases never notify each other", async () => {
-    const { db } = await testDB();
-    const { db: other } = await testDB();
-    const seen: string[] = [];
-    other.subscribe(on("notes", () => seen.push("notes")));
-    await db.insert("notes", { id: "a", title: "A" });
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(seen).toEqual([]);
-  });
 });

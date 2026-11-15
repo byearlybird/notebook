@@ -134,10 +134,6 @@ export function contentOfKind(kind: EntryKind, text: string): Content {
   }
 }
 
-export function emptyContent(kind: EntryKind): Content {
-  return contentOfKind(kind, "");
-}
-
 export function withKind(content: Content, kind: EntryKind): Content {
   if (content.kind === kind) return content;
   return contentOfKind(kind, content.text);

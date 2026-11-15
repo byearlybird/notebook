@@ -1,9 +1,9 @@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
-import { useAtom } from "@studio/app";
+import { useStore } from "@nanostores/react";
 import { Button, TabBar, TabBarItem } from "@studio/ui";
-import { MORE_TAB, tabLinkProps, VIEW_TABS } from "./tabs";
-import { useKeyboardInsetPx } from "../editor/use-keyboard-inset";
-import { $route } from "./router";
+import { tabButton, VIEW_TABS } from "./tabs";
+import { $keyboardInsetPx } from "../editor/keyboard-inset";
+import { $tab } from "./router";
 import { openSearch } from "../search/search-state";
 
 /**
@@ -14,19 +14,20 @@ import { openSearch } from "../search/search-state";
  * covers most of the rest.
  */
 export function TabNav() {
-  const currentRoute = useAtom($route);
-  if (useKeyboardInsetPx() > 0) return null;
+  const currentTab = useStore($tab);
+  const keyboardInsetPx = useStore($keyboardInsetPx);
+  if (keyboardInsetPx > 0) return null;
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 px-4 pb-(--tab-bar-bottom) md:hidden">
       {/* Takes the width search leaves, so the tabs share it */}
       <div className="pointer-events-auto min-w-0 flex-1">
         <TabBar>
-          {[...VIEW_TABS, MORE_TAB].map((item) => (
+          {VIEW_TABS.map((item) => (
             <TabBarItem
-              key={item.route}
-              active={item.route === currentRoute}
-              render={<a {...tabLinkProps(item.route)} />}
+              key={item.tab}
+              active={item.tab === currentTab}
+              render={tabButton(item.tab)}
             >
               {item.icon}
               {item.label}
