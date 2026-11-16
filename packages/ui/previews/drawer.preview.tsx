@@ -6,6 +6,8 @@ import {
   DrawerPopup,
   DrawerTitle,
   DrawerTrigger,
+  Input,
+  Slider,
   Switch,
 } from "@studio/ui";
 import { useState } from "react";
@@ -63,6 +65,46 @@ export function ChangingContent() {
               {meal}
             </label>
           ))}
+      </DrawerPopup>
+    </Drawer>
+  );
+}
+
+// For trying by hand on a phone: the list scrolls on its own, and a drag down
+// from its top carries on into the sheet.
+export function LongContent() {
+  return (
+    <Drawer side="bottom">
+      <DrawerTrigger render={<Button intent="secondary" />}>Long content</DrawerTrigger>
+      <DrawerPopup size="large" header={<DrawerTitle>Eaten before</DrawerTitle>}>
+        {Array.from({ length: 40 }, (_, index) => (
+          <label key={index} className="flex shrink-0 items-center gap-2">
+            <Switch />
+            Meal {index + 1}
+          </label>
+        ))}
+      </DrawerPopup>
+    </Drawer>
+  );
+}
+
+// For trying by hand on a phone: the keyboard must not cover the field, and
+// dragging the slider must not move the sheet.
+export function WithFields() {
+  const [fullness, setFullness] = useState(6);
+
+  return (
+    <Drawer side="bottom">
+      <DrawerTrigger render={<Button intent="secondary" />}>With fields</DrawerTrigger>
+      <DrawerPopup header={<DrawerTitle>Log food</DrawerTitle>}>
+        <Slider
+          aria-label="Fullness"
+          min={1}
+          max={10}
+          value={fullness}
+          onValueChange={setFullness}
+        />
+        <Input aria-label="Name" placeholder="What did you eat?" />
       </DrawerPopup>
     </Drawer>
   );

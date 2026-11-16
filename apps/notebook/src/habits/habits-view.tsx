@@ -1,6 +1,6 @@
 import { CalendarCheckIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
 import { save, useToday } from "@studio/app";
-import { Button, DrawerCloseButton, EmptyState, Sheet, useIsDesktop } from "@studio/ui";
+import { Button, Card, DrawerCloseButton, EmptyState, Sheet, useIsDesktop } from "@studio/ui";
 import {
   addDays,
   dateRange,
@@ -77,6 +77,7 @@ export function HabitsView() {
   return (
     <TabPage
       title="Habits"
+      className="gap-3"
       actions={
         <Button intent="ghost" size="sm" aria-haspopup="dialog" onClick={openManage}>
           <SlidersHorizontalIcon aria-hidden="true" />
@@ -85,7 +86,7 @@ export function HabitsView() {
       }
     >
       {shownHabits.size > 0 ? (
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-3 sm:hidden">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 sm:hidden">
           {[...shownHabits.values()].map((habit) => (
             <li
               key={habit.id}
@@ -116,7 +117,7 @@ export function HabitsView() {
         <Button
           intent="ghost"
           size="sm"
-          className="mt-3 self-center"
+          className="self-center"
           onClick={() => setWeekCount((count) => count + WEEKS_PER_PAGE)}
         >
           Earlier weeks
@@ -151,7 +152,7 @@ function WeekLanes({
   const days = dateRange(week.start, 7);
   const todayIndex = days.findIndex((date) => isSameDay(date, today));
   return (
-    <section aria-label={title} className="border-b border-border pt-3 pb-3">
+    <Card render={<section aria-label={title} />} className="p-4">
       <h2 className="mb-1 text-label font-semibold">{title}</h2>
       <div className="relative isolate grid grid-cols-[1.25rem_repeat(7,minmax(0,1fr))_2rem] items-center gap-x-0.5 sm:grid-cols-[8rem_repeat(7,minmax(0,1fr))_2.5rem]">
         {/* Today's column is one shape from its label to the last lane. Being
@@ -160,7 +161,7 @@ function WeekLanes({
         {todayIndex === -1 ? null : (
           <span
             aria-hidden="true"
-            className="absolute inset-0 -z-10 rounded-detail bg-surface"
+            className="absolute inset-0 -z-10 rounded-detail bg-surface-hover"
             style={{ gridColumn: `${todayIndex + 2} / span 1` }}
           />
         )}
@@ -175,7 +176,7 @@ function WeekLanes({
           <Lane key={lane.habit.id} lane={lane} today={today} onToggle={onToggle} />
         ))}
       </div>
-    </section>
+    </Card>
   );
 }
 

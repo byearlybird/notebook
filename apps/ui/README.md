@@ -20,6 +20,11 @@ Cloudflare Workers static-assets site (`wrangler.jsonc`), served from
 pnpm exec vp run --filter ui release # build, then wrangler deploy
 ```
 
+A pull request that changes this app or `packages/ui` gets a Preview of its
+own, to try a component on a phone before merging
+(`.github/workflows/preview.yml`). The workflow posts its URL on the pull
+request and deletes the Preview when the pull request closes.
+
 ## Writing a preview
 
 Each component has one file in `packages/ui/previews`, named after the

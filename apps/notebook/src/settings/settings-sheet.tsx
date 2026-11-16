@@ -1,6 +1,6 @@
 import { useStore } from "@nanostores/react";
 import { AccountPanel } from "@studio/app";
-import { Sheet } from "@studio/ui";
+import { Card, Sheet } from "@studio/ui";
 import { BackupPanel } from "../backup/backup-panel";
 import { CalendarPanel } from "../calendar/calendar-panel";
 import { NOTEBOOK_APP } from "../db";
@@ -19,25 +19,28 @@ export function SettingsSheet() {
       title="Settings"
       size="large"
     >
-      <div className="flex flex-col gap-8">
-        <section aria-labelledby="settings-account" className="flex flex-col items-start gap-3">
-          <h2 id="settings-account" className="text-caption font-medium text-text-muted">
+      <div className="flex flex-col gap-3">
+        <Card
+          render={<section aria-labelledby="settings-account" />}
+          className="items-start gap-3 p-4"
+        >
+          <h2 id="settings-account" className="text-subhead">
             Account
           </h2>
           <AccountPanel app={NOTEBOOK_APP} />
-        </section>
-        <section aria-labelledby="settings-calendars" className="flex flex-col gap-3">
-          <h2 id="settings-calendars" className="text-caption font-medium text-text-muted">
+        </Card>
+        <Card render={<section aria-labelledby="settings-calendars" />} className="gap-3 p-4">
+          <h2 id="settings-calendars" className="text-subhead">
             Calendars
           </h2>
           <CalendarPanel />
-        </section>
-        <section aria-labelledby="settings-data" className="flex flex-col gap-3">
-          <h2 id="settings-data" className="text-caption font-medium text-text-muted">
+        </Card>
+        <Card render={<section aria-labelledby="settings-data" />} className="gap-3 p-4">
+          <h2 id="settings-data" className="text-subhead">
             Data
           </h2>
           <BackupPanel />
-        </section>
+        </Card>
       </div>
     </Sheet>
   );

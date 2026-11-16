@@ -1,0 +1,44 @@
+[package]
+name = "tauri-plugin-calendar"
+version = "0.1.0"
+description = "The device's calendars, read through EventKit, for the studio apps' pages."
+edition = "2024"
+rust-version = "1.90"
+publish = false
+links = "tauri-plugin-calendar"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+tauri = "2.12.5"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-event-kit = { version = "0.3", default-features = false, features = [
+  "std",
+  "block2",
+  "EKCalendar",
+  "EKCalendarItem",
+  "EKEvent",
+  "EKEventStore",
+  "EKObject",
+  "EKParticipant",
+  "EKSource",
+  "EKTypes",
+] }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+  "std",
+  "block2",
+  "NSArray",
+  "NSDate",
+  "NSError",
+  "NSNotification",
+  "NSObject",
+  "NSOperation",
+  "NSPredicate",
+  "NSString",
+  "NSURL",
+] }
+
+[build-dependencies]
+tauri-plugin = { version = "2.7.2", features = ["build"] }

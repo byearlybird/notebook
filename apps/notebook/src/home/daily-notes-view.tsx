@@ -1,7 +1,8 @@
 import { save, useToday } from "@studio/app";
 import { addDays, dateRange, isSameDay, localDayKey, startOfWeek } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
+import { $homeTodayRequest } from "../app/router";
 import { useHomeEntries } from "../entries/use-home-entries";
 import { useHabitActions } from "../entries/use-notebook";
 import { habitWeeks } from "../habits/habit-lanes";
@@ -77,6 +78,10 @@ export function DailyNotesView({ initialDate }: { initialDate?: Date }) {
     setDateWindow(windowAround(date));
     setScrollRequest((request) => request + 1);
   };
+
+  // Pressing the Home tab while here; `listen` skips the current count, so opening Home doesn't.
+  const returnToToday = useEffectEvent(() => selectDate(today));
+  useEffect(() => $homeTodayRequest.listen(() => returnToToday()), []);
 
   const openWeek = (weekStart: Date) => {
     selectDate(weekStart);

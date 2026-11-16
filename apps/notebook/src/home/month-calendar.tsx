@@ -1,4 +1,4 @@
-import { CalendarDotIcon, CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
+import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { Button } from "@studio/ui";
 import {
   addMonths,
@@ -119,9 +119,6 @@ export function MonthCalendar({
 
   const thisWeek = startOfWeek(today);
   const selectedWeek = startOfWeek(selectedDate);
-  // What "go to today" goes to, and what it compares with: today's week in week unit.
-  const current = unit === "week" ? thisWeek : today;
-  const selected = unit === "week" ? selectedWeek : selectedDate;
 
   return (
     <section aria-label="Calendar">
@@ -135,18 +132,6 @@ export function MonthCalendar({
             size="icon-sm"
           >
             <CaretLeftIcon aria-hidden="true" />
-          </Button>
-          <Button
-            aria-label={unit === "week" ? "Go to this week" : "Go to today"}
-            aria-pressed={isSameDay(selected, current)}
-            intent="ghost"
-            onClick={() => {
-              setVisibleMonth(startOfMonth(today));
-              onSelectDate(current);
-            }}
-            size="icon-sm"
-          >
-            <CalendarDotIcon aria-hidden="true" />
           </Button>
           <Button
             aria-label="Next month"

@@ -95,9 +95,12 @@ jobs:
             exit 1
           fi
 
+      # Held at Xcode 26: Tauri runs actool with its standard input closed, and Xcode 27's then
+      # fails to compile icons/AppIcon.icon ("Bad file descriptor"). Back to latest-stable once
+      # the Tauri CLI gives actool an input.
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: "26"
 
       - uses: dtolnay/rust-toolchain@stable
         with:

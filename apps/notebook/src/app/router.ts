@@ -28,8 +28,18 @@ export const $tab = computed($router, (page): TabName => {
  */
 export const $dayOpenCount = atom(0);
 
-/** Switches to a tab. Home opens at today. */
+/**
+ * Counts presses of the Home tab while Home is already showing, each asking Home to go back to
+ * today. Home moves there itself rather than starting over, so its mode and an edit in progress stay.
+ */
+export const $homeTodayRequest = atom(0);
+
+/** Switches to a tab. Home opens at today, and pressing it again while there returns to today. */
 export function openTab(tab: TabName): void {
+  if (tab === "home" && $router.get()?.route === "home") {
+    $homeTodayRequest.set($homeTodayRequest.get() + 1);
+    return;
+  }
   openPage($router, tab);
 }
 

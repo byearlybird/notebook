@@ -364,6 +364,22 @@
   }
 }
 
+/* A bottom sheet's opening slide, over its own height (`BottomSheetScroller`
+   in drawer.tsx). The height is rewritten at every frame while the sheet
+   resizes, and only its scroller reads it: inherited, each write would
+   restyle everything in the sheet. */
+@property --drawer-sheet-height {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes drawer-slide-up {
+  from {
+    translate: 0 var(--drawer-sheet-height);
+  }
+}
+
 /* A control swells under the finger while it's pressed and springs back on
    release: `pop` for buttons, `pop-field` for select triggers. The trigger
    grows less because it's wider, so the same swell reads larger. Text fields

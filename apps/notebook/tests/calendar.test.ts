@@ -1,218 +1,59 @@
 import { expect, test } from "vite-plus/test";
-import { addDays } from "@studio/utils";
 import { eventsOnDay } from "../src/calendar/calendar-day";
-import type { CalendarEvent } from "../src/calendar/calendar-day";
-import { occurrencesBetween, parseCalendar } from "../src/calendar/calendar-feed";
-import type { Calendar } from "../src/calendar/calendar-feed";
+import type { Occurrence } from "../src/calendar/calendar-day";
+import { allDayEndMs, eventLink } from "../src/calendar/calendar-native";
 
-/** A feed of the given VEVENT bodies, plus any other components, as a server sends it. */
-function feed(events: string[], extra: string[] = []): Calendar {
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Test//EN",
-    ...extra,
-    ...events.map(
-      (body) => `BEGIN:VEVENT\r\n${body.trim().replaceAll("\n", "\r\n")}\r\nEND:VEVENT`,
-    ),
-    "END:VCALENDAR",
+// Dates are built in local time, so expectations hold in any time zone the tests run in.
+
+/** An all-day event as EventKit gives it: from local midnight to 23:59:59 on its last day. */
+function allDay(title: string, first: Date, last: Date): Occurrence {
+  const endMs = new Date(last.getFullYear(), last.getMonth(), last.getDate(), 23, 59, 59).getTime();
+  return { title, allDay: true, startMs: first.getTime(), endMs: allDayEndMs(endMs) };
+}
+
+function timed(title: string, start: Date, end: Date): Occurrence {
+  return { title, allDay: false, startMs: start.getTime(), endMs: end.getTime() };
+}
+
+const eventsOn = (occurrences: Occurrence[], day: Date) =>
+  eventsOnDay(occurrences, day).map(({ event }) => event);
+
+const titlesOn = (occurrences: Occurrence[], day: Date) =>
+  eventsOn(occurrences, day).map((event) => event.title);
+
+test("an all-day event shows on each day it covers, and not the day after its last", () => {
+  const occurrences = [
+    allDay("Lisbon", new Date(2026, 9, 26), new Date(2026, 9, 28)),
+    allDay("Recycling pickup", new Date(2026, 9, 27), new Date(2026, 9, 27)),
   ];
-  const calendar = parseCalendar(lines.join("\r\n"));
-  if (!calendar.ok) throw new Error("The test feed didn't parse");
-  return calendar.value;
-}
-
-/** The events on the local day `day` falls on, as the sidebar reads them. */
-function on(calendar: Calendar, day: Date): CalendarEvent[] {
-  const dayStart = new Date(day.getFullYear(), day.getMonth(), day.getDate());
-  const occurrences = occurrencesBetween(
-    calendar,
-    dayStart.getTime(),
-    addDays(dayStart, 1).getTime(),
-  );
-  return eventsOnDay(occurrences, day);
-}
-
-/** Titles on a day, in order. */
-const titlesOn = (calendar: Calendar, day: Date) => on(calendar, day).map((event) => event.title);
-
-/** The local day an instant falls on, so expectations hold in any time zone the tests run in. */
-const dayOf = (ms: number) => new Date(ms);
-
-test("an all-day event shows on each day it covers, its end date exclusive", () => {
-  const calendar = feed([
-    `
-UID:trip
-SUMMARY:Lisbon
-DTSTART;VALUE=DATE:20261026
-DTEND;VALUE=DATE:20261029
-`,
-    `
-UID:bins
-SUMMARY:Recycling pickup
-DTSTART;VALUE=DATE:20261027
-`,
-  ]);
-  expect(titlesOn(calendar, new Date(2026, 9, 25))).toEqual([]);
-  expect(titlesOn(calendar, new Date(2026, 9, 26))).toEqual(["Lisbon"]);
-  expect(on(calendar, new Date(2026, 9, 27))).toEqual([
+  expect(titlesOn(occurrences, new Date(2026, 9, 25))).toEqual([]);
+  expect(titlesOn(occurrences, new Date(2026, 9, 26))).toEqual(["Lisbon"]);
+  expect(eventsOn(occurrences, new Date(2026, 9, 27))).toEqual([
     { kind: "all-day", title: "Lisbon" },
     { kind: "all-day", title: "Recycling pickup" },
   ]);
-  expect(titlesOn(calendar, new Date(2026, 9, 28))).toEqual(["Lisbon"]);
-  expect(titlesOn(calendar, new Date(2026, 9, 29))).toEqual([]);
+  expect(titlesOn(occurrences, new Date(2026, 9, 28))).toEqual(["Lisbon"]);
+  expect(titlesOn(occurrences, new Date(2026, 9, 29))).toEqual([]);
 });
 
-test("a time in a named zone is read with the feed's own definition of the zone", () => {
-  const calendar = feed(
-    [
-      `
-UID:dentist
-SUMMARY:Dentist
-DTSTART;TZID=America/New_York:20261027T090000
-DTEND;TZID=America/New_York:20261027T094500
-`,
-    ],
-    [
-      "BEGIN:VTIMEZONE",
-      "TZID:America/New_York",
-      "BEGIN:DAYLIGHT",
-      "TZOFFSETFROM:-0500",
-      "TZOFFSETTO:-0400",
-      "DTSTART:19700308T020000",
-      "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU",
-      "END:DAYLIGHT",
-      "BEGIN:STANDARD",
-      "TZOFFSETFROM:-0400",
-      "TZOFFSETTO:-0500",
-      "DTSTART:19701101T020000",
-      "RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU",
-      "END:STANDARD",
-      "END:VTIMEZONE",
-    ],
-  );
-  // 9am in New York is 1pm UTC until the clocks change on November 1st.
-  const startMs = Date.UTC(2026, 9, 27, 13, 0);
-  expect(on(calendar, dayOf(startMs))).toEqual([
-    { kind: "timed", title: "Dentist", startMs, endMs: Date.UTC(2026, 9, 27, 13, 45) },
-  ]);
+test("an all-day end already at midnight is kept", () => {
+  const midnightMs = new Date(2026, 9, 28).getTime();
+  expect(allDayEndMs(midnightMs)).toBe(midnightMs);
 });
 
-test("a recurring event leaves out skipped and cancelled occurrences and shows moved ones where they went", () => {
-  const weekly = Date.UTC(2026, 9, 5, 15, 0);
-  const week = 7 * 24 * 60 * 60 * 1000;
-  const calendar = feed([
-    `
-UID:planning
-SUMMARY:Weekly planning
-DTSTART:20261005T150000Z
-DTEND:20261005T153000Z
-RRULE:FREQ=WEEKLY;COUNT=6
-EXDATE:20261012T150000Z
-`,
-    `
-UID:planning
-RECURRENCE-ID:20261019T150000Z
-SUMMARY:Weekly planning (moved)
-DTSTART:20261019T170000Z
-DTEND:20261019T173000Z
-`,
-    `
-UID:planning
-RECURRENCE-ID:20261026T150000Z
-SUMMARY:Weekly planning
-STATUS:CANCELLED
-DTSTART:20261026T150000Z
-DTEND:20261026T153000Z
-`,
-  ]);
-  expect(on(calendar, dayOf(weekly))).toEqual([
-    { kind: "timed", title: "Weekly planning", startMs: weekly, endMs: weekly + 30 * 60_000 },
-  ]);
-  expect(titlesOn(calendar, dayOf(weekly + week))).toEqual([]);
-  const moved = Date.UTC(2026, 9, 19, 17, 0);
-  expect(on(calendar, dayOf(moved))).toEqual([
-    { kind: "timed", title: "Weekly planning (moved)", startMs: moved, endMs: moved + 30 * 60_000 },
-  ]);
-  expect(titlesOn(calendar, dayOf(weekly + 3 * week))).toEqual([]);
-  expect(titlesOn(calendar, dayOf(weekly + 5 * week))).toEqual(["Weekly planning"]);
-  // COUNT=6 ends it after the sixth week.
-  expect(titlesOn(calendar, dayOf(weekly + 6 * week))).toEqual([]);
-});
-
-test("an occurrence moved to the day before shows on that day, and not on the day it was due", () => {
-  const calendar = feed([
-    `
-UID:sync
-SUMMARY:Team sync
-DTSTART:20261006T150000Z
-DTEND:20261006T153000Z
-RRULE:FREQ=WEEKLY;COUNT=4
-`,
-    `
-UID:sync
-RECURRENCE-ID:20261013T150000Z
-SUMMARY:Team sync (moved)
-DTSTART:20261012T150000Z
-DTEND:20261012T153000Z
-`,
-  ]);
-  expect(titlesOn(calendar, dayOf(Date.UTC(2026, 9, 12, 15)))).toEqual(["Team sync (moved)"]);
-  expect(titlesOn(calendar, dayOf(Date.UTC(2026, 9, 13, 15)))).toEqual([]);
-});
-
-test("a moved occurrence stays with its own event when another moves at the same time", () => {
-  const calendar = feed([
-    `
-UID:yoga
-SUMMARY:Yoga
-DTSTART:20261005T070000Z
-DTEND:20261005T080000Z
-RRULE:FREQ=WEEKLY;COUNT=3
-`,
-    `
-UID:standup
-SUMMARY:Standup
-DTSTART:20261005T070000Z
-DTEND:20261005T071500Z
-RRULE:FREQ=WEEKLY;COUNT=3
-`,
-    `
-UID:yoga
-RECURRENCE-ID:20261012T070000Z
-SUMMARY:Yoga, late class
-DTSTART:20261012T090000Z
-DTEND:20261012T100000Z
-`,
-  ]);
-  const due = Date.UTC(2026, 9, 12, 7, 0);
-  const moved = Date.UTC(2026, 9, 12, 9, 0);
-  const titles = [...on(calendar, dayOf(due)), ...on(calendar, dayOf(moved))].map((e) => e.title);
-  expect(new Set(titles)).toEqual(new Set(["Standup", "Yoga, late class"]));
+test("an all-day event across the end of daylight saving time ends at the local midnight after it", () => {
+  // Most zones that observe it leave daylight saving time between late October and early November.
+  const event = allDay("Half term", new Date(2026, 9, 24), new Date(2026, 10, 1));
+  expect(event.endMs).toBe(new Date(2026, 10, 2).getTime());
 });
 
 test("an event past midnight ends on the next day, and one spanning a whole day counts as all-day there", () => {
-  const calendar = feed([
-    `
-UID:late
-SUMMARY:Late show
-DTSTART:20261027T230000
-DTEND:20261028T010000
-`,
-    `
-UID:retreat
-SUMMARY:Retreat
-DTSTART:20261026T180000
-DTEND:20261028T120000
-`,
-    `
-UID:lunch
-SUMMARY:Lunch
-DTSTART:20261028T120000
-DTEND:20261028T130000
-`,
-  ]);
-  expect(on(calendar, new Date(2026, 9, 27))).toEqual([
+  const occurrences = [
+    timed("Late show", new Date(2026, 9, 27, 23), new Date(2026, 9, 28, 1)),
+    timed("Retreat", new Date(2026, 9, 26, 18), new Date(2026, 9, 28, 12)),
+    timed("Lunch", new Date(2026, 9, 28, 12), new Date(2026, 9, 28, 13)),
+  ];
+  expect(eventsOn(occurrences, new Date(2026, 9, 27))).toEqual([
     { kind: "all-day", title: "Retreat" },
     {
       kind: "timed",
@@ -221,7 +62,7 @@ DTEND:20261028T130000
       endMs: new Date(2026, 9, 28, 1).getTime(),
     },
   ]);
-  expect(on(calendar, new Date(2026, 9, 28))).toEqual([
+  expect(eventsOn(occurrences, new Date(2026, 9, 28))).toEqual([
     { kind: "ending", title: "Late show", endMs: new Date(2026, 9, 28, 1).getTime() },
     { kind: "ending", title: "Retreat", endMs: new Date(2026, 9, 28, 12).getTime() },
     {
@@ -233,24 +74,19 @@ DTEND:20261028T130000
   ]);
 });
 
-test("an event without a title is named, and one with unreadable dates is left out", () => {
-  const calendar = feed([
-    `
-UID:blank
-DTSTART:20261027T100000
-DTEND:20261027T110000
-`,
-    `
-UID:broken
-SUMMARY:Broken
-DTSTART:2026-10-27
-`,
-  ]);
-  expect(titlesOn(calendar, new Date(2026, 9, 27))).toEqual(["Untitled event"]);
-});
-
-test("a feed that isn't an iCalendar file is refused", () => {
-  for (const text of ["", "<!doctype html><p>Sign in</p>", "BEGIN:VCARD\r\nEND:VCARD\r\n"]) {
-    expect(parseCalendar(text).ok).toBe(false);
-  }
+test("an event's link is its web URL, or else the first web address in its location or notes", () => {
+  expect(eventLink("https://meet.example.com/abc", "Room 4", null)).toBe(
+    "https://meet.example.com/abc",
+  );
+  // A URL that isn't a web address, such as one an app made for itself, gives way to the notes'
+  expect(eventLink("x-apple-eventkit://123", null, "Join at https://zoom.us/j/42.")).toBe(
+    "https://zoom.us/j/42",
+  );
+  expect(eventLink(null, "Room 4 (https://teams.example.com/l/1)", null)).toBe(
+    "https://teams.example.com/l/1",
+  );
+  expect(eventLink(null, null, "Dial in: <https://zoom.us/j/7?pwd=a>")).toBe(
+    "https://zoom.us/j/7?pwd=a",
+  );
+  expect(eventLink(null, "Room 4", "No call")).toBe(null);
 });

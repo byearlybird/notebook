@@ -41,7 +41,10 @@ day is memoized, and a read keeps the day objects it didn't change
 - Tab nests a row under the one above; Shift+Tab lifts it out.
 - Shift+Enter and Escape have no touch equivalent; tapping away stops editing.
 
-Edits save as you type, debounced, and flush on blur. The row you are in
+Edits save as you type, debounced, and flush on blur, when the app goes to the
+background, and before the window closes or the app quits from its menu or
+Cmd+Q (`src/main.tsx`). Quitting from the Dock or logging out ends the app
+unasked, and can lose the last 300 ms typed. The row you are in
 renders from a local buffer rather than the cache, so the caret never waits on
 a write. Splits and merges are each one transaction (`splitEntry`,
 `mergeEntry`), so neither half of a cut is lost if the app closes between
@@ -136,31 +139,27 @@ the month calendar, with its events, as a bottom sheet.
 
 ### Calendar events
 
-With calendars added in Settings, the selected day's events from all of them
-show under the month calendar, read-only (`src/calendar/`). The selected day
-follows the scroll, so the list shows the day at the top of the view, or the
-one picked in the calendar. All-day events come first, then any that began the
-day before, then the rest by start, merged across calendars, each named after
-its calendar when there are several; on today, those that have ended dim and
-the one under way has its time in blue. Events aren't entries: they never show
-in the days, Tasks, Pinned or recaps.
+The selected day's events from the device's calendars show under the month
+calendar, read-only (`src/calendar/`). The selected day follows the scroll, so
+the list shows the day at the top of the view, or the one picked in the
+calendar. All-day events come first, then any that began the day before, then
+the rest by start, merged across calendars; on today, those that have ended dim and the one under way
+has its time in blue. A row opens the event in a drawer: its run time,
+calendar, place, link (opened in the browser) and attendees. On a narrow
+screen, each day shows one event under its header instead, today's next or
+another day's first, with how many more there are; it opens a drawer with all
+of them in full. Events aren't entries: they never show in the days,
+Tasks, Pinned or recaps.
 
-- A calendar is a name and its private iCal link, in the synced `calendars`
-  collection (`src/calendar/calendar-schema.ts`), so it's
-  added once per account. The link is a secret, so Settings shows only its
-  host, and backups leave calendars out.
-- The app fetches each feed from its host through Tauri's HTTP plugin, since
-  most hosts send no CORS headers and the webview's own `fetch` couldn't
-  (`docs/decisions/tauri-apps.md`): on opening and when one is added, then
-  every 15 minutes while the app is in view, never in the background
-  (`useCalendarRefresh`, mounted in the root layout). Feeds are kept in
-  memory, not stored; after a failed refresh the last copy stays.
-- `ical.js` reads each feed, with its time zones, repeats, and moved or
-  cancelled occurrences, in a Web Worker (`calendar-worker.ts`). Expanding a
-  repeat steps through every occurrence since it began, which for a few dozen
-  weekly events going back years takes about half a second.
-- Events show from the start of last year to the end of next; days outside
-  that range show none.
+- The calendars are EventKit's, read through `plugins/tauri-plugin-calendar`
+  (`docs/decisions/calendars.md`): every account the device has, such as
+  iCloud, Google, Exchange or a subscription added in the Calendar app.
+  Nothing about them is stored or synced. Settings asks for access, then has
+  a switch for each calendar, kept on this device (`calendar-store.ts`).
+- The app reads them on opening, whenever EventKit says they changed, and on
+  coming back to the app (`useCalendarSync`, mounted in the root layout).
+- Events show from the start of last year to the end of next, within
+  EventKit's four-year limit; days outside that range show none.
 
 ### Pinned
 

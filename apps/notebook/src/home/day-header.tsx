@@ -39,7 +39,7 @@ export function DayHeader({ date, action }: { date: Date; action?: ReactNode }) 
         <span className="max-lg:hidden">{full.secondary}</span>
         <span className="lg:hidden">{compact.secondary}</span>
       </p>
-      <span className="h-px flex-1 bg-border" aria-hidden="true" />
+      <span className="h-px flex-1 self-center bg-border" aria-hidden="true" />
       {action ? <span className="shrink-0 self-center">{action}</span> : null}
     </header>
   );

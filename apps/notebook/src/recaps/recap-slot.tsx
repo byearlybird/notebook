@@ -8,7 +8,16 @@ import {
   TrashIcon,
 } from "@phosphor-icons/react";
 import { save } from "@studio/app";
-import { Button, Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger, Working } from "@studio/ui";
+import {
+  Button,
+  Card,
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuSeparator,
+  MenuTrigger,
+  Working,
+} from "@studio/ui";
 import { formatCalendarDate, localDayKey } from "@studio/utils";
 import { useId } from "react";
 import type { ReactNode } from "react";
@@ -81,10 +90,7 @@ export function RecapSlot({
 
   const generatedAt = new Date(recap.generatedAt);
   return (
-    <article
-      aria-label={`Weekly recap, ${week}`}
-      className="rounded-content border border-border bg-surface px-5 py-4"
-    >
+    <Card render={<article aria-label={`Weekly recap, ${week}`} />} className="px-5 py-4">
       {/* The whole header folds the card: a bigger target than the caret alone. */}
       <h3>
         <button
@@ -151,7 +157,7 @@ export function RecapSlot({
           {retry}
         </div>
       ) : null}
-    </article>
+    </Card>
   );
 }
 

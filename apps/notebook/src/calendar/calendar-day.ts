@@ -1,4 +1,4 @@
-import { absurd, addDays } from "@studio/utils";
+import { absurd, addDays, startOfDay } from "@studio/utils";
 
 /** One occurrence of an event, at the instants it starts and ends. An all-day one runs between local midnights. */
 export type Occurrence = {
@@ -26,23 +26,32 @@ export type CalendarEvent =
  * Whether an occurrence falls in `[fromMs, toMs)`. One with no length, such as
  * a reminder, counts where it starts.
  */
-export function overlaps(occurrence: Occurrence, fromMs: number, toMs: number): boolean {
+function overlaps(occurrence: Occurrence, fromMs: number, toMs: number): boolean {
   const { startMs, endMs } = occurrence;
   return startMs < toMs && (endMs > fromMs || startMs >= fromMs);
 }
+
+/** An event as it falls on a day, with the occurrence it came from. */
+export type DayEvent<O extends Occurrence> = {
+  readonly event: CalendarEvent;
+  readonly occurrence: O;
+};
 
 /**
  * The events on `day` in local time, from occurrences that cover it: all-day
  * ones first, then those ending, then the rest by start.
  */
-export function eventsOnDay(occurrences: readonly Occurrence[], day: Date): CalendarEvent[] {
-  const dayStart = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+export function eventsOnDay<O extends Occurrence>(
+  occurrences: readonly O[],
+  day: Date,
+): DayEvent<O>[] {
+  const dayStart = startOfDay(day);
   const dayStartMs = dayStart.getTime();
   const dayEndMs = addDays(dayStart, 1).getTime();
   return occurrences
     .filter((occurrence) => overlaps(occurrence, dayStartMs, dayEndMs))
-    .map((occurrence) => placeOnDay(occurrence, dayStartMs, dayEndMs))
-    .sort(compareEvents);
+    .map((occurrence) => ({ event: placeOnDay(occurrence, dayStartMs, dayEndMs), occurrence }))
+    .sort((a, b) => compareEvents(a.event, b.event));
 }
 
 function placeOnDay(occurrence: Occurrence, dayStartMs: number, dayEndMs: number): CalendarEvent {
@@ -54,8 +63,8 @@ function placeOnDay(occurrence: Occurrence, dayStartMs: number, dayEndMs: number
 
 const KIND_ORDER = { "all-day": 0, ending: 1, timed: 2 } as const;
 
-/** The order a day lists events in, so events from several calendars can be merged. */
-export function compareEvents(a: CalendarEvent, b: CalendarEvent): number {
+/** The order a day lists events in. */
+function compareEvents(a: CalendarEvent, b: CalendarEvent): number {
   return (
     KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
     sortMs(a) - sortMs(b) ||

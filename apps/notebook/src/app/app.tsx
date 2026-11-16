@@ -2,7 +2,7 @@ import { useStore } from "@nanostores/react";
 import { ErrorBoundary, SaveFailedDialog, WelcomeDialog } from "@studio/app";
 import { Button } from "@studio/ui";
 import { absurd, localDayFromKey, parseDayKey } from "@studio/utils";
-import { useCalendarRefresh } from "../calendar/calendar-store";
+import { useCalendarSync } from "../calendar/calendar-store";
 import { NOTEBOOK_APP } from "../db";
 import { HabitsView } from "../habits/habits-view";
 import { DailyNotesView } from "../home/daily-notes-view";
@@ -15,7 +15,7 @@ import { TasksView } from "../tasks/tasks-view";
 import { useKeyboardAvoidance } from "../editor/keyboard-inset";
 
 export function App() {
-  useCalendarRefresh();
+  useCalendarSync();
   useKeyboardAvoidance();
   const page = useStore($router);
   const dayOpenCount = useStore($dayOpenCount);

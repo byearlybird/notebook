@@ -2,8 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   The Mac App Store build's entitlements (tauri.appstore.conf.json). The App Store requires the
-  sandbox; the notebook reaches out to earlybird-sync and the calendars' feeds (network.client) and
-  writes a backup where the user chooses in the save dialog (files.user-selected.read-write). The
+  sandbox; the notebook reaches out to earlybird-sync (network.client), reads the calendars through
+  EventKit (personal-information.calendars) and writes a backup where the user chooses in the save
+  dialog (files.user-selected.read-write). The
   identifiers must match the Mac App Store provisioning profile embedded in the app.
 -->
 <plist version="1.0">
@@ -11,6 +12,8 @@
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
 	<key>com.apple.security.network.client</key>
+	<true/>
+	<key>com.apple.security.personal-information.calendars</key>
 	<true/>
 	<key>com.apple.security.files.user-selected.read-write</key>
 	<true/>

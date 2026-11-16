@@ -21,6 +21,10 @@ tauri-plugin-http = { version = "2", features = ["cookies"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-haptics = "2"
+tauri-plugin-opener = "2.7.3"
+
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+tauri-plugin-calendar = { path = "../../../plugins/tauri-plugin-calendar" }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 tauri-plugin-keyboard = { path = "../../../plugins/tauri-plugin-keyboard" }

@@ -3,6 +3,7 @@ import { localDayKey, parseDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { Fragment, memo, useEffect, useLayoutEffect, useRef } from "react";
 import type { MouseEvent, Ref } from "react";
+import { DayEventsButton } from "../calendar/calendar-events";
 import { DayHeader } from "./day-header";
 import { EntryArea } from "../editor/entry-area";
 import type { EntryDay } from "../entries/entry-model";
@@ -294,6 +295,7 @@ const DayPane = memo(function DayPane({
           </span>
         }
       />
+      <DayEventsButton date={day.date} />
       <EntryArea dayKey={day.key} nodes={day.entries} editor={editor} onPickDate={onPickDate} />
     </section>
   );

@@ -2,7 +2,6 @@ import { orThrow } from "@studio/utils";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 import { deleteAllData, exportNotebook, importNotebook } from "../src/backup/backup-actions";
 import { parseNotebookBackup } from "../src/backup/backup-schema";
-import { parseCalendarLink } from "../src/calendar/calendar-schema";
 import { parseEntryID } from "../src/entries/entry-schema";
 import type { NotebookBackup } from "../src/backup/backup-schema";
 import type { NotebookSpace } from "../src/db";
@@ -340,10 +339,7 @@ test("a file too large for one transaction imports whole", async () => {
 
 test("deleting all data empties every collection", async () => {
   await writeSample();
-  await space.insert("calendars", {
-    name: "Personal",
-    link: orThrow(parseCalendarLink("https://example.com/basic.ics"), "Test calendar link"),
-  });
+  await space.insert("calendars", { id: "old-feed" });
 
   await deleteAllData(space);
 

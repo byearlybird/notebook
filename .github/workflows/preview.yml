@@ -1,0 +1,64 @@
+name: Preview
+
+# A pull request that changes the component gallery gets its own build of it, to try a component
+# on a phone before merging. The gallery is the only app previewed: the others are Tauri builds.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - apps/ui/**
+      - packages/ui/**
+      - pnpm-lock.yaml
+      - .github/workflows/preview.yml
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# Shared with preview-cleanup.yml, so closing a PR cancels a deploy still in flight
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+jobs:
+  deploy:
+    # Forks don't get repository secrets
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vp run --filter ui build
+
+      - name: Create Preview
+        working-directory: apps/ui
+        run: |
+          # Read the URL from Wrangler's output file: --json still prints upload progress to stdout
+          output="$RUNNER_TEMP/wrangler-ui.json"
+          WRANGLER_OUTPUT_FILE_PATH="$output" pnpm exec wrangler preview --name "$PREVIEW_NAME"
+          # A Worker's preview_urls setting only takes effect on `wrangler deploy`, so a Preview has
+          # no URL until production has been deployed with it on
+          url=$(jq -r 'select(.type == "preview") | .preview_urls[0] // "No URL: deploy production with preview_urls on"' "$output")
+          {
+            echo "### Preview"
+            echo
+            echo "$url"
+            echo
+            echo "Updated for ${{ github.event.pull_request.head.sha }}"
+          } > "$RUNNER_TEMP/comment.md"
+          cat "$RUNNER_TEMP/comment.md"
+
+      - name: Comment on PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --body-file "$RUNNER_TEMP/comment.md" --edit-last --create-if-none

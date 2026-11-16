@@ -1,6 +1,6 @@
 import { CaretRightIcon, RowsIcon, SparkleIcon } from "@phosphor-icons/react";
 import { useLiveQuery } from "@studio/app";
-import { Button, EmptyState, ScrollArea, ScrollAreaViewport, Working } from "@studio/ui";
+import { Button, Card, EmptyState, ScrollArea, ScrollAreaViewport, Working } from "@studio/ui";
 import { addDays, dateRange, localDayFromKey, localDayKey, startOfWeek } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -26,21 +26,6 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 function weeksBetween(earlierMonday: Date, laterMonday: Date): number {
   return Math.round((laterMonday.getTime() - earlierMonday.getTime()) / WEEK_MS);
 }
-
-const weekCardVariants = cva(
-  "scroll-mt-3 rounded-content border bg-surface px-5 py-4 transition-colors",
-  {
-    variants: {
-      selected: {
-        true: "border-accent",
-        false: "border-border",
-      },
-    },
-    defaultVariants: {
-      selected: false,
-    },
-  },
-);
 
 const weekGapRuleVariants = cva("h-8 border-l-2 border-dotted", {
   variants: {
@@ -237,11 +222,15 @@ function WeekCard({
   const week = formatWeek(weekStart, today);
   const tasks = countTasks(days);
   return (
-    <article
-      aria-label={`Week of ${week}`}
-      aria-current={selected ? "date" : undefined}
-      data-scroll-target={scrollTarget ? "" : undefined}
-      className={weekCardVariants({ selected })}
+    <Card
+      render={
+        <article
+          aria-label={`Week of ${week}`}
+          aria-current={selected ? "date" : undefined}
+          data-scroll-target={scrollTarget ? "" : undefined}
+        />
+      }
+      className="scroll-mt-3 px-5 py-4 transition-colors aria-current:border-accent"
     >
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="flex flex-1 items-center gap-1.5 text-subhead font-semibold">
@@ -280,7 +269,7 @@ function WeekCard({
           <CaretRightIcon aria-hidden="true" />
         </Button>
       </footer>
-    </article>
+    </Card>
   );
 }
 

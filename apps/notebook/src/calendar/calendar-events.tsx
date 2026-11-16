@@ -1,125 +1,177 @@
-import { absurd, formatCalendarDate, formatRelativeDay, isSameDay } from "@studio/utils";
+import { CalendarBlankIcon } from "@phosphor-icons/react";
+import { DrawerCloseButton, Sheet, useIsDesktop } from "@studio/ui";
+import { useToday } from "@studio/app";
+import { absurd, formatCalendarDate, isSameDay } from "@studio/utils";
 import { cva } from "class-variance-authority";
-import { useEffect, useId, useMemo, useState } from "react";
-import { compareEvents, eventsOnDay } from "./calendar-day";
-import type { CalendarEvent } from "./calendar-day";
-import { useCalendarFeeds } from "./calendar-store";
-import type { CalendarWithFeed } from "./calendar-store";
+import { useEffect, useMemo, useState } from "react";
+import { eventsOnDay } from "./calendar-day";
+import type { CalendarEvent, DayEvent } from "./calendar-day";
+import type { CalendarOccurrence } from "./calendar-native";
+import { useVisibleCalendars } from "./calendar-store";
+import { EventFacts } from "./event-details";
+
+type ListedEvent = DayEvent<CalendarOccurrence>;
 
 /**
- * The calendars' events on the selected day, read-only, under the month
- * calendar. Nothing shows until a calendar is added in Settings.
+ * The device's calendars' events on the selected day, under the month
+ * calendar in the desktop sidebar. The month already shows which day, so
+ * there's no heading, and a day with nothing on it shows nothing. A row opens
+ * the event in a drawer. A narrow screen lists them from `DayEventsButton`.
  */
 export function CalendarEvents({ date, today }: { date: Date; today: Date }) {
-  const calendars = useCalendarFeeds();
-  // Both the sidebar and the phone sheet can be mounted at once.
-  const headingId = useId();
-  if (calendars === undefined || calendars.length === 0) return null;
+  const { events, calendarName } = useDayEvents(date);
+  const isToday = isSameDay(date, today);
+  const nowMs = useMinute(isToday);
+  // Kept once the drawer closes, so it doesn't empty as it slides away.
+  const [opened, setOpened] = useState<ListedEvent | null>(null);
+  const [open, setOpen] = useState(false);
+  if (events.length === 0) return null;
 
   return (
     // Ruled off from the month above.
-    <section aria-labelledby={headingId} className="mt-5 border-t border-border pt-3">
-      <header className="mb-1 flex items-center gap-2 py-2">
-        <h2 id={headingId} className="text-caption font-medium text-text-muted uppercase">
-          {formatRelativeDay(date, today) ?? formatCalendarDate(date, { now: today })}
-        </h2>
-        <span className="h-px flex-1 bg-border" aria-hidden="true" />
-      </header>
-      <EventList calendars={calendars} date={date} isToday={isSameDay(date, today)} />
-      <FeedNotes calendars={calendars} />
+    <section aria-label="Events" className="mt-5 flex flex-col gap-1 border-t border-border pt-4">
+      <ul className="-mx-2 flex flex-col">
+        {events.map((listed, index) => {
+          const progress = isToday ? progressAt(listed.event, nowMs) : "later";
+          return (
+            // Occurrences of a repeating event share an ID, and the list is rebuilt whole
+            <li key={index}>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                className={eventRow({ progress })}
+                onClick={() => {
+                  setOpened(listed);
+                  setOpen(true);
+                }}
+              >
+                <span className={eventTime({ progress })}>{timeLabel(listed.event)}</span>
+                <span className="min-w-0 wrap-anywhere">{listed.event.title}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <Sheet open={open} onOpenChange={setOpen} title={opened?.event.title}>
+        <DrawerCloseButton />
+        {opened !== null && (
+          <EventFacts
+            occurrence={opened.occurrence}
+            calendarName={calendarName(opened.occurrence)}
+          />
+        )}
+      </Sheet>
     </section>
   );
 }
 
-/** An event, with the calendar it's from when there are several. */
-type ListedEvent = { readonly event: CalendarEvent; readonly calendarName: string | null };
-
-/** Every loaded calendar's events on `date`, merged in one day's order. */
-function listedEvents(calendars: readonly CalendarWithFeed[], date: Date): ListedEvent[] {
-  const named = calendars.length > 1;
-  return calendars
-    .flatMap(({ calendar, feed }) =>
-      feed.kind === "loaded"
-        ? eventsOnDay(feed.occurrences, date).map((event) => ({
-            event,
-            calendarName: named ? calendar.name : null,
-          }))
-        : [],
-    )
-    .sort((a, b) => compareEvents(a.event, b.event));
+/**
+ * Under a day's header on a narrow screen, one of the day's events and how
+ * many more there are, opening a drawer with each in full: today's next one,
+ * or another day's first. Nothing on a day without any, or on a wide screen,
+ * where the sidebar lists them.
+ */
+export function DayEventsButton({ date }: { date: Date }) {
+  // Checked before the day's events are placed, which a wide screen never shows.
+  return useIsDesktop() ? null : <DayEventsPreview date={date} />;
 }
 
-function EventList({
-  calendars,
-  date,
-  isToday,
-}: {
-  calendars: readonly CalendarWithFeed[];
-  date: Date;
-  isToday: boolean;
-}) {
-  const events = useMemo(() => listedEvents(calendars, date), [calendars, date]);
+function DayEventsPreview({ date }: { date: Date }) {
+  const today = useToday();
+  const { events, calendarName } = useDayEvents(date);
+  const isToday = isSameDay(date, today);
   const nowMs = useMinute(isToday);
-  if (events.length === 0) {
-    // Nothing loaded yet, or failed: FeedNotes says so instead
-    if (!calendars.some(({ feed }) => feed.kind === "loaded")) return null;
-    return <p className="text-caption text-text-disabled">Nothing on the calendar.</p>;
-  }
+  const [open, setOpen] = useState(false);
+  const [first] = events;
+  if (first === undefined) return null;
+
+  const shown = isToday
+    ? nextUp(events, first, nowMs)
+    : { listed: first, progress: "later" as const };
 
   return (
-    <ul className="flex flex-col gap-1">
-      {events.map(({ event, calendarName }, index) => {
-        const progress = isToday ? progressAt(event, nowMs) : "later";
-        return (
-          // Events have no ID of their own, and the list is read-only and rebuilt whole
-          <li key={index} className={eventRow({ progress })}>
-            <span className={eventTime({ progress })}>{timeLabel(event)}</span>
-            <span className="min-w-0 wrap-anywhere">
-              {event.title}
-              {calendarName !== null && (
-                <span className="text-caption text-text-muted"> · {calendarName}</span>
-              )}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        className="-mx-1 mb-2 flex max-w-full items-center gap-1.5 rounded-control px-1 py-0.5 text-caption font-medium text-text-muted transition-colors hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none [&>svg]:size-3.5"
+        onClick={() => setOpen(true)}
+      >
+        <CalendarBlankIcon aria-hidden="true" className="shrink-0" />
+        <span className={eventTime({ progress: shown.progress, className: "w-auto" })}>
+          {timeLabel(shown.listed.event)}
+        </span>
+        <span
+          className={`min-w-0 truncate ${shown.progress === "past" ? "text-text-disabled" : "text-text"}`}
+        >
+          {shown.listed.event.title}
+        </span>
+        {events.length > 1 && <span className="shrink-0">· {events.length - 1} more</span>}
+      </button>
+      <Sheet
+        open={open}
+        onOpenChange={setOpen}
+        title={formatCalendarDate(date, { month: "long", weekday: true, now: today })}
+      >
+        <ul className="flex flex-col gap-5">
+          {events.map(({ event, occurrence }, index) => (
+            // Occurrences of a repeating event share an ID, and the list is rebuilt whole
+            <li
+              key={index}
+              className="flex flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0"
+            >
+              <h3 className="text-label font-semibold wrap-anywhere">{event.title}</h3>
+              <EventFacts occurrence={occurrence} calendarName={calendarName(occurrence)} />
+            </li>
+          ))}
+        </ul>
+      </Sheet>
+    </>
   );
 }
 
-/** A line for each calendar still loading or that failed, under what has loaded. */
-function FeedNotes({ calendars }: { calendars: readonly CalendarWithFeed[] }) {
-  const notes = calendars.flatMap(({ calendar, feed }) => {
-    switch (feed.kind) {
-      case "loaded":
-        return [];
-      case "loading":
-        return [{ id: calendar.id, text: `Loading ${calendar.name}…` }];
-      case "failed":
-        return [{ id: calendar.id, text: `Couldn't load ${calendar.name}. Settings says why.` }];
-      default:
-        return absurd(feed);
-    }
-  });
-  if (notes.length === 0) return null;
-  return (
-    <ul className="mt-1 flex flex-col gap-1">
-      {notes.map(({ id, text }) => (
-        <li key={id} className="text-caption text-text-disabled">
-          {text}
-        </li>
-      ))}
-    </ul>
-  );
+/**
+ * Today's event to preview: the timed one under way or next, or else an
+ * all-day one, since it lasts all day; once all have ended, the first.
+ */
+function nextUp(
+  events: readonly ListedEvent[],
+  first: ListedEvent,
+  nowMs: number,
+): { listed: ListedEvent; progress: Progress } {
+  const ahead = events
+    .map((listed) => ({ listed, progress: progressAt(listed.event, nowMs) }))
+    .filter(({ progress }) => progress !== "past");
+  const timed = ahead.find(({ listed }) => listed.event.kind !== "all-day");
+  return timed ?? ahead[0] ?? { listed: first, progress: "past" };
+}
+
+/** The day's events from the calendars switched on, and a way to name an event's calendar. */
+function useDayEvents(date: Date): {
+  events: ListedEvent[];
+  calendarName: (occurrence: CalendarOccurrence) => string | null;
+} {
+  const visible = useVisibleCalendars();
+  return useMemo(() => {
+    if (visible === null) return { events: [], calendarName: () => null };
+    const titles = new Map(visible.calendars.map(({ id, title }) => [id, title]));
+    return {
+      events: eventsOnDay(visible.occurrences, date),
+      calendarName: ({ calendarId }) => titles.get(calendarId) ?? null,
+    };
+  }, [visible, date]);
 }
 
 type Progress = "past" | "now" | "later";
 
-const eventRow = cva("flex gap-2 text-label", {
-  variants: {
-    progress: { past: "text-text-disabled", now: "text-text", later: "text-text" },
+const eventRow = cva(
+  "flex w-full gap-2 rounded-control px-2 py-1 text-left text-label transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none",
+  {
+    variants: {
+      progress: { past: "text-text-disabled", now: "text-text", later: "text-text" },
+    },
   },
-});
+);
 
 const eventTime = cva("w-16 shrink-0 text-caption tabular-nums", {
   variants: {
@@ -161,14 +213,19 @@ function formatTime(ms: number): string {
 
 /**
  * The time, moving on each minute while `ticking`, so today's events dim as
- * they end. Coming back to today, it can be up to a minute behind.
+ * they end. Read again when ticking starts, since it stood still until then.
  */
 function useMinute(ticking: boolean): number {
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
     if (!ticking) return;
-    const interval = window.setInterval(() => setNowMs(Date.now()), 60 * 1000);
-    return () => window.clearInterval(interval);
+    const tick = () => setNowMs(Date.now());
+    const first = window.setTimeout(tick, 0);
+    const interval = window.setInterval(tick, 60 * 1000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(interval);
+    };
   }, [ticking]);
   return nowMs;
 }

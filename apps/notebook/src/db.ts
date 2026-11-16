@@ -1,9 +1,8 @@
-import { collection, openClient, tauriStorage } from "@byearlybird/starling-client";
+import { collection, openClient, s, tauriStorage } from "@byearlybird/starling-client";
 import type { Client, Space } from "@byearlybird/starling-client";
 import type { AppIdentity } from "@studio/app";
 import { invoke } from "@tauri-apps/api/core";
 import { fetch as shellFetch } from "@tauri-apps/plugin-http";
-import { calendarSchema } from "./calendar/calendar-schema";
 import { entrySchema } from "./entries/entry-schema";
 import { habitCompletionSchema, habitSchema } from "./habits/habit-schema";
 import { recapSchema } from "./recaps/recap-schema";
@@ -14,7 +13,12 @@ export const collections = {
   habits: collection({ schema: habitSchema, key: "id" }),
   habitCompletions: collection({ schema: habitCompletionSchema, key: "id" }),
   recaps: collection({ schema: recapSchema, key: "id" }),
-  calendars: collection({ schema: calendarSchema, key: "id" }),
+  /**
+   * Retired: the iCal links calendars used to be (docs/decisions/calendars.md).
+   * Nothing reads them, but each holds a link that reads its calendar, so it
+   * stays defined for `deleteAllData` to remove.
+   */
+  calendars: collection({ schema: s.object({ id: s.string() }), key: "id" }),
 };
 
 export type NotebookSpace = Space<typeof collections>;

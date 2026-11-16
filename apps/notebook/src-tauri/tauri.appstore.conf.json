@@ -4,8 +4,7 @@
     "category": "Productivity",
     "macOS": {
       "signingIdentity": "Apple Distribution",
-      "entitlements": "./Entitlements.appstore.plist",
-      "infoPlist": "./Info.macos.plist"
+      "entitlements": "./Entitlements.appstore.plist"
     }
   }
 }

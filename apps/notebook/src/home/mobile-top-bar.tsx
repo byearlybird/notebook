@@ -2,7 +2,6 @@ import { CaretDownIcon, GearIcon } from "@phosphor-icons/react";
 import { Button, Drawer, DrawerPopup, DrawerTitle } from "@studio/ui";
 import { formatMonthYear } from "@studio/utils";
 import { useState } from "react";
-import { CalendarEvents } from "../calendar/calendar-events";
 import { HomeModeSwitch, HomeModeToggle } from "./home-mode-switch";
 import type { HomeMode } from "./home-mode-switch";
 import { MonthCalendar } from "./month-calendar";
@@ -73,7 +72,6 @@ export function MobileTopBar({
               onSelectDate(date);
             }}
           />
-          {mode === "days" ? <CalendarEvents date={selectedDate} today={today} /> : null}
         </DrawerPopup>
       </Drawer>
     </header>

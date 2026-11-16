@@ -26,4 +26,5 @@ Why the repo is built the way it is, for Starling and the apps alike. Code and R
 
 - [ai-worker](ai-worker.md): work that has to leave the device runs anonymously and statelessly.
 - [tauri-apps](tauri-apps.md): the notebook (macOS, iOS) and Plates (iOS) are Tauri apps; they sign in and sync through `earlybird-sync`, reached through Tauri's HTTP plugin, and records are a SQLite file the app's own plugin opens.
+- [calendars](calendars.md): the notebook reads the device's calendars through EventKit, not pasted iCal links or accounts linked to it.
 - [notebook-records](notebook-records.md): entries are records, filed under a day; recaps are their own records.

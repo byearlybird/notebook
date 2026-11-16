@@ -150,8 +150,8 @@ export function BackupPanel() {
         <DialogPopup>
           <DialogTitle>Delete all data?</DialogTitle>
           <DialogDescription>
-            Every entry, habit, recap and calendar will be deleted on this device and, if you sync,
-            on your other devices. This can't be undone. Export first to keep a copy.
+            Every entry, habit and recap will be deleted on this device and, if you sync, on your
+            other devices. This can't be undone. Export first to keep a copy.
           </DialogDescription>
           <DialogActions>
             <DialogCancel />
