@@ -104,6 +104,108 @@ test("an export imported into another notebook brings over its entries, nesting,
   }
 });
 
+test("a habit in the file named like one here joins it, with the days done in both", async () => {
+  await writeSample();
+  const backup = await exportThroughFile(space);
+
+  const other = await openTestNotebook();
+  try {
+    const habits = createHabitActions(other);
+    await habits.addHabit({ name: "Read", icon: "book" });
+    const [habit] = await other.query("habits");
+    await habits.toggleHabit(habit!.id, dayKey("2026-09-02"));
+
+    const counts = await importNotebook(other, backup);
+
+    expect(counts).toMatchObject({ habits: 0, habitCompletions: 1 });
+    expect((await contents(other)).habits).toEqual([
+      { name: "Read", doneOn: expect.arrayContaining(["2026-09-01", "2026-09-02"]) },
+    ]);
+  } finally {
+    await other.close();
+  }
+});
+
+test("a day the habit here was done already adds no second check-in", async () => {
+  await writeSample();
+  const other = await openTestNotebook();
+  try {
+    const habits = createHabitActions(other);
+    await habits.addHabit({ name: "Read", icon: "book" });
+    const [habit] = await other.query("habits");
+    await habits.toggleHabit(habit!.id, dayKey("2026-09-01"));
+
+    const counts = await importNotebook(other, await exportThroughFile(space));
+
+    expect(counts).toMatchObject({ habits: 0, habitCompletions: 0 });
+    expect(await other.query("habitCompletions")).toHaveLength(1);
+  } finally {
+    await other.close();
+  }
+});
+
+test("habits a file holds under one name come in as one, active if any was", async () => {
+  const habits = createHabitActions(space);
+  await habits.addHabit({ name: "Read", icon: "book" });
+  const [old] = await space.query("habits");
+  await habits.toggleHabit(old!.id, dayKey("2026-09-01"));
+  await habits.archiveHabit(old!.id);
+  // As a notebook from before a name was one habit could hold them
+  await space.insert("habits", { name: "read", icon: "write" });
+  const current = (await space.query("habits")).find((habit) => habit.id !== old!.id);
+  await habits.toggleHabit(current!.id, dayKey("2026-09-02"));
+
+  const other = await openTestNotebook();
+  try {
+    const counts = await importNotebook(other, await exportThroughFile(space));
+
+    expect(counts).toMatchObject({ habits: 1, habitCompletions: 2 });
+    const [imported, ...rest] = await other.query("habits");
+    expect(rest).toEqual([]);
+    expect(imported).toMatchObject({ name: "read", icon: "write", archived: false });
+    expect((await contents(other)).habits).toEqual([
+      { name: "read", doneOn: expect.arrayContaining(["2026-09-01", "2026-09-02"]) },
+    ]);
+  } finally {
+    await other.close();
+  }
+});
+
+test("a later file's days join the habit here its habit was named like", async () => {
+  await writeSample();
+  const other = await openTestNotebook();
+  try {
+    await createHabitActions(other).addHabit({ name: "Read", icon: "book" });
+    await importNotebook(other, await exportThroughFile(space));
+    const [habit] = await space.query("habits");
+    await createHabitActions(space).toggleHabit(habit!.id, dayKey("2026-09-03"));
+
+    await importNotebook(other, await exportThroughFile(space));
+
+    expect((await contents(other)).habits).toEqual([
+      { name: "Read", doneOn: expect.arrayContaining(["2026-09-01", "2026-09-03"]) },
+    ]);
+  } finally {
+    await other.close();
+  }
+});
+
+test("an export leaves out habits merged into another, with their days on the habit they became", async () => {
+  const habits = createHabitActions(space);
+  await habits.addHabit({ name: "Read", icon: "book" });
+  await space.insert("habits", { name: "read", icon: "write" });
+  await habits.mergeDuplicateHabits();
+  const merged = (await space.query("habits")).find((habit) => habit.mergedInto)!;
+  await space.insert("habitCompletions", { habitId: merged.id, date: dayKey("2026-09-06") });
+
+  const backup = await exportThroughFile(space);
+
+  expect(backup.habits).toHaveLength(1);
+  expect(backup.habitCompletions).toMatchObject([
+    { habitId: backup.habits[0]!.id, date: "2026-09-06" },
+  ]);
+});
+
 test("importing a file again, or a notebook's own export, adds nothing", async () => {
   await writeSample();
   const backup = await exportThroughFile(space);

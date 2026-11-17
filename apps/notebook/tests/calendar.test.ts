@@ -74,19 +74,31 @@ test("an event past midnight ends on the next day, and one spanning a whole day 
   ]);
 });
 
-test("an event's link is its web URL, or else the first web address in its location or notes", () => {
-  expect(eventLink("https://meet.example.com/abc", "Room 4", null)).toBe(
-    "https://meet.example.com/abc",
+test("an event's link is the first video-call address in its URL, location or notes", () => {
+  expect(eventLink("https://meet.google.com/abc", "Room 4", null)).toBe(
+    "https://meet.google.com/abc",
   );
-  // A URL that isn't a web address, such as one an app made for itself, gives way to the notes'
+  // A URL that isn't a call, such as an app's own or a tool's page, gives way to the notes'
   expect(eventLink("x-apple-eventkit://123", null, "Join at https://zoom.us/j/42.")).toBe(
     "https://zoom.us/j/42",
   );
-  expect(eventLink(null, "Room 4 (https://teams.example.com/l/1)", null)).toBe(
-    "https://teams.example.com/l/1",
+  expect(
+    eventLink(
+      "https://acme.latticehq.com/1on1",
+      null,
+      "Agenda: https://linear.app/x then https://acme.zoom.us/j/7",
+    ),
+  ).toBe("https://acme.zoom.us/j/7");
+  expect(eventLink(null, "Room 4 (https://teams.microsoft.com/l/1)", null)).toBe(
+    "https://teams.microsoft.com/l/1",
   );
   expect(eventLink(null, null, "Dial in: <https://zoom.us/j/7?pwd=a>")).toBe(
     "https://zoom.us/j/7?pwd=a",
   );
-  expect(eventLink(null, "Room 4", "No call")).toBe(null);
+  expect(eventLink("https://facetime.apple.com/join#v=1&p=abc", null, null)).toBe(
+    "https://facetime.apple.com/join#v=1&p=abc",
+  );
+  // A look-alike host isn't the service
+  expect(eventLink(null, null, "https://notzoom.us/j/1")).toBe(null);
+  expect(eventLink("https://linear.app/team", "Room 4", "No call")).toBe(null);
 });

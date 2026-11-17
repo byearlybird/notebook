@@ -4,7 +4,10 @@ import type { Transaction } from "@byearlybird/starling-client";
 import { collections } from "../db";
 import type { NotebookSpace } from "../db";
 import { parseEntryID } from "../entries/entry-schema";
-import { parseHabitID } from "../habits/habit-schema";
+import { groupByName, mergeHabits } from "../habits/habit-actions";
+import { mergedTargets, readAllHabitRows, readHabits } from "../habits/habit-queries";
+import { habitNameKey, parseHabitID } from "../habits/habit-schema";
+import type { Habit, HabitID } from "../habits/habit-schema";
 import { parseRecapID } from "../recaps/recap-schema";
 import { backupFromStored } from "./backup-schema";
 import type { NotebookBackup, SkippedRecord } from "./backup-schema";
@@ -24,14 +27,16 @@ export type ImportCounts = {
 export function exportNotebook(
   space: NotebookSpace,
 ): Promise<{ backup: NotebookBackup; skipped: SkippedRecord[] }> {
-  return space.read(async (tx) =>
-    backupFromStored({
+  return space.read(async (tx) => {
+    // Without the habits merged into others, their days on the habits they became
+    const { habits, completions } = await readAllHabitRows(tx);
+    return backupFromStored({
       entries: await tx.query("entries"),
-      habits: await tx.query("habits"),
-      habitCompletions: await tx.query("habitCompletions"),
+      habits,
+      habitCompletions: completions,
       recaps: await tx.query("recaps"),
-    }),
-  );
+    });
+  });
 }
 
 type NotebookTransaction = Transaction<typeof collections>;
@@ -123,7 +128,9 @@ async function isUnused(
  * own ID or the one an import gives it, is left as it is, since this device's
  * copy may hold newer edits: importing a file twice, or a notebook's own
  * export, adds nothing. A record deleted after an earlier import of the same
- * file stays deleted, since its import ID can't be used again.
+ * file stays deleted, since its import ID can't be used again. A habit named
+ * like one here is that habit: the file's days join it, as the merge on open
+ * would join two habits synced in under one name.
  *
  * It commits in batches, so an import that fails partway keeps the batches
  * before it; importing the file again adds the rest.
@@ -140,10 +147,35 @@ export async function importNotebook(
     await tx.insert("entries", { ...entry, id, parentId });
     return true;
   });
-  const habits = await addInBatches(space, backup.habits, async (tx, habit) => {
+  // A file from before a name was one habit can hold several under one name;
+  // they fold into one first, as the merge on open folds them here.
+  const fileHabits: Habit[] = [];
+  const foldedInto = new Map<HabitID, HabitID>();
+  for (const group of groupByName(backup.habits)) {
+    const merged = mergeHabits(group);
+    fileHabits.push(merged);
+    for (const habit of group) foldedInto.set(habit.id, merged.id);
+  }
+  // The habit here each of the file's habits is, by the file's ID, for its completions.
+  const habitHere = new Map<HabitID, HabitID>();
+  const habits = await addInBatches(space, fileHabits, async (tx, habit) => {
     const id = await placedID(tx, "habits", habit.id, parseHabitID);
+    if ((await tx.state("habits", id)).kind === "live") {
+      // Merged here since the file was made, it is the habit it became
+      habitHere.set(habit.id, mergedTargets(await tx.query("habits")).get(id) ?? id);
+      return false;
+    }
+    // A name is one habit, so one named alike here takes the file's days and
+    // is left as it is otherwise, like any record already here.
+    const key = habitNameKey(habit.name);
+    const named = (await readHabits(tx)).find((here) => habitNameKey(here.name) === key);
+    if (named) {
+      habitHere.set(habit.id, named.id);
+      return false;
+    }
     if (!(await isUnused(tx, "habits", id))) return false;
     await tx.insert("habits", { ...habit, id });
+    habitHere.set(habit.id, id);
     return true;
   });
   // Completions have no ID parser, and always land under their import ID.
@@ -154,7 +186,14 @@ export async function importNotebook(
       if ((await tx.state("habitCompletions", completion.id)).kind === "live") return false;
       const id = importID(completion.id);
       if (!(await isUnused(tx, "habitCompletions", id))) return false;
-      const habitId = await placedID(tx, "habits", completion.habitId, parseHabitID);
+      const fileHabitId = foldedInto.get(completion.habitId) ?? completion.habitId;
+      const habitId =
+        habitHere.get(fileHabitId) ?? (await placedID(tx, "habits", fileHabitId, parseHabitID));
+      // A day the habit here was done already adds nothing, as a second check-in would show nothing.
+      const sameDay = await tx.query("habitCompletions", {
+        where: { habitId, date: completion.date },
+      });
+      if (sameDay.length > 0) return false;
       await tx.insert("habitCompletions", { id, habitId, date: completion.date });
       return true;
     },

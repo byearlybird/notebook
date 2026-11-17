@@ -47,11 +47,12 @@ export function Drawer({ side = "right", ...props }: DrawerProps) {
 // Unstyled, as with `DialogTrigger`: `<DrawerTrigger render={<Button />}>`.
 export const DrawerTrigger = BaseDrawer.Trigger;
 
-// A bottom sheet stays put when the software keyboard opens, and the keyboard
-// covers its lower part. Base UI's `VirtualKeyboardProvider` instead pads the
-// sheet's scrolling area and scrolls the focused field above the keyboard. The
-// viewport could end at the keyboard's top (`--drawer-keyboard-inset`), but
-// then the whole sheet jumped up as the keyboard opened.
+// A bottom sheet stays put when the software keyboard opens; its scrolling
+// area ends at the keyboard's top instead, so a `DrawerFooter` sits on the
+// keyboard and the content scrolls under it. Base UI's `VirtualKeyboardProvider`
+// measures the keyboard (`--drawer-keyboard-inset`) and scrolls the focused
+// field into view. Moving the viewport up to the keyboard's top instead made
+// the whole sheet jump as the keyboard opened.
 //
 // A bottom sheet's viewport is only as large as the sheet, inside the scroller
 // that moves it. The provider looks for something to scroll from the focused
@@ -66,9 +67,14 @@ const drawerViewportVariants = cva("", {
   },
 });
 
-// `--drawer-padding` is the side inset, narrower for a bottom sheet so its
-// content lines up with the page's; a sticky row that bleeds to the edge
-// inside a drawer pulls back by the same amount.
+// `--drawer-padding` is the side inset, a phone page's, kept on a side drawer
+// too, where a wider one crowds a narrow panel; a sticky row that bleeds to
+// the edge inside a drawer pulls back by the same amount.
+// `--drawer-padding-bottom` (2rem unless a caller such as `Sheet` sets it) is the space below the
+// content, inside the scrolling area so content scrolls to the screen's edge
+// rather than being cut off above it. A `DrawerFooter` reaches over it. It is
+// the content's padding, not the scrolling area's: WebKit keeps a sticky
+// `DrawerFooter` inside its scroller's padding, which would lift it by as much.
 //
 // A side drawer's motion follows Base UI's drawer demos. While swiping, Base
 // UI moves the popup with an inline `transform` and `transition: none`, so the
@@ -95,7 +101,7 @@ const drawerViewportVariants = cva("", {
 // first measurement the variable is unset and the height falls back to
 // `auto`, so opening only slides.
 const drawerPopupVariants = cva(
-  "relative flex flex-col overflow-y-auto bg-vellum-opaque px-(--drawer-padding) py-8 text-text outline-none duration-450 ease-drawer motion-reduce:transition-none",
+  "relative flex flex-col overflow-hidden bg-vellum-opaque [--drawer-padding:1rem] text-text [timeline-scope:--drawer-content-scroll] outline-none duration-450 ease-drawer motion-reduce:transition-none",
   {
     variants: {
       side: {
@@ -103,7 +109,7 @@ const drawerPopupVariants = cva(
         right:
           "[transform:translateX(var(--drawer-swipe-movement-x,0px))] border-s border-vellum-edge shadow-[3rem_0_0_var(--color-vellum-opaque),var(--shadow-float)] data-ending-style:[transform:translateX(100%)] data-starting-style:[transform:translateX(100%)]",
         bottom:
-          "[--drawer-padding:1rem] w-full snap-end rounded-t-overlay border-t border-vellum-edge shadow-float transition-[height,opacity] data-ending-style:opacity-[0.999] data-[closed-by=swipe]:duration-0",
+          "w-full snap-end pt-(--drawer-bar-top) [--drawer-bar-top:1.5rem] [--drawer-content-top:0.5rem] rounded-t-overlay border-t border-vellum-edge shadow-float transition-[height,opacity] data-ending-style:opacity-[0.999] data-[closed-by=swipe]:duration-0",
       },
       // How much of the screen it takes: a side drawer's width, a bottom sheet's height.
       size: {
@@ -115,7 +121,7 @@ const drawerPopupVariants = cva(
       {
         side: ["left", "right"],
         className:
-          "pointer-events-auto h-full overscroll-contain transition-transform will-change-transform [--drawer-padding:2rem] data-ending-style:duration-[calc(var(--drawer-swipe-strength,1)*400ms)] data-swiping:select-none",
+          "pointer-events-auto h-full transition-transform will-change-transform [--drawer-bar-top:0.75rem] [--drawer-content-top:2rem] data-ending-style:duration-[calc(var(--drawer-swipe-strength,1)*400ms)] data-swiping:select-none",
       },
       {
         side: ["left", "right"],
@@ -144,6 +150,59 @@ export interface DrawerPopupProps extends Omit<BaseDrawer.Popup.Props, "classNam
   size?: DrawerSize;
   /** Above the content, such as the title. */
   header?: ReactNode;
+  /** A bar across the top, holding the title and a control that stays put. */
+  bar?: DrawerBarProps;
+}
+
+/**
+ * Where the bar's title sits. `large`: in the `header`, which names the drawer,
+ * and echoed in the bar once it has scrolled away. `inline`: in the bar from
+ * the start, as on a screen opened from another, and without a `header` title.
+ */
+export type DrawerTitleDisplay = "large" | "inline";
+
+interface DrawerBarProps {
+  title: ReactNode;
+  titleDisplay: DrawerTitleDisplay;
+  /** Pinned at the bar's start, such as a back button. */
+  leading?: ReactNode;
+}
+
+/**
+ * As on a page, a bar echoes a large title once it has scrolled under it, or
+ * holds an inline one, and it holds a control that stays put while the
+ * content scrolls. Its vellum and bottom edge appear once there is content
+ * under them; outside the scrolling area, it follows that area's scroll by
+ * name. Only its controls catch taps; the rest of it passes them to what's
+ * under it, such as a header's title accessory. `--drawer-bar-top` places its row, below a bottom
+ * sheet's handle, its controls as near the edges as a `DrawerCloseButton`.
+ */
+function DrawerBar({ title, titleDisplay, leading }: DrawerBarProps) {
+  return (
+    // Taps pass through to the header under it, such as a title accessory,
+    // and only its controls catch them.
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-10 px-4 pt-(--drawer-bar-top) [--scroll-timeline:--drawer-content-scroll]">
+      {/* Fades in with the title, without its rise. */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 vellum-flush border-b border-vellum-edge opacity-0 [animation-fill-mode:both] [animation-name:fade-in] [animation-range:1rem_3rem] [animation-timeline:var(--scroll-timeline)] [animation-timing-function:linear]"
+      />
+      {/* The sides share the width equally, so the title stays centred, and
+          clear of a `DrawerCloseButton` on the end. */}
+      <div className="relative flex h-10 items-center gap-2">
+        <div className="flex min-w-8 flex-1 justify-start *:pointer-events-auto">{leading}</div>
+        {titleDisplay === "inline" ? (
+          <BaseDrawer.Title className="truncate text-subhead text-text">{title}</BaseDrawer.Title>
+        ) : (
+          // The header's title names the drawer for assistive tech; this is its echo.
+          <p aria-hidden="true" className="truncate text-subhead appear-on-scroll">
+            {title}
+          </p>
+        )}
+        <div className="min-w-8 flex-1" />
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -156,9 +215,11 @@ export function DrawerPopup({
   className,
   size = "default",
   header,
+  bar,
   ...props
 }: DrawerPopupProps) {
   const { side } = useDrawerContext();
+  const barHasRow = bar !== undefined && (bar.leading != null || bar.titleDisplay === "inline");
   // Only a default bottom sheet sizes itself to its content.
   const fitsContent = side === "bottom" && size === "default";
 
@@ -167,22 +228,47 @@ export function DrawerPopup({
   );
   const popup = (
     <BaseDrawer.Popup {...props} className={drawerPopupVariants({ side, size, className })}>
+      {bar && <DrawerBar {...bar} />}
+      {/* In the popup's top padding, outside the scrolling area: content
+          scrolls under the padding's edge rather than under the handle, and a
+          drag from here moves the sheet however far the content is scrolled. */}
       {side === "bottom" && (
         <span
           aria-hidden="true"
-          className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-border-strong"
+          className="absolute top-2 left-1/2 z-10 h-1 w-10 -translate-x-1/2 rounded-full bg-border-strong"
         />
       )}
-      <BaseDrawer.Content
-        ref={fitsContent ? observeContentHeight : undefined}
-        // A sheet of fixed height lets its content fill it, so a caller can pin
-        // actions to the bottom with `mt-auto`. One sized to its content can't:
-        // the content would never shrink below the height it set.
-        className={cx("flex flex-col gap-4", !fitsContent && "grow")}
+      <div
+        className={cx(
+          "flex min-h-0 grow flex-col overflow-y-auto px-(--drawer-padding) [scroll-timeline:--drawer-content-scroll_block]",
+          // Clear of the bar's row (`h-10`) when it holds something, as it stays over the top of the content.
+          barHasRow ? "pt-[calc(var(--drawer-content-top)+2.5rem)]" : "pt-(--drawer-content-top)",
+          // Not on a bottom sheet, where a drag down from the top carries on into the sheet.
+          side !== "bottom" && "overscroll-contain",
+        )}
       >
-        {header}
-        <div className={cx("flex flex-col gap-4", !fitsContent && "grow")}>{children}</div>
-      </BaseDrawer.Content>
+        <BaseDrawer.Content
+          ref={fitsContent ? observeContentHeight : undefined}
+          // A sheet of fixed height lets its content fill it, so a `DrawerFooter`
+          // pins to the bottom. One sized to its content can't: the content would
+          // never shrink below the height it set.
+          className={cx(
+            "flex flex-col gap-4 pb-(--drawer-padding-bottom,2rem)",
+            !fitsContent && "grow",
+          )}
+        >
+          {header}
+          <div className={cx("flex flex-col gap-4", !fitsContent && "grow")}>{children}</div>
+        </BaseDrawer.Content>
+      </div>
+      {/* With the keyboard up, this lifts the scrolling area's end so a
+          `DrawerFooter`'s actions sit 1rem above the keyboard. Left out of the
+          measured height, so a sheet sized to its content doesn't grow as the
+          keyboard opens. */}
+      <div
+        aria-hidden="true"
+        className="h-[max(0px,calc(var(--drawer-keyboard-inset,0px)-var(--drawer-padding-bottom,2rem)+1rem))] shrink-0"
+      />
     </BaseDrawer.Popup>
   );
 
@@ -308,26 +394,45 @@ function setUpBottomSheetScroller(scroller: HTMLDivElement, close: () => void) {
   };
 }
 
-// Sets `--drawer-natural-height` on the popup, the content's parent: the
-// height it would take at `height: auto`. The padding is read rather than
-// assumed, since callers such as `Sheet` change it.
+// Sets `--drawer-natural-height` on the popup: the height it would take at
+// `height: auto`: the content's, bottom padding included, with the space above
+// it and the popup's border. The space above is read rather than assumed,
+// since it depends on the side and on the bar.
 function observeContentHeight(content: HTMLDivElement) {
-  const popup = content.parentElement;
-  if (!popup) return;
+  const scroller = content.parentElement;
+  const popup = scroller?.parentElement;
+  if (!scroller || !popup) return;
 
   const observer = new ResizeObserver(([entry]) => {
     const contentHeightPx = entry?.borderBoxSize[0]?.blockSize;
     if (contentHeightPx === undefined) return;
-    const style = getComputedStyle(popup);
+    const scrollerStyle = getComputedStyle(scroller);
+    const popupStyle = getComputedStyle(popup);
     const edgesPx =
-      Number.parseFloat(style.paddingTop) +
-      Number.parseFloat(style.paddingBottom) +
-      Number.parseFloat(style.borderTopWidth) +
-      Number.parseFloat(style.borderBottomWidth);
+      Number.parseFloat(scrollerStyle.paddingTop) +
+      Number.parseFloat(popupStyle.paddingTop) +
+      Number.parseFloat(popupStyle.borderTopWidth) +
+      Number.parseFloat(popupStyle.borderBottomWidth);
     popup.style.setProperty("--drawer-natural-height", `${contentHeightPx + edgesPx}px`);
   });
   observer.observe(content);
   return () => observer.disconnect();
+}
+
+/**
+ * A drawer's actions, such as a form's Save: at the foot of a full-height
+ * drawer, and above the keyboard while it's up. Content that scrolls under it
+ * shows through vellum. It must come last, in the drawer or in a form that
+ * fills it (`grow`), as it sticks within its parent.
+ */
+export function DrawerFooter({ children }: { children: ReactNode }) {
+  return (
+    // Bleeds to the drawer's edges and over the content's bottom padding, its
+    // own padding pulled back by the margins so its buttons stay in place.
+    <div className="sticky bottom-0 -mx-(--drawer-padding) mt-auto -mb-(--drawer-padding-bottom,2rem) flex flex-col gap-2 px-(--drawer-padding) pt-3 pb-(--drawer-padding-bottom,2rem) vellum-until-end">
+      {children}
+    </div>
+  );
 }
 
 export interface DrawerTitleProps extends Omit<BaseDrawer.Title.Props, "className"> {
@@ -367,7 +472,14 @@ export function DrawerCloseButton(props: DrawerCloseButtonProps) {
     <BaseDrawer.Close
       aria-label="Close"
       {...props}
-      render={<Button className="absolute top-4 right-4" intent="ghost" size="icon-sm" />}
+      // In line with the bar's row, and above the bar, which it would otherwise sit under once scrolled.
+      render={
+        <Button
+          className="absolute top-[calc(var(--drawer-bar-top)+0.25rem)] right-4 z-20"
+          intent="ghost"
+          size="icon-sm"
+        />
+      }
     >
       <XIcon />
     </BaseDrawer.Close>

@@ -8,7 +8,7 @@ import {
   DialogPopup,
   DialogTitle,
 } from "@studio/ui";
-import { describeParseError, localDayKey, parseJSON } from "@studio/utils";
+import { describeParseError, localDayKey, parseJSON, plural } from "@studio/utils";
 import { save as chooseSavePath } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { useRef, useState } from "react";
@@ -176,12 +176,10 @@ function describeImport({ entries, habits, habitCompletions, recaps }: ImportCou
     return "Nothing to add: it's all here already.";
   }
   const added: string[] = [];
-  if (entries > 0) added.push(`${entries} ${entries === 1 ? "entry" : "entries"}`);
-  if (habits > 0) added.push(`${habits} ${habits === 1 ? "habit" : "habits"}`);
-  if (habitCompletions > 0) {
-    added.push(`${habitCompletions} habit ${habitCompletions === 1 ? "check-in" : "check-ins"}`);
-  }
-  if (recaps > 0) added.push(`${recaps} ${recaps === 1 ? "recap" : "recaps"}`);
+  if (entries > 0) added.push(plural(entries, "entry", "entries"));
+  if (habits > 0) added.push(plural(habits, "habit"));
+  if (habitCompletions > 0) added.push(plural(habitCompletions, "habit check-in"));
+  if (recaps > 0) added.push(plural(recaps, "recap"));
   return `Added ${added.join(", ")}.`;
 }
 

@@ -46,7 +46,7 @@ function lane(name: string, doneCount: number, dueCount: number, archived = fals
     createdOn: dayKey("2026-10-01"),
     archived,
   };
-  return { habit, days: [], doneCount, dueCount };
+  return { habit, active: !archived, days: [], doneCount, dueCount };
 }
 
 const recapID = (value: string) => orThrow(parseRecapID(value), "Test recap ID");

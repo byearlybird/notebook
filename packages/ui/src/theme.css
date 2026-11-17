@@ -321,6 +321,30 @@
   }
 }
 
+/* A sticky footer's vellum and top edge, shown while content scrolls under
+   it and gone at the end of the scroll or with nothing to scroll, so a footer
+   at rest sits on the bare panel. Without scroll-driven animations it keeps
+   them, as content may be under it. */
+@utility vellum-until-end {
+  @apply vellum;
+  border-top: 1px solid var(--color-vellum-edge);
+
+  @supports (animation-timeline: scroll()) {
+    border-top-color: transparent;
+    background-color: transparent;
+    animation: vellum-out linear both;
+    animation-timeline: scroll();
+    animation-range: calc(100% - 1rem) 100%;
+  }
+}
+
+@keyframes vellum-out {
+  from {
+    border-top-color: var(--color-vellum-edge);
+    background-color: var(--color-vellum);
+  }
+}
+
 /* A screen's large title: the title scale in the serif. Kept apart from
    `text-title`, which also sets figures that stay in Karla. */
 @utility page-title {
@@ -329,7 +353,8 @@
 
 /* Shows an element only once the page has scrolled past its first couple of
    lines, such as a title echoed in a bar after the large one has scrolled
-   under it. It follows the nearest scroll container, with no script. Where
+   under it. It follows the nearest scroll container, with no script, or the
+   timeline named in `--scroll-timeline` for an element outside it. Where
    scroll-driven animations aren't supported it stays hidden, which leaves the
    large title as the only one: the page still reads, it just doesn't echo. */
 @utility appear-on-scroll {
@@ -337,7 +362,7 @@
 
   @supports (animation-timeline: scroll()) {
     animation: appear linear both;
-    animation-timeline: scroll();
+    animation-timeline: var(--scroll-timeline, scroll());
     animation-range: 1rem 3rem;
 
     /* Only fades, without the rise. */

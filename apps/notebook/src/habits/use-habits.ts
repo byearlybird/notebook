@@ -1,19 +1,34 @@
-import { useLastRead, useLiveQuery } from "@studio/app";
-import { habitsByDay, readActiveHabits, readHabitRows } from "./habit-queries";
-import type { DayHabit } from "./habit-queries";
+import { save, useLastRead, useLiveQuery } from "@studio/app";
+import {
+  habitsByDay,
+  readAllHabitRows,
+  readHabitRows,
+  readHabits,
+  summarizeHabits,
+} from "./habit-queries";
+import type { DayHabit, HabitRows, HabitSummary } from "./habit-queries";
 import type { Habit } from "./habit-schema";
 import { daySpan, localDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import { useMemo } from "react";
-import { useNotebookSpace } from "../entries/use-notebook";
+import { useEffect, useMemo } from "react";
+import { useHabitActions, useNotebookSpace } from "../entries/use-notebook";
 
-// A stable result while the query first loads, so memoized readers don't rerun.
-const NO_HABITS: Habit[] = [];
+const NO_ROWS: HabitRows = { habits: [], completions: [] };
 
-/** The habits not archived, oldest first. */
-export function useActiveHabits(): Habit[] {
-  const habits = useLiveQuery(useNotebookSpace(), readActiveHabits, []);
-  return habits ?? NO_HABITS;
+/**
+ * Every habit, oldest first, with its days done; undefined until the first read.
+ * Reads nothing until open, since it reads every completion again on each one marked.
+ */
+export function useHabitSummaries(open: boolean): HabitSummary[] | undefined {
+  const rows = useLiveQuery(useNotebookSpace(), (tx) => (open ? readAllHabitRows(tx) : NO_ROWS), [
+    open,
+  ]);
+  return useMemo(() => rows && summarizeHabits(rows), [rows]);
+}
+
+/** Every habit, active and archived, leaving out those merged into another; undefined until the first read. */
+export function useHabits(): Habit[] | undefined {
+  return useLiveQuery(useNotebookSpace(), readHabits, []);
 }
 
 /** The habits each of dates shows, keyed by day; undefined until the first read. */
@@ -27,4 +42,13 @@ export function useDayHabits(dates: Date[]): Map<DayKey, DayHabit[]> | undefined
   const stored = useLastRead(latest);
 
   return useMemo(() => stored && habitsByDay(stored, dayKeys), [stored, dayKeys]);
+}
+
+/**
+ * Folds habits that share a name into one each time the notebook opens: those
+ * added before a name was one habit, and those two devices added offline.
+ */
+export function useMergeDuplicateHabits(): void {
+  const { mergeDuplicateHabits } = useHabitActions();
+  useEffect(() => save(mergeDuplicateHabits()), [mergeDuplicateHabits]);
 }

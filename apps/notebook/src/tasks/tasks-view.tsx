@@ -6,7 +6,15 @@ import {
   TrashIcon,
 } from "@phosphor-icons/react";
 import { save, useToday } from "@studio/app";
-import { EmptyState, Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "@studio/ui";
+import {
+  Card,
+  EmptyState,
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuSeparator,
+  MenuTrigger,
+} from "@studio/ui";
 import { formatCalendarDate, formatRelativeDay, isSameDay, localDayFromKey } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useState } from "react";
@@ -25,7 +33,7 @@ import type { ListedTask, TaskEntry } from "./task-queries";
 
 /** The task's text is the button that opens its actions, and stays lit while they're open. */
 const taskText = cva(
-  "min-w-0 flex-1 rounded-detail px-1 py-1 text-start text-body transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-popup-open:bg-surface-hover motion-reduce:transition-none",
+  "min-w-0 flex-1 rounded-detail px-1 py-1 text-start wrap-anywhere text-body transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-popup-open:bg-surface-hover motion-reduce:transition-none",
   {
     variants: {
       status: {
@@ -92,7 +100,7 @@ export function TasksView() {
   ].filter((section) => section.tasks.length > 0);
 
   return (
-    <TabPage title="Tasks" className="gap-10">
+    <TabPage title="Tasks" className="gap-6">
       {shown.length === 0 ? (
         <EmptyState
           icon={ListChecksIcon}
@@ -160,11 +168,11 @@ function TaskSection({
         {detail ? <p className="text-caption font-medium text-text-muted">{detail}</p> : null}
         <span className="h-px flex-1 self-center bg-border" aria-hidden="true" />
       </header>
-      <div className="flex flex-col gap-4">
+      <Card className="divide-y divide-border">
         {groupByFiling(tasks).map(({ filed, tasks: filedTasks }) => {
           const label = filedLabel(filed, today);
           return (
-            <div key={filed.date}>
+            <div key={filed.date} className="px-4 py-3">
               {label ? (
                 <h3 className="mb-1">
                   <button
@@ -191,7 +199,7 @@ function TaskSection({
             </div>
           );
         })}
-      </div>
+      </Card>
     </section>
   );
 }

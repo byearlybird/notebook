@@ -51,6 +51,7 @@ export {
   Drawer,
   DrawerCloseButton,
   DrawerDescription,
+  DrawerFooter,
   DrawerPopup,
   DrawerTitle,
   DrawerTrigger,
@@ -60,6 +61,7 @@ export type {
   DrawerDescriptionProps,
   DrawerPopupProps,
   DrawerProps,
+  DrawerTitleDisplay,
   DrawerTitleProps,
 } from "./drawer";
 export { EmptyState } from "./empty-state";

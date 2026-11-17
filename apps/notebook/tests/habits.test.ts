@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
+import { localDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import type { NotebookSpace } from "../src/db";
-import { createHabitActions } from "../src/habits/habit-actions";
+import { createHabitActions, mergeHabits } from "../src/habits/habit-actions";
 import type { HabitActions } from "../src/habits/habit-actions";
-import { habitWeeks } from "../src/habits/habit-lanes";
-import { habitsByDay } from "../src/habits/habit-queries";
+import { habitWeeks, laneCount } from "../src/habits/habit-lanes";
+import { isBuilt } from "../src/habits/habit-progress";
+import { habitsByDay, readAllHabitRows } from "../src/habits/habit-queries";
 import { newHabitID } from "../src/habits/habit-schema";
 import type { Habit, HabitCompletion } from "../src/habits/habit-schema";
 import { dayKey, openTestNotebook } from "./testing";
@@ -115,9 +117,9 @@ test("an archived habit shows only on the days it was done", () => {
     [dayKey("2026-10-02"), dayKey("2026-10-03"), dayKey("2026-10-04")],
   );
 
-  expect(read.get(dayKey("2026-10-02"))).toEqual([{ habit: reading, done: true }]);
+  expect(read.get(dayKey("2026-10-02"))).toEqual([{ habit: reading, done: true, due: false }]);
   expect(read.get(dayKey("2026-10-03"))).toEqual([]);
-  expect(read.get(dayKey("2026-10-04"))).toEqual([{ habit: reading, done: true }]);
+  expect(read.get(dayKey("2026-10-04"))).toEqual([{ habit: reading, done: true, due: false }]);
 });
 
 test("archiving keeps a habit that was done, with its days, and deletes one that never was", async () => {
@@ -215,4 +217,226 @@ test("an archived habit has a lane only in weeks it was done", () => {
   const [current, previous] = habitWeeks(byDay, [sunday, lastWeek], thursday);
   expect(current?.lanes).toEqual([]);
   expect(previous?.lanes.map((lane) => lane.habit.name)).toEqual(["old"]);
+});
+
+// Restoring sets createdOn to the day it came back, so the archived stretch
+// before it reads as days the habit wasn't kept, not days it was missed.
+test("a restored habit shows no missed days while it was archived", () => {
+  const reading = habit("read", dayKey("2026-10-20"));
+  const lastWeek = new Date(2026, 9, 11);
+  const byDay = habitsByDay(
+    {
+      habits: [reading],
+      completions: [
+        // Done before it was archived, and once after it came back.
+        { id: "a", habitId: reading.id, date: dayKey("2026-10-12") },
+        { id: "b", habitId: reading.id, date: dayKey("2026-10-21") },
+      ],
+    },
+    [dayKey("2026-10-11"), dayKey("2026-10-12"), dayKey("2026-10-13"), ...weekDays],
+  );
+
+  const [current, previous] = habitWeeks(byDay, [sunday, lastWeek], thursday);
+  const [lane] = current?.lanes ?? [];
+  expect(lane?.days.map((day) => day.state)).toEqual([
+    "none",
+    "none",
+    "missed",
+    "done",
+    "missed",
+    "none",
+    "none",
+  ]);
+  expect(laneCount(lane!)).toBe("1/3");
+
+  const [gapLane] = previous?.lanes ?? [];
+  expect(gapLane?.days.map((day) => day.state)).not.toContain("missed");
+  expect(gapLane).toMatchObject({ active: false, doneCount: 1 });
+  expect(laneCount(gapLane!)).toBe("1");
+});
+
+test("adding an archived habit's name restores it from today, keeping its days", async () => {
+  await habitActions.addHabit({ name: "Exercise", icon: "run" });
+  const exercise = await onlyHabit();
+  await habitActions.toggleHabit(exercise.id, dayKey("2026-10-01"));
+  await habitActions.archiveHabit(exercise.id);
+
+  await habitActions.addHabit({ name: "  exercise ", icon: "workout" });
+
+  expect(await onlyHabit()).toMatchObject({
+    id: exercise.id,
+    name: "Exercise",
+    icon: "workout",
+    archived: false,
+    createdOn: localDayKey(new Date()),
+  });
+  expect(await completions()).toHaveLength(1);
+});
+
+// Restoring moves createdOn to today, the day builtOn was set: the dates alone can't tell these apart.
+test("a habit built, restored the same day and then archived is dropped, not built", async () => {
+  await habitActions.addHabit({ name: "Read", icon: "book" });
+  const read = await onlyHabit();
+  await habitActions.toggleHabit(read.id, dayKey("2026-10-01"));
+
+  await habitActions.markHabitBuilt(read.id);
+  expect(isBuilt(await onlyHabit())).toBe(true);
+
+  await habitActions.restoreHabit(read.id);
+  expect(isBuilt(await onlyHabit())).toBe(false);
+
+  await habitActions.archiveHabit(read.id);
+  expect(await onlyHabit()).toMatchObject({ archived: true });
+  expect(isBuilt(await onlyHabit())).toBe(false);
+});
+
+test("a name an active habit has is refused, on add and on rename", async () => {
+  await habitActions.addHabit({ name: "Read", icon: "book" });
+  await habitActions.addHabit({ name: "Run", icon: "run" });
+  const run = (await space.query("habits")).find((row) => row.name === "Run")!;
+
+  await expect(habitActions.addHabit({ name: "READ", icon: "book" })).rejects.toThrow();
+  await expect(habitActions.updateHabit(run.id, { name: "read", icon: "run" })).rejects.toThrow(
+    "Another habit is called read",
+  );
+  await habitActions.updateHabit(run.id, { name: "Jog", icon: "run" });
+  expect((await space.query("habits")).map((row) => row.name).toSorted()).toEqual(["Jog", "Read"]);
+});
+
+test("deleting a habit removes its days too", async () => {
+  await habitActions.addHabit({ name: "Read", icon: "book" });
+  const read = await onlyHabit();
+  await habitActions.toggleHabit(read.id, dayKey("2026-10-01"));
+  await habitActions.archiveHabit(read.id);
+
+  await habitActions.deleteHabit(read.id);
+
+  expect(await space.query("habits")).toEqual([]);
+  expect(await completions()).toEqual([]);
+});
+
+test("merging keeps the oldest habit, with every day and the active row's start", async () => {
+  const archived = habit("Exercise", dayKey("2026-09-01"), true);
+  const active = { ...habit("exercise", dayKey("2026-10-10")), icon: "run" as const };
+  await space.transaction(async (tx) => {
+    await tx.insert("habits", archived);
+    await tx.insert("habits", active);
+    await tx.insert("habitCompletions", {
+      id: "a",
+      habitId: archived.id,
+      date: dayKey("2026-09-02"),
+    });
+    await tx.insert("habitCompletions", {
+      id: "b",
+      habitId: active.id,
+      date: dayKey("2026-10-11"),
+    });
+    // Done the same day as "a", so kept once
+    await tx.insert("habitCompletions", {
+      id: "c",
+      habitId: active.id,
+      date: dayKey("2026-09-02"),
+    });
+  });
+
+  await habitActions.mergeDuplicateHabits();
+  await habitActions.mergeDuplicateHabits();
+
+  expect(await space.get("habits", archived.id)).toEqual({
+    ...archived,
+    name: "exercise",
+    icon: "run",
+    createdOn: dayKey("2026-10-10"),
+    archived: false,
+  });
+  expect(await space.get("habits", active.id)).toMatchObject({
+    mergedInto: archived.id,
+    archived: true,
+  });
+  expect(await completions()).toEqual([
+    expect.objectContaining({ habitId: archived.id, date: "2026-09-02" }),
+    expect.objectContaining({ habitId: archived.id, date: "2026-10-11" }),
+  ]);
+});
+
+test("a day marked on a merged habit before the merge reached its device joins the habit it became", async () => {
+  const kept = habit("Run", dayKey("2026-09-01"));
+  const other = habit("run", dayKey("2026-09-05"));
+  await space.transaction(async (tx) => {
+    await tx.insert("habits", kept);
+    await tx.insert("habits", other);
+  });
+  await habitActions.mergeDuplicateHabits();
+  // As the other device's check-in arrives, made before the merge reached it
+  await space.insert("habitCompletions", { habitId: other.id, date: dayKey("2026-09-06") });
+
+  const shown = await space.read(readAllHabitRows);
+  expect(shown.habits.map((row) => row.id)).toEqual([kept.id]);
+  expect(shown.completions).toMatchObject([{ habitId: kept.id, date: "2026-09-06" }]);
+
+  await habitActions.mergeDuplicateHabits();
+  expect(await completions()).toMatchObject([{ habitId: kept.id, date: "2026-09-06" }]);
+});
+
+/** Run and run merged into Run, then a day marked on run that arrives late, as from another device. */
+async function mergedWithLateDay(): Promise<{ kept: Habit; other: Habit }> {
+  const kept = habit("Run", dayKey("2026-09-01"));
+  const other = habit("run", dayKey("2026-09-05"));
+  await space.transaction(async (tx) => {
+    await tx.insert("habits", kept);
+    await tx.insert("habits", other);
+  });
+  await habitActions.mergeDuplicateHabits();
+  await space.insert("habitCompletions", { habitId: other.id, date: dayKey("2026-09-06") });
+  return { kept, other };
+}
+
+test("unmarking a day that shows done from a merged habit unmarks it", async () => {
+  const { kept } = await mergedWithLateDay();
+
+  await habitActions.toggleHabit(kept.id, dayKey("2026-09-06"));
+
+  expect(await completions()).toEqual([]);
+});
+
+test("archiving a habit whose only day came from a merged habit keeps it", async () => {
+  const { kept } = await mergedWithLateDay();
+
+  await habitActions.archiveHabit(kept.id);
+
+  expect(await space.get("habits", kept.id)).toMatchObject({ archived: true });
+  expect(await completions()).toHaveLength(1);
+});
+
+test("a habit merged into one deleted elsewhere shows again, with its days", async () => {
+  const { kept, other } = await mergedWithLateDay();
+  // As a device that hadn't seen the merge deletes Run
+  await space.delete("habits", kept.id);
+
+  const shown = await space.read(readAllHabitRows);
+
+  expect(shown.habits.map((row) => row.id)).toEqual([other.id]);
+  expect(shown.completions).toMatchObject([{ habitId: other.id }]);
+});
+
+test("deleting a habit deletes the habits merged into it and their days", async () => {
+  const kept = habit("Run", dayKey("2026-09-01"));
+  const other = habit("run", dayKey("2026-09-05"));
+  await space.transaction(async (tx) => {
+    await tx.insert("habits", kept);
+    await tx.insert("habits", other);
+  });
+  await habitActions.mergeDuplicateHabits();
+  await space.insert("habitCompletions", { habitId: other.id, date: dayKey("2026-09-06") });
+
+  await habitActions.deleteHabit(kept.id);
+
+  expect(await space.query("habits")).toEqual([]);
+  expect(await completions()).toEqual([]);
+});
+
+test("merging habits that are all archived keeps the oldest as it was", () => {
+  const first = habit("Run", dayKey("2026-09-01"), true);
+  const second = habit("run", dayKey("2026-09-05"), true);
+  expect(mergeHabits([second, first])).toEqual(first);
 });

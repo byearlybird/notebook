@@ -3,6 +3,7 @@ import {
   Drawer,
   DrawerCloseButton,
   DrawerDescription,
+  DrawerFooter,
   DrawerPopup,
   DrawerTitle,
   DrawerTrigger,
@@ -76,7 +77,11 @@ export function LongContent() {
   return (
     <Drawer side="bottom">
       <DrawerTrigger render={<Button intent="secondary" />}>Long content</DrawerTrigger>
-      <DrawerPopup size="large" header={<DrawerTitle>Eaten before</DrawerTitle>}>
+      <DrawerPopup
+        size="large"
+        header={<DrawerTitle>Eaten before</DrawerTitle>}
+        bar={{ title: "Eaten before", titleDisplay: "large" }}
+      >
         {Array.from({ length: 40 }, (_, index) => (
           <label key={index} className="flex shrink-0 items-center gap-2">
             <Switch />
@@ -105,6 +110,28 @@ export function WithFields() {
           onValueChange={setFullness}
         />
         <Input aria-label="Name" placeholder="What did you eat?" />
+      </DrawerPopup>
+    </Drawer>
+  );
+}
+
+// For trying by hand on a phone: Save stays above the keyboard while the name
+// is typed, and the list scrolls under it.
+export function WithFooter() {
+  return (
+    <Drawer side="bottom">
+      <DrawerTrigger render={<Button intent="secondary" />}>With footer</DrawerTrigger>
+      <DrawerPopup size="large" header={<DrawerTitle>Log food</DrawerTitle>}>
+        <Input aria-label="Name" placeholder="What did you eat?" />
+        {["Breakfast", "Lunch", "Dinner", "Snacks"].map((meal) => (
+          <label key={meal} className="flex items-center gap-2">
+            <Switch />
+            {meal}
+          </label>
+        ))}
+        <DrawerFooter>
+          <Button>Save</Button>
+        </DrawerFooter>
       </DrawerPopup>
     </Drawer>
   );

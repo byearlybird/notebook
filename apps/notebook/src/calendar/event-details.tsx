@@ -10,7 +10,7 @@ import {
   XCircleIcon,
 } from "@phosphor-icons/react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { absurd, addDays, formatDateRange, isSameDay } from "@studio/utils";
+import { absurd, addDays, formatDateRange, isSameDay, plural } from "@studio/utils";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { eventDetails } from "./calendar-native";
@@ -223,7 +223,7 @@ function duration({ allDay, startMs, endMs }: CalendarOccurrence): string {
   if (allDay) {
     // Counted in calendar days, so a daylight saving change doesn't make one 23 hours.
     const days = Math.round((endMs - startMs) / (24 * 60 * 60 * 1000));
-    return days === 1 ? "1 day" : `${days} days`;
+    return plural(days, "day");
   }
   const minutes = Math.round((endMs - startMs) / (60 * 1000));
   const hours = Math.floor(minutes / 60);

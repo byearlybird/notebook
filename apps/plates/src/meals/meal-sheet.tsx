@@ -7,6 +7,7 @@ import {
   DialogDescription,
   DialogPopup,
   DialogTitle,
+  DrawerFooter,
   Input,
   SegmentedControl,
   SegmentedControlItem,
@@ -198,17 +199,18 @@ function MealForm({
           onValueChange={setHealth}
         />
 
-        {/* `mt-auto` pins the actions to the bottom of the full-height sheet */}
-        <div className="mt-auto flex gap-3">
-          {editing && (
-            <Button intent="outline-danger" onClick={() => setConfirmingDelete(true)}>
-              Delete
+        <DrawerFooter>
+          <div className="flex gap-3">
+            {editing && (
+              <Button intent="outline-danger" onClick={() => setConfirmingDelete(true)}>
+                Delete
+              </Button>
+            )}
+            <Button type="submit" className="flex-1" disabled={trimmedName === "" || movedToFuture}>
+              Save
             </Button>
-          )}
-          <Button type="submit" className="flex-1" disabled={trimmedName === "" || movedToFuture}>
-            Save
-          </Button>
-        </div>
+          </div>
+        </DrawerFooter>
       </form>
       {editing && (
         <Dialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>

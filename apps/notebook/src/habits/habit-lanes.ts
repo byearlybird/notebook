@@ -5,18 +5,28 @@ import type { DayHabit } from "./habit-queries";
 import type { Habit, HabitID } from "./habit-schema";
 
 /**
- * A habit on one day: done, missed, or nothing to mark, because the day is
- * before the habit began, the habit is archived and wasn't done then, or the
- * day hasn't come yet.
+ * A habit on one day: done, missed, or nothing to mark, because the habit
+ * wasn't active that day (before it began, or while archived) and wasn't done,
+ * or the day hasn't come yet.
  */
 type LaneDay = { date: Date; dayKey: DayKey; state: "done" | "missed" | "none" };
 
-/** One habit across one week, with how many of its days so far were done. */
-export type HabitLane = { habit: Habit; days: LaneDay[]; doneCount: number; dueCount: number };
+/**
+ * One habit across one week, with how many of its days so far were done.
+ * active: the habit was active on some day of the week, so its days can be
+ * missed; otherwise the lane shows only the days it was done.
+ */
+export type HabitLane = {
+  habit: Habit;
+  days: LaneDay[];
+  doneCount: number;
+  dueCount: number;
+  active: boolean;
+};
 
-/** "4/7", or for an archived habit, which shows only the days it was done, "4". */
-export function laneCount({ habit, doneCount, dueCount }: HabitLane): string {
-  return habit.archived ? `${doneCount}` : `${doneCount}/${dueCount}`;
+/** "4/7", or for a week the habit wasn't active in, which shows only the days it was done, "4". */
+export function laneCount({ active, doneCount, dueCount }: HabitLane): string {
+  return active ? `${doneCount}/${dueCount}` : `${doneCount}`;
 }
 
 /** A week from its Monday, with a lane for each habit any of its days shows. */
@@ -53,14 +63,16 @@ function habitLane(
   byDay: Map<DayKey, DayHabit[]>,
   todayKey: DayKey,
 ): HabitLane {
+  let active = false;
   const laneDays = days.map(({ date, dayKey }): LaneDay => {
     const shown = byDay.get(dayKey)?.find((dayHabit) => dayHabit.habit.id === habit.id);
+    if (shown?.due) active = true;
     if (shown?.done) return { date, dayKey, state: "done" };
     // ISO calendar dates have the same lexical and chronological order.
-    if (!shown || dayKey > todayKey) return { date, dayKey, state: "none" };
+    if (!shown?.due || dayKey > todayKey) return { date, dayKey, state: "none" };
     return { date, dayKey, state: "missed" };
   });
   const doneCount = laneDays.filter((day) => day.state === "done").length;
   const dueCount = laneDays.filter((day) => day.state !== "none").length;
-  return { habit, days: laneDays, doneCount, dueCount };
+  return { habit, days: laneDays, doneCount, dueCount, active };
 }

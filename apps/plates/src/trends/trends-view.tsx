@@ -1,7 +1,7 @@
 import { useToday } from "@studio/app";
 import { SpinnerIcon } from "@phosphor-icons/react";
 import { Card, LineChart, SegmentedControl, SegmentedControlItem, Stat } from "@studio/ui";
-import { formatCalendarDate } from "@studio/utils";
+import { formatCalendarDate, plural } from "@studio/utils";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { Meal } from "../meals/meal-schema";
@@ -12,7 +12,6 @@ import type { RangeDays } from "./trends";
 const monthFormat = new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric" });
 
 const formatAverage = (value: number | null) => (value === null ? "–" : value.toFixed(1));
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 const formatShare = (value: number | null) =>
   value === null ? "–" : `${Math.round(value * 100)}%`;
 

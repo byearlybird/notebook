@@ -217,22 +217,55 @@ function optionalText(value: unknown): string | null | undefined {
   return value.trim() || null;
 }
 
-const WEB_ADDRESS = /https?:\/\/[^\s<>"]+/;
+const WEB_ADDRESS = /https?:\/\/[^\s<>"]+/g;
 
 /**
- * The event's link: its URL when that's a web address, or else the first web
- * address in its location or notes, where invitations put video calls'. A
- * trailing full stop, comma or closing bracket is the sentence's, not the address's.
+ * Hosts of video-call services. Invitations also carry links to agendas, docs
+ * and tools (Linear, Lattice, ...), which aren't what the link should open.
+ */
+const MEETING_HOSTS = [
+  "zoom.us",
+  "zoomgov.com",
+  "meet.google.com",
+  "teams.microsoft.com",
+  "teams.live.com",
+  "webex.com",
+  "whereby.com",
+  "meet.jit.si",
+  "chime.aws",
+  "gotomeeting.com",
+  "meet.goto.com",
+  "facetime.apple.com",
+];
+
+function isMeetingLink(address: string): boolean {
+  let host: string;
+  try {
+    host = new URL(address).hostname;
+  } catch {
+    return false;
+  }
+  return MEETING_HOSTS.some(
+    (meetingHost) => host === meetingHost || host.endsWith(`.${meetingHost}`),
+  );
+}
+
+/**
+ * The event's video-call link: its URL when that's one, or else the first one
+ * in its location or notes, where invitations put them. A trailing full stop,
+ * comma or closing bracket is the sentence's, not the address's.
  */
 export function eventLink(
   url: string | null,
   location: string | null,
   notes: string | null,
 ): string | null {
-  if (url !== null && /^https?:\/\//.test(url)) return url;
+  if (url !== null && isMeetingLink(url)) return url;
   for (const text of [location, notes]) {
-    const found = text?.match(WEB_ADDRESS)?.[0];
-    if (found) return found.replace(/[.,;:)\]]+$/, "");
+    for (const match of text?.matchAll(WEB_ADDRESS) ?? []) {
+      const address = match[0].replace(/[.,;:)\]]+$/, "");
+      if (isMeetingLink(address)) return address;
+    }
   }
   return null;
 }

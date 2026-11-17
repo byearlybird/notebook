@@ -5,6 +5,7 @@ import { absurd, localDayFromKey, parseDayKey } from "@studio/utils";
 import { useCalendarSync } from "../calendar/calendar-store";
 import { NOTEBOOK_APP } from "../db";
 import { HabitsView } from "../habits/habits-view";
+import { useMergeDuplicateHabits } from "../habits/use-habits";
 import { DailyNotesView } from "../home/daily-notes-view";
 import { NavSidebar } from "./nav-sidebar";
 import { TabNav } from "./tab-nav";
@@ -17,6 +18,7 @@ import { useKeyboardAvoidance } from "../editor/keyboard-inset";
 export function App() {
   useCalendarSync();
   useKeyboardAvoidance();
+  useMergeDuplicateHabits();
   const page = useStore($router);
   const dayOpenCount = useStore($dayOpenCount);
   return (

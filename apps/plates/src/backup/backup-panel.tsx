@@ -8,7 +8,7 @@ import {
   DialogPopup,
   DialogTitle,
 } from "@studio/ui";
-import { describeParseError, localDayKey, parseJSON } from "@studio/utils";
+import { describeParseError, localDayKey, parseJSON, plural } from "@studio/utils";
 import { save as chooseSavePath } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { useRef, useState } from "react";
@@ -179,7 +179,7 @@ function describeSkipped(count: number): string {
 
 function describeImport(added: number): string {
   if (added === 0) return "Nothing to add: it's all here already.";
-  return added === 1 ? "Added 1 meal." : `Added ${added} meals.`;
+  return `Added ${plural(added, "meal")}.`;
 }
 
 /**

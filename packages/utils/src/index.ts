@@ -35,6 +35,7 @@ export {
   parseString,
 } from "./parse";
 export type { ParseError } from "./parse";
+export { plural } from "./plural";
 export { absurd, Err, Ok } from "./result";
 export type { Result } from "./result";
 export { debounce } from "./timing";

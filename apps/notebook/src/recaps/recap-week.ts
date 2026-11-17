@@ -1,4 +1,4 @@
-import { absurd, addDays, formatDateRange, localDayKey } from "@studio/utils";
+import { absurd, addDays, formatDateRange, localDayKey, plural } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import type { EntryDay, EntryNode } from "../entries/entry-model";
 import type { TaskStatus } from "../entries/entry-schema";
@@ -64,11 +64,10 @@ function entryLine(entry: EntryNode): string {
   }
 }
 
-/** "Run: done 4 of 7 days"; an archived habit shows only days done, so it has no "of". */
-function habitLine({ habit, doneCount, dueCount }: HabitLane): string {
-  const unit = (count: number) => (count === 1 ? "day" : "days");
-  if (habit.archived) return `${habit.name}: done ${doneCount} ${unit(doneCount)}`;
-  return `${habit.name}: done ${doneCount} of ${dueCount} ${unit(dueCount)}`;
+/** "Run: done 4 of 7 days"; a habit not active that week shows only days done, so it has no "of". */
+function habitLine({ habit, active, doneCount, dueCount }: HabitLane): string {
+  if (!active) return `${habit.name}: done ${plural(doneCount, "day")}`;
+  return `${habit.name}: done ${doneCount} of ${plural(dueCount, "day")}`;
 }
 
 /**

@@ -1,228 +1,272 @@
-import { CalendarCheckIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
-import { save, useToday } from "@studio/app";
-import { Button, Card, DrawerCloseButton, EmptyState, Sheet, useIsDesktop } from "@studio/ui";
+import { CalendarCheckIcon, CaretRightIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
+import { useToday } from "@studio/app";
+import { Button, Card, EmptyState } from "@studio/ui";
 import {
-  addDays,
   dateRange,
-  formatCalendarDate,
   formatDateRange,
-  isSameDay,
   localDayFromKey,
   localDayKey,
-  startOfWeek,
+  monthGrid,
+  plural,
+  startOfMonth,
 } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import { impactFeedback } from "@tauri-apps/plugin-haptics";
-import { cva } from "class-variance-authority";
 import { useMemo, useState } from "react";
-import { useHabitActions } from "../entries/use-notebook";
 import { TabPage } from "../app/tab-page";
+import { HabitDetail, ProgressBar, WeekBars, TrendWord } from "./habit-detail";
 import { HabitIcon } from "./habit-icon";
-import { habitWeeks, laneCount } from "./habit-lanes";
-import type { HabitLane, HabitWeek } from "./habit-lanes";
-import { HabitPanel } from "./habit-panel";
-import { useDayHabits } from "./use-habits";
+import { HabitMonth } from "./habit-month";
+import { HabitDrawer } from "./habit-panel";
+import type { HabitScreen } from "./habit-panel";
+import { SETTLE_DAYS, habitProgress, isBuilt } from "./habit-progress";
+import type { HabitProgress } from "./habit-progress";
+import { compareHabits } from "./habit-queries";
 import type { Habit, HabitID } from "./habit-schema";
+import { useDayHabits, useHabits } from "./use-habits";
 
-const WEEKS_PER_PAGE = 8;
+/** Weeks of bars on each card. */
+const CARD_WEEKS = 10;
 
-const dayLabel = cva("py-0.5 text-center text-micro tabular-nums", {
-  variants: {
-    today: { true: "font-semibold text-accent", false: "text-text-muted" },
-  },
-});
+type ActiveProgress = { progress: HabitProgress; doneOn: Set<DayKey> };
 
 /**
- * A row of lanes per week, newest first: each habit's days stamped where it
- * was done and dotted where it was missed. Tapping a day marks it or undoes it.
- * Habits are added and archived from a drawer here.
+ * The habits being built: a month to read back, a card per active habit on its
+ * way to SETTLE_DAYS, and the ones already built. Days are marked from the day
+ * header on Home, not here.
  */
 export function HabitsView() {
   const today = useToday();
-  const { toggleHabit } = useHabitActions();
-  const [weekCount, setWeekCount] = useState(WEEKS_PER_PAGE);
-  const [manageOpen, setManageOpen] = useState(false);
-  const isDesktop = useIsDesktop();
+  const todayKey = localDayKey(today);
+  const habits = useHabits();
+  const [month, setMonth] = useState(() => startOfMonth(today));
+  const [manage, setManage] = useState<HabitScreen | undefined>();
+  const [detailId, setDetailId] = useState<HabitID | undefined>();
 
-  const thisWeekKey = localDayKey(startOfWeek(today));
-  // Keyed by the week's day key, so a new Date for the same day reads nothing again.
-  const { weekStarts, dates } = useMemo(() => {
-    const thisWeek = localDayFromKey(thisWeekKey);
-    const oldest = addDays(thisWeek, -7 * (weekCount - 1));
-    return {
-      weekStarts: Array.from({ length: weekCount }, (_, back) => addDays(thisWeek, -7 * back)),
-      dates: dateRange(oldest, 7 * weekCount),
-    };
-  }, [thisWeekKey, weekCount]);
-  const byDay = useDayHabits(dates);
+  const weeks = useMemo(() => monthGrid(month), [month]);
+  const monthDates = useMemo(() => weeks.flat(), [weeks]);
+  const monthByDay = useDayHabits(monthDates);
 
-  const weeks = useMemo(
-    () => byDay && habitWeeks(byDay, weekStarts, today),
-    [byDay, weekStarts, today],
+  const active = useMemo(
+    () => (habits ?? []).filter((habit) => !habit.archived).toSorted(compareHabits),
+    [habits],
   );
-  const shownWeeks = weeks?.filter((week) => week.lanes.length > 0) ?? [];
-  // The oldest week read having no habits means none began before it. Only an
-  // archived habit done before a week with none would be missed.
-  const hasEarlier = (weeks?.at(-1)?.lanes.length ?? 0) > 0;
-  // A phone's lanes show only icons, so it names every habit they show up top.
-  const shownHabits = new Map<HabitID, Habit>(
-    shownWeeks.flatMap((week) => week.lanes.map((lane) => [lane.habit.id, lane.habit])),
-  );
+  const progress = useActiveProgress(active, todayKey);
+  // Newest built first. isBuilt means builtOn is set.
+  const built = (habits ?? [])
+    .filter(isBuilt)
+    .toSorted((left, right) => (right.builtOn ?? "").localeCompare(left.builtOn ?? ""));
 
-  const openManage = () => setManageOpen(true);
-  const toggle = (id: HabitID, dayKey: DayKey) => {
-    save(toggleHabit(id, dayKey));
-  };
+  const openManage = () => setManage({ kind: "list" });
+  const detailHabit = active.find((habit) => habit.id === detailId);
+  const detailProgress = detailHabit && progress?.get(detailHabit.id);
 
   return (
     <TabPage
       title="Habits"
-      className="gap-3"
+      className="gap-6"
       actions={
-        <Button intent="ghost" size="sm" aria-haspopup="dialog" onClick={openManage}>
+        <Button
+          intent="ghost"
+          size="icon-sm"
+          aria-label="Manage habits"
+          aria-haspopup="dialog"
+          onClick={openManage}
+        >
           <SlidersHorizontalIcon aria-hidden="true" />
-          Manage
         </Button>
       }
     >
-      {shownHabits.size > 0 ? (
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 sm:hidden">
-          {[...shownHabits.values()].map((habit) => (
-            <li
-              key={habit.id}
-              className="flex items-center gap-1.5 text-label text-text-muted [&>svg]:size-3.5"
-            >
-              <HabitIcon icon={habit.icon} />
-              {habit.name}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {weeks && shownWeeks.length === 0 ? (
+      {habits && active.length === 0 && built.length === 0 ? (
         <div className="my-auto flex flex-col items-center pb-12">
           <EmptyState
             icon={CalendarCheckIcon}
             title="No habits yet"
-            detail="Add up to three, then stamp each day you keep them."
+            detail={`Pick up to three to build. Most take about ${SETTLE_DAYS} days to stick.`}
           />
           <Button size="sm" aria-haspopup="dialog" onClick={openManage}>
             Add a habit
           </Button>
         </div>
-      ) : null}
-      {shownWeeks.map((week) => (
-        <WeekLanes key={week.start.getTime()} week={week} today={today} onToggle={toggle} />
-      ))}
-      {hasEarlier ? (
-        <Button
-          intent="ghost"
-          size="sm"
-          className="self-center"
-          onClick={() => setWeekCount((count) => count + WEEKS_PER_PAGE)}
-        >
-          Earlier weeks
-        </Button>
-      ) : null}
+      ) : (
+        <>
+          <HabitMonth
+            month={month}
+            weeks={weeks}
+            byDay={monthByDay}
+            today={today}
+            onMonthChange={setMonth}
+          />
 
-      <Sheet open={manageOpen} onOpenChange={setManageOpen} title="Habits">
-        {isDesktop ? <DrawerCloseButton /> : null}
-        <HabitPanel />
-      </Sheet>
+          <section aria-labelledby="building-heading" className="flex flex-col gap-2">
+            <h2 id="building-heading" className="text-label font-semibold text-text-muted">
+              Building
+            </h2>
+            {active.length === 0 ? (
+              <Card className="flex flex-col items-start gap-2 p-4">
+                <p className="text-caption text-text-muted">Nothing in progress.</p>
+                <Button size="sm" aria-haspopup="dialog" onClick={openManage}>
+                  Add a habit
+                </Button>
+              </Card>
+            ) : null}
+            {active.map((habit) => {
+              const shown = progress?.get(habit.id);
+              if (!shown) return null;
+              return (
+                <HabitCard
+                  key={habit.id}
+                  habit={habit}
+                  progress={shown.progress}
+                  doneToday={shown.doneOn.has(todayKey)}
+                  onOpen={() => setDetailId(habit.id)}
+                />
+              );
+            })}
+          </section>
+
+          {built.length > 0 ? (
+            <section aria-labelledby="built-heading" className="flex flex-col gap-2">
+              <h2 id="built-heading" className="text-label font-semibold text-text-muted">
+                Built
+              </h2>
+              <Card render={<ul />} className="divide-y divide-border">
+                {built.map((habit) => (
+                  <BuiltRow key={habit.id} habit={habit} today={today} />
+                ))}
+              </Card>
+            </section>
+          ) : null}
+        </>
+      )}
+
+      <HabitDetail
+        shown={
+          detailHabit && detailProgress
+            ? { habit: detailHabit, progress: detailProgress.progress }
+            : undefined
+        }
+        onClose={() => setDetailId(undefined)}
+        onEdit={(habit) => {
+          setDetailId(undefined);
+          setManage({ kind: "edit", id: habit.id });
+        }}
+      />
+      <HabitDrawer screen={manage} onScreenChange={setManage} />
     </TabPage>
   );
 }
 
-function weekTitle(start: Date, today: Date): string {
-  const thisWeek = startOfWeek(today);
-  if (isSameDay(start, thisWeek)) return "This week";
-  if (isSameDay(start, addDays(thisWeek, -7))) return "Last week";
-  return formatDateRange(start, addDays(start, 6), { now: today });
+/**
+ * Each active habit's progress, read from every day since the earliest of them
+ * became active; undefined until read.
+ */
+function useActiveProgress(
+  active: Habit[],
+  todayKey: DayKey,
+): Map<HabitID, ActiveProgress> | undefined {
+  let firstKey: DayKey | undefined;
+  for (const habit of active) {
+    // ISO calendar dates have the same lexical and chronological order.
+    if (firstKey === undefined || habit.createdOn < firstKey) firstKey = habit.createdOn;
+  }
+  // Keyed by day keys, so a new Date for the same day reads nothing again.
+  const dates = useMemo(() => {
+    if (firstKey === undefined || firstKey > todayKey) return [];
+    const first = localDayFromKey(firstKey);
+    const last = localDayFromKey(todayKey);
+    // Rounded, as a day across a daylight-saving change isn't 24 hours.
+    const count = Math.round((last.getTime() - first.getTime()) / 86_400_000) + 1;
+    return dateRange(first, count);
+  }, [firstKey, todayKey]);
+  const byDay = useDayHabits(dates);
+
+  return useMemo(() => {
+    if (!byDay) return undefined;
+    const doneOn = new Map<HabitID, Set<DayKey>>();
+    for (const [dayKey, dayHabits] of byDay) {
+      for (const { habit, done } of dayHabits) {
+        if (!done) continue;
+        const days = doneOn.get(habit.id) ?? new Set<DayKey>();
+        days.add(dayKey);
+        doneOn.set(habit.id, days);
+      }
+    }
+    const today = localDayFromKey(todayKey);
+    const result = new Map<HabitID, ActiveProgress>();
+    for (const habit of active) {
+      const days = doneOn.get(habit.id) ?? new Set<DayKey>();
+      result.set(habit.id, { progress: habitProgress(habit, days, today), doneOn: days });
+    }
+    return result;
+  }, [byDay, active, todayKey]);
 }
 
-function WeekLanes({
-  week,
-  today,
-  onToggle,
+function HabitCard({
+  habit,
+  progress,
+  doneToday,
+  onOpen,
 }: {
-  week: HabitWeek;
-  today: Date;
-  onToggle: (id: HabitID, dayKey: DayKey) => void;
+  habit: Habit;
+  progress: HabitProgress;
+  doneToday: boolean;
+  onOpen: () => void;
 }) {
-  const title = weekTitle(week.start, today);
-  const days = dateRange(week.start, 7);
-  const todayIndex = days.findIndex((date) => isSameDay(date, today));
+  const { daysActive, weeks, trend } = progress;
+  const thisWeek = weeks.at(-1);
   return (
-    <Card render={<section aria-label={title} />} className="p-4">
-      <h2 className="mb-1 text-label font-semibold">{title}</h2>
-      <div className="relative isolate grid grid-cols-[1.25rem_repeat(7,minmax(0,1fr))_2rem] items-center gap-x-0.5 sm:grid-cols-[8rem_repeat(7,minmax(0,1fr))_2.5rem]">
-        {/* Today's column is one shape from its label to the last lane. Being
-            absolutely positioned, it takes no cell from the lanes, and with
-            no row given it spans the grid's full height. */}
-        {todayIndex === -1 ? null : (
-          <span
-            aria-hidden="true"
-            className="absolute inset-0 -z-10 rounded-detail bg-surface-hover"
-            style={{ gridColumn: `${todayIndex + 2} / span 1` }}
-          />
-        )}
-        <span />
-        {days.map((date, index) => (
-          <span key={date.getTime()} className={dayLabel({ today: index === todayIndex })}>
-            {date.toLocaleDateString(undefined, { weekday: "narrow" })} {date.getDate()}
+    <Card
+      render={<button type="button" aria-haspopup="dialog" onClick={onOpen} />}
+      className="flex flex-col gap-3 p-4 text-left transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none"
+    >
+      <div className="flex items-center gap-2.5 [&>svg]:size-4 [&>svg]:shrink-0">
+        <HabitIcon icon={habit.icon} done={doneToday} />
+        <span className="min-w-0 flex-1 truncate text-label font-semibold">{habit.name}</span>
+        {doneToday ? <span className="text-caption text-text-muted">Done today</span> : null}
+        <CaretRightIcon aria-hidden="true" className="text-text-muted" />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-caption text-text-muted tabular-nums">
+          {daysActive >= SETTLE_DAYS
+            ? `Past the usual ${SETTLE_DAYS} days. Feel automatic?`
+            : `Day ${daysActive} of about ${SETTLE_DAYS}`}
+        </span>
+        <ProgressBar share={daysActive / SETTLE_DAYS} />
+      </div>
+      <div className="flex items-end justify-between gap-4">
+        <div className="flex flex-col gap-0.5 text-caption">
+          <span className="tabular-nums">
+            {thisWeek ? `${thisWeek.doneDays} of ${thisWeek.dueDays}` : "–"}{" "}
+            <span className="text-text-muted">this week</span>
           </span>
-        ))}
-        <span />
-        {week.lanes.map((lane) => (
-          <Lane key={lane.habit.id} lane={lane} today={today} onToggle={onToggle} />
-        ))}
+          <span>
+            <TrendWord trend={trend} />
+            {trend.kind === "early" ? null : (
+              <span className="text-text-muted"> vs a month ago</span>
+            )}
+          </span>
+        </div>
+        <div className="w-28 shrink-0">
+          <WeekBars weeks={weeks.slice(-CARD_WEEKS)} heightPx={28} />
+        </div>
       </div>
     </Card>
   );
 }
 
-function Lane({
-  lane,
-  today,
-  onToggle,
-}: {
-  lane: HabitLane;
-  today: Date;
-  onToggle: (id: HabitID, dayKey: DayKey) => void;
-}) {
-  const { habit } = lane;
+function BuiltRow({ habit, today }: { habit: Habit; today: Date }) {
+  // isBuilt means builtOn is set; this narrows it for the types.
+  if (habit.builtOn === undefined) return null;
+  const start = localDayFromKey(habit.createdOn);
+  const end = localDayFromKey(habit.builtOn);
+  const days = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
   return (
-    <>
-      <span className="flex min-w-0 items-center gap-2 text-label text-text-muted [&>svg]:size-3.5 [&>svg]:shrink-0">
-        <HabitIcon icon={habit.icon} />
-        <span className="truncate max-sm:sr-only">{habit.name}</span>
+    <li className="flex items-center gap-2.5 px-4 py-3 [&>svg]:size-4 [&>svg]:shrink-0">
+      <HabitIcon icon={habit.icon} done />
+      <span className="min-w-0 flex-1 truncate text-label">{habit.name}</span>
+      <span className="text-caption text-text-muted tabular-nums">
+        {formatDateRange(start, end, { now: today })} · {plural(days, "day")}
       </span>
-      {lane.days.map((day) => {
-        if (day.state === "none") {
-          return <span key={day.dayKey} className="h-7 pointer-coarse:h-9" />;
-        }
-        return (
-          <button
-            key={day.dayKey}
-            type="button"
-            aria-pressed={day.state === "done"}
-            aria-label={`${habit.name}, ${formatCalendarDate(day.date, { weekday: true, now: today })}`}
-            className="flex h-7 items-center justify-center rounded-detail transition-colors pointer-coarse:h-9 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none [&>svg]:size-4"
-            onClick={() => {
-              void impactFeedback("light");
-              onToggle(habit.id, day.dayKey);
-            }}
-          >
-            {day.state === "done" ? (
-              <HabitIcon icon={habit.icon} done />
-            ) : (
-              <span aria-hidden="true" className="size-1 rounded-full bg-border-strong" />
-            )}
-          </button>
-        );
-      })}
-      <span className="text-right text-caption text-text-muted tabular-nums">
-        {laneCount(lane)}
-      </span>
-    </>
+    </li>
   );
 }

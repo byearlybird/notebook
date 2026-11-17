@@ -45,17 +45,47 @@ export const HABIT_ICON_LABEL = {
 /** How many habits can be shown at once; archived habits don't count. */
 export const MAX_ACTIVE_HABITS = 3;
 
-/** Something to do every day from the day it was created, until it is archived. */
+export const HABIT_ARCHIVE_REASONS = ["built", "dropped"] as const;
+
+/**
+ * Something to do every day while it is active. A name is one habit: adding
+ * one by an archived habit's name restores that habit (`habitNameKey`).
+ */
 export const habitSchema = s.object({
   id: s.default(s.string<HabitID>(), newHabitID),
   name: s.string(),
   icon: s.enum(HABIT_ICONS),
   /** Orders habits in the day header and the list. */
   createdAt: s.default(s.string(), () => new Date().toISOString()),
-  /** The first day the habit shows. */
+  /**
+   * The day the habit last became active: created, or restored after being
+   * archived. Days before it show only where the habit was done, so the time
+   * it spent archived never reads as missed. Kept under its first name since
+   * a renamed field would leave the rows already synced without it.
+   */
   createdOn: s.default(s.string<DayKey>(), () => localDayKey(new Date())),
   /** An archived habit shows only on the days it was done. */
   archived: s.default(s.boolean(), () => false),
+  /**
+   * Set when a merge folded this habit into another by name. The row stays,
+   * archived and hidden, so a day another device marks on it before the merge
+   * reaches that device still finds the habit it became: a deleted row keeps
+   * nothing to find it by. Optional, as rows from before it have none.
+   */
+  mergedInto: s.optional(s.string<HabitID>()),
+  /**
+   * Why it was last archived: called built, or dropped (`isBuilt`). Written by
+   * every archive, since a patch can't clear a field and restoring leaves it;
+   * it means nothing while the habit is active. Optional, as rows from before
+   * it have none, and a version from before it archives without writing it.
+   */
+  archivedAs: s.optional(s.enum(HABIT_ARCHIVE_REASONS)),
+  /**
+   * The day it was last archived as built. Restoring leaves it too, so it says
+   * the habit is built only beside `archivedAs`. Optional, as rows from before
+   * it have none.
+   */
+  builtOn: s.optional(s.string<DayKey>()),
 });
 export type Habit = Infer<typeof habitSchema>;
 
@@ -72,6 +102,11 @@ export const habitCompletionSchema = s.object({
   date: s.string<DayKey>(),
 });
 export type HabitCompletion = Infer<typeof habitCompletionSchema>;
+
+/** What two names share when they are the same habit: "Exercise" and " exercise " are one. */
+export function habitNameKey(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+}
 
 export function parseHabitID(value: unknown): Result<HabitID, ParseError> {
   return parseID<HabitID>(value, "habit ID");

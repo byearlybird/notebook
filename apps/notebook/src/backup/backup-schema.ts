@@ -14,7 +14,7 @@ import { ENTRY_KINDS, parseEntryID, TASK_STATUSES } from "../entries/entry-schem
 import type { Entry } from "../entries/entry-schema";
 import { withContent } from "../entries/entry-model";
 import { pinnedWeekPlacements } from "./pin-week-entries";
-import { HABIT_ICONS, parseHabitID } from "../habits/habit-schema";
+import { HABIT_ARCHIVE_REASONS, HABIT_ICONS, parseHabitID } from "../habits/habit-schema";
 import type { Habit, HabitCompletion } from "../habits/habit-schema";
 import { parseRecapID } from "../recaps/recap-schema";
 import type { Recap } from "../recaps/recap-schema";
@@ -131,6 +131,15 @@ function parseHabit(value: unknown): Result<Habit, ParseError> {
   if (!createdOn.ok) return createdOn;
   const archived = parseBoolean(value.archived, "habit archived flag");
   if (!archived.ok) return archived;
+  // Absent from backups made before habits could be built.
+  const builtOn =
+    value.builtOn === undefined ? undefined : parseDayKey(value.builtOn, "habit built day");
+  if (builtOn && !builtOn.ok) return builtOn;
+  const archivedAs =
+    value.archivedAs === undefined
+      ? undefined
+      : parseOneOf(HABIT_ARCHIVE_REASONS, value.archivedAs, "habit archive reason");
+  if (archivedAs && !archivedAs.ok) return archivedAs;
   return Ok({
     id: id.value,
     name: name.value,
@@ -138,6 +147,8 @@ function parseHabit(value: unknown): Result<Habit, ParseError> {
     createdAt: createdAt.value,
     createdOn: createdOn.value,
     archived: archived.value,
+    ...(builtOn ? { builtOn: builtOn.value } : {}),
+    ...(archivedAs ? { archivedAs: archivedAs.value } : {}),
   });
 }
 

@@ -220,12 +220,49 @@ search is kept until the page reloads, selected so typing replaces it.
 
 ### Habits
 
-A row of lanes per week, newest first: each habit's days stamped with its icon
-where it was done and dotted where missed, from the day it began until today
-(`src/habits/habit-lanes.ts`). Tapping a day marks or unmarks it, as the habit
-buttons in Home's day headers do. Up to three habits are active at once; they
-are added and archived from a drawer on the tab, and an archived habit keeps a
-lane only in weeks it was done.
+Up to three habits are active at once: the ones being built. The tab shows a
+month (`src/habits/habit-month.tsx`), each day with a dot per habit, filled
+where it was done and grey where missed. It is only to read: days are marked
+from the habit buttons in Home's day headers. Below it, a card per active habit
+counts the days since it began toward about 66, the median time to a habit
+feeling automatic in Lally et al. (2009), with this week's days done, a trend
+and the last ten weeks (`src/habits/habit-progress.ts`). There are no streaks:
+a habit isn't meant to be done every day, and in that study missing the odd day
+didn't set people back. The trend compares the share of days done over the
+last four full weeks with the four before, once there are eight; the week
+still going is never full, even on its Sunday.
+
+Tapping a card opens the habit's drawer (`src/habits/habit-detail.tsx`): its
+progress toward 66 days, days a week lately, the trend, every week and each
+weekday as bars, and "It's a habit now". That asks first, since
+restoring a habit starts its count again, then archives the habit as built,
+setting `archivedAs` and `builtOn`, and it moves to the Built list at the foot
+of the tab, to make room for the next. A habit archived from the drawer below is
+dropped rather than built, and isn't listed. A patch can't clear a field, so
+every archive writes `archivedAs`, and restoring leaves it and `builtOn` behind.
+A version from before `archivedAs` archives without writing it, so a habit also
+counts as built only when `builtOn` is on or after its `createdOn`, which
+restoring moves on.
+
+The tab's drawer (`src/habits/habit-panel.tsx`, full height on a phone) lists
+the habits, active and archived, and opens a screen to add one or to rename,
+archive, restore or delete one. A name is one habit, compared ignoring case and
+spacing: adding an archived habit's name restores it, and an active habit's name
+is refused. Duplicates from before that, or added offline on two devices, are
+merged each time the notebook opens; an imported habit named like one here
+adds its days to that one. A habit is due from the day it last became
+active (`createdOn`), so the days it spent archived show only where it was done,
+never as missed. That hides the misses from before it was archived too: a week
+done 4 of 7 days shows 4 once the habit is restored. Keeping each active span
+would fix that, and isn't worth its cost yet.
+
+A merge keeps the duplicate, archived and hidden, with `mergedInto` naming the
+habit it became, rather than deleting it: a deleted record keeps nothing to
+find that habit by. So a day another device marks on the duplicate before the
+merge reaches it shows on the habit it became, and the next merge moves it
+there. Marking, archiving and deleting a habit take in the days of those merged
+into it, and deleting it deletes them; exports leave them out. One merged into a
+habit since deleted on another device shows again as the archived habit it is.
 
 ### Settings
 
