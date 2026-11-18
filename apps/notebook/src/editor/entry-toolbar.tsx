@@ -19,10 +19,33 @@ import { cva } from "class-variance-authority";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import type { Content } from "../entries/entry-model";
-import type { EntryKind } from "../entries/entry-schema";
-import type { EntryTools } from "./entry-keys";
+import type { EntryKind, TaskStatus } from "../entries/entry-schema";
 import { ToolButton, ToolTooltip } from "./tool-button";
 import { $keyboardInsetPx } from "./keyboard-inset";
+
+/**
+ * What the toolbar's buttons do. An action is absent where the row doesn't
+ * offer it, which disables its button; the row's keys ask the editor instead,
+ * which holds the same rules (`applyCommand`).
+ */
+export type EntryTools = {
+  onSetKind: (kind: EntryKind) => void;
+  onIndent?: () => void;
+  onOutdent?: () => void;
+  /** Absent on a row with no children to fold. */
+  onSetCollapsed?: (collapsed: boolean) => void;
+  /** Absent on a nested row, since only a top-level entry is pinned. */
+  onTogglePinned?: () => void;
+  /** Opens the date picker. Absent on a nested row, which is filed with its root. */
+  onMoveToDate?: () => void;
+  /**
+   * Builds the text when pressed, since a row's tree can be large. Resolves to
+   * whether it reached the clipboard. Absent when there's nothing to copy.
+   */
+  onCopy?: () => Promise<boolean>;
+  onDelete?: () => void;
+  onToggleStatus: (status: TaskStatus) => void;
+};
 
 /** The toolbar floats clear of the keyboard rather than docking to it. */
 const FLOAT_GAP_PX = 8;

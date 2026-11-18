@@ -32,16 +32,16 @@ const MIRRORED_STYLES = [
 type CaretPoint = { topPx: number; leftPx: number };
 
 /**
- * Where the caret would sit at each offset, relative to the textarea's border
+ * Measures where the caret would sit in a textarea, relative to its border
  * box. A textarea exposes no caret geometry, so this lays its text out again
- * in a hidden copy and measures a marker placed at each offset. The marker
- * holds the rest of the text, so the copy wraps exactly as the textarea does.
- * One point per offset, in order, so callers can destructure them.
+ * in a hidden copy and hands `measure` a function that places a marker at an
+ * offset and reads it. The marker holds the rest of the text, so the copy wraps
+ * exactly as the textarea does. The copy is gone once `measure` returns.
  */
-function caretPoints<const Offsets extends readonly number[]>(
+function withCaretPoints<Result>(
   textarea: HTMLTextAreaElement,
-  offsets: Offsets,
-): { [I in keyof Offsets]: CaretPoint } {
+  measure: (pointAt: (offset: number) => CaretPoint) => Result,
+): Result {
   const computed = getComputedStyle(textarea);
   const mirror = document.createElement("div");
   for (const property of MIRRORED_STYLES) mirror.style[property] = computed[property];
@@ -54,31 +54,76 @@ function caretPoints<const Offsets extends readonly number[]>(
 
   const text = textarea.value;
   const marker = document.createElement("span");
-  const points = offsets.map((offset) => {
-    // A marker past the last character would be empty and have no box, which
-    // misplaces it after a trailing line break.
-    marker.textContent = text.slice(offset) || ".";
-    mirror.replaceChildren(text.slice(0, offset), marker);
-    return { topPx: marker.offsetTop, leftPx: marker.offsetLeft };
+  try {
+    return measure((offset) => {
+      // A marker past the last character would be empty and have no box, which
+      // misplaces it after a trailing line break.
+      marker.textContent = text.slice(offset) || ".";
+      mirror.replaceChildren(text.slice(0, offset), marker);
+      return { topPx: marker.offsetTop, leftPx: marker.offsetLeft };
+    });
+  } finally {
+    mirror.remove();
+  }
+}
+
+/** The smallest offset from `from` to `to` that passes, or `to + 1` if none does. Offsets that pass must all come after those that don't. */
+function firstOffset(from: number, to: number, passes: (offset: number) => boolean): number {
+  let low = from;
+  let high = to + 1;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (passes(middle)) high = middle;
+    else low = middle + 1;
+  }
+  return low;
+}
+
+/**
+ * The offset on a textarea's first or last line closest to leftPx across the
+ * screen, where a caret moving down into or up into the row lands. Found by
+ * halving, as a line's offsets run left to right and a text's lines top to
+ * bottom, so a long row costs a handful of measurements, not one per character.
+ */
+export function offsetAtColumn(
+  textarea: HTMLTextAreaElement,
+  line: "first" | "last",
+  leftPx: number,
+): number {
+  const { length } = textarea.value;
+  const wantedLeftPx = leftPx - textarea.getBoundingClientRect().left;
+  return withCaretPoints(textarea, (pointAt) => {
+    const lineTopPx = pointAt(line === "first" ? 0 : length).topPx;
+    const lineStart =
+      line === "first" ? 0 : firstOffset(0, length, (offset) => pointAt(offset).topPx >= lineTopPx);
+    const lineEnd =
+      line === "last"
+        ? length
+        : firstOffset(0, length, (offset) => pointAt(offset).topPx > lineTopPx) - 1;
+    const after = firstOffset(
+      lineStart,
+      lineEnd,
+      (offset) => pointAt(offset).leftPx >= wantedLeftPx,
+    );
+    if (after > lineEnd) return lineEnd;
+    if (after === lineStart) return lineStart;
+    const before = after - 1;
+    const nearerBefore =
+      wantedLeftPx - pointAt(before).leftPx <= pointAt(after).leftPx - wantedLeftPx;
+    return nearerBefore ? before : after;
   });
-  mirror.remove();
-  // map keeps the length, which its array return type can't say
-  return points as { [I in keyof Offsets]: CaretPoint };
 }
 
 export function measureCaretLine(textarea: HTMLTextAreaElement): CaretLine {
-  const [first, start, end, last] = caretPoints(textarea, [
-    0,
-    textarea.selectionStart,
-    textarea.selectionEnd,
-    textarea.value.length,
-  ]);
-  return { first: start.topPx === first.topPx, last: end.topPx === last.topPx };
+  return withCaretPoints(textarea, (pointAt) => ({
+    first: pointAt(textarea.selectionStart).topPx === pointAt(0).topPx,
+    last: pointAt(textarea.selectionEnd).topPx === pointAt(textarea.value.length).topPx,
+  }));
 }
 
 /** The caret's horizontal position on screen, for keeping its column on another row. */
 export function caretLeftPx(textarea: HTMLTextAreaElement): number {
-  const [caret] = caretPoints(textarea, [textarea.selectionStart]);
+  const caret = withCaretPoints(textarea, (pointAt) => pointAt(textarea.selectionStart));
   return textarea.getBoundingClientRect().left + caret.leftPx;
 }
 
@@ -101,22 +146,16 @@ export function offsetUnderPoint(text: HTMLElement, xPx: number, yPx: number): n
 }
 
 /**
- * The offset in a displayed row's text closest to leftPx on its last line
- * (`edge: "last"`) or its first (`edge: "first"`), as a caret moving up into or
- * down into the row would land. Null when the row has no text or that line is
- * off screen, where nothing can be measured.
+ * The part of a displayed row's text the reader has selected, as a drag across
+ * it leaves; null when nothing in it is, or the selection runs outside it.
  */
-export function offsetOnEdgeLine(
-  text: HTMLElement,
-  edge: "first" | "last",
-  leftPx: number,
-): number | null {
+export function selectedOffsets(text: HTMLElement): { start: number; end: number } | null {
+  const selection = window.getSelection();
   const textNode = text.firstChild;
-  if (!(textNode instanceof Text)) return null;
-  const range = document.createRange();
-  range.selectNodeContents(textNode);
-  const lines = range.getClientRects();
-  const line = edge === "first" ? lines[0] : lines[lines.length - 1];
-  if (!line) return null;
-  return offsetAtPoint(leftPx, line.top + line.height / 2, textNode);
+  if (!selection || selection.isCollapsed || !(textNode instanceof Text)) return null;
+  if (selection.anchorNode !== textNode || selection.focusNode !== textNode) return null;
+  return {
+    start: Math.min(selection.anchorOffset, selection.focusOffset),
+    end: Math.max(selection.anchorOffset, selection.focusOffset),
+  };
 }

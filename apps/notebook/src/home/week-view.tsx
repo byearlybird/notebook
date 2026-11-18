@@ -152,6 +152,8 @@ export function WeekView({
       <ScrollArea className="flex-1">
         <ScrollAreaViewport
           ref={scrollerRef}
+          // The days read as one page, so the caret and a selection of rows step from one to the next.
+          data-entry-page
           className="overscroll-contain [overflow-anchor:none] max-md:pb-(--tab-bar-clearance)"
           onScroll={followScroll}
         >

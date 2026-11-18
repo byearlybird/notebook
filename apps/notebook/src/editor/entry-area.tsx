@@ -5,21 +5,28 @@ import type { ReactNode, RefObject } from "react";
 import Sortable from "sortablejs";
 import type { MoveTarget } from "../entries/entry-actions";
 import { KIND_LABEL, tickedStatus, toggledStatus, treeHeight } from "../entries/entry-model";
-import type { Content, EntryNode, SiblingPosition } from "../entries/entry-model";
+import type { Content, EntryNode } from "../entries/entry-model";
 import { parseEntryID } from "../entries/entry-schema";
 import type { Entry, EntryID } from "../entries/entry-schema";
 import { FoldBullet, NoteBullet, TaskCheckbox } from "./entry-glyph";
 import { copyEntry } from "./entry-copy";
 import { EntryRow } from "./entry-row";
-import type { EntryTools } from "./entry-keys";
 import { EntryToolbar } from "./entry-toolbar";
+import type { EntryTools } from "./entry-toolbar";
 import { rowEntryID } from "./row-entry-id";
-import type { Editing, EntryCommand } from "./entry-commands";
-import { useEditingOf } from "./use-entry-editor";
+import type { EntryCommand } from "./entry-commands";
+import { useEditingOf, useSelectedOf } from "./use-entry-editor";
 import type { EntryEditor } from "./use-entry-editor";
-
-/** Root, child, grandchild -- Tab stops indenting past this many levels. */
-const MAX_NESTING_DEPTH = 3;
+import {
+  canCopy,
+  canDelete,
+  canFold,
+  canLift,
+  canMoveToDay,
+  canNest,
+  canPin,
+  MAX_NESTING_DEPTH,
+} from "./visible-rows";
 
 /** Long enough to tell a hold from a tap, short enough not to feel stuck. */
 const HOLD_TO_DRAG_MS = 300;
@@ -30,7 +37,7 @@ const HOLD_SLOP_PX = 4;
 /** Every list, at every level of every day, shares one group, so entries drag between any of them. */
 const DRAG_GROUP = "entries";
 
-type Dispatch = (command: EntryCommand) => void;
+type Dispatch = (command: EntryCommand) => boolean;
 
 type DragPreview = {
   entryId: EntryID;
@@ -241,54 +248,6 @@ function entryIds(list: HTMLElement): EntryID[] {
   });
 }
 
-type RowState = {
-  /** What the row shows: the edit in progress if it is the one being edited, else what is stored. */
-  content: Content;
-  caretOffset: number | null;
-  treeHeight: number;
-  collapsed: boolean;
-  showChildren: boolean;
-  canIndent: boolean;
-  canOutdent: boolean;
-  canMerge: boolean;
-  canDelete: boolean;
-  canCopy: boolean;
-  canMoveToDate: boolean;
-  canPin: boolean;
-};
-
-function rowState(
-  node: EntryNode,
-  editing: Editing | null,
-  previousSibling: EntryNode | undefined,
-  depth: number,
-): RowState {
-  // The row's kind and status stay as stored, so a change made elsewhere shows while it's open.
-  const content: Content = editing ? { ...node, text: editing.text } : node;
-  const hasChildren = node.children.length > 0;
-  const collapsed = hasChildren && node.collapsed;
-  const height = treeHeight(node);
-  return {
-    content,
-    caretOffset: editing ? editing.caretOffset : null,
-    treeHeight: height,
-    collapsed,
-    showChildren: hasChildren && !collapsed,
-    // Indenting moves the whole subtree down a level, so its deepest row must still fit.
-    canIndent: depth + 1 + height <= MAX_NESTING_DEPTH && previousSibling !== undefined,
-    canOutdent: node.parentId !== null,
-    // Joining a row to the one above would strand its children, so a parent can't.
-    canMerge: !hasChildren,
-    // There's no undo, so a row can't be deleted with its children in one tap.
-    canDelete: !hasChildren,
-    canCopy: content.text !== "" || hasChildren,
-    // A child is filed with its root. An empty row is deleted when the picker
-    // commits it, unless it has children to keep it.
-    canMoveToDate: node.parentId === null && (content.text.trim() !== "" || hasChildren),
-    canPin: node.parentId === null,
-  };
-}
-
 /**
  * The mark a row leads with. A task's is its checkbox, which wears a ring while
  * folded; any other row with children is a fold toggle.
@@ -337,76 +296,62 @@ function EntryItem({
   onPickDate: (entry: Entry) => void;
 }) {
   const editing = useEditingOf(editor, node.id);
+  const selected = useSelectedOf(editor, node.id);
   const { dispatch } = editor;
-  const row = rowState(node, editing, previousSibling, depth);
-  const current = row.content;
+  // The row's kind and status stay as stored, so a change made elsewhere shows while it's open.
+  const current: Content = editing ? { ...node, text: editing.text } : node;
+  const caret = editing ? editing.caret : null;
+  // The row as the editor's rules read it, so the toolbar's buttons and the keys agree.
+  const row = {
+    depth,
+    treeHeight: treeHeight(node),
+    hasSiblingAbove: previousSibling !== undefined,
+  };
+  const collapsed = canFold(row) && node.collapsed;
   const { id } = node;
   const tools: EntryTools = {
-    onSetKind: (entryKind, text) => dispatch({ kind: "setKind", id, entryKind, text }),
-    onIndent: row.canIndent ? () => dispatch({ kind: "indent", id }) : undefined,
-    onOutdent: row.canOutdent ? () => dispatch({ kind: "outdent", id }) : undefined,
-    onSetCollapsed:
-      node.children.length > 0
-        ? (collapsed) => {
-            if (collapsed !== row.collapsed) dispatch({ kind: "setCollapsed", id, collapsed });
-          }
-        : undefined,
-    onMoveToDate: row.canMoveToDate ? () => onPickDate(node) : undefined,
-    onCopy: row.canCopy ? () => copyEntry(current.text, node.children) : undefined,
-    onTogglePinned: row.canPin
+    onSetKind: (entryKind) => dispatch({ kind: "setKind", id, entryKind }),
+    onIndent: canNest(row) ? () => dispatch({ kind: "indent", id }) : undefined,
+    onOutdent: canLift(row) ? () => dispatch({ kind: "outdent", id }) : undefined,
+    onSetCollapsed: canFold(row)
+      ? (toCollapsed) => dispatch({ kind: "setCollapsed", id, collapsed: toCollapsed })
+      : undefined,
+    onMoveToDate: canMoveToDay(row, current.text) ? () => onPickDate(node) : undefined,
+    onCopy: canCopy(row, current.text) ? () => copyEntry(current, node.children) : undefined,
+    onTogglePinned: canPin(row)
       ? () => dispatch({ kind: "setPinned", id, pinned: !node.pinned })
       : undefined,
-    onDelete: row.canDelete ? () => dispatch({ kind: "delete", id }) : undefined,
+    onDelete: canDelete(row) ? () => dispatch({ kind: "delete", id }) : undefined,
     onToggleStatus: (status) => {
       if (current.kind !== "task") return;
       dispatch({ kind: "setStatus", id, status: toggledStatus(current.status, status) });
     },
   };
 
-  const date = localDayFromKey(node.date);
-  const addBeside = (position: SiblingPosition) =>
-    dispatch({
-      kind: "add",
-      date,
-      parentId: node.parentId,
-      entryKind: current.kind,
-      position,
-    });
-
   return (
     <EntryRow
-      id={id}
+      entry={node}
+      text={current.text}
       treeHeight={row.treeHeight}
-      content={current}
-      caretOffset={row.caretOffset}
-      onChangeText={(text) => dispatch({ kind: "type", text })}
-      onCommit={() => dispatch({ kind: "blur", id })}
-      onEnter={() => addBeside({ kind: "after", entryId: id })}
-      onEnterAbove={() =>
-        addBeside(
-          previousSibling ? { kind: "after", entryId: previousSibling.id } : { kind: "start" },
-        )
-      }
-      onSplit={(keepText, partTexts, caretOffset) =>
-        dispatch({ kind: "split", id, keepText, partTexts, caretOffset })
-      }
-      onMergeInto={row.canMerge ? (intoId) => dispatch({ kind: "merge", id, intoId }) : undefined}
-      onFocusEntry={(entryId, caretOffset) => dispatch({ kind: "open", id: entryId, caretOffset })}
-      onCaretKept={(caretOffset) => dispatch({ kind: "keepCaret", id, caretOffset })}
-      glyph={glyphFor(node, current, row.collapsed, dispatch)}
-      tools={tools}
+      caret={caret}
+      selected={selected}
+      nestRoom={MAX_NESTING_DEPTH - 1 - depth}
+      dispatch={dispatch}
+      onCopy={tools.onCopy}
+      onMoveToDate={tools.onMoveToDate}
+      glyph={glyphFor(node, current, collapsed, dispatch)}
       toolbar={
-        row.caretOffset === null ? undefined : (
+        caret === null ? undefined : (
           <EntryToolbar
             content={current}
-            collapsed={row.collapsed}
+            collapsed={collapsed}
             pinned={node.pinned}
             tools={tools}
           />
         )
       }
     >
-      {row.showChildren ? (
+      {canFold(row) && !collapsed ? (
         <EntryArea
           nodes={node.children}
           parentId={node.id}

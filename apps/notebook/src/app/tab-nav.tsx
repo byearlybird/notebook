@@ -1,9 +1,8 @@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useStore } from "@nanostores/react";
 import { Button, TabBar, TabBarItem } from "@studio/ui";
-import { tabButton, VIEW_TABS } from "./tabs";
+import { useTabNav, VIEW_TABS } from "./tabs";
 import { $keyboardInsetPx } from "../editor/keyboard-inset";
-import { $tab } from "./router";
 import { openSearch } from "../search/search-state";
 
 /**
@@ -14,7 +13,7 @@ import { openSearch } from "../search/search-state";
  * covers most of the rest.
  */
 export function TabNav() {
-  const currentTab = useStore($tab);
+  const { markedTab, tabButton } = useTabNav();
   const keyboardInsetPx = useStore($keyboardInsetPx);
   if (keyboardInsetPx > 0) return null;
 
@@ -24,11 +23,7 @@ export function TabNav() {
       <div className="pointer-events-auto min-w-0 flex-1">
         <TabBar>
           {VIEW_TABS.map((item) => (
-            <TabBarItem
-              key={item.tab}
-              active={item.tab === currentTab}
-              render={tabButton(item.tab)}
-            >
+            <TabBarItem key={item.tab} active={item.tab === markedTab} render={tabButton(item.tab)}>
               {item.icon}
               {item.label}
             </TabBarItem>

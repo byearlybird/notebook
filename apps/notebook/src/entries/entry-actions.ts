@@ -6,7 +6,7 @@ import type { collections, NotebookSpace } from "../db";
 import { compareEntries, pinnedAt, withContent } from "./entry-model";
 import { newEntryID } from "./entry-schema";
 import type { Content, SiblingPosition } from "./entry-model";
-import type { Entry, EntryID } from "./entry-schema";
+import type { Entry, EntryID, TaskStatus } from "./entry-schema";
 
 type Tx = Transaction<typeof collections>;
 
@@ -40,6 +40,18 @@ async function refileDescendants(tx: Tx, id: EntryID, date: DayKey): Promise<voi
   for (const descendantId of await descendantIds(tx, id)) {
     await tx.update("entries", descendantId, { date });
   }
+}
+
+/** items under the key each gives, in order. `Map.groupBy` does this, but not yet on every iPhone the app runs on. */
+function groupedBy<Item, Key>(items: Item[], keyOf: (item: Item) => Key): Map<Key, Item[]> {
+  const groups = new Map<Key, Item[]>();
+  for (const item of items) {
+    const key = keyOf(item);
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
+  }
+  return groups;
 }
 
 /** The stored entries behind ids, in order, skipping any that no longer exist. */
@@ -142,8 +154,15 @@ type NewEntry = {
   id?: EntryID;
 };
 
-/** An entry split off another, under an id the editor chose so it can show the row before it is stored. */
-export type SplitPart = { id: EntryID; content: Content };
+/**
+ * An entry split off another, under an id the editor chose so it can show the
+ * row before it is stored. `parentId` is null for a sibling of the entry split,
+ * or names what it nests under: that entry, or a part before this one.
+ */
+export type SplitPart = { id: EntryID; content: Content; parentId: EntryID | null };
+
+/** What the entry split keeps: its text, and a task's status if the cut also makes it one. */
+export type SplitKeep = { text: string; task: TaskStatus | null };
 
 /** The list a dragged entry lands in: the top level of a day, or under another entry. */
 export type MoveTarget = { kind: "day"; date: Date } | { kind: "child"; parentId: EntryID };
@@ -151,11 +170,13 @@ export type MoveTarget = { kind: "day"; date: Date } | { kind: "child"; parentId
 export type EntryActions = {
   createEntry: (entry: NewEntry) => Promise<void>;
   /**
-   * Cuts an entry's text to keepText and files parts right after it, in
-   * order, as its siblings, in one transaction, so the text it gave up is never
-   * lost between two writes. Does nothing if the entry is gone.
+   * Cuts an entry to what it keeps and files parts in order, in one
+   * transaction, so the text it gave up is never lost between two writes: its
+   * siblings right after it, parts nested under it ahead of the children it
+   * has, and parts nested under another part as that part's children. Does
+   * nothing if the entry is gone.
    */
-  splitEntry: (id: EntryID, keepText: string, parts: SplitPart[]) => Promise<void>;
+  splitEntry: (id: EntryID, keep: SplitKeep, parts: SplitPart[]) => Promise<void>;
   /**
    * Appends text, the entry's own as last typed, to intoId's and deletes the
    * entry, in one transaction. Does nothing if intoId is gone. Children the
@@ -163,6 +184,13 @@ export type EntryActions = {
    * level; the editor never merges an entry that has any.
    */
   mergeEntry: (id: EntryID, intoId: EntryID, text: string) => Promise<void>;
+  /**
+   * Sets the entry's text to text, as last typed, with nextId's after it, and
+   * deletes nextId, in one transaction. Does nothing if either is gone.
+   * Children nextId gained from another device meanwhile are left to show at
+   * the top level, as `mergeEntry` leaves them.
+   */
+  mergeNextEntry: (id: EntryID, nextId: EntryID, text: string) => Promise<void>;
   updateEntry: (id: EntryID, transform: (content: Content) => Content) => Promise<void>;
   /**
    * Deletes an entry its text was cleared from. One with children is kept,
@@ -174,6 +202,11 @@ export type EntryActions = {
    * from another device, is left alone: there's no undo to bring them back.
    */
   deleteEntry: (id: EntryID) => Promise<void>;
+  /**
+   * Deletes ids in one transaction. One with a child that isn't deleted with
+   * it is left alone, as `deleteEntry` leaves it, and so are the entries above it.
+   */
+  deleteEntries: (ids: EntryID[]) => Promise<void>;
   setCollapsed: (id: EntryID, collapsed: boolean) => Promise<void>;
   /** Pins or unpins a root; a child is left alone, since only a root is pinned. */
   setPinned: (id: EntryID, pinned: boolean) => Promise<void>;
@@ -211,20 +244,46 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         await tx.insert("entries", entry);
       }),
 
-    splitEntry: (id, keepText, parts) =>
+    splitEntry: (id, keep, parts) =>
       space.transaction(async (tx) => {
         const entry = await tx.get("entries", id);
         if (!entry) return;
+        const partsByParent = groupedBy(parts, (part) => part.parentId);
+        const besides = partsByParent.get(null) ?? [];
         const siblings = await entriesInScope(tx, entry.parentId, entry.date);
-        const sortKeys = sortKeysAfter(siblings, id, parts.length);
-        if (!sortKeys) return;
-        await writeContent(tx, entry, { ...entry, text: keepText });
-        for (const [index, part] of parts.entries()) {
-          const sortKey = sortKeys[index]!;
-          await tx.insert(
-            "entries",
-            makeEntry(part.content, entry.date, sortKey, entry.parentId, part.id),
-          );
+        const siblingKeys = sortKeysAfter(siblings, id, besides.length);
+        if (!siblingKeys) return;
+        const kept: Content =
+          keep.task === null
+            ? { ...entry, text: keep.text }
+            : { kind: "task", text: keep.text, status: keep.task };
+        await writeContent(tx, entry, kept);
+
+        const insertAll = async (
+          rows: SplitPart[],
+          sortKeys: string[],
+          parentId: EntryID | null,
+        ) => {
+          for (const [index, part] of rows.entries()) {
+            const sortKey = sortKeys[index]!;
+            await tx.insert(
+              "entries",
+              makeEntry(part.content, entry.date, sortKey, parentId, part.id),
+            );
+          }
+        };
+        await insertAll(besides, siblingKeys, entry.parentId);
+        for (const [parentId, children] of partsByParent) {
+          if (parentId === null) continue;
+          // Only the entry split has children already, which the new ones read ahead of.
+          const firstChild =
+            parentId === id ? (await childrenOf(tx, [id])).toSorted(compareEntries)[0] : undefined;
+          const sortKeys = generateNKeysBetween(null, firstChild?.sortKey, children.length);
+          await insertAll(children, sortKeys, parentId);
+        }
+        // The new children must be on screen, the caret being in the last of them.
+        if (partsByParent.has(id) && entry.collapsed) {
+          await tx.update("entries", id, { collapsed: false });
         }
       }),
 
@@ -234,6 +293,15 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
         if (!into) return;
         await writeContent(tx, into, { ...into, text: into.text + text });
         await tx.delete("entries", id);
+      }),
+
+    mergeNextEntry: (id, nextId, text) =>
+      space.transaction(async (tx) => {
+        const entry = await tx.get("entries", id);
+        const next = await tx.get("entries", nextId);
+        if (!entry || !next) return;
+        await writeContent(tx, entry, { ...entry, text: text + next.text });
+        await tx.delete("entries", nextId);
       }),
 
     updateEntry: (id, transform) =>
@@ -275,6 +343,28 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
       space.transaction(async (tx) => {
         if ((await childrenOf(tx, [id])).length > 0) return;
         await tx.delete("entries", id);
+      }),
+
+    deleteEntries: (ids) =>
+      space.transaction(async (tx) => {
+        if (ids.length === 0) return;
+        const selected = new Set(ids);
+        const childIds = groupedBy(await childrenOf(tx, ids), (child) => child.parentId);
+        // An entry goes only if everything under it goes with it.
+        const goes = new Map<EntryID, boolean>();
+        const canGo = (id: EntryID): boolean => {
+          const known = goes.get(id);
+          if (known !== undefined) return known;
+          // Set first, so two entries nested under each other can't recurse forever.
+          goes.set(id, false);
+          const children = childIds.get(id) ?? [];
+          const all = children.every((child) => selected.has(child.id) && canGo(child.id));
+          goes.set(id, all);
+          return all;
+        };
+        for (const id of ids) {
+          if (canGo(id)) await tx.delete("entries", id);
+        }
       }),
 
     moveEntry: (entryId, target, orderedIds) =>

@@ -3,11 +3,16 @@ import { mountApp } from "@studio/app/mount";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./index.css";
 import { App } from "./app/app";
+import { readLaunchCalendars } from "./calendar/calendar-store";
 import { NOTEBOOK_APP, openNotebook } from "./db";
 
 mountApp({
   app: NOTEBOOK_APP,
-  open: openNotebook,
+  // A calendar read never rejects: a failure is a state Settings shows.
+  open: async () => {
+    const [client] = await Promise.all([openNotebook(), readLaunchCalendars()]);
+    return client;
+  },
   children: <App />,
 });
 

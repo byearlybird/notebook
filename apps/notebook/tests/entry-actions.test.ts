@@ -101,9 +101,13 @@ test("splitEntry keeps the head of the text and files the parts right after it, 
   const task = entry({ kind: "task", status: "complete", text: "call mom and dad", sortKey: "a0" });
   await insertAll(space, [task, entry({ text: "next", sortKey: "a1" })]);
 
-  await entryActions.splitEntry(task.id, "call mom", [
-    { id: newEntryID(), content: { kind: "task", text: "and dad", status: "incomplete" } },
-    { id: newEntryID(), content: note("pasted") },
+  await entryActions.splitEntry(task.id, { text: "call mom", task: null }, [
+    {
+      id: newEntryID(),
+      content: { kind: "task", text: "and dad", status: "incomplete" },
+      parentId: null,
+    },
+    { id: newEntryID(), content: note("pasted"), parentId: null },
   ]);
 
   expect(await textsInOrder()).toEqual(["call mom", "and dad", "pasted", "next"]);
@@ -112,11 +116,74 @@ test("splitEntry keeps the head of the text and files the parts right after it, 
 });
 
 test("splitEntry does nothing when the entry is gone", async () => {
-  await entryActions.splitEntry(newEntryID(), "kept", [
-    { id: newEntryID(), content: note("part") },
+  await entryActions.splitEntry(newEntryID(), { text: "kept", task: null }, [
+    { id: newEntryID(), content: note("part"), parentId: null },
   ]);
 
   expect(await allEntries()).toEqual([]);
+});
+
+test("splitEntry nests parts under the entry, ahead of its children, and under other parts", async () => {
+  const parent = entry({ text: "shop for", sortKey: "a0", collapsed: true });
+  const child = entry({ text: "old child", sortKey: "a0", parentId: parent.id });
+  await insertAll(space, [parent, child]);
+  const [first, sibling, nested] = [newEntryID(), newEntryID(), newEntryID()];
+
+  await entryActions.splitEntry(parent.id, { text: "shop", task: "complete" }, [
+    { id: first, content: note("new child"), parentId: parent.id },
+    { id: sibling, content: note("sibling"), parentId: null },
+    { id: nested, content: note("nested"), parentId: sibling },
+  ]);
+
+  // The cut can make the entry a task, as a pasted checkbox does to an empty row.
+  expect(await stored(parent.id)).toMatchObject({
+    kind: "task",
+    status: "complete",
+    text: "shop",
+    collapsed: false,
+  });
+  const under = (await allEntries())
+    .filter((row) => row.parentId === parent.id)
+    .toSorted(compareEntries);
+  expect(under.map((row) => row.text)).toEqual(["new child", "old child"]);
+  expect(await stored(sibling)).toMatchObject({ parentId: null, date: parent.date });
+  expect(await stored(nested)).toMatchObject({ parentId: sibling, date: parent.date });
+});
+
+test("mergeNextEntry sets the text as last typed with the next entry's after it, and removes that entry", async () => {
+  // The stored text lags what was typed, which a pending save had yet to write.
+  const kept = entry({ text: "buy", sortKey: "a0" });
+  const next = entry({ text: "eggs", sortKey: "a1" });
+  await insertAll(space, [kept, next]);
+
+  await entryActions.mergeNextEntry(kept.id, next.id, "buy milk and ");
+
+  expect(await allEntries()).toEqual([{ ...kept, text: "buy milk and eggs" }]);
+});
+
+test("mergeNextEntry changes nothing when the next entry is gone", async () => {
+  const kept = entry({ text: "buy" });
+  await insertAll(space, [kept]);
+
+  await entryActions.mergeNextEntry(kept.id, newEntryID(), "buy milk");
+
+  expect(await allEntries()).toEqual([kept]);
+});
+
+test("deleteEntries deletes a tree selected whole, and keeps an entry with a child that isn't", async () => {
+  const whole = entry({ text: "whole", sortKey: "a0" });
+  const wholeChild = entry({ text: "whole child", parentId: whole.id });
+  const partial = entry({ text: "partial", sortKey: "a1" });
+  const picked = entry({ text: "picked child", sortKey: "a0", parentId: partial.id });
+  const spared = entry({ text: "spared child", sortKey: "a1", parentId: partial.id });
+  await insertAll(space, [whole, wholeChild, partial, picked, spared]);
+
+  await entryActions.deleteEntries([whole.id, wholeChild.id, partial.id, picked.id]);
+
+  expect((await allEntries()).map((row) => row.text).toSorted()).toEqual([
+    "partial",
+    "spared child",
+  ]);
 });
 
 test("mergeEntry appends the text as last typed to another entry and removes it", async () => {

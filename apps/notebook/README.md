@@ -10,36 +10,78 @@ document.
 
 ## Editing
 
-Rows behave like lines in a text editor. The keys are decided by a pure
-function, `commandFor` in `src/editor/entry-keys.ts`, and pastes by `planPaste`
-in `src/editor/entry-paste.ts`; both are unit tested. The DOM measuring they
-depend on (which visual line the caret is on, which column to land in) is in
-`caret-geometry.ts` and is checked by hand in the app.
+Rows behave like lines in a text editor. A key becomes a command by a pure
+function, `commandFor` in `src/editor/entry-keys.ts`, and a paste by
+`planPaste` in `src/editor/entry-paste.ts`; both are unit tested. The only DOM
+measuring left is the caret's (which visual line it is on, which offset sits
+under a column), in `caret-geometry.ts`, checked by hand in the app.
 
 Every edit, from a key, the toolbar, a drag or a view's `+`, is an
-`EntryCommand`: plain data handed to the editor's `dispatch`, naming its entry
-by id. `applyCommand` in `src/editor/entry-commands.ts` is the one place that
-decides what a command does: given the entries the editor shows, it returns
-which row is open next and the effects to carry out, each write among them as
-data (`EntryWrite`). It is pure and unit tested; `useEntryEditor` holds the
-state and runs the effects.
+`EntryCommand`: plain data handed to the editor's `dispatch`, saying what is
+wanted of an entry named by id ("join the row below", "step to the row above").
+`applyCommand` in `src/editor/entry-commands.ts` is the one place that decides
+what a command does. It is given the entries the editor shows and the same
+entries as rows in the order they read down the page (`visibleRows` in
+`visible-rows.ts`), so it finds the rows a command involves itself, and no
+component reads the page to learn which row is next. It returns the editor's
+next state and the effects to carry out, each write among them as data
+(`EntryWrite`). It is pure and unit tested; `useEntryEditor` holds the state
+and runs the effects. `dispatch` says whether a command changed anything, which
+is how a key that did nothing is left to the textarea.
+
+The state is one of three (`EditorState`): idle, editing a row, or holding rows
+selected whole. A row opens with a `Caret`: offsets into its text, or a column
+across the screen for a caret arriving from the row above or below, which the
+row turns into an offset against its own laid-out text.
 
 The editor's state is held outside React's and each row reads its own part of
 it (`useEditingOf`), so typing re-renders the row typed in and nothing else. A
 day is memoized, and a read keeps the day objects it didn't change
 (`keepUnchangedDays`), so a save re-renders only the day it was made in.
 
-- `+` opens a row; Enter commits it and opens the next; Escape stops editing.
-- Enter at the start of a row opens one above; in the middle, splits it.
-- Backspace at the start of a row joins it to the row above.
+- `+` opens a row; Enter commits it and opens the next.
+- Enter at the start of a row opens one above; in the middle, splits it. In an
+  empty row it steps out of the list: a task loses its checkbox, then a nested
+  row is lifted out a level. At the top level it does nothing.
+- Backspace at the start of a row joins it to the row above, and Delete at the
+  end joins the row below to it, within a day. A row with rows nested under it
+  is never joined onto another.
 - Shift+Enter inserts a line break. Long text wraps in the editor and the
   settled row.
 - The arrow keys move line by line and step to the next row from a row's first
-  or last line.
-- Pasting several lines makes a row of each.
+  or last line; ← at the start of a row and → at its end step to the row
+  before or after. All four carry on from one day into the next.
+- Clicking a row puts the caret where the click landed. Dragging across its
+  text, or double-clicking a word, opens it with that text selected.
+- Pasting several lines makes a row of each. A Markdown list keeps its nesting,
+  up to the nesting limit, and its checkboxes (`[ ]`, `[x]`, `[-]` for
+  cancelled), which is how a row with rows under it is copied, so a copied tree
+  pastes back as it was. A line without a checkbox takes the kind of the row
+  pasted into.
 - A row left empty is deleted; one with rows nested under it stays, empty.
-- Tab nests a row under the one above; Shift+Tab lifts it out.
+- Tab nests a row under the one above; Shift+Tab lifts it out. Where a row
+  can't move, the key does nothing.
 - Shift+Enter and Escape have no touch equivalent; tapping away stops editing.
+
+### Selecting rows
+
+Text is selected inside one row. Past its ends, rows are selected whole
+(the `selecting` mode of `EditorState`), from one row to another as the page
+reads. Its keys become commands by `selectionCommandFor` and are read from the
+page by `useRowSelectionKeys`, since no input has the keyboard then.
+
+- Shift+↑ or Shift+↓ first selects to the start or end of the text, and from
+  there selects the row and the one beyond it. ⌘A selects the text, and pressed
+  again the day's rows. Escape stops typing and leaves the row selected.
+- With rows selected, ↑ and ↓ move to the next row and Shift extends, across
+  days too. Enter opens the row at the moving end; Escape or a click drops the
+  selection.
+- ⌘C copies the rows as a Markdown list and ⌘X cuts them. Backspace or Delete
+  deletes them in one transaction; a row with rows under it that aren't
+  selected stays, as there is no undo.
+- Tab and Shift+Tab nest or lift out the selected rows together, or none of
+  them if any can't move.
+- There is no touch equivalent; rows are selected with a keyboard.
 
 Edits save as you type, debounced, and flush on blur, when the app goes to the
 background, and before the window closes or the app quits from its menu or

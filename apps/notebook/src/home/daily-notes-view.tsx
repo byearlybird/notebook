@@ -17,6 +17,7 @@ import { MobileTopBar } from "./mobile-top-bar";
 import { MoveToDatePicker } from "../editor/move-to-date-picker";
 import { useDatePick } from "../editor/use-date-pick";
 import { useEntryEditor } from "../editor/use-entry-editor";
+import { useRowSelectionKeys } from "../editor/use-row-selection-keys";
 import { WeekView } from "./week-view";
 import { WeeksView } from "./weeks-view";
 
@@ -52,6 +53,7 @@ export function DailyNotesView({ initialDate }: { initialDate?: Date }) {
   const dayNodes = useMemo(() => days.flatMap((day) => day.entries), [days]);
   const editor = useEntryEditor(dayNodes);
   const { dispatch } = editor;
+  useRowSelectionKeys(editor, dayNodes);
   const { datePick, pickDateFor } = useDatePick(dispatch);
   const habitsByDay = useDayHabits(dates) ?? NO_DAY_HABITS;
   const habitActions = useHabitActions();

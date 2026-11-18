@@ -21,7 +21,7 @@ On 2026-11-10 each day, and Pinned, became one Lexical document over its records
 - **Undo was weaker than it looked.** Its history was dropped whenever stored rows from elsewhere replaced the document's, and an undone delete came back as a new entry.
 - **The notebook is an outliner.** A day is a list of bullets and tasks, not prose, so text flowing across rows is not what it is for.
 
-The cost is no selecting text across rows and no undo beyond one row's text. If they are missed, build them on the records: selecting whole rows, and undoing a stack of record writes.
+The cost is no selecting text across rows and no undo beyond one row's text. Both are to be built on the records. Rows are selected whole past the ends of a row's text (2026-11-16, the `selecting` mode of `EditorState`); undo, as a stack of record writes, is not built.
 
 Reconsider when entries need rich text inside them (even then, try a rich-text editor inside each row first), or when several people edit the same entry at once.
 

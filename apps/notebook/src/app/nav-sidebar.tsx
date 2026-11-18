@@ -1,11 +1,9 @@
-import { useStore } from "@nanostores/react";
 import { GearIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { ResizeHandle, SidebarNav, SidebarNavItem } from "@studio/ui";
 import { useState } from "react";
-import { tabButton, VIEW_TABS } from "./tabs";
+import { useTabNav, VIEW_TABS } from "./tabs";
 import { shortcutLabel } from "../editor/entry-keys";
 import { NavPinned } from "./nav-pinned";
-import { $tab } from "./router";
 import { openSearch, SEARCH_SHORTCUT } from "../search/search-state";
 import { openSettings } from "../settings/settings-state";
 import { SettingsIcon } from "../settings/settings-icon";
@@ -29,7 +27,7 @@ function readWidthPx(): number {
  * Its right edge drags it wider or narrower.
  */
 export function NavSidebar() {
-  const currentTab = useStore($tab);
+  const { markedTab, tabButton } = useTabNav();
   const [widthPx, setWidthPx] = useState(readWidthPx);
   const resize = (next: number) => {
     setWidthPx(next);
@@ -55,7 +53,7 @@ export function NavSidebar() {
             </kbd>
           </SidebarNavItem>
           {VIEW_TABS.map(({ tab, label, icon }) => (
-            <SidebarNavItem key={tab} active={tab === currentTab} render={tabButton(tab)}>
+            <SidebarNavItem key={tab} active={tab === markedTab} render={tabButton(tab)}>
               {icon}
               {label}
             </SidebarNavItem>

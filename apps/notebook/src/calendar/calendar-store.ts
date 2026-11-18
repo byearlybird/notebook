@@ -1,4 +1,5 @@
 import { useStore } from "@nanostores/react";
+import { addDays, startOfDay } from "@studio/utils";
 import { atom } from "nanostores";
 import { useEffect, useMemo } from "react";
 import {
@@ -74,9 +75,10 @@ export async function connectCalendars(): Promise<void> {
 }
 
 /**
- * Keeps the calendars current: read on opening, again whenever EventKit says
- * they changed, and on coming back to the app, which is when access changed
- * in System Settings would show. Mounted once, in the root layout.
+ * Keeps the calendars current: read whole on opening, after `readLaunchCalendars`
+ * read the weeks on screen, again whenever EventKit says they changed, and on
+ * coming back to the app, which is when access changed in System Settings would
+ * show. Mounted once, in the root layout.
  */
 export function useCalendarSync(): void {
   useEffect(() => {
@@ -93,26 +95,58 @@ export function useCalendarSync(): void {
   }, []);
 }
 
+/** The events read, as epoch milliseconds: the start is included, the end is not. */
+type Span = { readonly startMs: number; readonly endMs: number };
+
+/** From the start of last year to the end of next, within EventKit's four years. */
+function fullSpan(): Span {
+  const year = new Date().getFullYear();
+  return {
+    startMs: new Date(year - 1, 0, 1).getTime(),
+    endMs: new Date(year + 2, 0, 1).getTime(),
+  };
+}
+
+/** Long enough for EventKit's usual reply, short enough not to be felt as a slow launch. Unmeasured. */
+const LAUNCH_WAIT_MS = 300;
+
+/**
+ * Reads the calendars before the first render, so the days on screen open with
+ * their events rather than shifting down when they arrive. Only the weeks
+ * around today: three years of events take EventKit long enough to hold up
+ * opening the app. `useCalendarSync` reads the rest once the page is up.
+ * Resolves after `LAUNCH_WAIT_MS` at most: a slow or stuck EventKit must not
+ * hold the app blank, so the page opens and its events arrive when they do.
+ */
+export function readLaunchCalendars(): Promise<void> {
+  const today = startOfDay(new Date());
+  const read = readCalendars({
+    startMs: addDays(today, -7).getTime(),
+    endMs: addDays(today, 15).getTime(),
+  });
+  const waited = new Promise<void>((resolve) => setTimeout(resolve, LAUNCH_WAIT_MS));
+  return Promise.race([read, waited]);
+}
+
 /**
  * One read at a time, as EventKit says a sync changed things many times over.
- * A call while one runs marks it to run once more after, so the last change
- * is always read, and only the newest read's state is kept.
+ * A call while one runs queues its span to read after, so the last change is
+ * always read, and only the newest read's state is kept.
  */
 let reading: Promise<void> | null = null;
-let readAgain = false;
+let queued: Span | null = null;
 
-function readCalendars(): Promise<void> {
-  if (reading !== null) {
-    readAgain = true;
-    return reading;
-  }
+function readCalendars(span: Span = fullSpan()): Promise<void> {
+  queued = span;
+  if (reading !== null) return reading;
   reading = (async () => {
     try {
-      do {
-        readAgain = false;
-        const state = await readState();
-        if (!readAgain) $calendarState.set(state);
-      } while (readAgain);
+      while (queued !== null) {
+        const next = queued;
+        queued = null;
+        const state = await readState(next);
+        if (queued === null) $calendarState.set(state);
+      }
     } finally {
       reading = null;
     }
@@ -120,16 +154,14 @@ function readCalendars(): Promise<void> {
   return reading;
 }
 
-/** Events from the start of last year to the end of next, within EventKit's four years. */
-async function readState(): Promise<CalendarState> {
+async function readState({ startMs, endMs }: Span): Promise<CalendarState> {
   const access = await calendarAccess();
   if (!access.ok) return { kind: "failed", error: access.error };
   if (access.value !== "granted") return { kind: "no-access", access: access.value };
 
-  const year = new Date().getFullYear();
   const [calendars, occurrences] = await Promise.all([
     deviceCalendars(),
-    calendarEvents(new Date(year - 1, 0, 1).getTime(), new Date(year + 2, 0, 1).getTime()),
+    calendarEvents(startMs, endMs),
   ]);
   if (!calendars.ok) return { kind: "failed", error: calendars.error };
   if (!occurrences.ok) return { kind: "failed", error: occurrences.error };
