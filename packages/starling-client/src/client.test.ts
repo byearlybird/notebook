@@ -296,23 +296,6 @@ test("changing the passphrase keeps the key", async () => {
   }
 });
 
-test("the space reports when sync needs a newer version of the app", async () => {
-  const storage = reopenableStorage();
-  await storeNote(storage, ada);
-  const newer = fakeRelay();
-  newer.state.epoch = 2;
-  const { client } = await openTestClient({
-    accounts: fakeAccounts(ada),
-    relay: newer.relay,
-    storage,
-  });
-  try {
-    await waitFor(() => client.space.status.kind === "update-required");
-  } finally {
-    await client.close();
-  }
-});
-
 test("signed-out devices keep their data locally, then sign in with an emailed code and it joins the account", async () => {
   const storage = reopenableStorage();
   await storeNote(storage);

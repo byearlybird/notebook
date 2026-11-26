@@ -11,7 +11,7 @@ const write = (label: string, payload = "ciphertext") => ({
   keyID: "key-1",
   payload,
 });
-const push = (records: unknown[]) => ({ deviceID: "d", mutationID: 1, epoch: 1, records });
+const push = (records: unknown[]) => ({ deviceID: "d", mutationID: 1, records });
 const refusal = (body: Record<string, unknown>) => {
   const result = parsePush(body);
   return result.ok ? undefined : describeParseError(result.error);
@@ -39,7 +39,6 @@ test("a page must start where the pull asked and follow versions to its cursor",
     version,
     deviceID: "d",
     mutationID: 1,
-    epoch: 1,
     format: 1,
     keyID: "key-1",
     payload: "ciphertext",
@@ -48,7 +47,6 @@ test("a page must start where the pull asked and follow versions to its cursor",
     from: 2,
     cursor: 4,
     hasMore: false,
-    epoch: 1,
     acknowledged: 0,
     records,
     ...fields,

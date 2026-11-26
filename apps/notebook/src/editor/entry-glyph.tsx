@@ -1,7 +1,7 @@
 import { CheckCircleIcon, CircleIcon, XCircleIcon } from "@phosphor-icons/react";
 import type { Icon } from "@phosphor-icons/react";
-import { impactFeedback } from "@tauri-apps/plugin-haptics";
 import { cva } from "class-variance-authority";
+import { platform } from "#platform";
 import type { TaskStatus } from "../entries/entry-schema";
 
 /*
@@ -74,7 +74,7 @@ export function TaskCheckbox({
       className="relative mt-2 flex size-4 shrink-0 items-center justify-center rounded-detail pointer-coarse:before:absolute pointer-coarse:before:-inset-y-2 pointer-coarse:before:-right-3 pointer-coarse:before:-left-1 text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => {
-        void impactFeedback("light");
+        platform.tapFeedback();
         onToggle();
       }}
     >

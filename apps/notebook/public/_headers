@@ -1,0 +1,6 @@
+# Cloudflare sends these with the web build's files (wrangler.jsonc). The same policy as the apps'
+# (src-tauri/tauri.conf.json), plus what SQLite's wasm needs: compiling it, and its worker.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://ai.byearlybird.com; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin

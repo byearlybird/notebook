@@ -345,7 +345,7 @@ forgotten passphrase: starting over deletes the synced notes.
 
 - **Collections** (`src/db.ts`): `entries`, `habits`, `habitCompletions` and
   `recaps`, each keyed by id, in a SQLite file in the app's data directory
-  (`tauriStorage`). Each record is stored whole, in the shape the app
+  (`tauriStorage`), or in the browser's OPFS on the web (`browserStorage`). Each record is stored whole, in the shape the app
   uses.
 - **Schema** (`src/entries/entry-schema.ts`): written by hand. Notes and
   tasks are a union on `kind`, which keeps `kind` and `status` a valid
@@ -393,15 +393,26 @@ pnpm --filter notebook tauri ios dev      # the iOS app in the simulator, on the
 pnpm --filter notebook tauri ios build    # the iOS app to ship
 pnpm exec vp run --filter notebook build  # the page (dist), which Tauri bundles
 pnpm exec vp run --filter notebook test   # unit tests (Vitest)
+pnpm --filter notebook dev:web            # the page in a browser, /api/ proxied to pnpm dev:sync
+pnpm --filter notebook build:web          # the web page (dist-web)
+pnpm --filter notebook release:web        # build and deploy it to notebook.byearlybird.com
 ```
+
+- What differs between the app and the web is in `src/platform/`: `tauri.ts`
+  and `web.ts` each give a `Platform` (storage, the server, saving a file,
+  opening a link, calendars), and the `#platform` alias picks one by Vite mode.
+  Nothing else imports Tauri. On the web there are no calendars, and one tab
+  holds the records at a time
+  ([tauri-apps](../../docs/decisions/tauri-apps.md)).
 
 - `openNotebook` reaches `earlybird-sync` at `sync.byearlybird.com` through
   Tauri's HTTP plugin, which keeps the session cookie, naming the notebook in
   the `earlybird-app` header, and sync polls.
   Records are in `notebook-records.sqlite3` in the app's data directory,
   through `plugins/tauri-plugin-sqlite`.
-  Exporting a backup asks where to save with the system's dialog. The page
-  alone does not work in a browser: these go through Tauri.
+  Exporting a backup asks where to save with the system's dialog. On the web
+  the page reaches it at its own origin's `/api/`, which the `earlybird-notebook`
+  Worker (`worker/index.ts`) hands to `earlybird-sync`.
 - Change the Tauri project with its CLI where it can (`pnpm --filter notebook
   tauri add <plugin>`, `tauri icon app-icon.png`).
   `src-tauri/capabilities/default.json` lists what the page may ask of the app.
@@ -430,8 +441,8 @@ pnpm exec vp run --filter notebook test   # unit tests (Vitest)
 
 ## Releasing
 
-The page ships in the apps, built with `tauri build` and `tauri ios build`;
-nothing of the notebook deploys. Sign-in codes come from
+The page ships in the apps, built with `tauri build` and `tauri ios build`,
+and on the web with `release:web`. Sign-in codes come from
 `notebook@byearlybird.com`, which `earlybird-sync` sends.
 
 An iOS build for App Store Connect (TestFlight and the App Store) is exported

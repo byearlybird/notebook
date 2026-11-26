@@ -63,7 +63,6 @@ const pushBody = (spaceID: string) => ({
   spaceID,
   deviceID: "device",
   mutationID: 1,
-  epoch: 1,
   records: [{ kind: "write", label: "r1", base: 0, format: 3, keyID: "key-1", payload: "opaque" }],
 });
 

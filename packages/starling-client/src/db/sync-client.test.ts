@@ -2,7 +2,6 @@ import * as ids from "@byearlybird/starling-protocol/test-utils";
 import { expect, test, vi } from "vite-plus/test";
 import { collection, createDB } from "./database";
 import { s } from "./schema";
-import { SyncUpdateRequiredError } from "./sync";
 import { openMemoryDatabase } from "./storage-memory";
 import { testRelay } from "@byearlybird/starling-server/test-utils";
 import type { TestRelay } from "@byearlybird/starling-server/test-utils";
@@ -38,11 +37,10 @@ const localState = async (db: Awaited<ReturnType<typeof newDB>>) => ({
 const todo = (id: string, title = id) => ({ id, title, completed: false });
 const accountKey = await testAccountKey();
 /** Another device's push creating a todo in "space". */
-const remoteCreate = async (relay: TestRelay, mutationID: number, id: string, epoch = 1) =>
+const remoteCreate = async (relay: TestRelay, mutationID: number, id: string) =>
   relay.push({
     deviceID: "remote",
     mutationID,
-    epoch,
     records: [
       await sealed(
         accountKey,
@@ -50,7 +48,6 @@ const remoteCreate = async (relay: TestRelay, mutationID: number, id: string, ep
           spaceID: "space",
           deviceID: "remote",
           mutationID,
-          epoch,
           collection: "todos",
           entityID: id,
         },
@@ -58,11 +55,8 @@ const remoteCreate = async (relay: TestRelay, mutationID: number, id: string, ep
       ),
     ],
   });
-/** The epochs of the relay's records, in version order. */
-const loggedEpochs = async (relay: TestRelay) =>
-  (await relay.pull("observer", 0)).records.map(({ epoch }) => epoch);
 /** How many records the relay holds. */
-const logged = async (relay: TestRelay) => (await loggedEpochs(relay)).length;
+const logged = async (relay: TestRelay) => (await relay.pull("observer", 0)).records.length;
 
 type LinkState = "online" | "offline" | "hanging";
 /**
@@ -143,8 +137,7 @@ const remoteRow = {
   version: 1,
   deviceID: "x",
   mutationID: 1,
-  epoch: 1,
-  format: 3,
+  format: 4,
   keyID: accountKey.keyID,
   payload: "opaque",
 };
@@ -164,7 +157,7 @@ test("invalid transport results reject without changing local data", async () =>
     const before = await localState(db);
     for (const broken of [
       { ...transport, push: async () => "accepted" },
-      { ...transport, push: async () => ({ epoch: 0 }) },
+      { ...transport, push: async () => ({ kind: "outdated", epoch: 2 }) },
       { ...transport, pull: async () => [] },
       { ...transport, push: async () => ({ kind: "applied" }) },
       pullReturning({ records: {} }),
@@ -253,60 +246,6 @@ test("the deadline applies to each request, so an attempt of several requests ma
     }).sync();
     expect((await db.query("todos")).map(({ id }) => id).sort()).toEqual(["local", "remote"]);
   } finally {
-    await db.close();
-  }
-});
-
-test("a newer epoch in the space stops sync, applying nothing, and later syncs make no request", async () => {
-  const relay = await testRelay();
-  await remoteCreate(relay, 1, "readable");
-  await remoteCreate(relay, 2, "newer", 2);
-  const link = connector(relay)();
-  const db = await newDB();
-  const client = createSyncClient(db, {
-    accountKey,
-    spaceID: ids.spaceID("space"),
-    transport: link.transport,
-  });
-  try {
-    await db.insert("todos", todo("local"));
-    await expect(client.sync()).rejects.toMatchObject({ epoch: 1, requiredEpoch: 2 });
-    expect(client.status.kind).toBe("update-required");
-    // The refused change stays pending, and nothing from the pull applied.
-    expect(await db["~sync"].readPendingTransactions(10)).toHaveLength(1);
-    expect((await db.query("todos")).map(({ id }) => id)).toEqual(["local"]);
-    const requests = link.requests;
-    await expect(client.sync()).rejects.toBeInstanceOf(SyncUpdateRequiredError);
-    expect(link.requests).toBe(requests);
-  } finally {
-    await db.close();
-  }
-});
-
-test("background sync stops once an update is required, even when restarted, and local use continues", async () => {
-  const relay = await testRelay();
-  await remoteCreate(relay, 1, "newer", 2);
-  const link = connector(relay)();
-  const db = await newDB();
-  const client = createSyncClient(db, {
-    accountKey,
-    spaceID: ids.spaceID("space"),
-    transport: link.transport,
-  });
-  let stop = client.start();
-  try {
-    await eventually(() => client.status.kind === "update-required");
-    const requests = link.requests;
-    await db.insert("todos", todo("local"));
-    // Only a newer build of the app can sync again.
-    stop();
-    stop = client.start();
-    await pause();
-    expect(link.requests).toBe(requests);
-    expect(client.status.kind).toBe("update-required");
-    expect(await db.get("todos", "local")).toEqual(todo("local"));
-  } finally {
-    stop();
     await db.close();
   }
 });

@@ -82,7 +82,6 @@ const pushBody = (spaceID: string, deviceID: string, records: unknown[]) => ({
   spaceID,
   deviceID,
   mutationID: 1,
-  epoch: 1,
   records,
 });
 const status = async (response: Promise<Response>) => (await response).status;
@@ -112,7 +111,7 @@ test("the server stores payloads it cannot read and rejects only invalid request
   expect(pull.headers.get("cache-control")).toBe("no-store");
   const { kind: _, base: __, ...stored } = opaque;
   expect((await pull.json<{ records: unknown[] }>()).records).toEqual([
-    { ...stored, version: 1, deviceID: "device", mutationID: 1, epoch: 1 },
+    { ...stored, version: 1, deviceID: "device", mutationID: 1 },
   ]);
 
   for (const body of [
@@ -184,7 +183,6 @@ test("records sync for the space's own user", async () => {
     spaceID: id,
     deviceID: "ada-phone",
     mutationID: 1,
-    epoch: 1,
     records,
   });
   const { keyID: _, ...plaintext } = write;

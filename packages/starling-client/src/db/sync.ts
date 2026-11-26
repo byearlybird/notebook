@@ -35,7 +35,6 @@ import {
 } from "@byearlybird/starling-protocol/ids";
 import type {
   DeviceID,
-  Epoch,
   Label,
   MutationID,
   SpaceID,
@@ -51,19 +50,6 @@ import type { JsonObject } from "./storage";
 // record's current value and the version that wrote it. A push writes whole records over the
 // versions they were computed from, which the relay checks, so every write lands on the value it
 // was computed from, as each transaction in a log folds onto the state before it.
-
-/** The space holds changes from a newer schema epoch, so this client must update before it syncs again. */
-export class SyncUpdateRequiredError extends Error {
-  readonly epoch: Epoch;
-  readonly requiredEpoch: Epoch;
-
-  constructor(epoch: Epoch, requiredEpoch: Epoch) {
-    super(`Sync requires schema epoch ${requiredEpoch}; this client is on epoch ${epoch}`);
-    this.epoch = epoch;
-    this.requiredEpoch = requiredEpoch;
-    this.name = "SyncUpdateRequiredError";
-  }
-}
 
 /** The storage already syncs with another space; its cursor and device ID mean nothing elsewhere. */
 export class SpaceMismatchError extends Error {
@@ -314,7 +300,7 @@ export function oversizedPush(writes: readonly RecordWrite[]): RecordTooLargeErr
 export async function encodePush(
   { transactions, writes }: { transactions: readonly PendingTransaction[]; writes: RecordWrite[] },
   labelOf: (collection: string, entityID: string) => Label,
-  { spaceID, deviceID, epoch }: { spaceID: SpaceID; deviceID: DeviceID; epoch: Epoch },
+  { spaceID, deviceID }: { spaceID: SpaceID; deviceID: DeviceID },
   key: AccountKey,
 ): Promise<PushRequest> {
   const last = transactions.at(-1);
@@ -330,12 +316,11 @@ export async function encodePush(
         label,
         deviceID,
         mutationID,
-        epoch,
       });
       return { kind: "write", label, base: write.base, ...sealed };
     }),
   );
-  return { deviceID, mutationID, epoch, records };
+  return { deviceID, mutationID, records };
 }
 
 /**
@@ -352,9 +337,9 @@ async function decodeRow(
   spaceID: SpaceID,
   key: AccountKey,
 ): Promise<DecodedRow> {
-  const { label, version, deviceID, mutationID, epoch } = row;
+  const { label, version, deviceID, mutationID } = row;
   const invalid: DecodedRow = { kind: "invalid", label, version };
-  const text = await decryptRecord(key, row, { spaceID, label, deviceID, mutationID, epoch });
+  const text = await decryptRecord(key, row, { spaceID, label, deviceID, mutationID });
   const payload = parseRecordPayload(parseJSON(text));
   if (!payload.ok) return invalid;
   const { collection, entityID, value } = payload.value;
@@ -363,23 +348,15 @@ async function decodeRow(
 }
 
 /**
- * A pull page decrypted, or the newer epoch one of its records was written in, which this client
- * must not interpret. Throws for a payload format it cannot read yet, and for a key it does not hold.
+ * A pull page decrypted. Throws for a payload format this client cannot read yet, and for a key it
+ * does not hold.
  */
-export async function decodePage(
+export function decodePage(
   page: PullPage,
-  { spaceID, epoch }: { spaceID: SpaceID; epoch: Epoch },
+  spaceID: SpaceID,
   key: AccountKey,
-): Promise<
-  | { readonly kind: "rows"; readonly rows: DecodedRow[] }
-  | { readonly kind: "newer-epoch"; readonly epoch: Epoch }
-> {
-  const newer = page.records.find((record) => record.epoch > epoch);
-  if (newer) return { kind: "newer-epoch", epoch: newer.epoch };
-  return {
-    kind: "rows",
-    rows: await Promise.all(page.records.map((row) => decodeRow(row, spaceID, key))),
-  };
+): Promise<DecodedRow[]> {
+  return Promise.all(page.records.map((row) => decodeRow(row, spaceID, key)));
 }
 
 /** Gives new storage its sync state. Storage that holds data but no sync state was not this database's. */
@@ -399,15 +376,11 @@ export async function initializeSyncState(tx: Transaction): Promise<void> {
   await execAll(tx, [writeSyncMeta(meta)]);
 }
 
-/**
- * `spaceID` is the space this database syncs with, null until it is bound to
- * one; `epoch` is the client's schema compatibility epoch.
- */
+/** `spaceID` is the space this database syncs with, null until it is bound to one. */
 export type SyncPosition = {
   spaceID: SpaceID | null;
   deviceID: DeviceID;
   cursor: Version;
-  epoch: Epoch;
 };
 export interface SyncPort {
   getSyncPosition(): Promise<SyncPosition>;
@@ -637,7 +610,7 @@ export function beginPush(storage: Database, through: MutationID): Promise<void>
   });
 }
 
-export function readSyncPosition(storage: Database): Promise<Omit<SyncPosition, "epoch">> {
+export function readSyncPosition(storage: Database): Promise<SyncPosition> {
   return storage.transaction(async (tx) => {
     const { spaceID, deviceID, cursor } = await readSyncMeta(tx);
     return { spaceID, deviceID, cursor };

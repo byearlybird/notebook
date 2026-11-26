@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@byearlybird/starling-protocol": "workspace:*",
+    "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "@studio/utils": "workspace:*"
   },
   "devDependencies": {

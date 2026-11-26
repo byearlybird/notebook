@@ -89,8 +89,6 @@ export type ClientOptions<S extends Definitions> = {
   collections: SpaceOptions<S>["collections"];
   /** Where the space's records live: `tauriStorage({ name, invoke })` in an app, `memoryStorage()` in tests. */
   storage: StorageDescriptor;
-  /** The schema's compatibility epoch; see `openSpace`. */
-  epoch?: number;
   /** Other names for what the app keeps on the device, such as names an app used before. */
   names?: Partial<StorageNames>;
   /**
@@ -198,7 +196,7 @@ const sameTarget = (a: SyncTarget | null, b: SyncTarget | null) =>
 export async function openClient<const S extends Definitions>(
   options: ClientOptions<S>,
 ): Promise<Client<S>> {
-  const { name, collections, epoch, storage } = options;
+  const { name, collections, storage } = options;
   const { server } = options;
   const routes = new URL(server.url);
   const names: StorageNames = {
@@ -215,7 +213,6 @@ export async function openClient<const S extends Definitions>(
   const space = await openSpace({
     storage,
     relay,
-    epoch,
     collections,
   });
   const device = options.device ?? webviewDevice(names, storage, sessionCache);

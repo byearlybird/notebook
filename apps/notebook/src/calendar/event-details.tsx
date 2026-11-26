@@ -9,10 +9,10 @@ import {
   UsersIcon,
   XCircleIcon,
 } from "@phosphor-icons/react";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { absurd, addDays, formatDateRange, isSameDay, plural } from "@studio/utils";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { platform } from "#platform";
 import { eventDetails } from "./calendar-native";
 import type { Attendee, AttendeeStatus, CalendarOccurrence, EventDetails } from "./calendar-native";
 
@@ -185,7 +185,7 @@ function useEventDetails({ id, startMs }: CalendarOccurrence): DetailsState {
 
 async function openLink(link: string): Promise<void> {
   try {
-    await openUrl(link);
+    await platform.openUrl(link);
   } catch (error) {
     console.error("Couldn't open the event's link", error);
   }

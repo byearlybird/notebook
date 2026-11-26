@@ -2,7 +2,6 @@ import { expect, test } from "vite-plus/test";
 import {
   newKeyID,
   parseCiphertext,
-  parseEpoch,
   parseKeyID,
   parseLabel,
   parseVersion,
@@ -19,8 +18,6 @@ test("a value parses to itself, branded, or fails saying why", () => {
     ok: false,
     error: { kind: "too-small", label: "head", min: 0 },
   });
-  expect(parseEpoch(0)).toMatchObject({ ok: false });
-  expect(parseEpoch(1.5)).toMatchObject({ ok: false });
   expect(parseCiphertext("x".repeat(MAX_PAYLOAD_BYTES + 1))).toMatchObject({
     ok: false,
     error: { kind: "too-large" },

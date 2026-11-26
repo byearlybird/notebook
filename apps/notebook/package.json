@@ -3,10 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#platform": "./src/platform/none.ts"
+  },
   "scripts": {
     "dev": "vp dev",
+    "dev:web": "vp dev --mode web",
     "tauri": "tauri",
     "build": "tsc -b && vp build",
+    "build:web": "tsc -b && vp build --mode web",
+    "release:web": "vp run build:web && wrangler deploy",
     "test": "vp test run"
   },
   "dependencies": {
@@ -41,6 +47,7 @@
     "@vitejs/plugin-react": "^6.1.0",
     "typescript": "~7.0.2",
     "vite": "catalog:",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "wrangler": "catalog:"
   }
 }

@@ -36,7 +36,7 @@ export function useClient<T extends Client = Client>(): UseClient<T> {
   };
 }
 
-/** What the space's sync is doing, such as `update-required`, kept current. */
+/** What the space's sync is doing, such as `retrying`, kept current. */
 export function useSyncStatus(space: Pick<Space, "status" | "onStatus">): SyncStatus {
   const subscribe = useCallback((onChange: () => void) => space.onStatus(onChange), [space]);
   return useSyncExternalStore(subscribe, () => space.status);

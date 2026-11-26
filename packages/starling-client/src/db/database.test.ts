@@ -910,7 +910,6 @@ describe("storage compatibility", () => {
       spaceID: null,
       deviceID: before.deviceID,
       cursor: 1,
-      epoch: 1,
     });
     expect(await reopened.query("notes")).toEqual([
       { id: "a", title: "Saved" },
@@ -952,11 +951,4 @@ describe("storage initialization", () => {
       await unrecognized.close();
     }
   });
-});
-
-test("invalid epochs are rejected", async () => {
-  const storage = await openStorage();
-  for (const epoch of [0, 1.5, -1, Number.NaN]) {
-    expect(() => openTestDB(storage, { epoch })).toThrow("Epoch");
-  }
 });

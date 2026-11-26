@@ -19,8 +19,6 @@ export type Label = Branded<string, "Label">;
 export type Version = Branded<number, "Version">;
 /** One of a device's transactions, numbered from 1 in the order it made them. */
 export type MutationID = Branded<number, "MutationID">;
-/** A schema compatibility epoch, from 1. */
-export type Epoch = Branded<number, "Epoch">;
 /** An envelope's payload: ciphertext of bounded size, which the relay stores but cannot read. */
 export type Ciphertext = Branded<string, "Ciphertext">;
 
@@ -56,12 +54,6 @@ export function parseMutationID(value: unknown): Result<MutationID, ParseError> 
     : Err({ kind: "too-small", label: "mutation ID", min: 1 });
 }
 
-export function parseEpoch(value: unknown): Result<Epoch, ParseError> {
-  return isCount(value, 1)
-    ? Ok(value as Epoch)
-    : Err({ kind: "too-small", label: "epoch", min: 1 });
-}
-
 /**
  * The largest payload, one record, in UTF-8 bytes. A row in Durable Object
  * SQLite holds at most 2 MB, and one record must download within a sync
@@ -81,8 +73,6 @@ export function parseCiphertext(value: unknown): Result<Ciphertext, ParseError> 
 
 /** The version of a record the relay has never held. */
 export const UNWRITTEN = 0 as Version;
-/** The epoch of a space that has no records yet. */
-export const FIRST_EPOCH = 1 as Epoch;
 /** A device's first mutation ID. */
 export const FIRST_MUTATION_ID = 1 as MutationID;
 

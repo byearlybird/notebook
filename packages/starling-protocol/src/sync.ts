@@ -4,13 +4,12 @@ import {
   MAX_PAYLOAD_BYTES,
   parseCiphertext,
   parseDeviceID,
-  parseEpoch,
   parseKeyID,
   parseLabel,
   parseMutationID,
   parseVersion,
 } from "./ids";
-import type { Ciphertext, DeviceID, Epoch, KeyID, Label, MutationID, Version } from "./ids";
+import type { Ciphertext, DeviceID, KeyID, Label, MutationID, Version } from "./ids";
 
 // What crosses between clients and a relay that keeps one encrypted value per record
 // (docs/decisions/record-store.md): parsing at the Worker's boundary, the requests and results of
@@ -36,26 +35,22 @@ export type PushedRecord =
 
 /**
  * A push: records that apply together or not at all. `mutationID` is the last of the device's
- * transactions they carry, and `epoch` is the sender's schema compatibility epoch, outside the
- * payloads so the relay can refuse writes from clients that need to update.
+ * transactions they carry.
  */
 export type PushRequest = {
   deviceID: DeviceID;
   mutationID: MutationID;
-  epoch: Epoch;
   records: PushedRecord[];
 };
 
 /**
  * What a push did. `applied`: the relay holds its transactions, now or from an earlier try, and
  * `head` is the space's latest version. `stale`: a record moved past its base, so nothing was
- * written; the client pulls and pushes again. `outdated`: the space holds writes from the newer
- * `epoch`, so nothing was written and the client must update.
+ * written; the client pulls and pushes again.
  */
 export type PushResult =
   | { readonly kind: "applied"; readonly head: Version }
-  | { readonly kind: "stale" }
-  | { readonly kind: "outdated"; readonly epoch: Epoch };
+  | { readonly kind: "stale" };
 
 /** A record as the relay holds it: its value as the write at `version` left it, and who wrote it. */
 export type StoredRecord = {
@@ -63,22 +58,19 @@ export type StoredRecord = {
   version: Version;
   deviceID: DeviceID;
   mutationID: MutationID;
-  epoch: Epoch;
   format: number;
   keyID: KeyID;
   payload: Ciphertext;
 };
 
 /**
- * A page of the records written after `from`, in version order, ending at `cursor`. `epoch` is
- * the space's, the latest write's. `acknowledged` is the asking device's last mutation ID the
- * relay holds, read with the page.
+ * A page of the records written after `from`, in version order, ending at `cursor`.
+ * `acknowledged` is the asking device's last mutation ID the relay holds, read with the page.
  */
 export type PullPage = {
   from: Version;
   cursor: Version;
   hasMore: boolean;
-  epoch: Epoch;
   acknowledged: MutationID | 0;
   records: StoredRecord[];
 };
@@ -128,8 +120,6 @@ export function parsePush(body: Record<string, unknown>): Result<PushRequest, Pa
   if (!deviceID.ok) return deviceID;
   const mutationID = parseMutationID(body.mutationID);
   if (!mutationID.ok) return mutationID;
-  const epoch = parseEpoch(body.epoch);
-  if (!epoch.ok) return epoch;
   const records = parseArray(body.records, parsePushedRecord, "pushed records");
   if (!records.ok) return records;
   if (!records.value.length) return Err({ kind: "invalid", label: "pushed records" });
@@ -144,7 +134,6 @@ export function parsePush(body: Record<string, unknown>): Result<PushRequest, Pa
   return Ok({
     deviceID: deviceID.value,
     mutationID: mutationID.value,
-    epoch: epoch.value,
     records: records.value,
   });
 }
@@ -182,10 +171,6 @@ export function parsePushResult(value: unknown): Result<PushResult, ParseError> 
     }
     case "stale":
       return Ok({ kind: "stale" });
-    case "outdated": {
-      const epoch = parseEpoch(value.epoch);
-      return epoch.ok ? Ok({ kind: "outdated", epoch: epoch.value }) : epoch;
-    }
     default:
       return invalid;
   }
@@ -201,8 +186,6 @@ function parseStoredRecord(value: unknown): Result<StoredRecord, ParseError> {
   if (!deviceID.ok) return deviceID;
   const mutationID = parseMutationID(value.mutationID);
   if (!mutationID.ok) return mutationID;
-  const epoch = parseEpoch(value.epoch);
-  if (!epoch.ok) return epoch;
   const keyID = parseKeyID(value.keyID);
   if (!keyID.ok) return Err({ kind: "unencrypted" });
   const format = parseCount(value.format, "format", 1);
@@ -214,7 +197,6 @@ function parseStoredRecord(value: unknown): Result<StoredRecord, ParseError> {
     version: version.value,
     deviceID: deviceID.value,
     mutationID: mutationID.value,
-    epoch: epoch.value,
     format: format.value,
     keyID: keyID.value,
     payload: payload.value,
@@ -234,8 +216,6 @@ export function parsePullPage(
     return invalid;
   const cursor = parseVersion(value.cursor, "cursor");
   if (!cursor.ok) return cursor;
-  const epoch = parseEpoch(value.epoch);
-  if (!epoch.ok) return epoch;
   const acknowledged =
     value.acknowledged === 0 ? Ok(0 as const) : parseMutationID(value.acknowledged);
   if (!acknowledged.ok) return acknowledged;
@@ -251,7 +231,6 @@ export function parsePullPage(
     from: request.after,
     cursor: cursor.value,
     hasMore: value.hasMore,
-    epoch: epoch.value,
     acknowledged: acknowledged.value,
     records: records.value,
   });

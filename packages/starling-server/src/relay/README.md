@@ -18,7 +18,7 @@ Each account syncs only its _personal_ space, the one its `User` names. A sync r
 | --------------------------------- | --------------------------------------- |
 | `POST sync/push`, `GET sync/pull` | Sync with the account's space's records |
 
-Versions and limits in a query are decimal digits, so an empty or other form, such as `after=`, is a 400 rather than 0. Every payload is encrypted, so a push holding any write without a `keyID` is a 400 and writes nothing; a client that would send plaintext, such as through a bug, cannot. A push answers `{ kind: "applied", head }`, `{ kind: "stale" }` or `{ kind: "outdated", epoch }`. An app's Worker deletes a space with `env.SPACES.getByName(spaceID).destroy()`, which removes its records; no route exposes it. Requests that change data and that a browser marks as cross-site (`Sec-Fetch-Site`) are refused, since sessions are cookies.
+Versions and limits in a query are decimal digits, so an empty or other form, such as `after=`, is a 400 rather than 0. Every payload is encrypted, so a push holding any write without a `keyID` is a 400 and writes nothing; a client that would send plaintext, such as through a bug, cannot. A push answers `{ kind: "applied", head }` or `{ kind: "stale" }`. An app's Worker deletes a space with `env.SPACES.getByName(spaceID).destroy()`, which removes its records; no route exposes it. Requests that change data and that a browser marks as cross-site (`Sec-Fetch-Site`) are refused, since sessions are cookies.
 
 `API_PATH` in `@byearlybird/starling-protocol/routes` is the prefix, and `routeName(request)` a request's path below it, or undefined outside it. `serveRoute(route, request, context)` serves a route: a result object becomes uncached JSON, a missing route or method a 404 or 405, and cross-site requests that change data are refused; `context` is built only for a request it accepts. Handlers refuse invalid input themselves: the protocol's parsers return a `Result`, `readBody(request)` too, and `invalid(error)` turns a `ParseError` into a 400 saying why. Nothing a handler throws becomes a 400, so a bug is a 500, not a refusal.
 
@@ -32,14 +32,13 @@ Tests named `*.worker.test.ts` run inside workerd through `@cloudflare/vitest-pl
 
 ### Spaces (`space.ts`)
 
-- A space keeps one row per record, holding its latest write, so its storage is bounded by its records rather than its history ([record-store](../../../../docs/decisions/record-store.md)); each space has its own records, devices and epoch
+- A space keeps one row per record, holding its latest write, so its storage is bounded by its records rather than its history ([record-store](../../../../docs/decisions/record-store.md)); each space has its own records and devices
 - The space object does not decide who may use it, and does not parse client input; the routes parse requests and check access before calling it
 - Records are named by opaque labels, and their values are opaque: the relay stores and returns them unchanged and never reads, validates, merges or transforms them
-- The relay relies only on metadata about each write: its space, label, version, device, the device's mutation ID, its schema epoch, its format and its encryption key reference
+- The relay relies only on metadata about each write: its space, label, version, device, the device's mutation ID, its format and its encryption key reference
 - A push applies all its records or none: every record it names must still be at the version the client computed it from, including those it only checks
 - Each write takes a version later than every earlier write, and a push's writes take consecutive ones
 - A push ending at a mutation ID the device already pushed writes nothing, so retries are safe
-- A push from an earlier epoch than the space's latest write is refused, writing nothing, with the epoch it needs
 - Clients can read the records written after any version they have reached, in pages bounded by count and payload size, so a page is always small enough to return, with their own last applied mutation ID read at the same moment
 - Invalid requests are rejected before they reach the space
 - Records persist across restarts of their object; a space from before the record store starts empty, and one of a schema version this relay does not know is rejected without changing it

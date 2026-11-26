@@ -15,8 +15,6 @@ export type SpaceOptions<S extends Definitions> = {
   storage: StorageDescriptor;
   /** Where the space syncs once `startSync` is called. */
   relay: SyncTransport;
-  /** The schema's compatibility epoch, 1 by default; see `DBOptions`. */
-  epoch?: number;
   collections: DBOptions<S>["collections"];
 };
 
@@ -87,13 +85,12 @@ export async function openTestSpace<const S extends Definitions>(
 async function open<const S extends Definitions>({
   storage,
   relay,
-  epoch,
   collections,
 }: SpaceOptions<S>): Promise<Opened<S>> {
   const database = await storage.open();
   let db: DB<S>;
   try {
-    db = createDB({ storage: database, epoch, collections });
+    db = createDB({ storage: database, collections });
   } catch (error) {
     await database.close();
     throw error;

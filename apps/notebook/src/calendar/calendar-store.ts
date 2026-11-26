@@ -1,3 +1,4 @@
+import { platform } from "#platform";
 import { useStore } from "@nanostores/react";
 import { addDays, startOfDay } from "@studio/utils";
 import { atom } from "nanostores";
@@ -16,6 +17,8 @@ import type { CalendarAccess, CalendarOccurrence, DeviceCalendar } from "./calen
  * EventKit already holds them, and each device has its own.
  */
 export type CalendarState =
+  /** Where there are no device calendars to read, as on the web. */
+  | { readonly kind: "unavailable" }
   | { readonly kind: "loading" }
   | { readonly kind: "no-access"; readonly access: Exclude<CalendarAccess, "granted"> }
   | {
@@ -25,7 +28,9 @@ export type CalendarState =
     }
   | { readonly kind: "failed"; readonly error: string };
 
-const $calendarState = atom<CalendarState>({ kind: "loading" });
+const $calendarState = atom<CalendarState>(
+  platform.calendar === null ? { kind: "unavailable" } : { kind: "loading" },
+);
 
 /** Calendars switched off in Settings, kept on this device: EventKit's IDs differ on each. */
 const HIDDEN_KEY = "notebook.hidden-calendars";
@@ -137,6 +142,7 @@ let reading: Promise<void> | null = null;
 let queued: Span | null = null;
 
 function readCalendars(span: Span = fullSpan()): Promise<void> {
+  if (platform.calendar === null) return Promise.resolve();
   queued = span;
   if (reading !== null) return reading;
   reading = (async () => {

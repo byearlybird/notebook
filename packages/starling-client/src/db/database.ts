@@ -35,12 +35,7 @@ import type { Infer, Input, Schema } from "./schema";
 import { watch } from "./watch";
 import type { Watchable } from "./watch";
 import { MAX_PUSH_BYTES } from "@byearlybird/starling-protocol/sync";
-import {
-  FIRST_EPOCH,
-  MAX_PAYLOAD_BYTES,
-  nextMutationID,
-  parseEpoch,
-} from "@byearlybird/starling-protocol/ids";
+import { MAX_PAYLOAD_BYTES, nextMutationID } from "@byearlybird/starling-protocol/ids";
 import type { MutationID, SpaceID } from "@byearlybird/starling-protocol/ids";
 
 /** What a collection holds and how its records are identified. */
@@ -146,13 +141,6 @@ export type DB<S extends Definitions = Definitions> = Transaction<S> & {
 export type DBOptions<S extends Definitions> = {
   /** An open database whose tables are this engine's; it creates them if absent. */
   storage: Database;
-  /**
-   * The schema's compatibility epoch, 1 by default. Raise it only for a change
-   * that clients on an earlier epoch cannot safely keep writing, such as a
-   * rename. Once a client syncs at a higher epoch, earlier clients stop
-   * syncing until they update; their local reads and writes keep working.
-   */
-  epoch?: number;
   /** Collections by name. Names beginning with `~` are reserved for the database's own data. */
   collections: S & { readonly [Name in `~${string}`]?: never };
 };
@@ -160,7 +148,6 @@ export type DBOptions<S extends Definitions> = {
 /** Opens a database holding the declared collections. */
 export function createDB<const S extends Definitions>({
   storage,
-  epoch,
   collections,
 }: DBOptions<S>): DB<S> {
   if (!isRecord(collections)) throw new TypeError("Collections must be definitions keyed by name");
@@ -173,7 +160,7 @@ export function createDB<const S extends Definitions>({
     }
     definitions.set(name, definition);
   }
-  const engine = createEngine({ storage, epoch, definitions });
+  const engine = createEngine({ storage, definitions });
   const port: SyncPort = {
     getSyncPosition: engine.getSyncPosition,
     bindSpace: engine.bindSpace,
@@ -305,17 +292,11 @@ type UntypedDB = UntypedTransaction & {
 /** Storage, transactions, sync state and notifications, addressed by collection name and entity ID. */
 function createEngine({
   storage,
-  epoch: epochOption = FIRST_EPOCH,
   definitions,
 }: {
   storage: Database;
-  epoch?: number;
   definitions: ReadonlyMap<string, CollectionDefinition>;
 }) {
-  // The app's own setting, so an invalid one is a bug in the app.
-  const parsedEpoch = parseEpoch(epochOption);
-  if (!parsedEpoch.ok) throw new RangeError("Epoch must be a positive safe integer");
-  const epoch = parsedEpoch.value;
   const definitionOf = (collection: string): CollectionDefinition => {
     const definition = definitions.get(collection);
     if (!definition) throw new TypeError(`Unknown collection: ${collection}`);
@@ -398,10 +379,7 @@ function createEngine({
         return result;
       });
     },
-    getSyncPosition: async (): Promise<SyncPosition> => ({
-      ...(await run(() => readSyncPosition(storage))),
-      epoch,
-    }),
+    getSyncPosition: (): Promise<SyncPosition> => run(() => readSyncPosition(storage)),
     bindSpace: (spaceID: SpaceID): Promise<void> => run(() => bindSpace(storage, spaceID)),
     readPendingTransactions: (limit: number): Promise<PendingTransaction[]> =>
       run(() => readPendingTransactions(storage, limit)),

@@ -13,7 +13,7 @@ Why the repo is built the way it is, for Starling and the apps alike. Code and R
 
 ## Starling
 
-- [record-store](record-store.md): one encrypted current value per record, versioned by the relay and written whole with compare-and-set; records kept as written, epochs for breaking changes.
+- [record-store](record-store.md): one encrypted current value per record, versioned by the relay and written whole with compare-and-set; records kept as written, and no breaking schema changes.
 - [own-database](own-database.md): our own database and sync client rather than Dexie.
 - [sql-storage](sql-storage.md): the engine compiles to SQL over a `Database`, a file in the Tauri apps and Node's SQLite in memory in tests; no indexes, no `upgrade`.
 - [accounts-and-spaces](accounts-and-spaces.md): emailed-code sign-in, one space per account.

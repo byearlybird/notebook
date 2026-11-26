@@ -134,8 +134,6 @@ export function fakeRelay() {
   const state = {
     /** How many records each space was sent. */
     pushed: new Map<string, number>(),
-    /** The space's schema epoch: pushes from an earlier one are refused. */
-    epoch: 1,
     offline: false,
     signedOut: false,
   };
@@ -144,15 +142,14 @@ export function fakeRelay() {
     if (state.signedOut) throw new RelayError(401, "Sign in to sync");
   };
   const relay = {
-    push: vi.fn<SyncTransport["push"]>(async ({ spaceID, records, epoch }) => {
+    push: vi.fn<SyncTransport["push"]>(async ({ spaceID, records }) => {
       reach();
-      if (epoch < state.epoch) return { kind: "outdated", epoch: state.epoch };
       state.pushed.set(spaceID, (state.pushed.get(spaceID) ?? 0) + records.length);
       return { kind: "applied", head: 0 };
     }),
     pull: vi.fn<SyncTransport["pull"]>(async ({ after }) => {
       reach();
-      return { from: after, cursor: after, hasMore: false, epoch: 1, acknowledged: 0, records: [] };
+      return { from: after, cursor: after, hasMore: false, acknowledged: 0, records: [] };
     }),
   } satisfies SyncTransport;
   return { relay, state };

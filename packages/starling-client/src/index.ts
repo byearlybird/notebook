@@ -15,8 +15,11 @@ export {
 export { s, SchemaError, type Infer } from "./db/schema";
 export type { Watchable } from "./db/watch";
 export type { Space } from "./db/space";
-export { RecordTooLargeError, SyncUpdateRequiredError } from "./db/sync";
+export { RecordTooLargeError } from "./db/sync";
 export type { SyncStatus } from "./db/sync-client";
 export { RelayError } from "./db/http";
 export { tauriStorage } from "./db/storage-tauri";
+export { browserStorage } from "./db/storage-browser";
+export { StorageInUseError } from "./db/storage";
+export type { StorageDescriptor } from "./db/storage";
 export { passphraseProblem, UnknownKeyError, WrongPassphraseError } from "./db/encryption";

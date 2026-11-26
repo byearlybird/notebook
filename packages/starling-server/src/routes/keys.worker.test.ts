@@ -106,7 +106,6 @@ test("a new key moves the account to a new space and deletes the old one's data,
         spaceID,
         deviceID: "d",
         mutationID: 1,
-        epoch: 1,
         records: [
           { kind: "write", label: "r1", base: 0, format: 3, keyID: "k1", payload: "ciphertext" },
         ],
@@ -158,7 +157,6 @@ test("the relay refuses plaintext payloads", async () => {
         spaceID: ada.account.spaceID,
         deviceID: "d",
         mutationID,
-        epoch: 1,
         records: [{ kind: "write", label: "r1", base: 0, format: 3, keyID, payload: "{}" }],
       }),
     });

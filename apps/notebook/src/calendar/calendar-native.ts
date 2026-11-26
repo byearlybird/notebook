@@ -1,4 +1,4 @@
-import { Channel, invoke } from "@tauri-apps/api/core";
+import { platform } from "#platform";
 import { addDays, Err, isRecord, Ok, startOfDay } from "@studio/utils";
 import type { Result } from "@studio/utils";
 import type { Occurrence } from "./calendar-day";
@@ -6,7 +6,8 @@ import type { Occurrence } from "./calendar-day";
 /**
  * The device's calendars, through `plugins/tauri-plugin-calendar`, which
  * reads EventKit. Each reply is checked here once, so the rest of the app
- * holds plain types; a failed command is a sentence to show.
+ * holds plain types; a failed command is a sentence to show. The web has no
+ * plugin, and the store reads nothing there (`calendar-store.ts`).
  */
 
 export type CalendarAccess = "granted" | "denied" | "not-determined" | "restricted";
@@ -83,13 +84,13 @@ export function eventDetails(id: string, startMs: number): Promise<Result<EventD
  */
 export function watchCalendars(onChange: () => void): () => void {
   let watching = true;
-  const channel = new Channel<unknown>();
-  channel.onmessage = () => {
-    if (watching) onChange();
-  };
-  invoke("plugin:calendar|watch", { onChange: channel }).catch((error: unknown) => {
-    console.error("Couldn't watch the calendars", error);
-  });
+  platform.calendar
+    ?.watch(() => {
+      if (watching) onChange();
+    })
+    .catch((error: unknown) => {
+      console.error("Couldn't watch the calendars", error);
+    });
   return () => {
     watching = false;
   };
@@ -109,9 +110,10 @@ async function run<T>(
   args: Record<string, unknown>,
   parse: (reply: unknown) => T | null,
 ): Promise<Result<T, string>> {
+  if (platform.calendar === null) return Err(FAILED);
   let reply: unknown;
   try {
-    reply = await invoke(command, args);
+    reply = await platform.calendar.invoke(command, args);
   } catch (error) {
     console.error(`The calendar plugin's ${command} failed`, error);
     return Err(FAILED);

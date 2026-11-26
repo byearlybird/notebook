@@ -1,7 +1,6 @@
 import {
   parseCiphertext,
   parseDeviceID,
-  parseEpoch,
   parseKeyID,
   parseLabel,
   parseMutationID,
@@ -25,5 +24,4 @@ export const keyID = (value: string) => valid(parseKeyID(value));
 export const label = (value: string) => valid(parseLabel(value));
 export const version = (value: number) => valid(parseVersion(value));
 export const mutationID = (value: number) => valid(parseMutationID(value));
-export const epoch = (value: number) => valid(parseEpoch(value));
 export const ciphertext = (value: string) => valid(parseCiphertext(value));

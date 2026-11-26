@@ -17,6 +17,7 @@ import {
 export function CalendarPanel() {
   const state = useCalendarState();
   switch (state.kind) {
+    case "unavailable":
     case "loading":
       return null;
     case "failed":

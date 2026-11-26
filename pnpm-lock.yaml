@@ -310,6 +310,9 @@ importers:
       vite-plus:
         specifier: 'catalog:'
         version: 1.2.0(@types/node@24.13.3)(@vitest/ui@5.0.4)(esbuild@0.28.2)(happy-dom@20.14.6)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)
+      wrangler:
+        specifier: 'catalog:'
+        version: 4.152.0(@types/node@24.13.3)
 
   apps/plates:
     dependencies:
@@ -491,6 +494,9 @@ importers:
       '@byearlybird/starling-protocol':
         specifier: workspace:*
         version: link:../starling-protocol
+      '@sqlite.org/sqlite-wasm':
+        specifier: 3.54.1-build1
+        version: 3.54.1-build1
       '@studio/utils':
         specifier: workspace:*
         version: link:../utils
@@ -1492,6 +1498,10 @@ packages:
 
   '@speed-highlight/core@1.2.24':
     resolution: {integrity: sha512-qeW2e1l78afw8VhRPfPQ1Gjj+KU5XFQ/OFV5ti6eTa9bruO7mJyZtA4vw0ofqmA3tKCkROE9xLk3VZoeRc98nw==}
+
+  '@sqlite.org/sqlite-wasm@3.54.1-build1':
+    resolution: {integrity: sha512-foW427VBLJ3G87bsnvQTZCc9zYe0Fq1wH0pz1I6BlKLKXcArIAyTkHtq0iT2llmhcMQt9T/p6l5PpQQh+6O8uQ==}
+    engines: {node: '>=22'}
 
   '@tailwindcss/node@4.3.3':
     resolution: {integrity: sha512-/T8IKEsf9VTU6tLjgC7+sv2mOPtQxzE2jMw7u4Tt40Tx+QSZxpzh95/H6cMKoja9XuW7iMdLJYBB0o9G1CaAgg==}
@@ -3488,6 +3498,8 @@ snapshots:
   '@sindresorhus/is@7.2.0': {}
 
   '@speed-highlight/core@1.2.24': {}
+
+  '@sqlite.org/sqlite-wasm@3.54.1-build1': {}
 
   '@tailwindcss/node@4.3.3':
     dependencies:

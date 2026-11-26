@@ -102,14 +102,13 @@ export type Note = Infer<typeof noteSchema>;
 export type Task = Infer<typeof taskSchema>;
 export type TestDB = DB<ReturnType<typeof testCollections>>;
 
-export type TestDBOptions = { epoch?: number };
 export const testCollections = () => ({
   notes: collection({ schema: noteSchema, key: "id" }),
   tasks: collection({ schema: taskSchema, key: "id" }),
 });
 /** Opens the test schema on `storage`, closing it after the test. */
-export function openTestDB(storage: Database, options: TestDBOptions = {}): TestDB {
-  const db = createDB({ storage, ...options, collections: testCollections() });
+export function openTestDB(storage: Database): TestDB {
+  const db = createDB({ storage, collections: testCollections() });
   cleanups.push(() => db.close());
   return db;
 }
@@ -135,14 +134,14 @@ export async function openStorage(name: string = crypto.randomUUID()): Promise<D
   return { ...database, close: async () => {} };
 }
 /** A database on fresh storage, which `reopenDB` reopens by its name. */
-export async function testDB(options: TestDBOptions = {}) {
+export async function testDB() {
   const name = `test-${crypto.randomUUID()}`;
   const storage = await openStorage(name);
-  return { name, storage, db: openTestDB(storage, options) };
+  return { name, storage, db: openTestDB(storage) };
 }
 /** Another handle on the database `testDB` named `name`, as the app opens it again. */
-export async function reopenDB(name: string, options: TestDBOptions = {}) {
-  return openTestDB(await openStorage(name), options);
+export async function reopenDB(name: string) {
+  return openTestDB(await openStorage(name));
 }
 
 /** Reads the engine's tables, for tests that check what a write left behind. */
@@ -194,7 +193,6 @@ export async function sealed(
     spaceID: string;
     deviceID: string;
     mutationID: number;
-    epoch?: number;
     collection: string;
     entityID: string;
     base?: number;
@@ -207,7 +205,6 @@ export async function sealed(
     label,
     deviceID: ids.deviceID(place.deviceID),
     mutationID: ids.mutationID(place.mutationID),
-    epoch: ids.epoch(place.epoch ?? 1),
   };
   return {
     kind: "write",

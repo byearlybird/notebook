@@ -9,9 +9,8 @@ import {
   DialogTitle,
 } from "@studio/ui";
 import { describeParseError, localDayKey, parseJSON, plural } from "@studio/utils";
-import { save as chooseSavePath } from "@tauri-apps/plugin-dialog";
-import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { useRef, useState } from "react";
+import { platform } from "#platform";
 import { useNotebookSpace } from "../entries/use-notebook";
 import { deleteAllData, exportNotebook, importNotebook } from "./backup-actions";
 import type { ImportCounts } from "./backup-actions";
@@ -35,7 +34,7 @@ export function BackupPanel() {
     setStatus({ kind: "busy" });
     try {
       const { backup, skipped } = await exportNotebook(space);
-      const saved = await saveFile(
+      const saved = await platform.saveTextFile(
         `notebook-${localDayKey(new Date())}.json`,
         JSON.stringify(backup, null, 2),
       );
@@ -181,19 +180,4 @@ function describeImport({ entries, habits, habitCompletions, recaps }: ImportCou
   if (habitCompletions > 0) added.push(plural(habitCompletions, "habit check-in"));
   if (recaps > 0) added.push(plural(recaps, "recap"));
   return `Added ${added.join(", ")}.`;
-}
-
-/**
- * Asks where to save `text`, suggesting `name`, and writes it there; false when the user
- * cancels. The system's dialog, since the webview ignores a download link. Choosing a path
- * in it is what lets the page write there (src-tauri/capabilities/default.json).
- */
-async function saveFile(name: string, text: string): Promise<boolean> {
-  const path = await chooseSavePath({
-    defaultPath: name,
-    filters: [{ name: "JSON", extensions: ["json"] }],
-  });
-  if (path === null) return false;
-  await writeTextFile(path, text);
-  return true;
 }

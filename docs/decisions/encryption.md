@@ -6,7 +6,7 @@ Without encryption, anyone who can read a space's Durable Object, including whoe
 
 ## Decision
 
-- **Each account has one account key,** a random 256-bit secret made on the client the first time the account syncs. Unlocking it derives, by HKDF-SHA-256 under a distinct `info` each, the AES-256-GCM key that encrypts every record's value and the label key below; the secret is used for nothing else, so no key serves two algorithms. The encryption key encrypts every record's value with a fresh IV; the additional data names the record and its writer (space, label, device, mutation ID, epoch, format, key ID), so the server cannot pass one record's value off as another's ([record-store](record-store.md)).
+- **Each account has one account key,** a random 256-bit secret made on the client the first time the account syncs. Unlocking it derives, by HKDF-SHA-256 under a distinct `info` each, the AES-256-GCM key that encrypts every record's value and the label key below; the secret is used for nothing else, so no key serves two algorithms. The encryption key encrypts every record's value with a fresh IV; the additional data names the record and its writer (space, label, device, mutation ID, format, key ID), so the server cannot pass one record's value off as another's ([record-store](record-store.md)).
 - **Each account also has a label key,** an HMAC-SHA-256 key derived beside the encryption key whenever a device unlocks it, and kept beside it as non-extractable. Labels and payloads persist on the relay, so the derivation's parameters are fixed: changing one means starting every space again. A record's label on the wire is the HMAC of its collection and ID, so the relay can tell records apart without learning either. Deriving it leaves key bundles as they were, so no account sets its passphrase again; a device that kept its key from before unlocks once more, since a kept key cannot be read back out to derive from.
 - **Encryption is the only mode.** Sync cannot start without the key, and the protocol requires a key ID on every envelope, so the relay refuses plaintext and a client bug cannot leak data.
 - **A new key always means a new space.** The server switches the account's space in the same batch that saves the new key bundle, conditional on the key it replaces, then deletes the old space, so a space never holds two keys' values.
@@ -16,7 +16,7 @@ Without encryption, anyone who can read a space's Durable Object, including whoe
 
 ## Consequences
 
-- The server still sees metadata: who syncs, when, how many records a space holds, how often each changes and how large it is, which change together, device IDs and epochs. Labels are opaque, so it learns no collection, ID, field or value, though a tombstone's short length likely shows which records are deleted.
+- The server still sees metadata: who syncs, when, how many records a space holds, how often each changes and how large it is, which change together, and device IDs. Labels are opaque, so it learns no collection, ID, field or value, though a tombstone's short length likely shows which records are deleted.
 - The server can withhold a record's value or serve an older one, but cannot alter one or present it as another record's without clients skipping it.
 - The server serves the app's code, so a compromised build or injected script can use an unlocked key. Non-extractable keys only stop the raw key being copied off the device.
 - Anyone with a session, or the D1 data, can guess passphrases offline against the bundle, so passphrases need at least 12 characters.

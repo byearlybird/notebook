@@ -1,3 +1,4 @@
+import { StorageInUseError } from "@byearlybird/starling-client";
 import type { Client } from "@byearlybird/starling-client";
 import { ClientProvider } from "@byearlybird/starling-react";
 import { IconContext } from "@phosphor-icons/react";
@@ -45,6 +46,7 @@ export function mountApp({
       root.render(
         <div role="alert" className="flex flex-col items-start gap-3 p-6 text-body">
           <p>Could not open your {app.data}.</p>
+          {error instanceof StorageInUseError && <p className="text-caption">{error.message}</p>}
           {/* Loading the page again opens the data afresh */}
           <Button size="sm" intent="secondary" onClick={() => window.location.reload()}>
             Try again

@@ -23,7 +23,6 @@ const context: RecordContext = {
   label: ids.label("label-1"),
   deviceID: ids.deviceID("device-1"),
   mutationID: ids.mutationID(7),
-  epoch: ids.epoch(1),
 };
 const payload = { collection: "notes", entityID: "a", value: { id: "a", title: "Top secret" } };
 const encode = (key: AccountKey, value: unknown = payload, at = context) =>
@@ -157,7 +156,6 @@ describe("payload encryption", () => {
       { label: ids.label("label-2") },
       { deviceID: ids.deviceID("device-2") },
       { mutationID: ids.mutationID(8) },
-      { epoch: ids.epoch(2) },
     ]) {
       expect(await decode(key, encoded, { ...context, ...moved })).toBeUndefined();
     }
@@ -177,8 +175,8 @@ describe("payload encryption", () => {
     const { key: other } = await createAccountKey(passphrase, "user-1", fast);
     const fromOther = await encode(other);
     await expect(decode(key, fromOther)).rejects.toBeInstanceOf(UnknownKeyError);
-    // The log's formats, and any later one, stop decoding too.
-    for (const format of [1, 2, 4]) {
+    // The log's formats, the epoch's, and any later one, stop decoding too.
+    for (const format of [1, 2, 3, 5]) {
       const unknown = { ...(await encode(key)), format };
       await expect(decode(key, unknown)).rejects.toThrow(`Unsupported payload format: ${format}`);
     }

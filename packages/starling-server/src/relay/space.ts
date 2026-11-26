@@ -6,22 +6,21 @@ import type {
   PushResult,
   StoredRecord,
 } from "@byearlybird/starling-protocol/sync";
-import { FIRST_EPOCH, nextVersion, UNWRITTEN } from "@byearlybird/starling-protocol/ids";
-import type { DeviceID, Epoch, MutationID, Version } from "@byearlybird/starling-protocol/ids";
+import { nextVersion, UNWRITTEN } from "@byearlybird/starling-protocol/ids";
+import type { DeviceID, MutationID, Version } from "@byearlybird/starling-protocol/ids";
 
 // The relay keeps each record's latest encrypted value (docs/decisions/record-store.md) and never
 // reads it. It uses only envelope metadata: record labels and versions, device and mutation IDs,
-// schema epochs, formats and key IDs. Each space is its own object, and the object does not know
+// formats and key IDs. Each space is its own object, and the object does not know
 // who may use it; the Worker decides that. The Worker parses client input with
 // `@byearlybird/starling-protocol/sync` first, so the object only receives trusted values and
 // never throws over bad requests.
 
 // Bump whenever the schema changes, and decide what a space of the previous version becomes: a
 // space of any version this relay does not know fails to open.
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 // One row per record, holding its latest write. Versions count writes across the space, so the
-// highest is the head, and the latest write's epoch is the space's: a push from an earlier epoch
-// is refused, so epochs never decrease along versions. `devices` holds each device's last
+// highest is the head. `devices` holds each device's last
 // mutation ID the relay applied, so a retried push writes nothing. The schema version lives in a
 // table because Durable Objects do not allow `PRAGMA user_version`.
 const SCHEMA = [
@@ -30,7 +29,6 @@ const SCHEMA = [
     version INTEGER NOT NULL UNIQUE,
     device_id TEXT NOT NULL,
     mutation_id INTEGER NOT NULL,
-    epoch INTEGER NOT NULL,
     format INTEGER NOT NULL,
     key_id TEXT NOT NULL,
     payload TEXT NOT NULL
@@ -79,9 +77,9 @@ export class SpaceObject extends DurableObject<unknown> {
       const { version } = this.sql
         .exec<{ version: number }>("SELECT version FROM relay_schema")
         .one();
-      // Versions 1 and 2 held the log, and 3 the log beside a record store no client wrote to
-      // yet. No client reads the log any more, so such a space starts empty, as each app's
-      // storage file does (docs/decisions/record-store.md).
+      // Versions 1 and 2 held the log, 3 the log beside a record store no client wrote to yet,
+      // and 4 records with a schema epoch. No build that wrote them is in use, so such a space
+      // starts empty (docs/decisions/record-store.md).
       if (version < SCHEMA_VERSION) {
         this.dropTables();
         this.createSchema();
@@ -117,15 +115,12 @@ export class SpaceObject extends DurableObject<unknown> {
     this.ctx.storage.transactionSync(() => this.createSchema());
   }
 
-  /** The latest write's version and epoch: the space's head and epoch. */
-  private tail(): { version: Version; epoch: Epoch } {
+  /** The latest write's version: the space's head. */
+  private head(): Version {
     const last = this.sql
-      .exec<{
-        version: Version;
-        epoch: Epoch;
-      }>("SELECT version, epoch FROM records ORDER BY version DESC LIMIT 1")
+      .exec<{ version: Version }>("SELECT version FROM records ORDER BY version DESC LIMIT 1")
       .toArray()[0];
-    return last ?? { version: UNWRITTEN, epoch: FIRST_EPOCH };
+    return last?.version ?? UNWRITTEN;
   }
 
   private lastMutation(device: DeviceID): MutationID | 0 {
@@ -139,32 +134,29 @@ export class SpaceObject extends DurableObject<unknown> {
 
   /**
    * Applies a push's records together, or none of them. A push ending at a mutation ID the device
-   * already pushed is a retry, which writes nothing. One from an earlier epoch than the space's is
-   * refused, and so is one naming a record that has moved past its base. Writes take consecutive
+   * already pushed is a retry, which writes nothing. One naming a record that has moved past its
+   * base is refused. Writes take consecutive
    * versions after the head; checks only had to hold.
    */
-  async push({ deviceID: device, mutationID, epoch, records }: PushRequest): Promise<PushResult> {
+  async push({ deviceID: device, mutationID, records }: PushRequest): Promise<PushResult> {
     return this.ctx.storage.transactionSync((): PushResult => {
-      const tail = this.tail();
-      if (mutationID <= this.lastMutation(device)) return { kind: "applied", head: tail.version };
-      if (epoch < tail.epoch) return { kind: "outdated", epoch: tail.epoch };
+      let head = this.head();
+      if (mutationID <= this.lastMutation(device)) return { kind: "applied", head };
       for (const { label, base } of records) {
         const current = this.sql
           .exec<{ version: Version }>("SELECT version FROM records WHERE label = ?", label)
           .toArray()[0];
         if ((current?.version ?? UNWRITTEN) !== base) return { kind: "stale" };
       }
-      let head = tail.version;
       for (const record of records) {
         if (record.kind === "check") continue;
         head = nextVersion(head);
         this.sql.exec(
-          "INSERT OR REPLACE INTO records (label, version, device_id, mutation_id, epoch, format, key_id, payload) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT OR REPLACE INTO records (label, version, device_id, mutation_id, format, key_id, payload) VALUES (?, ?, ?, ?, ?, ?, ?)",
           record.label,
           head,
           device,
           mutationID,
-          epoch,
           record.format,
           record.keyID,
           record.payload,
@@ -184,12 +176,12 @@ export class SpaceObject extends DurableObject<unknown> {
    * last applied mutation ID read at the same moment.
    */
   async pull({ deviceID: device, after, limit }: PullRequest): Promise<PullResult> {
-    const { version: head, epoch } = this.tail();
+    const head = this.head();
     if (after > head) return { kind: "cursor-ahead", head };
     // One extra row tells whether another page follows.
     // Rows hold only what the relay wrote after parsing it, so they carry the brands of the values they store.
     const rows = this.sql.exec<StoredRecord>(
-      "SELECT label, version, device_id AS deviceID, mutation_id AS mutationID, epoch, format, key_id AS keyID, payload FROM records WHERE version > ? ORDER BY version LIMIT ?",
+      "SELECT label, version, device_id AS deviceID, mutation_id AS mutationID, format, key_id AS keyID, payload FROM records WHERE version > ? ORDER BY version LIMIT ?",
       after,
       limit + 1,
     );
@@ -206,6 +198,6 @@ export class SpaceObject extends DurableObject<unknown> {
     }
     const cursor = records.at(-1)?.version ?? after;
     const acknowledged = this.lastMutation(device);
-    return { kind: "page", page: { from: after, cursor, hasMore, epoch, acknowledged, records } };
+    return { kind: "page", page: { from: after, cursor, hasMore, acknowledged, records } };
   }
 }

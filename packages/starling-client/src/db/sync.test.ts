@@ -1,16 +1,9 @@
 import { describe, expect, test } from "vite-plus/test";
 import { testRelay } from "@byearlybird/starling-server/test-utils";
 import type { TestRelay } from "@byearlybird/starling-server/test-utils";
-import { readState, on, reopenDB, sealed, testAccountKey, testDB } from "./test-utils";
+import { readState, on, sealed, testAccountKey, testDB } from "./test-utils";
 import type { TestDB } from "./test-utils";
-import {
-  encodePush,
-  planPush,
-  recordKey,
-  RecordTooLargeError,
-  recordTargets,
-  SyncUpdateRequiredError,
-} from "./sync";
+import { encodePush, planPush, recordKey, RecordTooLargeError, recordTargets } from "./sync";
 import { createSyncClient } from "./sync-client";
 import type { SyncTransport } from "./sync-client";
 import type { AccountKey } from "./encryption";
@@ -39,7 +32,7 @@ function syncWith(
 /** A push from another device, writing whole records over the versions given. */
 async function pushFrom(
   relay: TestRelay,
-  device: { deviceID: string; mutationID: number; epoch?: number },
+  device: { deviceID: string; mutationID: number },
   records: { collection?: string; entityID: string; base?: number; text: string }[],
 ) {
   const sealedRecords = await Promise.all(
@@ -47,7 +40,7 @@ async function pushFrom(
       sealed(accountKey, { spaceID: SPACE, ...device, collection, entityID, base }, text),
     ),
   );
-  return relay.push({ ...device, epoch: device.epoch ?? 1, records: sealedRecords });
+  return relay.push({ ...device, records: sealedRecords });
 }
 /** The relay's latest version. */
 const head = async (relay: TestRelay) => (await relay.pull("observer", 0)).cursor;
@@ -142,7 +135,7 @@ describe("convergence through the record store", () => {
     const request = await encodePush(
       planPush(pending, (c, id) => records.get(recordKey(c, id))!, Infinity),
       (c, id) => labels.get(recordKey(c, id))!,
-      { spaceID: SPACE, deviceID, epoch: ids.epoch(1) },
+      { spaceID: SPACE, deviceID },
       accountKey,
     );
     await port.beginPush(request.mutationID);
@@ -317,7 +310,6 @@ describe("convergence through the record store", () => {
     await relay.push({
       deviceID: "future-device",
       mutationID: 1,
-      epoch: 1,
       records: [{ kind: "write", label: "x", base: 0, format: 7, keyID: "k", payload: "opaque" }],
     });
     await expect(syncWith(relay, db!)).rejects.toThrow("Unsupported payload format");
@@ -333,7 +325,7 @@ describe("convergence through the record store", () => {
     await syncWith(relay, second);
     expect(await second.get("notes", "secret")).toEqual({ id: "secret", title: "Top secret" });
     const [row] = (await relay.pull("observer", 0)).records;
-    expect(row).toMatchObject({ format: 3, keyID: accountKey.keyID });
+    expect(row).toMatchObject({ format: 4, keyID: accountKey.keyID });
     expect(JSON.stringify(row)).not.toContain("secret");
     expect(JSON.stringify(row)).not.toContain("notes");
     // A client with another key stops instead of skipping what it cannot read.
@@ -342,48 +334,5 @@ describe("convergence through the record store", () => {
       "cannot decrypt",
     );
     expect((await stranger["~sync"].getSyncPosition()).cursor).toBe(0);
-  });
-});
-
-describe("schema epochs", () => {
-  // Epoch 2 replaced the `status` string with a `done` flag, a change epoch 1 clients cannot keep writing.
-  const epochTwo = { epoch: 2 };
-
-  test("clients on an older epoch stop syncing until they update, then catch up", async () => {
-    const relay = await testRelay();
-    const { db: old, name } = await testDB();
-    const { db: idle } = await testDB();
-    const { db: current } = await testDB(epochTwo);
-    await old.insert("notes", { id: "a", title: "A", status: "done" });
-    await old.insert("notes", { id: "b", title: "B", status: "open" });
-    await syncWith(relay, old);
-    // Newer clients read older data.
-    await syncWith(relay, current);
-    expect(await current.get("notes", "a")).toEqual({ id: "a", title: "A", status: "done" });
-
-    await current.update("notes", "a", { title: "Renamed", done: false });
-    await syncWith(relay, current);
-    await old.update("notes", "a", { status: "open" });
-    // The relay refuses the older client's write, which stays pending and visible locally.
-    await expect(syncWith(relay, old)).rejects.toThrow(SyncUpdateRequiredError);
-    expect(await old.get("notes", "a")).toEqual({ id: "a", title: "A", status: "open" });
-    expect(await old["~sync"].readPendingTransactions(10)).toHaveLength(1);
-    // An older client with nothing to send applies nothing from a pull holding a newer record.
-    await expect(syncWith(relay, idle)).rejects.toMatchObject({ epoch: 1, requiredEpoch: 2 });
-    expect(await idle.query("notes")).toEqual([]);
-    expect((await idle["~sync"].getSyncPosition()).cursor).toBe(0);
-
-    // After updating, the pending write goes through and every client converges.
-    await old.close();
-    const updated = await reopenDB(name, epochTwo);
-    await syncWith(relay, updated);
-    await syncWith(relay, current);
-    expect(await updated.get("notes", "a")).toEqual({
-      id: "a",
-      title: "Renamed",
-      status: "open",
-      done: false,
-    });
-    expect(await current.get("notes", "a")).toEqual(await updated.get("notes", "a"));
   });
 });

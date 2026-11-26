@@ -1,6 +1,5 @@
 import { CaretUpDownIcon } from "@phosphor-icons/react";
 import { absurd } from "@studio/utils";
-import { useSyncStatus } from "@byearlybird/starling-react";
 import {
   Button,
   Dialog,
@@ -78,8 +77,7 @@ export function WelcomeDialog({ app }: { app: AppIdentity }) {
  * signed in. It reads no collections, so it takes no app's client type.
  */
 export function AccountPanel({ app }: { app: AppIdentity }) {
-  const { space, session, actions } = useAccount();
-  const status = useSyncStatus(space);
+  const { session, actions } = useAccount();
   const syncProblem = useSyncProblem();
   const [dialog, setDialog] = useAccountDialog(session, CLOSED);
 
@@ -103,13 +101,6 @@ export function AccountPanel({ app }: { app: AppIdentity }) {
         onOpen={setDialog}
         onSignOut={confirmSignOut}
       />
-      {status.kind === "update-required" && (
-        // Only a newer build of the app can sync again: reloading the page loads the same code.
-        <p role="status" className="text-caption text-text-muted">
-          A newer version of {app.name} is syncing your {app.data}. Update {app.name} to keep
-          syncing; your changes are saved on this device.
-        </p>
-      )}
       {syncProblem?.kind === "record-too-large" && (
         <p role="status" className="text-caption text-text-muted">
           Something in your {app.data} is too large to sync, and later changes wait behind it.

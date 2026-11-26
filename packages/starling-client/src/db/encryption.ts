@@ -11,7 +11,6 @@ import {
 import type {
   Ciphertext,
   DeviceID,
-  Epoch,
   KeyID,
   Label,
   MutationID,
@@ -26,9 +25,10 @@ import type {
 /**
  * The payload format: a record's collection, ID and value as JSON, encrypted with AES-256-GCM, its
  * IV before the ciphertext, in base64url. Every payload is encrypted. The log's payloads were
- * formats 1 and 2, so no client mistakes one for the other.
+ * formats 1 and 2, and 3 named a schema epoch in its additional data, so no client mistakes one
+ * for another.
  */
-export const RECORD_FORMAT = 3;
+export const RECORD_FORMAT = 4;
 /** The shortest passphrase that can wrap an account key. Anyone with the key bundle can guess offline, so length is the defense. */
 const MIN_PASSPHRASE_LENGTH = 12;
 /** PBKDF2-HMAC-SHA256 iterations for new bundles, OWASP's recommendation. Bundles record theirs, so it can rise later. */
@@ -338,32 +338,22 @@ export async function labelRecord(
 
 /**
  * Additional data for a payload: the record it holds and the write that made it, so a payload
- * decrypts only as the record, space, device, transaction and epoch it was made for.
+ * decrypts only as the record, space, device and transaction it was made for.
  */
-const recordAAD = ({ spaceID, label, deviceID, mutationID, epoch }: RecordContext, keyID: KeyID) =>
+const recordAAD = ({ spaceID, label, deviceID, mutationID }: RecordContext, keyID: KeyID) =>
   utf8.encode(
-    JSON.stringify([
-      "starling-record",
-      spaceID,
-      label,
-      deviceID,
-      mutationID,
-      epoch,
-      RECORD_FORMAT,
-      keyID,
-    ]),
+    JSON.stringify(["starling-record", spaceID, label, deviceID, mutationID, RECORD_FORMAT, keyID]),
   );
 
 /**
- * A record's payload in the relay: its space and label, and the device, mutation ID and epoch of
- * the push that wrote it. Its version is not here, since the relay assigns that after encryption.
+ * A record's payload in the relay: its space and label, and the device and mutation ID of the
+ * push that wrote it. Its version is not here, since the relay assigns that after encryption.
  */
 export type RecordContext = {
   spaceID: SpaceID;
   label: Label;
   deviceID: DeviceID;
   mutationID: MutationID;
-  epoch: Epoch;
 };
 /** A payload in its wire form: its format, the key that encrypts it, and the ciphertext. */
 export type EncryptedPayload = { format: number; keyID: KeyID; payload: Ciphertext };
