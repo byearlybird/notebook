@@ -239,7 +239,6 @@ function MealForm({
   );
 }
 
-/** A rating's question, the chosen step's wording, and the slider with its target band */
 function Rating({
   label,
   scale,

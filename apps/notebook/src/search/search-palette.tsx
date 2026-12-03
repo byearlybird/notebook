@@ -111,7 +111,6 @@ export function NotebookSearch() {
   );
 }
 
-/** The text with its first match marked. */
 function MarkedText({ text, needle }: { text: string; needle: string }) {
   const match = findMatch(text, needle);
   // Lowering a few characters, such as İ, changes their length, and the offsets with it.

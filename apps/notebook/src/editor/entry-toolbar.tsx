@@ -258,7 +258,6 @@ function ScrollingActions({ children }: { children: ReactNode }) {
   );
 }
 
-/** Copies the entry; a check confirms it. */
 function CopyButton({ onCopy }: { onCopy?: () => Promise<boolean> }) {
   const [copied, setCopied] = useState(false);
 

@@ -10,7 +10,7 @@ import type { SyncTransport } from "./sync-client";
 import { sealed, testAccountKey } from "./test-utils";
 
 // The client's scheduling against a relay in this process. HTTP itself is
-// covered by http-transport.test.ts, and merge rules by sync.test.ts.
+// covered by relay-http.test.ts, and merge rules by sync.test.ts.
 
 const todoSchema = s.object({ id: s.string(), title: s.string(), completed: s.boolean() });
 const labelSchema = s.object({ id: s.string(), name: s.string() });

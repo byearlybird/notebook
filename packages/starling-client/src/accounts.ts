@@ -56,7 +56,6 @@ export interface SessionCache {
   write(session: SavedSession | null): void;
 }
 
-/** Keeps the session in `localStorage`. */
 export function localSessionCache(storage: Storage, key: string): SessionCache {
   return {
     read() {

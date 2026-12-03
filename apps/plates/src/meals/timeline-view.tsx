@@ -75,7 +75,6 @@ export function TimelineView({
   );
 }
 
-/** The thumbnail, the time over the name (marked if a snack), and the ratings; pressing it opens it to edit */
 function MealRow({ meal, onOpen }: { meal: Meal; onOpen: () => void }) {
   return (
     <button

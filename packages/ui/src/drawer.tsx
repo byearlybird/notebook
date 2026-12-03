@@ -179,8 +179,6 @@ interface DrawerBarProps {
  */
 function DrawerBar({ title, titleDisplay, leading }: DrawerBarProps) {
   return (
-    // Taps pass through to the header under it, such as a title accessory,
-    // and only its controls catch them.
     <div className="pointer-events-none absolute inset-x-0 top-0 z-10 px-4 pt-(--drawer-bar-top) [--scroll-timeline:--drawer-content-scroll]">
       {/* Fades in with the title, without its rise. */}
       <div

@@ -28,7 +28,6 @@ const NO_DAY_HABITS = new Map<DayKey, DayHabit[]>();
 // Weeks mode reads its own weeks, so the days' queries read none meanwhile.
 const NO_DATES: Date[] = [];
 
-/** The rendered span of days: a start date plus however many days follow it. */
 type DateWindow = { start: Date; days: number };
 
 /** The previous, current, and following weeks around `date`, Monday first. */

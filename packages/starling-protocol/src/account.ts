@@ -3,8 +3,6 @@ import type { ParseError, Result } from "@studio/utils";
 import { parseSpaceID } from "./ids";
 import type { SpaceID } from "./ids";
 
-// The signed-in user, as the relay's `me` route sends it and the client parses it.
-
 /** A signed-in user, as the relay reports them, with the ID of the personal space they sync. */
 export type User = { userID: string; email: string; spaceID: SpaceID };
 

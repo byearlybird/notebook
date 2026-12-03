@@ -26,7 +26,6 @@ function deleteDatabase(name: string): Promise<void> {
   });
 }
 
-/** Deletes the app's records and key and reloads the page. */
 export function webviewDevice(
   names: StorageNames,
   storage: StorageDescriptor,

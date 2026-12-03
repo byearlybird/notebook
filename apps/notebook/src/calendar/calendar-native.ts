@@ -79,7 +79,7 @@ export function eventDetails(id: string, startMs: number): Promise<Result<EventD
 
 /**
  * Calls `onChange` whenever the device's calendars or events change, or
- * access is granted. Until it stops, as nothing can unregister the channel,
+ * access is granted. Nothing can unregister the channel, so once stopped its
  * later messages are ignored.
  */
 export function watchCalendars(onChange: () => void): () => void {

@@ -104,7 +104,6 @@ export interface ReadTransaction<S extends Definitions> {
   ): Promise<Map<RecordOf<S[C]>[F], number>>;
 }
 
-/** Reads and writes inside a transaction. */
 export interface Transaction<S extends Definitions> extends ReadTransaction<S> {
   /**
    * Adds a record under the ID in its key field, filling its absent defaulted

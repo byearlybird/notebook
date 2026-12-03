@@ -289,7 +289,6 @@ function EntryItem({
   onPickDate,
 }: {
   node: EntryNode;
-  /** The row above in the same list, if any. */
   previousSibling: EntryNode | undefined;
   depth: number;
   editor: EntryEditor;

@@ -53,7 +53,6 @@ async function recapWeek(ai: Ai, text: string): Promise<unknown> {
       { role: "system", content: RECAP_PROMPT },
       { role: "user", content: text },
     ],
-    // JSON mode holds the reply to this schema, named for the model.
     response_format: { type: "json_schema", json_schema: { name: "recap", schema: RECAP_SCHEMA } },
     // Thinking is on by default and bills its tokens as output; recapping doesn't need it
     chat_template_kwargs: { enable_thinking: false },
@@ -133,10 +132,8 @@ export default {
     if (request.method !== "POST") {
       return Response.json({ error: "Not found" }, { status: 404, headers });
     }
-    // One path per feature
     const path = new URL(request.url).pathname;
     const body: unknown = await request.json().catch(() => null);
-    // Writes a recap of the week the outline holds.
     if (path === "/recap") {
       return handleModel(
         parseTextRequest(body, MAX_RECAP_CHARS),
@@ -145,7 +142,6 @@ export default {
         headers,
       );
     }
-    // Picks the icon that suits a meal's name.
     if (path === "/icon") {
       return handleModel(
         parseTextRequest(body, MAX_MEAL_NAME_CHARS),

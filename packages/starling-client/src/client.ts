@@ -113,7 +113,6 @@ type AccountState =
   | { readonly kind: "ended"; readonly saved: SavedSession; readonly unsynced: boolean }
   | { readonly kind: "signed-in"; readonly account: User };
 
-/** What the space syncs: the account's space, with the account's key. */
 type SyncTarget = { readonly spaceID: SpaceID; readonly key: AccountKey };
 
 /** How long to wait before asking an unreachable server again to confirm the session. */

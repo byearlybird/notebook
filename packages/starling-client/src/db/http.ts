@@ -2,10 +2,7 @@ import { isRecord } from "@studio/utils";
 
 // Requests to the server's routes, shared by the relay transport, sign-in and keys.
 
-/**
- * The relay's answer to a request it refused, with the HTTP status and the
- * relay's message.
- */
+/** The relay's answer to a request it refused. */
 export class RelayError extends Error {
   readonly status: number;
 

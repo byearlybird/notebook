@@ -125,7 +125,6 @@ function settleOnCurrent(
   moveFill(fill, motion, current, current.offsetLeft, animate && wasShowing);
 }
 
-/** Springs the fill to `item` at `xPx`, or jumps there when `animate` is off. */
 function moveFill(
   fill: HTMLElement,
   motion: FillMotion,

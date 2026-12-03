@@ -365,7 +365,6 @@
     animation-timeline: var(--scroll-timeline, scroll());
     animation-range: 1rem 3rem;
 
-    /* Only fades, without the rise. */
     @media (prefers-reduced-motion: reduce) {
       animation-name: fade-in;
     }

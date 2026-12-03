@@ -167,7 +167,6 @@ export function openPassphrase(context: PassphraseContext): OpenedPassphrase {
   let key: KeyState = { kind: "checking" };
   // Found by each key check and kept until the next, so unlocking a key here does not make another account's data this one's.
   let owner: DataOwner = "unknown";
-  // Whether the key was checked since the server confirmed the session.
   let confirmed = false;
   // Raised to check the key again with nothing else changed, as a check that could not reach the server does.
   let keyVersion = 0;

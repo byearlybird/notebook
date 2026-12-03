@@ -1,7 +1,6 @@
 import { consoleEmail } from "./email";
 import { createServer } from "./index";
 
-// Spaces that compact after a few entries, which the relay's worker tests rely on.
 export { SpaceObject } from "./relay/space";
 
 // A Worker serving everything `createServer` does, for this package's tests,

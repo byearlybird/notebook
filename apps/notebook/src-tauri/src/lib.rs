@@ -17,7 +17,6 @@ pub fn run() {
         // Taps under the finger on iOS; a no-op on the desktop, so the page
         // calls it without asking which platform it runs on.
         .plugin(tauri_plugin_haptics::init())
-        // The notebook's records, in a SQLite file in the app's data directory.
         .plugin(tauri_plugin_sqlite::init());
 
     // The device's calendars, for the days' events (plugins/tauri-plugin-calendar).

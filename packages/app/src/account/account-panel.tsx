@@ -26,7 +26,6 @@ import { useAccount } from "./use-account";
 import { useSyncProblem } from "./use-sync-problem";
 import type { AccountActions, AccountSession } from "./use-account";
 
-/** The dialog the account panel has open. */
 type AccountDialog =
   | { readonly kind: "closed" }
   /** The first-launch invitation to sign in; see `WelcomeDialog`. */
@@ -146,7 +145,6 @@ type AccountStatusProps = {
   onSignOut: () => void;
 };
 
-/** The panel's text and buttons for where the session stands. */
 function AccountStatus({ app, session, actions, onOpen, onSignOut }: AccountStatusProps) {
   const openDeleteAccount = (email: string) => onOpen({ kind: "delete-account", email });
 

@@ -160,7 +160,6 @@ export function parsePull(
 // The relay's answers, parsed on arrival at the client. Each is checked for shape here; the client
 // checks that it fits what it asked for.
 
-/** Parses the relay's answer to a push. */
 export function parsePushResult(value: unknown): Result<PushResult, ParseError> {
   const invalid: Result<never, ParseError> = Err({ kind: "invalid", label: "push response" });
   if (!isRecord(value)) return invalid;

@@ -2,7 +2,7 @@
   "name": "studio",
   "version": "1.0.0",
   "private": true,
-  "license": "ISC",
+  "license": "MPL-2.0",
   "type": "module",
   "scripts": {
     "dev:notebook": "vp run --filter notebook dev",

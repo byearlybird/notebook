@@ -11,7 +11,6 @@ export type StorageDescriptor = {
   delete(): Promise<void>;
 };
 
-/** Sticky failure and lifetime control for a database transaction. */
 /** Another tab of this app holds its records, which tabs can't share. Its message is for the user. */
 export class StorageInUseError extends Error {
   override name = "StorageInUseError";
@@ -20,6 +19,7 @@ export class StorageInUseError extends Error {
   }
 }
 
+/** Sticky failure and lifetime control for a database transaction. */
 export function transactionQueue() {
   let accepting = true;
   let failure: { error: unknown } | undefined;

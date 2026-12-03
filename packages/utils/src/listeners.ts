@@ -4,7 +4,6 @@ type Listeners = {
   readonly subscribe: (listener: () => void) => () => void;
   /** Calls every listener subscribed when the call starts, so one that unsubscribes another mid-call skips none. */
   readonly notify: () => void;
-  /** Drops every listener, as closing does. */
   readonly clear: () => void;
 };
 

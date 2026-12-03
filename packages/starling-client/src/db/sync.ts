@@ -166,7 +166,6 @@ export function recordWrites(
   return writes;
 }
 
-/** A record's payload before encryption. */
 const recordPayload = (collection: string, entityID: string, value: JsonObject | null) =>
   JSON.stringify({ collection, entityID, value } satisfies RecordPayload);
 const utf8 = new TextEncoder();
@@ -184,7 +183,6 @@ export function planPush(
   confirmedOf: (collection: string, entityID: string) => ConfirmedRecord,
   maxBytes: number,
 ): { transactions: PendingTransaction[]; writes: RecordWrite[] } {
-  // Each record's value so far, and the payload length it would take.
   const values = new Map<string, { value: EntityValue; length: number }>();
   let total = 0;
   let count = 0;

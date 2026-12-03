@@ -103,7 +103,6 @@ function parseEmail(value: unknown): Result<string, ParseError> {
   return Ok(email);
 }
 
-/** A sign-in code: six digits. */
 function parseCode(value: unknown): Result<string, ParseError> {
   return typeof value === "string" && /^\d{6}$/.test(value.trim())
     ? Ok(value.trim())
@@ -113,7 +112,6 @@ function parseCode(value: unknown): Result<string, ParseError> {
 const sha256 = async (text: string) =>
   new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))).toHex();
 
-/** A uniformly random six-digit code. */
 function randomCode(): string {
   // Rejecting values at or above the largest multiple of a million below 2^32 keeps every code equally likely.
   const limit = 2 ** 32 - (2 ** 32 % 1_000_000);

@@ -219,7 +219,6 @@ export async function waitFor(condition: () => boolean, timeoutMs = 10_000) {
   }
 }
 
-/** Waits until the session reaches `kind`, and returns it. */
 export async function waitForSession<Kind extends Session["kind"]>(
   client: Pick<Client, "session">,
   kind: Kind,

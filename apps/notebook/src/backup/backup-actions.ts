@@ -82,7 +82,6 @@ function batches<R>(records: readonly R[]): R[][] {
   return runs;
 }
 
-/** Runs `add` on every record, a batch per transaction, and counts the records it added. */
 async function addInBatches<R>(
   space: NotebookSpace,
   records: readonly R[],

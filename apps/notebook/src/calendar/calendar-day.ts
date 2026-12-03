@@ -63,7 +63,6 @@ function placeOnDay(occurrence: Occurrence, dayStartMs: number, dayEndMs: number
 
 const KIND_ORDER = { "all-day": 0, ending: 1, timed: 2 } as const;
 
-/** The order a day lists events in. */
 function compareEvents(a: CalendarEvent, b: CalendarEvent): number {
   return (
     KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||

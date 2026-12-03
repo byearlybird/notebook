@@ -5,11 +5,8 @@ import { defineConfig, lazyPlugins } from "vite-plus";
 
 const PLATFORM_BY_MODE: Partial<Record<string, string>> = { web: "web", test: "none" };
 
-// One page, two builds. By default it is the page Tauri bundles into the macOS and iOS apps
-// (src-tauri/tauri.conf.json), and in development it reaches earlybird-sync on its own dev server
-// (`pnpm dev:sync`). `--mode web` builds it for the browser into `dist-web`, which the Worker in
-// `worker/` serves at notebook.byearlybird.com, and its dev server forwards `/api/` to
-// earlybird-sync, as the Worker does, so the page reaches the server on its own origin.
+// One page, two builds: by default the page Tauri bundles (src-tauri/tauri.conf.json); `--mode web`
+// the browser's, served by `worker/`, whose dev server forwards `/api/` as that Worker does.
 export default defineConfig(({ mode }) => {
   const web = mode === "web";
   const platformFile = PLATFORM_BY_MODE[mode] ?? "tauri";

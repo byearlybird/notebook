@@ -21,10 +21,8 @@ function readWidthPx(): number {
 }
 
 /**
- * Navigation between the tabs from a tablet's width up, in place of the phone's
- * tab bar, with Search above them, the pinned entries below them, and Settings
- * at its foot. Between `md` and `lg` the tabs beside it keep their phone layout.
- * Its right edge drags it wider or narrower.
+ * Navigation from a tablet's width up, in place of the phone's tab bar.
+ * Between `md` and `lg` the tabs beside it keep their phone layout.
  */
 export function NavSidebar() {
   const { markedTab, tabButton } = useTabNav();

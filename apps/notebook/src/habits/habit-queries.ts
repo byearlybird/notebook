@@ -37,11 +37,11 @@ export function habitsByDay(
   const ordered = habits.toSorted(compareHabits);
   const byDay = new Map<DayKey, DayHabit[]>();
   for (const dayKey of dayKeys) {
-    // ISO calendar dates have the same lexical and chronological order.
     const doneIds = doneOn.get(dayKey) ?? new Set<HabitID>();
     const shown: DayHabit[] = [];
     for (const habit of ordered) {
       const done = doneIds.has(habit.id);
+      // ISO calendar dates have the same lexical and chronological order.
       const due = !habit.archived && habit.createdOn <= dayKey;
       if (done || due) shown.push({ habit, done, due });
     }
@@ -71,7 +71,6 @@ export function summarizeHabits({ habits, completions }: HabitRows): HabitSummar
   });
 }
 
-/** Every habit and every completion, for `summarizeHabits`. */
 export async function readAllHabitRows(tx: Tx): Promise<HabitRows> {
   return shownRows(await tx.query("habits"), await tx.query("habitCompletions"));
 }

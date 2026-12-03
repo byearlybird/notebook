@@ -6,11 +6,9 @@ import { $keyboardInsetPx } from "../editor/keyboard-inset";
 import { openSearch } from "../search/search-state";
 
 /**
- * The tabs on a phone, floating along the bottom of the screen at the left,
- * with search in a circle of the same glass at the right, so it's a tap away
- * from every tab; a wide screen has the sidebar's nav instead. While a keyboard
- * is up it goes, since the entry toolbar takes that edge and the keyboard
- * covers most of the rest.
+ * The phone's tabs, with search beside them so it's a tap away from every tab;
+ * a wide screen has the sidebar's nav instead. Hidden while a keyboard is up,
+ * since the entry toolbar takes that edge.
  */
 export function TabNav() {
   const { markedTab, tabButton } = useTabNav();

@@ -11,7 +11,6 @@ export interface SliderProps extends Omit<
   target?: readonly [number, number];
   /** Names the thumb for assistive tech; give this or `aria-labelledby` */
   "aria-label"?: string;
-  /** The id of a visible label for the thumb */
   "aria-labelledby"?: string;
   /** What assistive tech reads for a value, such as its wording on a scale */
   getAriaValueText?: (value: number) => string;

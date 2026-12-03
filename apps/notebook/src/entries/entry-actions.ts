@@ -434,7 +434,6 @@ export function createEntryActions(space: NotebookSpace): EntryActions {
           .sort(compareEntries);
         const parentIndex = siblings.findIndex((candidate) => candidate.id === parent.id);
         if (parentIndex === -1) return false;
-        // Just after its old parent.
         const sortKey = generateKeyBetween(parent.sortKey, siblings[parentIndex + 1]?.sortKey);
         // A nested entry is never pinned, even one pinned on another device
         // while it was nested, so it comes out unpinned.

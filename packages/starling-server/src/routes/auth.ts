@@ -6,7 +6,6 @@ import type { AccountContext } from "./context";
 const SESSION_COOKIE = "session";
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** The request's session token, from the session cookie. */
 export function sessionToken(request: Request): string | null {
   for (const pair of request.headers.get("cookie")?.split(";") ?? []) {
     const [name, ...value] = pair.trim().split("=");
@@ -25,7 +24,6 @@ function sessionCookie(request: Request, token: string, expires: Date): string {
   return `${SESSION_COOKIE}=${token}; Path=/; Expires=${expires.toUTCString()}; HttpOnly; SameSite=Lax${secure}`;
 }
 
-/** An uncached JSON answer that sets the session cookie. */
 const withSessionCookie = (request: Request, body: object, token: string, expires: Date) =>
   Response.json(body, {
     headers: { "cache-control": "no-store", "set-cookie": sessionCookie(request, token, expires) },
@@ -49,7 +47,6 @@ const meRoute: Route<AccountContext> = {
 
 /**
  * Sign-in with emailed one-time codes, and `me`, who a session belongs to.
- * The session is a cookie scripts cannot read.
  * `serveRoute` refuses cross-site POSTs, so other sites cannot trigger sign-in emails.
  */
 export const authRoutes: Record<string, Route<AccountContext>> = {

@@ -9,13 +9,9 @@ export type Debounced<A extends unknown[]> = {
 };
 
 /**
- * Coalesces bursts of calls into one, `ms` after the last of them. Only the
- * most recent arguments survive -- the earlier calls in a burst are the ones
- * being coalesced away.
- *
- * `flush` exists because a debounce that only fires on a timer loses its last
- * call whenever the thing it was tracking ends first: a field that gets blurred
- * mid-burst, a component that unmounts.
+ * Coalesces bursts of calls into one, `ms` after the last of them, with the most recent arguments.
+ * `flush` exists because a debounce that only fires on a timer loses its last call whenever the
+ * thing it was tracking ends first: a field blurred mid-burst, a component that unmounts.
  */
 export function debounce<A extends unknown[]>(fn: (...args: A) => void, ms: number): Debounced<A> {
   let timer: ReturnType<typeof setTimeout> | undefined;

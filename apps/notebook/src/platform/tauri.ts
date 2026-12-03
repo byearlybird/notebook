@@ -14,7 +14,6 @@ const SERVER_URL = import.meta.env.DEV
   : "https://sync.byearlybird.com/api/";
 
 export const platform: Platform = {
-  // `notebook-records.sqlite3` in the app's data directory (docs/decisions/tauri-apps.md).
   storage: tauriStorage({ name: "notebook-records", invoke }),
   // Tauri's fetch runs in Rust: the webview's own would be a cross-origin request, which WebKit
   // sends without the session cookie (docs/decisions/tauri-apps.md).

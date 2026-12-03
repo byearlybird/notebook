@@ -142,10 +142,8 @@ export type EntryCommand =
   | { kind: "step"; id: EntryID; direction: 1 | -1; leftPx: number }
   /** Moves the caret past an end of id's text: to the end of the row above, or the start of the row below. */
   | { kind: "stepOver"; id: EntryID; direction: 1 | -1 }
-  /** Converts the edited entry. */
   | { kind: "setKind"; id: EntryID; entryKind: EntryKind }
   | { kind: "setStatus"; id: EntryID; status: TaskStatus }
-  /** Deletes the edited entry, id. */
   | { kind: "delete"; id: EntryID }
   /**
    * Stops editing id and selects it whole, with the row above or below it if
@@ -637,7 +635,6 @@ export function applyCommand(
       const entry = entries.get(command.id);
       const row = rowOf(command.id);
       if (row && !canFold(row)) return unchanged;
-      // Only to a state it isn't in.
       if (entry && entry.collapsed === command.collapsed) return unchanged;
       return { state, effects: [write(command)] };
     }

@@ -33,7 +33,6 @@ export type EntryEditor = {
 
 const NONE_SELECTED: ReadonlySet<EntryID> = new Set();
 
-/** Every entry in the trees, by id. */
 function entriesById(nodes: EntryNode[]): Map<EntryID, Entry> {
   const entries = new Map<EntryID, Entry>();
   const visit = (node: EntryNode) => {

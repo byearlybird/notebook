@@ -15,10 +15,8 @@ export type TabBarProps = ComponentPropsWithRef<"nav">;
  * switch views within a page, reach for `SegmentedControl` instead. It is a
  * `nav`, so give it an `aria-label` when the page has more than one.
  *
- * One selector fill sits behind the tabs and springs to the current one. A
- * press picks the fill up onto the pressed tab; sliding sideways has it follow
- * the pointer. On release it settles on the nearest tab and clicks it, so a
- * link navigates as it would on a tap.
+ * One selector fill sits behind the tabs and springs to the current one, and
+ * a press can pick it up and slide it to another (`useFillDrag`).
  */
 export function TabBar({ className, children, ref, ...props }: TabBarProps) {
   const { containerRef, fillRef, ...fill } = useSelectorFill();

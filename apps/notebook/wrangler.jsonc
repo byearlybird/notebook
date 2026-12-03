@@ -8,12 +8,10 @@
   "compatibility_date": "2026-10-01",
   "assets": {
     "directory": "./dist-web",
-    // index.html for every navigation that matches no file, so the page's own routes load
     "not_found_handling": "single-page-application",
     // Before the assets, so a navigation to an /api/ route never gets the page instead
     "run_worker_first": ["/api/*"],
   },
-  // Accounts and spaces are earlybird-sync's, shared by every app
   "services": [{ "binding": "SYNC", "service": "earlybird-sync" }],
   // Applied when this Worker kept spaces of its own; v2 removed them. Kept so a deploy matches what
   // Cloudflare has recorded.

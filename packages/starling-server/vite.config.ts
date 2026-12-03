@@ -6,7 +6,6 @@ const path = (relative: string) => new URL(relative, import.meta.url).pathname;
 
 export default defineConfig({
   // Tests named *.worker.test.ts run inside workerd, with the test Worker's bindings and the accounts schema applied.
-  // The relay's tests use the same Worker, whose spaces compact after a few entries.
   plugins: lazyPlugins(() => [
     cloudflareTest(async () => ({
       wrangler: { configPath: path("wrangler.jsonc") },

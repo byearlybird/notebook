@@ -7,8 +7,8 @@ import { relayRoute } from "./http";
 import { invalid, routeName, serveRoute } from "../routes/serve";
 import { parsePull } from "@byearlybird/starling-protocol/sync";
 
-// The relay's routes over real space objects, with users identified by a test
-// header. Clients syncing through them are covered by the client's database tests.
+// The relay's routes over real space objects. Clients syncing through them are covered by the
+// client's database tests.
 
 function testRelay() {
   // Users are identified by an `x-test-user` header naming their email. Space

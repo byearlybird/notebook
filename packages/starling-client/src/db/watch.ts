@@ -36,10 +36,7 @@ function reportError(error: unknown) {
   console.error("Watched read failed", error);
 }
 
-/**
- * Runs `read` on a snapshot and reruns it after every commit to a collection it
- * read, until stopped. Each result goes to `onData`, each failure to `onError`.
- */
+/** `Watchable.watch`, over `db`. */
 export function watch<Tx extends Reads, Data>(
   db: WatchSource<Tx>,
   read: (tx: Tx) => Data | Promise<Data>,

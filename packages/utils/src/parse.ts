@@ -66,12 +66,10 @@ export function parseJSON(text: string, label: string): Result<unknown, ParseErr
   }
 }
 
-/** A string. */
 export function parseString(value: unknown, label: string): Result<string, ParseError> {
   return typeof value === "string" ? Ok(value) : Err({ kind: "invalid", label });
 }
 
-/** Null, or a value `parse` accepts. */
 export function parseNullable<T>(
   value: unknown,
   parse: (value: unknown) => Result<T, ParseError>,
@@ -79,7 +77,6 @@ export function parseNullable<T>(
   return value === null ? Ok(null) : parse(value);
 }
 
-/** Whether a value is an ID string: non-empty, and at most 128 characters. */
 const isID = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= 128;
 
@@ -91,7 +88,6 @@ export function parseID<ID extends Branded<string, string>>(
   return isID(value) ? Ok(value as ID) : Err({ kind: "invalid", label });
 }
 
-/** Whether a value is a safe integer of at least `min`. */
 export const isCount = (value: unknown, min = 0): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= min;
 

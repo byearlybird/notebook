@@ -32,7 +32,6 @@ export type HabitActions = {
   restoreHabit: (id: HabitID) => Promise<void>;
   /** Deletes the habit and every day it was done. */
   deleteHabit: (id: HabitID) => Promise<void>;
-  /** Marks the habit done on date, or undoes it. */
   toggleHabit: (id: HabitID, date: DayKey) => Promise<void>;
   /**
    * Folds habits that share a name into one (`mergeHabits`), keeping every day

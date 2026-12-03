@@ -274,7 +274,6 @@ export function EntryRow({
               }}
             />
           ) : (
-            // Mirrors the input's metrics so tapping a row does not shift its text.
             <p
               className={entryText({
                 status,

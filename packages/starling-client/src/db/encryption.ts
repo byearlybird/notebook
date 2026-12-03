@@ -279,7 +279,6 @@ const isBase64url = (value: unknown, maxLength = 256): value is string =>
   value.length <= maxLength &&
   /^[A-Za-z0-9_-]+$/.test(value);
 
-/** Parses a key bundle from the server. */
 export function parseKeyBundle(value: unknown): Result<KeyBundle, ParseError> {
   const invalid: Result<never, ParseError> = Err({ kind: "invalid", label: "key bundle" });
   if (

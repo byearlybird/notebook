@@ -87,7 +87,6 @@ export function browserStorage({ name }: { name: string }): StorageDescriptor {
   };
 }
 
-/** Sends the worker a request and resolves with its answer. */
 type Send = (request: WorkerRequest) => Promise<unknown>;
 
 async function startWorker(name: string): Promise<Send> {

@@ -48,7 +48,6 @@ function parseBoolean(value: unknown, label: string): Result<boolean, ParseError
   return typeof value === "boolean" ? Ok(value) : Err({ kind: "invalid", label });
 }
 
-/** An entry from a file, in its stored shape: a version 1 file's keeps its `period`. */
 function parseEntry(value: unknown, version: 1 | 2 | 3): Result<StoredEntry, ParseError> {
   if (!isRecord(value)) return Err({ kind: "invalid", label: "entry" });
   const id = parseEntryID(value.id);
@@ -170,7 +169,6 @@ export type SkippedRecord = {
   readonly error: ParseError;
 };
 
-/** The rows that parse, and a note of each that doesn't. */
 function keepParsed<T>(
   rows: readonly unknown[],
   parse: (value: unknown) => Result<T, ParseError>,

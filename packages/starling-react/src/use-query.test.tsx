@@ -39,7 +39,6 @@ test("useQuery reruns only when its deps change, not when an inline callback is 
   const db = await openDB();
   await db.insert("notes", { id: "active", title: "Active", done: false });
   await db.insert("notes", { id: "complete", title: "Complete", done: true });
-  // Counts watches started and stopped.
   let watches = 0;
   let stops = 0;
   const counted: Watchable<Parameters<Parameters<typeof db.read>[0]>[0]> = {

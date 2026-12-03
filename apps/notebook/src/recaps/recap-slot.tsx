@@ -161,7 +161,6 @@ export function RecapSlot({
   );
 }
 
-/** Why a recap request failed, beside the button to try again. */
 export function RecapFailure({ message }: { message: string }) {
   return (
     <p role="alert" className="flex items-center gap-1.5 text-caption text-text-muted">

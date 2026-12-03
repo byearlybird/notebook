@@ -98,7 +98,6 @@ export type Habit = Infer<typeof habitSchema>;
 export const habitCompletionSchema = s.object({
   id: s.default(s.string(), () => crypto.randomUUID()),
   habitId: s.string<HabitID>(),
-  /** The day it was done. */
   date: s.string<DayKey>(),
 });
 export type HabitCompletion = Infer<typeof habitCompletionSchema>;

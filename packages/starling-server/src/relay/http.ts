@@ -63,7 +63,7 @@ async function syncQuery(context: RelayContext): Promise<
   );
 }
 
-/** Sync with the account's personal space, below `relay/sync/`. */
+/** Sync with the account's personal space. */
 const syncRoutes: Record<string, Route<RelayContext>> = {
   "sync/push": {
     async POST(context) {
@@ -94,7 +94,7 @@ const syncRoutes: Record<string, Route<RelayContext>> = {
   },
 };
 
-/** The relay's route for a path below `relay/`, or undefined for none. */
+/** The relay's route for a path below `API_PATH`, or undefined for none. */
 export function relayRoute(name: string): Route<RelayContext> | undefined {
   return Object.hasOwn(syncRoutes, name) ? syncRoutes[name] : undefined;
 }

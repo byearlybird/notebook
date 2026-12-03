@@ -5,7 +5,6 @@ import type { Order } from "./sql";
 import type { JsonObject, JsonValue } from "./storage";
 import { getEntity, getLive, validateEntityID } from "./state";
 
-// Filter parsing.
 export type QueryScalar = string | number | boolean | null;
 
 /** Whether a value can be compared and sorted: null, a boolean, a finite number or a string. */
@@ -130,7 +129,6 @@ export const readRecord = (stored: JsonObject, key: string, entityID: string): J
   [key]: entityID,
 });
 
-/** Reads the matching records, in order, up to the limit. */
 export async function readEntities<T extends object>(
   tx: Transaction,
   collection: string,

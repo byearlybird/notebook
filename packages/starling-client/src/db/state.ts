@@ -173,7 +173,6 @@ export async function getLive(
   return row && document(row.value!);
 }
 
-/** Runs statements in order. */
 export async function execAll(tx: Transaction, statements: readonly Sql[]): Promise<void> {
   for (const { sql, params } of statements) await tx.exec(sql, params);
 }

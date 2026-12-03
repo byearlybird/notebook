@@ -36,7 +36,6 @@ export function localDayFromKey(key: DayKey): Date {
   return new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);
 }
 
-/** Whether two dates land on the same local calendar day. */
 export function isSameDay(a: Date, b: Date): boolean {
   return localDayKey(a) === localDayKey(b);
 }
@@ -59,12 +58,10 @@ function daysSinceMonday(date: Date): number {
   return (date.getDay() + 6) % 7;
 }
 
-/** Local midnight at the start of `date`'s calendar day. */
 export function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-/** The first local-calendar day of the month containing `date`. */
 export function startOfMonth(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), 1);
 }
@@ -99,7 +96,6 @@ export function monthGrid(date: Date): Date[][] {
 // the formatting itself, and a view formats dozens of dates per render.
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
-/** `date` in the reader's locale, by a formatter kept for the options. */
 function formatDate(date: Date, options: Intl.DateTimeFormatOptions): string {
   const key = JSON.stringify(options);
   let formatter = formatters.get(key);
@@ -184,7 +180,6 @@ export function addDays(date: Date, amount: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + amount);
 }
 
-/** `count` consecutive local-calendar days beginning at `start`. */
 export function dateRange(start: Date, count: number): Date[] {
   return Array.from({ length: count }, (_, day) => addDays(start, day));
 }
