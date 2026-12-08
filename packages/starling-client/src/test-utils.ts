@@ -1,34 +1,19 @@
-// Fakes of the server and fixtures for tests of sessions, here and in apps and packages built on this one.
-// Not published: `@byearlybird/starling-client/testing` is the public part.
+// Fakes of the server and of an app's data, and fixtures, for tests of sessions.
 import { vi } from "vite-plus/test";
-import { openMemoryDatabase } from "./db/storage-memory";
-import type { Database } from "./db/sqlite";
-import { collection } from "./db/database";
-import { s } from "./db/schema";
-import { createAccountKey } from "./db/encryption";
-import type { KeyBundle } from "./db/encryption";
-import { RelayError } from "./db/http";
-import type { SyncTransport } from "./db/sync-client";
-import { openSpace } from "./db/space";
-import type { StorageDescriptor } from "./db/storage";
+import { createAccountKey } from "./account-key";
+import type { AccountKey, KeyBundle } from "./account-key";
+import { ServerError } from "./http";
 import { spaceID } from "@byearlybird/starling-protocol/test-utils";
 import type { User } from "@byearlybird/starling-protocol/account";
-import type { KeyID } from "@byearlybird/starling-protocol/ids";
+import type { KeyID, SpaceID } from "@byearlybird/starling-protocol/ids";
 import { memorySessionCache } from "./accounts";
 import type { AccountClient, SessionCache } from "./accounts";
 import type { Device } from "./device";
 import { KeyConflictError, memoryDeviceKeys } from "./keys";
 import type { DeviceKeys, KeyClient } from "./keys";
-import { openClient } from "./client";
-import { unusedRelay } from "./testing";
-import type { Session, Client } from "./client";
+import { openSession, SpaceMismatchError } from "./session";
+import type { OpenedSession, Session, SessionData } from "./session";
 import type { PassphraseState } from "./passphrase";
-
-export type Note = { id: string; body: string };
-export const collections = {
-  notes: collection({ schema: s.object({ id: s.string(), body: s.string() }), key: "id" }),
-};
-export type TestClient = Client<typeof collections>;
 
 export const ada: User = {
   userID: "user-ada",
@@ -81,7 +66,7 @@ export function fakeKeys(
   const signedIn = () => {
     const account = who();
     if (account === undefined) throw new TypeError("Failed to fetch");
-    if (account === null) throw new RelayError(401, "Sign in to read your key");
+    if (account === null) throw new ServerError(401, "Sign in to read your key");
     return account;
   };
   const client = {
@@ -126,44 +111,40 @@ export function fakeAccounts(session: User | null | undefined, account = ada) {
 }
 
 /**
- * The relay. It holds no records and acknowledges nothing, so pushed changes stay pending; the
- * test reads what was sent from `pushed`. `offline` fails every call as the network would, and
- * `signedOut` as the relay refuses a session that ended.
+ * An app's data, as a session drives it. It syncs with one space once started, as a database
+ * file does, and refuses any other; `boundTo` is a space it synced with before, and `pending`
+ * whether it holds changes the server has not received. `refuse` is the server refusing a sync
+ * because the session ended.
  */
-export function fakeRelay() {
+export function fakeData(initial: { boundTo?: SpaceID; pending?: boolean } = {}) {
   const state = {
-    /** How many records each space was sent. */
-    pushed: new Map<string, number>(),
-    offline: false,
-    signedOut: false,
+    boundTo: initial.boundTo ?? null,
+    pending: initial.pending ?? false,
+    /** The space it last started syncing with. */
+    syncing: null as SpaceID | null,
+    /** Every space it started syncing with. */
+    synced: new Set<string>(),
   };
-  const reach = () => {
-    if (state.offline) throw new TypeError("Failed to fetch");
-    if (state.signedOut) throw new RelayError(401, "Sign in to sync");
-  };
-  const relay = {
-    push: vi.fn<SyncTransport["push"]>(async ({ spaceID, records }) => {
-      reach();
-      state.pushed.set(spaceID, (state.pushed.get(spaceID) ?? 0) + records.length);
-      return { kind: "applied", head: 0 };
+  const refused = new Set<(error: unknown) => void>();
+  const data = {
+    startSync: vi.fn(async (_key: AccountKey, spaceID: SpaceID) => {
+      if (state.boundTo !== null && state.boundTo !== spaceID)
+        throw new SpaceMismatchError(state.boundTo, spaceID);
+      state.boundTo = spaceID;
+      state.syncing = spaceID;
+      state.synced.add(spaceID);
     }),
-    pull: vi.fn<SyncTransport["pull"]>(async ({ after }) => {
-      reach();
-      return { from: after, cursor: after, hasMore: false, acknowledged: 0, records: [] };
-    }),
-  } satisfies SyncTransport;
-  return { relay, state };
-}
-
-/** Memory storage that reopens the same data, as a SQLite file reopens by name, until it is deleted. */
-export function reopenableStorage(): StorageDescriptor {
-  let kept: Database | undefined;
-  return {
-    open: async () => (kept ??= { ...openMemoryDatabase(), close: async () => {} }),
-    delete: async () => {
-      kept = undefined;
+    hasPendingChanges: async () => state.pending,
+    onSessionRefused: (listener: (error: unknown) => void) => {
+      refused.add(listener);
+      return () => void refused.delete(listener);
     },
+    delete: async () => {},
+  } satisfies SessionData;
+  const refuse = () => {
+    for (const listener of Array.from(refused)) listener(new ServerError(401, "Sign in to sync"));
   };
+  return { data, state, refuse };
 }
 
 /** A device whose deletions only record that they were asked for. */
@@ -180,9 +161,9 @@ export type TestOptions = {
   keys?: KeyClient;
   /** This device's key; by default, Ada's. */
   deviceKeys?: DeviceKeys;
-  relay: SyncTransport;
-  storage?: StorageDescriptor;
-  session?: SessionCache;
+  /** The app's data; by default, data that never synced and holds no changes. */
+  data?: SessionData;
+  saved?: SessionCache;
 };
 
 /** A server no test reaches, since fakes stand in for each of its clients. */
@@ -191,23 +172,21 @@ const unreachableServer = {
   fetch: () => Promise.reject(new Error("This test's server is its fakes")),
 };
 
-/** Opens a session on fakes; close it with `client.close()`. */
-export async function openTestClient(options: TestOptions) {
+/** Opens a session on fakes; close it with `session.close()`. */
+export function openTestSession(options: TestOptions) {
   const device = fakeDevice();
-  const session = options.session ?? memorySessionCache();
-  const client = await openClient({
+  const saved = options.saved ?? memorySessionCache();
+  const session = openSession({
     name: "test",
-    collections,
+    data: options.data ?? fakeData().data,
     server: unreachableServer,
-    storage: options.storage ?? reopenableStorage(),
-    relay: options.relay,
     accounts: options.accounts,
-    session,
+    session: saved,
     device,
     keys: options.keys ?? fakeKeys(options.accounts.who),
     deviceKeys: options.deviceKeys ?? unlockedFor(ada),
   });
-  return { client, device, session };
+  return { session, device, saved };
 }
 
 /** Waits on the real clock until `condition` holds, long enough for deriving a key from a passphrase. */
@@ -220,47 +199,26 @@ export async function waitFor(condition: () => boolean, timeoutMs = 10_000) {
 }
 
 export async function waitForSession<Kind extends Session["kind"]>(
-  client: Pick<Client, "session">,
+  opened: Pick<OpenedSession, "session">,
   kind: Kind,
 ): Promise<Extract<Session, { kind: Kind }>> {
-  await waitFor(() => client.session.kind === kind);
-  return client.session as Extract<Session, { kind: Kind }>;
+  await waitFor(() => opened.session.kind === kind);
+  return opened.session as Extract<Session, { kind: Kind }>;
 }
 
 type SignedIn = Extract<Session, { kind: "signed-in" }>;
 
 /** Waits until the session is signed in with its encryption in state `kind`, and returns it. */
 export async function waitForEncryption<Kind extends PassphraseState["kind"]>(
-  client: Pick<Client, "session">,
+  opened: Pick<OpenedSession, "session">,
   kind: Kind,
 ): Promise<SignedIn & { encryption: Extract<PassphraseState, { kind: Kind }> }> {
   await waitFor(
-    () => client.session.kind === "signed-in" && client.session.encryption.kind === kind,
+    () => opened.session.kind === "signed-in" && opened.session.encryption.kind === kind,
   );
-  return client.session as SignedIn & { encryption: Extract<PassphraseState, { kind: Kind }> };
+  return opened.session as SignedIn & { encryption: Extract<PassphraseState, { kind: Kind }> };
 }
 
 /** Waits until the session syncs: signed in, with its encryption ready. */
-export const waitForSyncing = (client: Pick<Client, "session">) =>
-  waitForEncryption(client, "ready");
-
-export const note: Note = { id: "note", body: "Groceries" };
-
-/** A space in `storage` with one unsynced note, bound to the space of `syncedAs` when given. */
-export async function storeNote(storage: StorageDescriptor, syncedAs?: User) {
-  const space = await openSpace({
-    storage,
-    relay: syncedAs ? fakeRelay().relay : unusedRelay,
-    collections,
-  });
-  if (syncedAs) {
-    await space.startSync(accountKeys[syncedAs.userID]!.key, syncedAs.spaceID);
-    space.stopSync();
-  }
-  await space.insert("notes", note);
-  await space.close();
-}
-
-export const pulledSpaces = (relay: {
-  pull: { mock: { calls: [{ spaceID: string }, ...unknown[]][] } };
-}) => new Set(relay.pull.mock.calls.map(([{ spaceID }]) => spaceID));
+export const waitForSyncing = (opened: Pick<OpenedSession, "session">) =>
+  waitForEncryption(opened, "ready");

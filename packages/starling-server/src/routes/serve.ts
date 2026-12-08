@@ -3,7 +3,7 @@ import { describeParseError, Err, isRecord, Ok } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 
 // How every route of the server is matched, answered and refused, whether it
-// signs in, serves keys or relays sync: one router and one context
+// signs in, serves keys or syncs a database: one router and one context
 // (docs/decisions/starling-packages.md).
 
 const METHODS = ["GET", "POST"] as const;
@@ -43,7 +43,7 @@ function crossSite(request: Request): Response | undefined {
     : failure(403, "Cross-site requests are not allowed");
 }
 
-/** A request's path below `API_PATH`, such as `sync/pull`, or undefined for a path outside it. */
+/** A request's path below `API_PATH`, such as `database/sync`, or undefined for a path outside it. */
 export function routeName(request: Request): string | undefined {
   const { pathname } = new URL(request.url);
   return pathname.startsWith(API_PATH) ? pathname.slice(API_PATH.length) : undefined;

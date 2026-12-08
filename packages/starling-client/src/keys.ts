@@ -1,7 +1,7 @@
-import { parseKeyBundle } from "./db/encryption";
-import type { AccountKey, KeyBundle } from "./db/encryption";
-import { getJSON, postJSON, RelayError } from "./db/http";
-import type { Fetch } from "./db/http";
+import { parseKeyBundle } from "./account-key";
+import type { AccountKey, KeyBundle } from "./account-key";
+import { getJSON, postJSON, ServerError } from "./http";
+import type { Fetch } from "./http";
 import { isRecord, orThrow } from "@studio/utils";
 import { parseUser } from "@byearlybird/starling-protocol/account";
 import type { User } from "@byearlybird/starling-protocol/account";
@@ -44,7 +44,7 @@ export function httpKeyClient(base: URL, request: Fetch): KeyClient {
     async save(bundle, replaces) {
       const { account } = await postJSON(request, route, { bundle, replaces }).catch(
         (error: unknown) => {
-          throw error instanceof RelayError && error.status === 409
+          throw error instanceof ServerError && error.status === 409
             ? new KeyConflictError(error.message)
             : error;
         },
@@ -110,15 +110,13 @@ export function indexedDBDeviceKeys(name: string): DeviceKeys {
         !isRecord(value) ||
         typeof value.userID !== "string" ||
         !isRecord(value.key) ||
-        !(value.key.key instanceof CryptoKey) ||
-        // Keys kept before records had labels: the device unlocks again to derive one.
-        !(value.key.labelKey instanceof CryptoKey)
+        // A key an earlier build kept holds no secret: the device unlocks again to keep one.
+        !(value.key.secret instanceof CryptoKey)
       )
         return null;
       const keyID = parseKeyID(value.key.keyID);
       if (!keyID.ok) return null;
-      const { key, labelKey } = value.key;
-      return { userID: value.userID, key: { keyID: keyID.value, key, labelKey } };
+      return { userID: value.userID, key: { keyID: keyID.value, secret: value.key.secret } };
     },
     async write(key) {
       await request((store) => store.put(key, RECORD), await open(), "readwrite");

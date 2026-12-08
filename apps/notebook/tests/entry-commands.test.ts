@@ -7,10 +7,16 @@ import type {
   EntryCommand,
 } from "../src/editor/entry-commands";
 import { visibleRows } from "../src/editor/visible-rows";
-import { createEntryActions } from "../src/entries/entry-actions";
 import type { EntryNode } from "../src/entries/entry-model";
 import type { Entry } from "../src/entries/entry-schema";
-import { dayKey, entryID, insertAll, nextEntryID, openTestNotebook } from "./testing";
+import {
+  dayKey,
+  entryID,
+  insertAll,
+  nextEntryID,
+  notebookActions,
+  openTestNotebook,
+} from "./testing";
 
 let made = 0;
 
@@ -669,7 +675,7 @@ test("Tab and Shift+Tab move the selected rows together, or none of them if any 
 
 test("an update changes what is stored at the time, so a status set elsewhere is kept", async () => {
   const space = await openTestNotebook();
-  const actions = createEntryActions(space);
+  const actions = notebookActions(space);
   const stored = { ...task("unused", "call the vet", "complete"), id: nextEntryID() };
   await insertAll(space, [stored]);
 

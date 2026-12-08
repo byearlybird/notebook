@@ -3,8 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./test-utils": "./src/relay/test-utils.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "types": "wrangler types",
@@ -13,6 +12,8 @@
   },
   "dependencies": {
     "@byearlybird/starling-protocol": "workspace:*",
+    "@starlingdb/cloudflare": "^0.2.0",
+    "@starlingdb/core": "^0.2.0",
     "@studio/utils": "workspace:*"
   },
   "devDependencies": {

@@ -1,13 +1,11 @@
 import { CaretRightIcon, RowsIcon, SparkleIcon } from "@phosphor-icons/react";
-import { useLiveQuery } from "@studio/app";
 import { Button, Card, EmptyState, ScrollArea, ScrollAreaViewport, Working } from "@studio/ui";
 import { addDays, dateRange, localDayFromKey, localDayKey, startOfWeek } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { EntryDay, EntryNode } from "../entries/entry-model";
-import { readEarliestEntryDay } from "../entries/entry-queries";
 import { useHomeEntries } from "../entries/use-home-entries";
-import { useNotebookSpace } from "../entries/use-notebook";
+import { useNotebookQuery } from "../entries/use-notebook";
 import { HabitIcon } from "../habits/habit-icon";
 import { habitWeeks, laneCount } from "../habits/habit-lanes";
 import type { HabitLane } from "../habits/habit-lanes";
@@ -98,7 +96,7 @@ export function WeeksView({
   }, [thisWeekKey, weekCount]);
   const days = useHomeEntries(dates);
   // Null once read means nothing is written; undefined means it isn't read yet.
-  const earliestDay = useLiveQuery(useNotebookSpace(), readEarliestEntryDay, []);
+  const earliestDay = useNotebookQuery("earliestEntryDay", []);
   const firstRead = dates[0];
   const hasEarlier =
     earliestDay != null && firstRead !== undefined && earliestDay < localDayKey(firstRead);

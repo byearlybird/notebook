@@ -1,4 +1,4 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["vite.config.ts", "src/relay/test-utils.ts"]
+  "include": ["vite.config.ts"]
 }

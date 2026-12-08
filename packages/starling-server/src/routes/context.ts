@@ -1,17 +1,17 @@
 import type { User } from "@byearlybird/starling-protocol/account";
 import type { Auth } from "../auth";
+import type { DatabaseObject } from "../database";
 import type { Keys } from "../keys";
-import type { SpaceObject } from "../relay/space";
 
 /**
- * What a sync route gets: the request, who sent it, looked up on the first
- * call so routes that never ask skip the lookup, and the spaces.
+ * What the sync route gets: the request, who sent it, looked up on the first
+ * call so routes that never ask skip the lookup, and the spaces' databases.
  */
-export type RelayContext = {
+export type SyncContext = {
   request: Request;
   user: () => Promise<User | null>;
-  spaces: DurableObjectNamespace<SpaceObject>;
+  databases: DurableObjectNamespace<DatabaseObject>;
 };
 
-/** What a sign-in or key route gets: a relay route's context and the accounts and keys stores. */
-export type AccountContext = RelayContext & { auth: Auth; keys: Keys };
+/** What a sign-in or key route gets: the sync route's context and the accounts and keys stores. */
+export type AccountContext = SyncContext & { auth: Auth; keys: Keys };

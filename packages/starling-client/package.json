@@ -3,9 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./testing": "./src/testing.ts",
-    "./test-utils": "./src/test-utils.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -13,11 +11,9 @@
   },
   "dependencies": {
     "@byearlybird/starling-protocol": "workspace:*",
-    "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "@studio/utils": "workspace:*"
   },
   "devDependencies": {
-    "@byearlybird/starling-server": "workspace:*",
     "happy-dom": "^20.14.5",
     "typescript": "~7.0.2",
     "vite-plus": "catalog:"

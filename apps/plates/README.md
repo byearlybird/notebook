@@ -3,12 +3,12 @@
 A food journal for eating by feel rather than by calories. After a meal, tap
 **+**, name it, and rate two things: how full you are, and how healthy the plate
 was. A snack takes only the health rating. The timeline shows every meal under its day; Trends shows how often meals
-land on target and how that moves month to month. Synced end-to-end encrypted
-through Starling.
+land on target and how that moves month to month. Signed in, meals sync between
+devices, end-to-end encrypted.
 
 Plates is an iOS app: this page, bundled and shown in the system webview by
-Tauri (`src-tauri`). It signs in and syncs through `earlybird-sync`
-(`apps/sync`, `docs/decisions/tauri-apps.md`).
+Tauri (`src-tauri`, `docs/decisions/tauri-apps.md`). It signs in and syncs through
+`earlybird-sync` (`apps/sync`).
 
 ## The two ratings
 
@@ -38,9 +38,7 @@ There is one screen (`src/app/home-page.tsx`). Timeline and Trends are tabs in
 `@studio/ui`'s tab bar, at the bottom left, with the **+** button inline at the
 right, at every width. The sheet that logs a meal also edits
 and deletes one, opened from the timeline. Every row has a thumbnail: an icon
-for what was eaten (a fish, a salad leaf, a pizza slice), in place of a photo,
-which Starling couldn't sync anyway: it syncs records, not files
-(`docs/decisions/starling-packages.md`).
+for what was eaten (a fish, a salad leaf, a pizza slice), in place of a photo.
 
 The icon is picked from the meal's name, in the background
 (`src/meals/use-meal-icons.ts`). A meal with no icon is waiting for one: while
@@ -48,7 +46,7 @@ the device is online, each such name is picked for once, whether just logged,
 renamed, logged offline earlier, or logged before icons existed. A name eaten
 before reuses its icon. A new one goes to the ai Worker's `POST /icon`, which
 returns one of the keys in `src/meals/meal-icons.ts`, and the key is written to
-every meal of that name, so it syncs like the rest. The name is all that leaves
+every meal of that name. The name is all that leaves
 the device, with nothing saying whose it is (`docs/decisions/ai-worker.md`).
 Until an answer comes the row shows a fork and knife. A name that got no answer
 is asked about again the next time the device comes online or the app opens. Run
@@ -63,23 +61,43 @@ same number of days before. The charts and stat cards are `@studio/ui`'s
 
 ## Data
 
-`src/db.ts` declares one collection, `meals`, keyed by a branded `MealID`. Its
-records are a union on `kind`: a `meal` has `fullness`, a `snack` doesn't.
-Either may have an `icon`, the key of its thumbnail.
-Sign-in and the account panel come from `@studio/app`, as in the other apps.
-`openPlates` reaches `earlybird-sync` at `sync.byearlybird.com` through Tauri's
-HTTP plugin, which keeps the session cookie, and sync polls. The
-meals are in `plates-records.sqlite3` in the app's data directory, through
-`plugins/tauri-plugin-sqlite`.
+The meals are a [StarlingDB](https://starlingdb.dev) database, a file in the
+webview's origin private file system (OPFS)
+(`docs/decisions/plates-starlingdb.md`). StarlingDB reads and writes the file in
+a worker, since only a worker gets the synchronous file handle it needs.
+
+Signed out, the file is `plates.starling`, and nothing leaves the device. Signing
+in and unlocking with the passphrase moves those meals into the account's file,
+`plates-<space>.starling`, which syncs with the account's database on
+`earlybird-sync`, sealed with the account's key so the server cannot read it.
+Sign-in, the passphrase and the account panel are Starling's, as in the notebook
+(`@studio/app`, `openSession` in `@byearlybird/starling-client`); only the
+records are StarlingDB's. `accountData` in `@studio/app` is where the two meet:
+which file is open, when it syncs, and deleting it on signing out.
+
+- `src/db.ts` defines the database: its one collection, `meals`, the query that
+  reads them and the mutators that write them. The page and the worker both
+  import it. A mutator is one transaction, and runs in the worker.
+- `src/db.worker.ts` is the worker. `src/client.ts` starts it and the session,
+  sending sync requests through Tauri's HTTP plugin, which keeps the session
+  cookie. `src/plates.ts` has the hooks: `useMeals()` loads again after every
+  write and sync, and `usePlates()` gives the mutators.
+- `src/meals/meal-schema.ts` has the types. A record is a union on `kind`: a
+  `meal` has `fullness`, a `snack` doesn't. Either may have an `icon`, the key of
+  its thumbnail. StarlingDB has no schemas, so nothing checks a stored record
+  against these types; the export parses each meal for that reason.
+
+The webview's data is not a file the system backs up by name, and iOS can clear
+it. Signed out, an export is the only copy outside the app.
 
 Settings exports every meal and snack as one JSON file and imports one back
 (`src/backup/`). Export asks where to save with the system's dialog, since the
 webview ignores a download link; choosing a path is what lets the page write
 there (`dialog:allow-save`, `fs:allow-write-text-file`). Importing only adds:
 a meal already here is left as it is, so importing a file twice adds nothing.
-A meal deleted since the export comes back under a derived ID, as Starling
-never reuses a deleted one. An import commits in batches that each fit one
-Starling transaction; one that fails partway keeps what it added. Delete all data, after a confirmation, deletes
+A meal deleted since the export comes back under a derived ID, as StarlingDB
+never reuses a deleted one. An import is one transaction: it adds every new meal
+or none. Delete all data, after a confirmation, deletes
 every meal here and, through sync, on the account's other devices.
 
 ## Running
@@ -98,19 +116,23 @@ pnpm exec vp run --filter plates test   # unit tests (Vitest)
 pnpm exec vp run --filter plates build  # the page (dist), which Tauri bundles
 ```
 
-`tauri ios dev` starts the page's dev server itself (`pnpm dev`, port 1426). In
-development the app signs in and syncs through `pnpm dev:sync`,
-`earlybird-sync`'s development Worker on port 8788, run beside it, naming itself
-in the `earlybird-app` header as it does to `sync.byearlybird.com`
-(`src/db.ts`): D1 migrations apply locally first, and sign-in codes print in its
-output. Sign in there in the simulator; a phone gets no session, since
-`localhost` there is the phone and the cookie is only kept on loopback outside
-HTTPS. The page alone does not work in a browser: its requests go through Tauri.
+`tauri ios dev` starts the page's dev server itself (`pnpm dev`, port 1426).
+Use the simulator: it loads the page from `localhost`, which a webview treats as
+secure. A phone loads the dev server by the Mac's address over plain HTTP, where
+a webview offers no OPFS, so on a phone run a build. In development the app signs
+in and syncs through `pnpm dev:sync`, `earlybird-sync`'s development Worker on
+port 8788, run beside it: sign-in codes print in its output.
+
+The app needs iOS 16.4 (`bundle.iOS.minimumSystemVersion` in
+`tauri.conf.json`, and the Xcode project's deployment target): older WebKit's
+file handles lack the synchronous calls StarlingDB makes.
 
 Change the Tauri project with its CLI where it can (`pnpm --filter plates tauri
 add <plugin>`, `tauri icon app-icon.png`). `src-tauri/capabilities/default.json`
-lists the URLs the page may reach through the HTTP plugin, and allows the
-SQLite plugin.
+lists what the page may ask of the app, with the URLs it may reach through the
+HTTP plugin, and `app.security.csp` in
+`tauri.conf.json` lets the page compile StarlingDB's wasm
+(`'wasm-unsafe-eval'`).
 
 The iOS icon has light, dark and tinted versions, which `tauri icon` does not
 make: they are the three 1024px images in

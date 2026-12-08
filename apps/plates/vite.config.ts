@@ -3,9 +3,12 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, lazyPlugins } from "vite-plus";
 
 // The page Tauri bundles into the iOS app (src-tauri/tauri.conf.json), built as a plain
-// Vite page. In development it reaches earlybird-sync on its own dev server (`pnpm dev:sync`).
+// Vite page.
 export default defineConfig({
   plugins: lazyPlugins(() => [react(), tailwindcss()]),
+
+  // The database's worker (src/db.worker.ts) is a module, as StarlingDB loads its wasm by URL.
+  worker: { format: "es" },
 
   server: {
     port: 1426,

@@ -1,7 +1,7 @@
 import { absurd, localDayFromKey, localDayKey } from "@studio/utils";
 import type { EntryActions, MoveTarget, SplitKeep, SplitPart } from "../entries/entry-actions";
-import { compareEntries, contentOfKind, withKind } from "../entries/entry-model";
-import type { Content, SiblingPosition } from "../entries/entry-model";
+import { compareEntries, contentOfKind, edited } from "../entries/entry-model";
+import type { Content, ContentEdit, SiblingPosition } from "../entries/entry-model";
 import type { Entry, EntryID, EntryKind, TaskStatus } from "../entries/entry-schema";
 import type { UnsavedEntry, UnsavedMove } from "../entries/unsaved-entries";
 import type { SplitRow } from "./entry-paste";
@@ -63,10 +63,7 @@ type PlacementWrite =
   | { kind: "moveToDay"; id: EntryID; date: Date };
 
 /** A change to an entry's content beyond its text. */
-type ContentChange =
-  | { kind: "setKind"; entryKind: EntryKind }
-  /** Leaves a note, which has no status, as it is. */
-  | { kind: "setStatus"; status: TaskStatus };
+type ContentChange = Extract<ContentEdit, { kind: "setKind" | "setStatus" }>;
 
 /** One transaction against the stored entries, as data; `runWrite` runs it. */
 export type EntryWrite =
@@ -196,17 +193,6 @@ function write(entryWrite: EntryWrite, shown: UnsavedEntry[] = []): Effect {
   return { kind: "write", write: entryWrite, shown };
 }
 
-function changed(content: Content, change: ContentChange): Content {
-  switch (change.kind) {
-    case "setKind":
-      return withKind(content, change.entryKind);
-    case "setStatus":
-      return content.kind === "task" ? { ...content, status: change.status } : content;
-    default:
-      return absurd(change);
-  }
-}
-
 /** The sibling right above entry in its list, among the entries the editor shows. */
 function siblingAbove(entries: ReadonlyMap<EntryID, Entry>, entry: Entry): Entry | undefined {
   const siblings = [...entries.values()]
@@ -310,7 +296,7 @@ function changeContent(state: EditorState, entry: Entry, change: ContentChange):
       state,
       effects: [
         write({ kind: "update", id, text: null, change }, [
-          { kind: "content", id, content: changed(entry, change) },
+          { kind: "content", id, content: edited(entry, change) },
         ]),
       ],
     };
@@ -321,7 +307,7 @@ function changeContent(state: EditorState, entry: Entry, change: ContentChange):
     effects: [
       { kind: "cancelPendingSave" },
       write({ kind: "update", id, text, change }, [
-        { kind: "content", id, content: changed({ ...entry, text }, change) },
+        { kind: "content", id, content: edited({ ...entry, text }, change) },
       ]),
     ],
   };
@@ -658,10 +644,10 @@ export function runWrite(actions: EntryActions, entryWrite: EntryWrite): Promise
       return actions.createEntry(entryWrite);
     case "update": {
       const { text, change } = entryWrite;
-      return actions.updateEntry(entryWrite.id, (stored) => {
-        const content = text === null ? stored : { ...stored, text };
-        return change ? changed(content, change) : content;
-      });
+      const edits: ContentEdit[] = [];
+      if (text !== null) edits.push({ kind: "setText", text });
+      if (change) edits.push(change);
+      return actions.updateEntry(entryWrite.id, edits);
     }
     case "split": {
       const { id, keep, parts } = entryWrite;

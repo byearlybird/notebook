@@ -1,6 +1,6 @@
 import { save } from "@studio/app";
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { usePlatesSpace } from "../db";
+import { usePlates } from "../plates";
 import { namesWithoutIcons, pickMealIcons } from "./choose-meal-icon";
 import type { Meal } from "./meal-schema";
 
@@ -19,7 +19,7 @@ function subscribeToOnline(onChange: () => void): () => void {
  * those logged before icons, or on a device that hasn't them yet.
  */
 export function useMealIcons(meals: readonly Meal[] | undefined): void {
-  const space = usePlatesSpace();
+  const db = usePlates();
   const online = useSyncExternalStore(subscribeToOnline, () => navigator.onLine);
   // Lowercased names asked about since the device was last offline. Each write of an icon
   // changes `meals` and runs the effect again, so without this a name still waiting, or one
@@ -38,6 +38,6 @@ export function useMealIcons(meals: readonly Meal[] | undefined): void {
     );
     if (names.length === 0) return;
     for (const name of names) askedNames.current.add(name.toLowerCase());
-    save(pickMealIcons(space, meals, names));
-  }, [meals, online, space]);
+    save(pickMealIcons(db, meals, names));
+  }, [meals, online, db]);
 }

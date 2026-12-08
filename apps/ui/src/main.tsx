@@ -9,7 +9,7 @@ if (!root) throw new Error("Missing #root element");
 
 createRoot(root).render(
   <StrictMode>
-    {/* As in the apps' `mountApp`. */}
+    {/* As in the apps' `mountRoot`. */}
     <IconContext.Provider value={{ size: 24 }}>
       <App />
     </IconContext.Provider>

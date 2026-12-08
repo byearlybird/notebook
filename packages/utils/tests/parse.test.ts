@@ -30,12 +30,6 @@ test("describeParseError gives each kind a sentence", () => {
   expect(describeParseError({ kind: "too-large", label: "a payload", max: 4, unit: "bytes" })).toBe(
     "A payload can be at most 4 bytes",
   );
-  expect(describeParseError({ kind: "out-of-order", label: "mutation IDs" })).toBe(
-    "Mutation IDs must increase",
-  );
-  expect(describeParseError({ kind: "unencrypted" })).toBe(
-    "Invalid key ID: payloads must be encrypted",
-  );
 });
 
 test("orThrow unwraps an Ok and throws a TypeError naming what failed", () => {

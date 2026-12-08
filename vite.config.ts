@@ -41,17 +41,6 @@ export default defineConfig({
       ],
       "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
     },
-    overrides: [
-      {
-        // A library, so fast refresh doesn't apply; its hooks take caller-supplied deps (useQuery)
-        // on purpose
-        files: ["packages/starling-react/src/**"],
-        rules: {
-          "react/only-export-components": "off",
-          "react-hooks/exhaustive-deps": "off",
-        },
-      },
-    ],
     options: {
       typeAware: true,
       typeCheck: true,

@@ -1,22 +1,23 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 import { localDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import type { NotebookSpace } from "../src/db";
-import { createHabitActions, mergeHabits } from "../src/habits/habit-actions";
+import { mergeHabits } from "../src/habits/habit-actions";
 import type { HabitActions } from "../src/habits/habit-actions";
 import { habitWeeks, laneCount } from "../src/habits/habit-lanes";
 import { isBuilt } from "../src/habits/habit-progress";
 import { habitsByDay, readAllHabitRows } from "../src/habits/habit-queries";
 import { newHabitID } from "../src/habits/habit-schema";
 import type { Habit, HabitCompletion } from "../src/habits/habit-schema";
-import { dayKey, openTestNotebook } from "./testing";
+import { insert } from "../src/records";
+import { dayKey, notebookActions, openTestNotebook } from "./testing";
+import type { TestNotebook } from "./testing";
 
-let space: NotebookSpace;
+let space: TestNotebook;
 let habitActions: HabitActions;
 
 beforeEach(async () => {
   space = await openTestNotebook();
-  habitActions = createHabitActions(space);
+  habitActions = notebookActions(space);
 });
 
 afterEach(() => space.close());
@@ -93,10 +94,10 @@ test("toggling marks a day done, then undoes it, and can mark it again", async (
 test("undoing a day removes every completion for it, as when two devices both marked it", async () => {
   await habitActions.addHabit({ name: "Read", icon: "book" });
   const { id } = await onlyHabit();
-  await space.transaction(async (tx) => {
-    await tx.insert("habitCompletions", { id: "a", habitId: id, date: dayKey("2026-10-18") });
-    await tx.insert("habitCompletions", { id: "b", habitId: id, date: dayKey("2026-10-18") });
-    await tx.insert("habitCompletions", { id: "c", habitId: id, date: dayKey("2026-10-17") });
+  await space.transaction((tx) => {
+    insert(tx, "habitCompletions", { id: "a", habitId: id, date: dayKey("2026-10-18") });
+    insert(tx, "habitCompletions", { id: "b", habitId: id, date: dayKey("2026-10-18") });
+    insert(tx, "habitCompletions", { id: "c", habitId: id, date: dayKey("2026-10-17") });
   });
 
   await habitActions.toggleHabit(id, dayKey("2026-10-18"));
@@ -318,21 +319,21 @@ test("deleting a habit removes its days too", async () => {
 test("merging keeps the oldest habit, with every day and the active row's start", async () => {
   const archived = habit("Exercise", dayKey("2026-09-01"), true);
   const active = { ...habit("exercise", dayKey("2026-10-10")), icon: "run" as const };
-  await space.transaction(async (tx) => {
-    await tx.insert("habits", archived);
-    await tx.insert("habits", active);
-    await tx.insert("habitCompletions", {
+  await space.transaction((tx) => {
+    insert(tx, "habits", archived);
+    insert(tx, "habits", active);
+    insert(tx, "habitCompletions", {
       id: "a",
       habitId: archived.id,
       date: dayKey("2026-09-02"),
     });
-    await tx.insert("habitCompletions", {
+    insert(tx, "habitCompletions", {
       id: "b",
       habitId: active.id,
       date: dayKey("2026-10-11"),
     });
     // Done the same day as "a", so kept once
-    await tx.insert("habitCompletions", {
+    insert(tx, "habitCompletions", {
       id: "c",
       habitId: active.id,
       date: dayKey("2026-09-02"),
@@ -362,15 +363,19 @@ test("merging keeps the oldest habit, with every day and the active row's start"
 test("a day marked on a merged habit before the merge reached its device joins the habit it became", async () => {
   const kept = habit("Run", dayKey("2026-09-01"));
   const other = habit("run", dayKey("2026-09-05"));
-  await space.transaction(async (tx) => {
-    await tx.insert("habits", kept);
-    await tx.insert("habits", other);
+  await space.transaction((tx) => {
+    insert(tx, "habits", kept);
+    insert(tx, "habits", other);
   });
   await habitActions.mergeDuplicateHabits();
   // As the other device's check-in arrives, made before the merge reached it
-  await space.insert("habitCompletions", { habitId: other.id, date: dayKey("2026-09-06") });
+  await space.insert("habitCompletions", {
+    id: "late",
+    habitId: other.id,
+    date: dayKey("2026-09-06"),
+  });
 
-  const shown = await space.read(readAllHabitRows);
+  const shown = await space.transaction(readAllHabitRows);
   expect(shown.habits.map((row) => row.id)).toEqual([kept.id]);
   expect(shown.completions).toMatchObject([{ habitId: kept.id, date: "2026-09-06" }]);
 
@@ -382,12 +387,16 @@ test("a day marked on a merged habit before the merge reached its device joins t
 async function mergedWithLateDay(): Promise<{ kept: Habit; other: Habit }> {
   const kept = habit("Run", dayKey("2026-09-01"));
   const other = habit("run", dayKey("2026-09-05"));
-  await space.transaction(async (tx) => {
-    await tx.insert("habits", kept);
-    await tx.insert("habits", other);
+  await space.transaction((tx) => {
+    insert(tx, "habits", kept);
+    insert(tx, "habits", other);
   });
   await habitActions.mergeDuplicateHabits();
-  await space.insert("habitCompletions", { habitId: other.id, date: dayKey("2026-09-06") });
+  await space.insert("habitCompletions", {
+    id: "late",
+    habitId: other.id,
+    date: dayKey("2026-09-06"),
+  });
   return { kept, other };
 }
 
@@ -413,7 +422,7 @@ test("a habit merged into one deleted elsewhere shows again, with its days", asy
   // As a device that hadn't seen the merge deletes Run
   await space.delete("habits", kept.id);
 
-  const shown = await space.read(readAllHabitRows);
+  const shown = await space.transaction(readAllHabitRows);
 
   expect(shown.habits.map((row) => row.id)).toEqual([other.id]);
   expect(shown.completions).toMatchObject([{ habitId: other.id }]);
@@ -422,12 +431,16 @@ test("a habit merged into one deleted elsewhere shows again, with its days", asy
 test("deleting a habit deletes the habits merged into it and their days", async () => {
   const kept = habit("Run", dayKey("2026-09-01"));
   const other = habit("run", dayKey("2026-09-05"));
-  await space.transaction(async (tx) => {
-    await tx.insert("habits", kept);
-    await tx.insert("habits", other);
+  await space.transaction((tx) => {
+    insert(tx, "habits", kept);
+    insert(tx, "habits", other);
   });
   await habitActions.mergeDuplicateHabits();
-  await space.insert("habitCompletions", { habitId: other.id, date: dayKey("2026-09-06") });
+  await space.insert("habitCompletions", {
+    id: "late",
+    habitId: other.id,
+    date: dayKey("2026-09-06"),
+  });
 
   await habitActions.deleteHabit(kept.id);
 

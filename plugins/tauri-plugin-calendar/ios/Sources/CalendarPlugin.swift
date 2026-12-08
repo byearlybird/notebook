@@ -49,8 +49,7 @@ struct WatchArgs: Decodable {
   let onChange: Channel
 }
 
-/// The iOS half of the calendar plugin; `src/macos.rs` is the macOS one, with
-/// the same commands and replies (README.md).
+/// The calendar plugin's commands and replies (README.md).
 class CalendarPlugin: Plugin {
   private let store = EKEventStore()
   /// The page's latest `watch` channel. A reloaded page watches again, and

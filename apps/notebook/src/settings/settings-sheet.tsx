@@ -4,7 +4,7 @@ import { AccountPanel } from "@studio/app";
 import { Card, Sheet } from "@studio/ui";
 import { BackupPanel } from "../backup/backup-panel";
 import { CalendarPanel } from "../calendar/calendar-panel";
-import { NOTEBOOK_APP } from "../db";
+import { NOTEBOOK_APP } from "../notebook-app";
 import { $settingsOpen } from "./settings-state";
 
 /**

@@ -1,12 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the page may ask of the app: dragging the window by its title bar strip, closing it once its edits are saved, earlybird-sync's routes through the HTTP plugin, its records through the SQLite plugin, the device's calendars through the calendar plugin, opening an event's web link in the browser, haptic taps, and saving a backup where the user chooses",
+  "description": "What the page may ask of the app: earlybird-sync's routes through the HTTP plugin, the device's calendars through the calendar plugin, opening an event's web link in the browser, haptic taps, and saving a backup where the user chooses",
   "windows": ["main"],
   "permissions": [
     "core:default",
-    "core:window:allow-start-dragging",
-    "core:window:allow-destroy",
     {
       "identifier": "http:default",
       "allow": [
@@ -15,7 +13,6 @@
         }
       ]
     },
-    "sqlite:default",
     "calendar:default",
     {
       "identifier": "opener:allow-open-url",

@@ -17,11 +17,10 @@ import {
 import { save } from "@studio/app";
 import { notificationFeedback, selectionFeedback } from "@tauri-apps/plugin-haptics";
 import { useId, useState } from "react";
-import { usePlatesSpace } from "../db";
+import { usePlates } from "../plates";
 import { iconOnSave } from "./choose-meal-icon";
 import { EatenAtPicker } from "./eaten-at-picker";
-import type { MealIconKey } from "./meal-icons";
-import type { Meal } from "./meal-schema";
+import type { Meal, MealRatings } from "./meal-schema";
 import { FULLNESS, fullnessLevel, HEALTH, healthLevel } from "./scales";
 import { suggestNames } from "./timeline";
 
@@ -38,16 +37,6 @@ type Props = {
   /** For suggesting names already eaten */
   meals: readonly Meal[];
 };
-
-/**
- * Without `eatenAt` (an ISO timestamp), a new meal's time is now and an edited
- * one's is kept. `icon` is the name's icon when already known, or null when
- * the name needs one picked; without it an edited meal's icon is kept.
- */
-type MealRatings = (
-  | { kind: "meal"; name: string; fullness: number; health: number }
-  | { kind: "snack"; name: string; health: number }
-) & { eatenAt?: string; icon?: MealIconKey | null };
 
 /**
  * Logs a meal or a snack, or edits or deletes one from the timeline: a name and
@@ -109,7 +98,7 @@ function MealForm({
   meals: readonly Meal[];
   onDone: () => void;
 }) {
-  const space = usePlatesSpace();
+  const db = usePlates();
   const [kind, setKind] = useState<Meal["kind"]>(editing?.kind ?? "meal");
   const [name, setName] = useState(editing?.name ?? "");
   // Kept while Snack is picked, so switching back finds it where it was
@@ -148,10 +137,7 @@ function MealForm({
             kind === "meal"
               ? { kind, name: trimmedName, fullness, health, ...rest }
               : { kind, name: trimmedName, health, ...rest };
-          // An update writes only what's given. A meal turned into a snack keeps
-          // its old fullness in storage, as a patch can't clear a field; nothing
-          // reads it, since a snack's type has no fullness.
-          save(editing ? space.update("meals", editing.id, meal) : space.insert("meals", meal));
+          save(editing ? db.mutate.edit(editing.id, meal) : db.mutate.add(meal));
           void notificationFeedback("success");
           onDone();
         }}
@@ -225,7 +211,7 @@ function MealForm({
                 intent="danger"
                 onClick={() => {
                   setConfirmingDelete(false);
-                  save(space.delete("meals", editing.id));
+                  save(db.mutate.remove(editing.id));
                   onDone();
                 }}
               >

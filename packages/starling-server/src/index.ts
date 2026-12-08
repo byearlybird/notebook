@@ -4,22 +4,21 @@ import { createAuth } from "./auth";
 import type { CodeRequestLimits } from "./auth";
 import type { EmailSender } from "./email";
 import { createKeys } from "./keys";
-import { relayRoute } from "./relay/http";
 import { failure, routeName, serveRoute } from "./routes/serve";
-import type { SpaceObject } from "./relay/space";
+import type { DatabaseObject } from "./database";
+import { databaseRoutes } from "./routes/database";
 import { authRoutes, sessionToken } from "./routes/auth";
 import type { AccountContext } from "./routes/context";
 import { keyRoutes } from "./routes/keys";
 
-// Matched before the relay's routes, none of which has these names.
-const accountRoutes = { ...authRoutes, ...keyRoutes };
+const routes = { ...authRoutes, ...keyRoutes, ...databaseRoutes };
 
-export { SpaceObject } from "./relay/space";
+export { DatabaseObject } from "./database";
 export { signInEmail } from "./email";
 
 export type ServerOptions<Env> = {
-  /** The Durable Object binding holding the spaces, one `SpaceObject` each. */
-  spaces: (env: Env) => DurableObjectNamespace<SpaceObject>;
+  /** The Durable Object binding holding each space's StarlingDB database, one `DatabaseObject` each. */
+  databases: (env: Env) => DurableObjectNamespace<DatabaseObject>;
   /** The D1 database for accounts, sessions and key bundles, with this package's `migrations/` applied. */
   accounts: (env: Env) => D1Database;
   /** How sign-in codes are delivered, such as `signInEmail(env, { from })`. */
@@ -40,11 +39,11 @@ export type ServerOptions<Env> = {
 
 /**
  * Everything a Starling server's Worker serves, under /api/: sign-in with emailed codes and account deletion (`auth/*`), who is signed in
- * (`me`), the account's key bundle (`keys`), and the relay's sync routes.
+ * (`me`), the account's key bundle (`keys`), and the sync of the account's StarlingDB database (`database/sync`).
  * Unknown paths, there or elsewhere, are refused with a 404.
  */
 export function createServer<Env>({
-  spaces,
+  databases,
   accounts,
   email,
   app,
@@ -54,7 +53,9 @@ export function createServer<Env>({
     async serve(request: Request, env: Env): Promise<Response> {
       const name = routeName(request);
       if (name === undefined) return failure(404, "Not found");
-      const deleteSpace = (spaceID: SpaceID) => spaces(env).getByName(spaceID).destroy();
+      // Destroying a database that was never synced leaves an object that answers 410, which
+      // is right for a space nothing names any more.
+      const deleteSpace = (spaceID: SpaceID) => databases(env).getByName(spaceID).destroy();
       const auth = createAuth({
         db: accounts(env),
         sendEmail: email(env),
@@ -69,7 +70,7 @@ export function createServer<Env>({
         request,
         user: () =>
           (user ??= auth.accountForSession(sessionToken(request)).then((found) => found ?? null)),
-        spaces: spaces(env),
+        databases: databases(env),
         auth,
         keys: createKeys({
           db: accounts(env),
@@ -77,11 +78,7 @@ export function createServer<Env>({
           deleteSpace,
         }),
       });
-      return serveRoute(
-        Object.hasOwn(accountRoutes, name) ? accountRoutes[name] : relayRoute(name),
-        request,
-        context,
-      );
+      return serveRoute(Object.hasOwn(routes, name) ? routes[name] : undefined, request, context);
     },
   };
 }

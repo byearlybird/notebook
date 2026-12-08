@@ -2,12 +2,12 @@
 
 2026-11-11
 
-Each notebook entry is its own record: an id, a day, a parent, a rank, a kind and a status, synced through Starling. Only the row being edited is an input; every other row is plain text. This makes some text-editor behavior take work to get right, such as arrow keys inside wrapped rows, Enter and Backspace at the edges of a row, and pasting several lines.
+Each notebook entry is its own record: an id, a day, a parent, a rank, a kind and a status, kept in StarlingDB ([notebook-starlingdb](notebook-starlingdb.md)). Only the row being edited is an input; every other row is plain text. This makes some text-editor behavior take work to get right, such as arrow keys inside wrapped rows, Enter and Backspace at the edges of a row, and pasting several lines.
 
 ## Why records
 
 - **The features are built on records.** Tasks with a status, folding, dragging an entry to another day, and queries by parent and by day all read and write entries as rows. In a document editor each day would be a document, and entries would have to be found inside it or kept in step with a copy.
-- **One sync system.** Yjs would sit beside Starling or replace it for entries only, and its updates would have to be encrypted end to end, so the relay couldn't compact them.
+- **One sync system.** Yjs would sit beside Starling or replace it for entries only, and its updates would have to be encrypted end to end, so the server couldn't compact them.
 - **Moving entries stays one write.** Dragging an entry to another day changes its parent and rank. Between per-day documents it would be a delete in one and an insert in another, keeping the entry's identity across the two.
 - **The category works this way.** Notion, Roam, Logseq and Workflowy edit one block at a time too.
 
@@ -31,7 +31,7 @@ Entries used to be filed under a day or a week (`period`). Every entry is now fi
 
 - **What people kept in a week was meant to stay in view.** A week's entries disappeared from the sidebar once you scrolled into the next week; a pin lasts until you take it off.
 - **One filing.** Every query, move and sort key compared `period` as well as `date`. With days alone, an entry's place is its day, its parent and its rank.
-- **Cost:** converting old week entries needs each child's root, which a function over one record can't see. The app converted stored ones on opening until the move to the record store started every device empty ([record-store](record-store.md)); now only a version 1 backup holds them, and importing it pins them.
+- **Cost:** converting old week entries needs each child's root, which a function over one record can't see. The app converted stored ones on opening until a change of sync format started every device empty; now only a version 1 backup holds them, and importing it pins them.
 
 ## Recaps are their own records
 

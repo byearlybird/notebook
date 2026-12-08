@@ -1,10 +1,10 @@
 # notebook
 
 A minimal notebook: a ruled list of entries you edit in place, grouped under
-the day each is filed under, synced end-to-end encrypted through Starling.
-It is a macOS and iOS app: this page, bundled and shown in the system webview
-by Tauri (`src-tauri`). It signs in and syncs through `earlybird-sync`
-(`apps/sync`, `docs/decisions/tauri-apps.md`).
+the day each is filed under, kept in StarlingDB and synced end-to-end encrypted.
+It is an iOS app: this page, bundled and shown in the system webview by Tauri
+(`src-tauri`). On a Mac it is the same page on the web. It signs in and syncs
+through `earlybird-sync` (`apps/sync`, `docs/decisions/tauri-apps.md`).
 `docs/decisions/notebook-records.md` says why rows are records rather than one
 document.
 
@@ -83,10 +83,8 @@ page by `useRowSelectionKeys`, since no input has the keyboard then.
   them if any can't move.
 - There is no touch equivalent; rows are selected with a keyboard.
 
-Edits save as you type, debounced, and flush on blur, when the app goes to the
-background, and before the window closes or the app quits from its menu or
-Cmd+Q (`src/main.tsx`). Quitting from the Dock or logging out ends the app
-unasked, and can lose the last 300 ms typed. The row you are in
+Edits save as you type, debounced, and flush on blur and when the app goes to
+the background (`useDebouncedSave` in `@studio/app`). The row you are in
 renders from a local buffer rather than the cache, so the caret never waits on
 a write. Splits and merges are each one transaction (`splitEntry`,
 `mergeEntry`), so neither half of a cut is lost if the app closes between
@@ -150,9 +148,7 @@ Settings at its foot; a phone, from a tab bar along the bottom at the left,
 with a search button at the right, that steps aside while the keyboard is up.
 Settings (`src/settings/`) opens over the tab: on a phone from the gear at the
 right of Home's top bar, as a full-height sheet; on a wide screen from the
-sidebar's Settings, as a wide drawer. The Mac app's window has no
-title bar: the sidebar leaves a strip for its traffic lights, and that strip
-and the band above the tab drag the window.
+sidebar's Settings, as a wide drawer.
 
 Each tab is a route of a [Nano Stores router](https://github.com/nanostores/router)
 (`$router` in `src/app/router.ts`), read from the URL's path and rendered by the
@@ -257,7 +253,7 @@ marked, a nested entry under its parent's text; the arrow keys walk the
 results and Enter opens one's day in Home, where it is edited. Every entry is
 read once while the palette is open and filtered in memory
 (`src/search/entry-search.ts`), which a notebook's worth is small
-enough for; an index in SQLite (FTS5) is the next step should that slow. The
+enough for. The
 search is kept until the page reloads, selected so typing replaces it.
 
 ### Habits
@@ -322,46 +318,52 @@ one JSON file, and imports one back (`src/backup/`):
 - A file is parsed whole at the boundary and refused if any record is
   malformed. Moods, from versions before they were dropped, read as notes.
 - Importing only adds. Records already here are left alone; the rest are added
-  under an ID derived from their own, since Starling never reuses a deleted ID.
+  under an ID derived from their own, since StarlingDB never reuses a deleted ID.
   Importing the same file twice is a no-op, and entries deleted since the
   export come back; one deleted after an earlier import of the file stays
   deleted.
-- An import commits in batches that each fit one Starling transaction, so a
-  notebook of any size imports. One that fails partway keeps the batches before
-  it, and importing the file again adds the rest.
+- An import is one transaction: one that fails adds nothing.
 
-Delete all data deletes every record, calendars included, as ordinary deletes
+Delete all data deletes every record as ordinary deletes
 that sync to the account's other devices; the account and passphrase stay.
 
 ## Data
 
-Entries are stored on the device and sync, end-to-end encrypted, through
-[Starling](https://github.com/nickrmurphy/starling): `@byearlybird/starling-client`
-in the webview, `@byearlybird/starling-react` for hooks, and
-`@byearlybird/starling-server` in the shared `earlybird-sync` Worker (`apps/sync`). The app works the same signed
+Entries are stored on the device in [StarlingDB](https://starlingdb.dev), the
+published `@starlingdb/*` packages, and sync, end-to-end encrypted, through the
+shared `earlybird-sync` Worker (`apps/sync`). Sign-in, the passphrase and the
+account's key are Starling's, `openSession` in `@byearlybird/starling-client`
+(`docs/decisions/notebook-starlingdb.md`). The app works the same signed
 out; signing in with an emailed code and choosing a passphrase starts sync,
 and notes written before sign-in join the account. Nobody can recover a
 forgotten passphrase: starting over deletes the synced notes.
 
-- **Collections** (`src/db.ts`): `entries`, `habits`, `habitCompletions` and
-  `recaps`, each keyed by id, in a SQLite file in the app's data directory
-  (`tauriStorage`), or in the browser's OPFS on the web (`browserStorage`). Each record is stored whole, in the shape the app
-  uses.
+- **Collections** (`src/records.ts`): `entries`, `habits`, `habitCompletions`
+  and `recaps`, each keyed by id, in a file in the page's OPFS:
+  `notebook.starling` signed out, and `notebook-<space>.starling` for an
+  account, which is the one that syncs. StarlingDB keeps a record's ID beside
+  its values; `rows`, `row` and `insert` give the code records that carry it.
+- **The database** (`src/db.ts`): its named queries and its mutators, which run
+  in a worker (`src/db.worker.ts`). `src/client.ts` starts the worker and the
+  session; `src/entries/use-notebook.ts` has the hooks the views read and write
+  through.
 - **Schema** (`src/entries/entry-schema.ts`): written by hand. Notes and
   tasks are a union on `kind`, which keeps `kind` and `status` a valid
   pair; entry IDs are a branded `EntryID`, made only by `newEntryID` and
-  `parseEntryID` (`docs/decisions/code-conventions.md`). Starling doesn't
+  `parseEntryID` (`docs/decisions/code-conventions.md`). StarlingDB doesn't
   validate records, so new entries are built field by field and view-only keys
   such as a tree node's `children` never reach storage. Dates stay ISO strings, so what is stored is
   exactly what is in memory.
-- **Writes** (`src/entries/entry-actions.ts`): `createEntryActions` runs each
-  edit as one transaction, so a second keystroke never computes its placement
-  from rows the first is changing. Updates write only the fields that change,
+- **Writes** (`src/entries/entry-actions.ts`): each edit is a mutator, one
+  transaction, so a second keystroke never computes its placement
+  from rows the first is changing. A mutator's arguments are data, as it runs
+  in the worker: an edit to an entry's content is a list of `ContentEdit`s.
+  Updates write only the fields that change,
   so a content edit never overwrites a move made on another device.
-  Conflicting edits to one field resolve by the server's order: later wins.
+  Conflicting edits to one field resolve by when each was written: later wins.
 - **Ranks**: rows carry fractional rank keys, comparable within one sibling
   scope, so a drag or nesting change writes only the moved entry.
-- **Reads**: `useQuery` re-reads a view's filing after every commit, from the
+- **Reads**: `useNotebookQuery` runs a view's query again after every commit, from the
   app or sync, and owns root filtering and ordering for the days. A small tree materializer assembles the flat parent relation
   into an arbitrary-depth tree. Edits on two devices can leave an entry whose
   parents never reach a root (its parent deleted elsewhere, two entries
@@ -371,23 +373,21 @@ forgotten passphrase: starting over deletes the synced notes.
 
 The notebook's data and its rules (schemas, writes, the reads behind each view,
 backups) are modules without React or browser APIs, beside the views and hooks
-that use them, so `tests/` runs them on Node with each notebook in SQLite in
-memory (`tests/testing.ts`).
+that use them, so `tests/` runs them on Node with each notebook a StarlingDB
+database in memory (`tests/testing.ts`).
 
 Styling comes from `@studio/ui`. Read that package's README before adding any:
 the color palette is deliberately closed.
 
 ## Running
 
-The apps need a Mac with Xcode and Rust, with its iOS targets for the phone
+The app needs a Mac with Xcode and Rust's iOS targets
 ([Tauri's prerequisites](https://v2.tauri.app/start/prerequisites/)). From the
 repo root:
 
 ```sh
 pnpm install
 pnpm dev:sync                             # earlybird-sync on port 8788, to sign in and sync in development
-pnpm --filter notebook tauri dev          # the macOS app, on the dev server
-pnpm --filter notebook tauri build        # the macOS app to ship
 pnpm --filter notebook tauri ios init     # once: generates src-tauri/gen/apple, the Xcode project
 pnpm --filter notebook tauri ios dev      # the iOS app in the simulator, on the dev server
 pnpm --filter notebook tauri ios build    # the iOS app to ship
@@ -401,15 +401,13 @@ pnpm --filter notebook release:web        # build and deploy it to notebook.byea
 - What differs between the app and the web is in `src/platform/`: `tauri.ts`
   and `web.ts` each give a `Platform` (storage, the server, saving a file,
   opening a link, calendars), and the `#platform` alias picks one by Vite mode.
-  Nothing else imports Tauri. On the web there are no calendars, and one tab
-  holds the records at a time
+  Nothing else imports Tauri. On the web there are no calendars
   ([tauri-apps](../../docs/decisions/tauri-apps.md)).
 
-- `openNotebook` reaches `earlybird-sync` at `sync.byearlybird.com` through
+- `src/client.ts` reaches `earlybird-sync` at `sync.byearlybird.com` through
   Tauri's HTTP plugin, which keeps the session cookie, naming the notebook in
   the `earlybird-app` header, and sync polls.
-  Records are in `notebook-records.sqlite3` in the app's data directory,
-  through `plugins/tauri-plugin-sqlite`.
+  Records are in the webview's OPFS, so the app needs iOS 16.4.
   Exporting a backup asks where to save with the system's dialog. On the web
   the page reaches it at its own origin's `/api/`, which the `earlybird-notebook`
   Worker (`worker/index.ts`) hands to `earlybird-sync`.
@@ -426,23 +424,17 @@ pnpm --filter notebook release:web        # build and deploy it to notebook.byea
   desktop icons (`icons/*.png`, `icon.icns`, `icon.ico`) come from it:
   `tauri icon app-icon-macos.png -o <dir>`, then copy those files over. The
   iOS icon is the asset catalog's own, above, not one of these.
-- On macOS 26 and later the icon is `src-tauri/icons/AppIcon.icon`, an Icon
-  Composer document with a light and a dark book, which the system also tints.
-  `tauri build` compiles it with Xcode 26's `actool`; without that it only
-  logs, and the app ships `icon.icns` alone, which is also what older macOS
-  shows. Open the document in Icon Composer to change it.
-- `tauri dev` and `tauri ios dev` start the page's dev server themselves
+- `tauri ios dev` starts the page's dev server itself
   (`pnpm dev`, port 1420). In development the app signs in and syncs through
   `pnpm dev:sync`, `earlybird-sync`'s development Worker on port 8788, run
   beside it: the D1 migrations apply locally first, and sign-in codes print in
   its output. Without it the app still works, signed out. A phone gets no
   session, since `localhost` there is the phone and the cookie is only kept
-  on loopback outside HTTPS.
+  on loopback outside HTTPS; the simulator does.
 
 ## Releasing
 
-The page ships in the apps, built with `tauri build` and `tauri ios build`,
-and on the web with `release:web`. Sign-in codes come from
+The page ships in the iOS app, built with `tauri ios build`, and on the web with `release:web`. Sign-in codes come from
 `notebook@byearlybird.com`, which `earlybird-sync` sends.
 
 An iOS build for App Store Connect (TestFlight and the App Store) is exported

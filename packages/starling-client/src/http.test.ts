@@ -1,11 +1,10 @@
 // @vitest-environment happy-dom
 import { expect, test, vi } from "vite-plus/test";
 import { httpAccountClient } from "./accounts";
-import { httpKeyClient, KeyConflictError } from "./keys";
-import { accountKeys, ada, collections, fakeDevice, waitForEncryption } from "./test-utils";
-import { openClient } from "./client";
+import { httpKeyClient, KeyConflictError, memoryDeviceKeys } from "./keys";
+import { accountKeys, ada, fakeData, fakeDevice, waitForEncryption } from "./test-utils";
+import { openSession } from "./session";
 import { memorySessionCache } from "./accounts";
-import { memoryDeviceKeys, memoryStorage } from "./testing";
 
 const routes = new URL("https://sync.example/api/");
 
@@ -24,7 +23,7 @@ function serve(respond: (url: URL, init: RequestInit) => Response) {
   return { calls, fetch };
 }
 
-test("accounts sign in under /api/, beside the relay's me, which says who the session belongs to", async () => {
+test("accounts sign in under /api/, beside me, which says who the session belongs to", async () => {
   const { calls, fetch } = serve((url) =>
     url.pathname.endsWith("/me")
       ? Response.json({ me: { ...ada, spaceID: "space-ada" } })
@@ -80,26 +79,25 @@ test("key bundles, and the account a save moves, are parsed on arrival", async (
   await expect(keys({ bundle: { keyID: "k" } }).read()).rejects.toThrow();
 });
 
-test("openClient reaches every route through the server's fetch, at its URL, and never the page's", async () => {
+test("openSession reaches every route through the server's fetch, at its URL, and never the page's", async () => {
   const page = vi.spyOn(globalThis, "fetch");
   const { calls, fetch } = serve((url) =>
     Response.json(url.pathname.endsWith("/keys") ? { bundle: null } : { me: ada }),
   );
-  const client = await openClient({
+  const session = openSession({
     name: "shelled",
-    collections,
-    storage: memoryStorage(),
+    data: fakeData().data,
     deviceKeys: memoryDeviceKeys(),
     session: memorySessionCache(),
     device: fakeDevice(),
     server: { url: routes, fetch },
   });
   try {
-    await waitForEncryption(client, "needs-passphrase");
+    await waitForEncryption(session, "needs-passphrase");
     expect(new Set(calls.map(({ url }) => url))).toEqual(new Set([`${routes}me`, `${routes}keys`]));
     expect(page).not.toHaveBeenCalled();
   } finally {
-    await client.close();
+    session.close();
     page.mockRestore();
   }
 });

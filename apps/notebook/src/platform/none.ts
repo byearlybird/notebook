@@ -8,11 +8,10 @@ function absent(): never {
 }
 
 export const platform: Platform = {
-  storage: { open: absent, delete: absent },
   server: { url: "http://platform.invalid/", fetch: absent },
-  onLeave: absent,
   openUrl: absent,
   saveTextFile: absent,
   tapFeedback: absent,
   calendar: null,
+  openFailedHint: null,
 };

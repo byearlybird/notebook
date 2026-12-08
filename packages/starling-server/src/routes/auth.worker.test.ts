@@ -1,9 +1,6 @@
 import { env, exports } from "cloudflare:workers";
-import { relayRoute } from "../relay/http";
 import { expect, test, vi } from "vite-plus/test";
 import type { User } from "@byearlybird/starling-protocol/account";
-import { parsePull } from "@byearlybird/starling-protocol/sync";
-import { valid } from "@byearlybird/starling-protocol/test-utils";
 
 /** Requests to the Worker, and the sign-in emails development prints. */
 function testWorker() {
@@ -58,13 +55,8 @@ function testWorker() {
   };
 }
 
-/** A device's first push, of one encrypted record. */
-const pushBody = (spaceID: string) => ({
-  spaceID,
-  deviceID: "device",
-  mutationID: 1,
-  records: [{ kind: "write", label: "r1", base: 0, format: 3, keyID: "key-1", payload: "opaque" }],
-});
+/** The first request of a StarlingDB sync, which a space's database answers. */
+const SYNC = { v: 1 };
 
 test("signing in with an emailed code opens the account's own space and nothing else", async () => {
   const { request, post, signIn, restore } = testWorker();
@@ -78,29 +70,19 @@ test("signing in with an emailed code opens the account's own space and nothing 
     });
     expect(await (await request("/api/me")).json()).toEqual({ me: null });
 
-    const push = (spaceID: string, cookie?: string) =>
-      post("/api/sync/push", pushBody(spaceID), { cookie });
-    const pull = (spaceID: string, cookie?: string) =>
-      request(`/api/sync/pull?space=${spaceID}&device=other&after=0`, { cookie });
-    expect((await push(ada.account.spaceID)).status).toBe(401);
-    expect((await push(ada.account.spaceID, ada.cookie)).status).toBe(200);
-    expect(
-      (await (await pull(ada.account.spaceID, ada.cookie)).json<{ records: unknown[] }>()).records,
-    ).toHaveLength(1);
+    const sync = (spaceID: string, cookie?: string) =>
+      post(`/api/database/sync?space=${spaceID}`, SYNC, { cookie });
+    expect((await sync(ada.account.spaceID)).status).toBe(401);
+    expect((await sync(ada.account.spaceID, ada.cookie)).status).toBe(200);
 
     const grace = await signIn("grace@example.com");
-    expect((await push(ada.account.spaceID, grace.cookie)).status).toBe(403);
-    expect((await pull(ada.account.spaceID, grace.cookie)).status).toBe(403);
-    expect((await pull(ada.account.spaceID)).status).toBe(401);
-    expect(
-      (await (await pull(grace.account.spaceID, grace.cookie)).json<{ records: unknown[] }>())
-        .records,
-    ).toEqual([]);
+    expect((await sync(ada.account.spaceID, grace.cookie)).status).toBe(403);
+    expect((await sync(grace.account.spaceID, grace.cookie)).status).toBe(200);
 
     expect(
       (await post("/api/auth/sign-out", {}, { cookie: ada.cookie })).headers.get("set-cookie"),
     ).toContain("session=;");
-    expect((await push(ada.account.spaceID, ada.cookie)).status).toBe(401);
+    expect((await sync(ada.account.spaceID, ada.cookie)).status).toBe(401);
     expect(await (await request("/api/me", { cookie: ada.cookie })).json()).toEqual({ me: null });
   } finally {
     restore();
@@ -113,24 +95,26 @@ test("deleting an account ends its session and removes what it synced", async ()
     expect((await post("/api/auth/delete-account", {})).status).toBe(401);
 
     const ada = await signIn("ada-deleted@example.com");
-    const pull = (spaceID: string, cookie: string) =>
-      request(`/api/sync/pull?space=${spaceID}&device=other&after=0`, { cookie });
-    expect(
-      (await post("/api/sync/push", pushBody(ada.account.spaceID), { cookie: ada.cookie })).status,
-    ).toBe(200);
+    const sync = (spaceID: string, cookie: string) =>
+      post(`/api/database/sync?space=${spaceID}`, SYNC, { cookie });
+    expect((await sync(ada.account.spaceID, ada.cookie)).status).toBe(200);
 
     const deleted = await post("/api/auth/delete-account", {}, { cookie: ada.cookie });
     expect(deleted.status).toBe(200);
     expect(deleted.headers.get("set-cookie")).toContain("session=;");
     expect(await (await request("/api/me", { cookie: ada.cookie })).json()).toEqual({ me: null });
-    expect((await pull(ada.account.spaceID, ada.cookie)).status).toBe(401);
+    expect((await sync(ada.account.spaceID, ada.cookie)).status).toBe(401);
 
-    // The same email starts over: a new account, and nothing left in the old space.
+    // The same email starts over: a new account, and the old space's database is gone.
     const again = await signIn("ada-deleted@example.com");
     expect(again.account.userID).not.toBe(ada.account.userID);
-    expect(
-      await env.SPACES.getByName(ada.account.spaceID).pull(valid(parsePull("other", 0))),
-    ).toMatchObject({ kind: "page", page: { records: [] } });
+    expect(again.account.spaceID).not.toBe(ada.account.spaceID);
+    const old = env.DATABASES.getByName(ada.account.spaceID);
+    const answer = await old.fetch("http://localhost/", {
+      method: "POST",
+      body: JSON.stringify(SYNC),
+    });
+    expect(answer.status).toBe(410);
   } finally {
     restore();
   }
@@ -214,16 +198,4 @@ test("every route lives under /api/, and unknown paths, there or elsewhere, and 
   } finally {
     restore();
   }
-});
-
-test("the relay has none of the account routes' names, so neither can shadow the other", () => {
-  for (const name of [
-    "auth/code",
-    "auth/verify",
-    "auth/sign-out",
-    "auth/delete-account",
-    "me",
-    "keys",
-  ])
-    expect(relayRoute(name)).toBeUndefined();
 });

@@ -5,9 +5,9 @@
   "main": "src/test-worker.ts",
   "compatibility_date": "2026-10-01",
   "durable_objects": {
-    "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
+    "bindings": [{ "name": "DATABASES", "class_name": "DatabaseObject" }],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpaceObject"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DatabaseObject"] }],
   "d1_databases": [
     {
       "binding": "ACCOUNTS",

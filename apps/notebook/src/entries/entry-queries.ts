@@ -1,7 +1,7 @@
-import type { ReadTransaction } from "@byearlybird/starling-client";
 import { daySpan, localDayKey } from "@studio/utils";
 import type { DayKey, DaySpan } from "@studio/utils";
-import type { collections } from "../db";
+import { rows } from "../records";
+import type { NotebookRead } from "../records";
 import { compareEntries, nestEntries, topLevelEntries } from "./entry-model";
 import type { EntryDay, EntryNode } from "./entry-model";
 import type { Entry } from "./entry-schema";
@@ -17,22 +17,16 @@ export function compareRoots(left: Entry, right: Entry): number {
  * The rows Home shows, in entry order: every entry on a day of span. A child is
  * filed with its root, so reading a day reads its whole trees.
  */
-export async function readHomeRows(
-  tx: ReadTransaction<typeof collections>,
-  span: DaySpan | undefined,
-): Promise<Entry[]> {
+export function readHomeRows(tx: NotebookRead, span: DaySpan | undefined): Entry[] {
   if (!span) return [];
-  const rows = await tx.query("entries", {
+  return rows(tx, "entries", {
     where: { date: { gte: span.first, lte: span.last } },
-  });
-  return rows.sort(compareEntries);
+  }).sort(compareEntries);
 }
 
 /** The earliest day with an entry, or null with none written. */
-export async function readEarliestEntryDay(
-  tx: ReadTransaction<typeof collections>,
-): Promise<DayKey | null> {
-  const [earliest] = await tx.query("entries", { orderBy: { field: "date" }, limit: 1 });
+export function readEarliestEntryDay(tx: NotebookRead): DayKey | null {
+  const [earliest] = rows(tx, "entries", { orderBy: { date: "asc" }, limit: 1 });
   return earliest?.date ?? null;
 }
 

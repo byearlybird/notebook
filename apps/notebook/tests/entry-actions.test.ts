@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import { createEntryActions } from "../src/entries/entry-actions";
 import type { EntryActions } from "../src/entries/entry-actions";
 import { compareEntries } from "../src/entries/entry-model";
 import { newEntryID } from "../src/entries/entry-schema";
 import type { Entry } from "../src/entries/entry-schema";
-import { dayKey, insertAll, nextEntryID, openTestNotebook } from "./testing";
+import { dayKey, insertAll, nextEntryID, notebookActions, openTestNotebook } from "./testing";
 import type { TestNotebook } from "./testing";
 
 let space: TestNotebook;
@@ -12,7 +11,7 @@ let entryActions: EntryActions;
 
 beforeEach(async () => {
   space = await openTestNotebook();
-  entryActions = createEntryActions(space);
+  entryActions = notebookActions(space);
 });
 
 afterEach(() => space.close());
@@ -212,7 +211,7 @@ test("updateEntry writes only content, leaving placement changed elsewhere intac
 
   // Another device moves the row while this one still holds the old copy.
   await space.update("entries", row.id, { sortKey: "b0" });
-  await entryActions.updateEntry(row.id, (content) => ({ ...content, text: "buy oat milk" }));
+  await entryActions.updateEntry(row.id, [{ kind: "setText", text: "buy oat milk" }]);
 
   expect(await stored(row.id)).toMatchObject({ text: "buy oat milk", sortKey: "b0" });
 });
@@ -247,7 +246,7 @@ test("setCollapsed folds and unfolds an entry, leaving its content alone", async
   await insertAll(space, [folded]);
 
   await entryActions.setCollapsed(folded.id, true);
-  await entryActions.updateEntry(folded.id, (content) => ({ ...content, text: "edited" }));
+  await entryActions.updateEntry(folded.id, [{ kind: "setText", text: "edited" }]);
   expect(await stored(folded.id)).toMatchObject({ collapsed: true, text: "edited" });
 
   await entryActions.setCollapsed(folded.id, false);

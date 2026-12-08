@@ -1,6 +1,6 @@
-import type { ReadTransaction } from "@byearlybird/starling-client";
 import { localDayKey } from "@studio/utils";
-import type { collections } from "../db";
+import { rows } from "../records";
+import type { NotebookRead } from "../records";
 import {
   compareEntries,
   compareStrings,
@@ -65,13 +65,10 @@ export function taskSections(tasks: ListedTask[], today: Date): TaskSections {
  * Every incomplete task in the notebook, in the order its day shows it. Tasks
  * in keptIds are listed even once complete.
  */
-export async function readListedTasks(
-  tx: ReadTransaction<typeof collections>,
-  keptIds: readonly EntryID[],
-): Promise<ListedTask[]> {
+export function readListedTasks(tx: NotebookRead, keptIds: readonly EntryID[]): ListedTask[] {
   // A task's place needs the rest of its day, which a filter on kind and status
   // would leave out, so this reads every entry once and picks from them here.
-  const entries = await tx.query("entries");
+  const entries = rows(tx, "entries");
   const kept = new Set(keptIds);
   const tasks: TaskEntry[] = [];
   for (const entry of entries) {
@@ -83,9 +80,9 @@ export async function readListedTasks(
   // keeps whole trees: the task's place among its siblings, and the entry it
   // sits under.
   const dates = new Set(tasks.map((task) => task.date));
-  const rows = entries.filter((entry) => dates.has(entry.date)).sort(compareEntries);
+  const shown = entries.filter((entry) => dates.has(entry.date)).sort(compareEntries);
   return collectTasks(
-    nestEntries(rows, topLevelEntries(rows).toSorted(compareRoots)),
+    nestEntries(shown, topLevelEntries(shown).toSorted(compareRoots)),
     new Set(tasks.map((task) => task.id)),
   );
 }

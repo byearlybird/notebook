@@ -61,7 +61,7 @@ async function recapWeek(
       $recappings.setKey(weekStart, { kind: "failed", message: summary.error });
       return;
     }
-    await saveRecap(weekStart, summary.value, new Date());
+    await saveRecap(weekStart, summary.value, new Date().toISOString());
     $recappings.setKey(weekStart, undefined);
   } catch (failure) {
     console.error("Failed to recap the week", failure);

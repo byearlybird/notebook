@@ -11,34 +11,5 @@ links = "tauri-plugin-calendar"
 serde = { version = "1", features = ["derive"] }
 tauri = "2.12.5"
 
-[target.'cfg(target_os = "macos")'.dependencies]
-block2 = "0.6"
-objc2 = "0.6"
-objc2-event-kit = { version = "0.3", default-features = false, features = [
-  "std",
-  "block2",
-  "EKCalendar",
-  "EKCalendarItem",
-  "EKEvent",
-  "EKEventStore",
-  "EKObject",
-  "EKParticipant",
-  "EKSource",
-  "EKTypes",
-] }
-objc2-foundation = { version = "0.3", default-features = false, features = [
-  "std",
-  "block2",
-  "NSArray",
-  "NSDate",
-  "NSError",
-  "NSNotification",
-  "NSObject",
-  "NSOperation",
-  "NSPredicate",
-  "NSString",
-  "NSURL",
-] }
-
 [build-dependencies]
 tauri-plugin = { version = "2.7.2", features = ["build"] }

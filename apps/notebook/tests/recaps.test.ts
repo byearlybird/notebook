@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import type { NotebookSpace } from "../src/db";
 import { localDayKey, orThrow } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { withContent } from "../src/entries/entry-model";
@@ -7,12 +6,12 @@ import type { Content, EntryDay, EntryNode } from "../src/entries/entry-model";
 import type { HabitLane } from "../src/habits/habit-lanes";
 import { parseHabitID } from "../src/habits/habit-schema";
 import type { Habit } from "../src/habits/habit-schema";
-import { createRecapActions } from "../src/recaps/recap-actions";
 import { parseRecapID } from "../src/recaps/recap-schema";
 import { parseRecapResponse } from "../src/recaps/recap-response";
 import type { Recap } from "../src/recaps/recap-schema";
 import { canRecap, newestByWeek, weekOutline } from "../src/recaps/recap-week";
-import { dayKey, entryID, openTestNotebook } from "./testing";
+import { dayKey, entryID, notebookActions, openTestNotebook } from "./testing";
+import type { TestNotebook } from "./testing";
 
 /** A week of days from Monday 2026-10-12, with entries on the days given. */
 function week(entriesByDay: Record<number, EntryNode[]> = {}): EntryDay[] {
@@ -139,7 +138,7 @@ test("parseRecapResponse reads a trimmed summary and refuses anything else", () 
   }
 });
 
-let space: NotebookSpace;
+let space: TestNotebook;
 
 beforeEach(async () => {
   space = await openTestNotebook();
@@ -148,22 +147,22 @@ beforeEach(async () => {
 afterEach(() => space.close());
 
 test("a folded recap unfolds when the week is recapped again", async () => {
-  const recaps = createRecapActions(space);
-  await recaps.saveRecap(dayKey("2026-10-12"), "First", new Date(2026, 9, 19));
+  const recaps = notebookActions(space);
+  await recaps.saveRecap(dayKey("2026-10-12"), "First", new Date(2026, 9, 19).toISOString());
   const [recap] = await space.query("recaps");
 
-  await recaps.setCollapsed(recap!.id, true);
+  await recaps.setRecapCollapsed(recap!.id, true);
   expect(await space.query("recaps")).toMatchObject([{ collapsed: true }]);
 
-  await recaps.saveRecap(dayKey("2026-10-12"), "Second", new Date(2026, 9, 23));
+  await recaps.saveRecap(dayKey("2026-10-12"), "Second", new Date(2026, 9, 23).toISOString());
   expect(await space.query("recaps")).toMatchObject([{ summary: "Second", collapsed: false }]);
 });
 
 test("recapping a week again replaces its recap, and deleting removes every copy", async () => {
-  const recaps = createRecapActions(space);
-  await recaps.saveRecap(dayKey("2026-10-12"), "First", new Date(2026, 9, 18));
-  await recaps.saveRecap(dayKey("2026-10-12"), "Second", new Date(2026, 9, 23));
-  await recaps.saveRecap(dayKey("2026-10-05"), "Other week", new Date(2026, 9, 11));
+  const recaps = notebookActions(space);
+  await recaps.saveRecap(dayKey("2026-10-12"), "First", new Date(2026, 9, 18).toISOString());
+  await recaps.saveRecap(dayKey("2026-10-12"), "Second", new Date(2026, 9, 23).toISOString());
+  await recaps.saveRecap(dayKey("2026-10-05"), "Other week", new Date(2026, 9, 11).toISOString());
 
   const stored = await space.query("recaps");
   expect(stored.map(({ weekStart, summary }) => ({ weekStart, summary }))).toEqual(

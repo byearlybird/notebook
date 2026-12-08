@@ -1,5 +1,3 @@
-import { s } from "@byearlybird/starling-client";
-import type { Infer } from "@byearlybird/starling-client";
 import { parseID } from "@studio/utils";
 import type { Branded, DayKey, ParseError, Result } from "@studio/utils";
 
@@ -16,38 +14,30 @@ export const TASK_STATUSES = ["incomplete", "complete", "cancelled"] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
 /** Where an entry sits: its identity, filing and rank, apart from what it says. */
-const placement = s.object({
-  id: s.default(s.string<EntryID>(), newEntryID),
-  createdAt: s.default(s.string(), () => new Date().toISOString()),
+export type Placement = {
+  id: EntryID;
+  createdAt: string;
   /** The local day the entry is filed under. */
-  date: s.string<DayKey>(),
-  sortKey: s.string(),
-  /** A new entry starts at the top level of its day. */
-  parentId: s.default(s.nullable(s.string<EntryID>()), () => null),
+  date: DayKey;
+  sortKey: string;
+  /** Null at the top level of its day. */
+  parentId: EntryID | null;
   /** Also listed under Pinned, whatever its day; only a root is pinned. */
-  pinned: s.default(s.boolean(), () => false),
-});
-export type Placement = Infer<typeof placement>;
-
-/** How an entry is shown, kept on the entry so it syncs. Only an entry with children folds. */
-const display = s.object({ collapsed: s.default(s.boolean(), () => false) });
-export type Display = Infer<typeof display>;
-
-const common = {
-  ...placement.fields,
-  ...display.fields,
-  text: s.default(s.string(), () => ""),
+  pinned: boolean;
 };
 
-/** The one entry shape shared by the app and its stored collection; Starling checks every local write against it, and forms can too. */
-export const entrySchema = s.union("kind", {
-  note: s.object({ ...common, status: s.default(s.null(), () => null) }),
-  task: s.object({
-    ...common,
-    status: s.default(s.enum(TASK_STATUSES), (): TaskStatus => "incomplete"),
-  }),
-});
-export type Entry = Infer<typeof entrySchema>;
+/** How an entry is shown, kept on the entry so it syncs. Only an entry with children folds. */
+export type Display = { collapsed: boolean };
+
+type Common = Placement & Display & { text: string };
+
+/**
+ * The one entry shape shared by the app and its stored collection. StarlingDB checks no record
+ * against it: every entry is made by `makeEntry` (`entry-actions.ts`) or parsed from a backup.
+ */
+export type Entry =
+  | (Common & { kind: "note"; status: null })
+  | (Common & { kind: "task"; status: TaskStatus });
 
 export function parseEntryID(value: unknown): Result<EntryID, ParseError> {
   return parseID<EntryID>(value, "entry ID");

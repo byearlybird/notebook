@@ -11,8 +11,7 @@ import {
 import { describeParseError, localDayKey, parseJSON, plural } from "@studio/utils";
 import { useRef, useState } from "react";
 import { platform } from "#platform";
-import { useNotebookSpace } from "../entries/use-notebook";
-import { deleteAllData, exportNotebook, importNotebook } from "./backup-actions";
+import { useNotebook } from "../entries/use-notebook";
 import type { ImportCounts } from "./backup-actions";
 import { parseNotebookBackup } from "./backup-schema";
 
@@ -25,7 +24,7 @@ type BackupStatus =
 
 /** Settings' export and import of the whole notebook as a JSON file, and deleting all of it. */
 export function BackupPanel() {
-  const space = useNotebookSpace();
+  const db = useNotebook();
   const fileInput = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<BackupStatus>({ kind: "idle" });
   const busy = status.kind === "busy";
@@ -33,7 +32,7 @@ export function BackupPanel() {
   async function exportFile() {
     setStatus({ kind: "busy" });
     try {
-      const { backup, skipped } = await exportNotebook(space);
+      const { backup, skipped } = await db.query.exportNotebook();
       const saved = await platform.saveTextFile(
         `notebook-${localDayKey(new Date())}.json`,
         JSON.stringify(backup, null, 2),
@@ -66,7 +65,7 @@ export function BackupPanel() {
       return;
     }
     try {
-      const counts = await importNotebook(space, backup.value);
+      const counts = await db.mutate.importNotebook(backup.value);
       setStatus({ kind: "done", message: describeImport(counts) });
     } catch (error) {
       console.error("Failed to import the notebook", error);
@@ -77,7 +76,7 @@ export function BackupPanel() {
   async function deleteEverything() {
     setStatus({ kind: "busy" });
     try {
-      await deleteAllData(space);
+      await db.mutate.deleteAllData();
       setStatus({ kind: "done", message: "All data deleted." });
     } catch (error) {
       console.error("Failed to delete the notebook's data", error);

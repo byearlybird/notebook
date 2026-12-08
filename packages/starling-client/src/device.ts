@@ -1,5 +1,4 @@
 import type { SessionCache } from "./accounts";
-import type { StorageDescriptor } from "./db/storage";
 
 /** What a device does to its own data when its account changes. Both reload the app, so they may never resolve. */
 export interface Device {
@@ -9,7 +8,7 @@ export interface Device {
   resetLocalData(): Promise<void>;
 }
 
-/** Where a Starling app keeps its key and session on the device; its records are in its `StorageDescriptor`. */
+/** Where a Starling app keeps its key and session on the device; its records are the app's to keep. */
 export type StorageNames = {
   /** The IndexedDB database holding the account's key once this device unlocks it. */
   keys: string;
@@ -28,17 +27,18 @@ function deleteDatabase(name: string): Promise<void> {
 
 export function webviewDevice(
   names: StorageNames,
-  storage: StorageDescriptor,
+  /** The app's records, which each method deletes. */
+  records: { delete(): Promise<void> },
   session: SessionCache,
 ): Device {
   const reload = () => window.location.reload();
   return {
     async clearData() {
-      await storage.delete();
+      await records.delete();
       reload();
     },
     async resetLocalData() {
-      await Promise.all([storage.delete(), deleteDatabase(names.keys)]);
+      await Promise.all([records.delete(), deleteDatabase(names.keys)]);
       // Last, since a saved session is how the next start knows data is left to remove if a deletion failed.
       session.write(null);
       reload();

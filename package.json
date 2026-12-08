@@ -19,7 +19,6 @@
     "typecheck": "vp run -r typecheck",
     "release": "node scripts/release.ts",
     "testflight": "node --env-file-if-exists=.env scripts/testflight.ts",
-    "testflight-macos": "node --env-file-if-exists=.env scripts/testflight-macos.ts",
     "types": "vp run -r types"
   },
   "devDependencies": {

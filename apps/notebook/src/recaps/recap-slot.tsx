@@ -49,7 +49,7 @@ export function RecapSlot({
 }) {
   const weekKey = localDayKey(weekStart);
   const { recapping, request } = useRecapRequest(weekStart, days, lanes);
-  const { deleteRecap, setCollapsed } = useRecapActions();
+  const { deleteRecap, setRecapCollapsed } = useRecapActions();
   const summaryId = useId();
   const week = formatWeek(weekStart, today);
 
@@ -98,7 +98,7 @@ export function RecapSlot({
           aria-expanded={!recap.collapsed}
           aria-controls={summaryId}
           className="group flex w-full items-center gap-1.5 rounded-detail text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-          onClick={() => save(setCollapsed(recap.id, !recap.collapsed))}
+          onClick={() => save(setRecapCollapsed(recap.id, !recap.collapsed))}
         >
           <SparkleIcon aria-hidden="true" weight="fill" className="size-3.5 shrink-0 text-accent" />
           {/* Laid out as a day header is: the name, then its date, muted, on one baseline. */}

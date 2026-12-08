@@ -82,7 +82,7 @@ export async function connectCalendars(): Promise<void> {
 /**
  * Keeps the calendars current: read whole on opening, after `readLaunchCalendars`
  * read the weeks on screen, again whenever EventKit says they changed, and on
- * coming back to the app, which is when access changed in System Settings would
+ * coming back to the app, which is when access changed in Settings would
  * show. Mounted once, in the root layout.
  */
 export function useCalendarSync(): void {

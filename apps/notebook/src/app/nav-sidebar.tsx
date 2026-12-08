@@ -37,9 +37,9 @@ export function NavSidebar() {
       style={{ width: widthPx }}
       className="relative flex shrink-0 flex-col border-r border-border bg-surface max-md:hidden"
     >
-      {/* Room for the Mac app's traffic lights, drawn over its hidden title bar
-          (tauri.conf.json), and where its window is dragged from. */}
-      <div data-tauri-drag-region className="h-7 shrink-0" />
+      {/* Space above the nav, which the columns' `md:pt-5` in app.tsx matches so the first
+          rows line up: change one with the other. */}
+      <div className="h-7 shrink-0" />
       <SidebarNav className="min-h-0 flex-1 px-3 pt-2 pb-6">
         <div className="flex flex-col gap-1">
           {/* Not a destination, so never current: the fill stays on the tab behind the palette. */}

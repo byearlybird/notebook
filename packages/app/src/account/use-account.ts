@@ -1,13 +1,7 @@
-import type {
-  Client,
-  ClientActions,
-  Definitions,
-  PassphraseActions,
-  Session,
-  User,
-} from "@byearlybird/starling-client";
-import { useClient } from "@byearlybird/starling-react";
+import type { ClientActions, PassphraseActions, Session, User } from "@byearlybird/starling-client";
 import { absurd } from "@studio/utils";
+import { use, useSyncExternalStore } from "react";
+import { AccountContext } from "./account";
 
 /**
  * Where the account stands, as the account views show it: Starling's session
@@ -45,12 +39,12 @@ function accountSession(session: Session): AccountSession {
   }
 }
 
-/**
- * The provider's client as the account views use it. They read no
- * collections, so any app's client will do.
- */
+/** The provider's account as the account views use it, kept current as its session changes. */
 export function useAccount() {
-  const { space, session, actions, encryption } = useClient<Client<Definitions>>();
-  const accountActions: AccountActions = { ...actions, ...encryption };
-  return { space, session: accountSession(session), actions: accountActions };
+  const account = use(AccountContext);
+  if (!account) throw new Error("The account views need an AccountProvider above them");
+  const { session: opened, sync } = account;
+  const session = useSyncExternalStore(opened.subscribe, () => opened.session);
+  const accountActions: AccountActions = { ...opened.actions, ...opened.encryption };
+  return { sync, session: accountSession(session), actions: accountActions };
 }

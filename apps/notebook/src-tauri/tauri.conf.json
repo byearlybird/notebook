@@ -14,18 +14,13 @@
       {
         "title": "Notebook",
         "width": 1100,
-        "height": 760,
-        "minWidth": 768,
-        "minHeight": 480,
-        "titleBarStyle": "Overlay",
-        "hiddenTitle": true,
-        "visible": false,
-        "trafficLightPosition": { "x": 17, "y": 22 }
+        "height": 760
       }
     ],
     "security": {
       "csp": {
         "default-src": "'self'",
+        "script-src": "'self' 'wasm-unsafe-eval'",
         "connect-src": "'self' ipc: http://ipc.localhost https://ai.byearlybird.com",
         "style-src": "'self' 'unsafe-inline'"
       },
@@ -36,17 +31,14 @@
     "active": true,
     "targets": "all",
     "iOS": {
-      "developmentTeam": "6FQP2S525L"
-    },
-    "macOS": {
-      "infoPlist": "./Info.macos.plist"
+      "developmentTeam": "6FQP2S525L",
+      "minimumSystemVersion": "16.4"
     },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
-      "icons/AppIcon.icon",
       "icons/icon.ico"
     ]
   }

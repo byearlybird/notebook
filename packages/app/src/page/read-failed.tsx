@@ -6,8 +6,7 @@ import { Page } from "./page";
 const TITLE = "Something went wrong";
 
 /**
- * The screen for an `ErrorBoundary`'s fallback: mostly a failed read from this device's storage,
- * thrown by `useLiveQuery`.
+ * The screen for an `ErrorBoundary`'s fallback: mostly a failed read from this device's storage.
  *
  * Its top is like iOS's large title: the bar with the retry button stays put, while the title
  * scrolls away under it and fades into the bar as it goes.

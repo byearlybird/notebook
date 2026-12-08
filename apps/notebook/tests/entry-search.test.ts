@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import type { NotebookSpace } from "../src/db";
 import type { Entry } from "../src/entries/entry-schema";
 import { findMatch, readSearchableEntries, searchEntries } from "../src/search/entry-search";
 import { dayKey, insertAll, nextEntryID, openTestNotebook } from "./testing";
+import type { TestNotebook } from "./testing";
 
-let space: NotebookSpace;
+let space: TestNotebook;
 
 beforeEach(async () => {
   space = await openTestNotebook();
@@ -29,8 +29,8 @@ function note(text: string, overrides: Partial<Extract<Entry, { kind: "note" }>>
 }
 
 async function found(search: string): Promise<string[]> {
-  return searchEntries(await readSearchableEntries(space), search).map(({ entry, parentText }) =>
-    parentText ? `${parentText} > ${entry.text}` : entry.text,
+  return searchEntries(await space.transaction(readSearchableEntries), search).map(
+    ({ entry, parentText }) => (parentText ? `${parentText} > ${entry.text}` : entry.text),
   );
 }
 

@@ -17,10 +17,7 @@ export type ParseError =
       readonly label: string;
       readonly max: number;
       readonly unit: string;
-    }
-  | { readonly kind: "out-of-order"; readonly label: string }
-  // Starling's relay refuses a payload without a key ID: plaintext must never sync.
-  | { readonly kind: "unencrypted" };
+    };
 
 const capitalized = (label: string): string => label.charAt(0).toUpperCase() + label.slice(1);
 
@@ -35,10 +32,6 @@ export function describeParseError(error: ParseError): string {
       return `${capitalized(error.label)} must be from ${error.min} to ${error.max}`;
     case "too-large":
       return `${capitalized(error.label)} can be at most ${error.max} ${error.unit}`;
-    case "out-of-order":
-      return `${capitalized(error.label)} must increase`;
-    case "unencrypted":
-      return "Invalid key ID: payloads must be encrypted";
     default:
       return absurd(error);
   }
@@ -46,7 +39,7 @@ export function describeParseError(error: ParseError): string {
 
 /**
  * The value of an Ok. For an Err, throws a TypeError that starts with `what`,
- * for input no caller can handle, such as a malformed response from a server or a broken relay.
+ * for input no caller can handle, such as a malformed response from a server.
  */
 export function orThrow<T>(result: Result<T, ParseError>, what: string): T {
   if (!result.ok) throw new TypeError(`${what}: ${describeParseError(result.error)}`);

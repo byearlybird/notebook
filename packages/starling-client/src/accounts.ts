@@ -1,10 +1,10 @@
 import { describeParseError, isRecord, orThrow } from "@studio/utils";
 import { parseUser } from "@byearlybird/starling-protocol/account";
 import type { User } from "@byearlybird/starling-protocol/account";
-import { getJSON, postJSON, send } from "./db/http";
-import type { Fetch } from "./db/http";
+import { getJSON, postJSON, send } from "./http";
+import type { Fetch } from "./http";
 
-/** The server's sign-in routes. Every method rejects with a RelayError carrying the server's message when it refuses a request. */
+/** The server's sign-in routes. Every method rejects with a ServerError carrying the server's message when it refuses a request. */
 export interface AccountClient {
   /** The user of the current session, with the space their data syncs with, or null when signed out. Rejects when the server cannot be reached. */
   current(): Promise<User | null>;
@@ -17,7 +17,7 @@ export interface AccountClient {
 
 /**
  * The `auth/*` routes `createServer` in `@byearlybird/starling-server` serves, and the
- * relay's `me` for the current session, below `base`. Signing in sets the session
+ * server's `me` for the current session, below `base`. Signing in sets the session
  * cookie, which `request`, the app shell's `fetch`, keeps and scripts cannot read.
  */
 export function httpAccountClient(base: URL, request: Fetch): AccountClient {

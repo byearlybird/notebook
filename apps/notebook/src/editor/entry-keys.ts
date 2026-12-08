@@ -65,8 +65,8 @@ export type KeyedEntry = { id: EntryID; pinned: boolean } & (
 
 /**
  * A key and the modifiers held with it, exactly: a shortcut with Shift doesn't
- * fire without it, nor one without Shift with it. `mod` is ⌘: the app runs on
- * macOS and iOS alone, where Ctrl is another key and never part of a shortcut.
+ * fire without it, nor one without Shift with it. `mod` is ⌘: the notebook is
+ * made for Apple devices, where Ctrl is another key and never part of a shortcut.
  */
 export type Shortcut = { key: string; mod: boolean; shift: boolean; alt: boolean };
 
@@ -126,7 +126,7 @@ const KEY_LABELS: Record<string, string> = {
   Backspace: "⌫",
 };
 
-/** A shortcut as the Mac's menus write it, such as ⌥⇧⌘↩: the app runs on macOS and iOS alone. */
+/** A shortcut as the Mac's menus write it, such as ⌥⇧⌘↩, as the notebook is made for Apple devices. */
 export function shortcutLabel(shortcut: Shortcut): string {
   const key = shortcut.key.length === 1 ? shortcut.key.toUpperCase() : shortcut.key;
   const modifiers = [shortcut.alt ? "⌥" : "", shortcut.shift ? "⇧" : "", shortcut.mod ? "⌘" : ""];

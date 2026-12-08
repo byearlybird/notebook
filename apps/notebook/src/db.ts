@@ -1,43 +1,99 @@
-import { collection, openClient, s } from "@byearlybird/starling-client";
-import type { Client, Space } from "@byearlybird/starling-client";
-import type { AppIdentity } from "@studio/app";
-import { platform } from "#platform";
-import { entrySchema } from "./entries/entry-schema";
-import { habitCompletionSchema, habitSchema } from "./habits/habit-schema";
-import { recapSchema } from "./recaps/recap-schema";
+import { defineDatabase } from "@starlingdb/worker";
+import type { Handle } from "@starlingdb/worker";
+import type { DaySpan } from "@studio/utils";
+import { deleteAllData, exportNotebook, importNotebook } from "./backup/backup-actions";
+import { entryMutators } from "./entries/entry-actions";
+import { readEarliestEntryDay, readHomeRows } from "./entries/entry-queries";
+import { habitMutators } from "./habits/habit-actions";
+import { readAllHabitRows, readHabitRows, readHabits } from "./habits/habit-queries";
+import { recapMutators } from "./recaps/recap-actions";
+import { COLLECTIONS, rows } from "./records";
+import type { CollectionName, NotebookRead, NotebookSchema, NotebookTx } from "./records";
+import { readSearchableEntries } from "./search/entry-search";
+import { readListedTasks } from "./tasks/task-queries";
 
-/** The notebook's collections. Records are stored whole, keyed by their client-generated id. */
-export const collections = {
-  entries: collection({ schema: entrySchema, key: "id" }),
-  habits: collection({ schema: habitSchema, key: "id" }),
-  habitCompletions: collection({ schema: habitCompletionSchema, key: "id" }),
-  recaps: collection({ schema: recapSchema, key: "id" }),
-  /**
-   * Retired: the iCal links calendars used to be (docs/decisions/calendars.md).
-   * Nothing reads them, but each holds a link that reads its calendar, so it
-   * stays defined for `deleteAllData` to remove.
-   */
-  calendars: collection({ schema: s.object({ id: s.string() }), key: "id" }),
-};
-
-export type NotebookSpace = Space<typeof collections>;
-export type NotebookClient = Client<typeof collections>;
-
-export const NOTEBOOK_APP: AppIdentity = { name: "Notebook", data: "notes" };
-
-/** Opens the notebook's local data, which syncs once the user signs in and unlocks it. */
-export function openNotebook(): Promise<NotebookClient> {
-  return openClient({
-    name: "notebook",
-    collections,
-    storage: platform.storage,
-    server: { url: platform.server.url, fetch: asNotebook },
-  });
+/** Every record as it is stored, for `joining` to move into another file. */
+function everyRecord(tx: NotebookRead) {
+  return {
+    entries: tx.query("entries"),
+    habits: tx.query("habits"),
+    habitCompletions: tx.query("habitCompletions"),
+    recaps: tx.query("recaps"),
+  };
 }
 
-/** One server serves every app, so each request names the notebook. */
-const asNotebook: typeof fetch = (input, init) => {
-  const headers = new Headers(init?.headers);
-  headers.set("earlybird-app", "notebook");
-  return platform.server.fetch(input, { ...init, headers });
+function addAbsent<C extends CollectionName>(
+  tx: NotebookTx,
+  collection: C,
+  records: readonly { id: string; values: NotebookSchema[C] }[],
+): void {
+  for (const { id, values } of records) {
+    if (tx.state(collection, id).kind === "absent") tx.insert(collection, id, values);
+  }
+}
+
+/** Adds each record under its own ID, unless that ID holds or ever held one here. */
+function addMissing(tx: NotebookTx, records: ReturnType<typeof everyRecord>): void {
+  addAbsent(tx, "entries", records.entries);
+  addAbsent(tx, "habits", records.habits);
+  addAbsent(tx, "habitCompletions", records.habitCompletions);
+  addAbsent(tx, "recaps", records.recaps);
+}
+
+/**
+ * The notebook's one database (docs/decisions/notebook-starlingdb.md). This file is the page's
+ * and the worker's (`db.worker.ts`), so it and what it imports use nothing of React, Tauri or
+ * the platform. Queries and mutators run in the worker, each mutator as one transaction, so a
+ * second keystroke never computes its placement from rows the first is changing.
+ */
+const Notebook = defineDatabase<NotebookSchema>()({
+  queries: {
+    homeRows: readHomeRows,
+    earliestEntryDay: readEarliestEntryDay,
+    pinnedEntries: (tx) => rows(tx, "entries", { where: { pinned: true } }),
+    listedTasks: readListedTasks,
+    searchableEntries: readSearchableEntries,
+    habits: readHabits,
+    habitRows: readHabitRows,
+    allHabitRows: readAllHabitRows,
+    /** The recaps of the weeks that begin on the days of span, oldest week first. */
+    weekRecaps: (tx, span: DaySpan) =>
+      rows(tx, "recaps", {
+        where: { weekStart: { gte: span.first, lte: span.last } },
+        orderBy: { weekStart: "asc" },
+      }),
+    exportNotebook,
+    isEmpty: (tx: NotebookRead) =>
+      COLLECTIONS.every((collection) => tx.query(collection, { limit: 1 }).length === 0),
+    everyRecord,
+  },
+  mutators: {
+    ...entryMutators,
+    ...habitMutators,
+    ...recapMutators,
+    importNotebook,
+    deleteAllData,
+    addMissing,
+  },
+});
+
+export const databases = { notebook: Notebook };
+
+/** The database as the page calls it: `client.ts` opens it, and tests open one in memory. */
+export type NotebookDb = Pick<NotebookHandle, "query" | "mutate">;
+
+/** An open database, with its sync and closing too. */
+export type NotebookHandle = Handle<typeof Notebook>;
+
+/**
+ * What `accountData` asks of the notebook's files, to move what a device wrote signed out into
+ * the account's file on signing in. Records move as they are stored, each under its own ID,
+ * so one is added once however often this runs, and what the account holds stays as it is. Two
+ * habits this leaves under one name merge when the notebook opens, as two synced in would.
+ */
+export const joining = {
+  isEmpty: (db: NotebookDb) => db.query.isEmpty(),
+  copy: async (from: NotebookDb, to: NotebookDb): Promise<void> => {
+    await to.mutate.addMissing(await from.query.everyRecord());
+  },
 };

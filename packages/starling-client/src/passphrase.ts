@@ -1,11 +1,11 @@
 import { absurd, listeners } from "@studio/utils";
 import type { KeyID } from "@byearlybird/starling-protocol/ids";
-import { changePassphrase, createAccountKey, unlockAccountKey } from "./db/encryption";
-import type { AccountKey, KeyBundle } from "./db/encryption";
-import { retryDelayMs } from "./db/retry";
+import { changePassphrase, createAccountKey, unlockAccountKey } from "./account-key";
+import type { AccountKey, KeyBundle } from "./account-key";
+import { retryDelayMs } from "./retry";
 import type { User } from "@byearlybird/starling-protocol/account";
 import type { Device } from "./device";
-import { isSessionRefused } from "./db/http";
+import { isSessionRefused } from "./http";
 import { KeyConflictError } from "./keys";
 import type { DeviceKey, DeviceKeys, KeyClient } from "./keys";
 

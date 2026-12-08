@@ -1,18 +1,14 @@
 # tauri-plugin-calendar
 
 The device's calendars, read through EventKit, for the page of a studio Tauri
-app ([calendars](../../docs/decisions/calendars.md)). The iOS half is Swift
-(`ios/Sources/CalendarPlugin.swift`) and the macOS half is Rust over
-`objc2-event-kit` (`src/macos.rs`). Both have the same commands and replies.
-The page's half is `apps/notebook/src/calendar/calendar-native.ts`.
+app on iOS ([calendars](../../docs/decisions/calendars.md)). The commands are
+Swift (`ios/Sources/CalendarPlugin.swift`). The page's half is `apps/notebook/src/calendar/calendar-native.ts`.
 
-An app depends on this crate for iOS and macOS, registers
+An app depends on this crate for iOS, registers
 `tauri_plugin_calendar::init()`, allows `calendar:default` in its capability,
 and says why it reads calendars with `NSCalendarsFullAccessUsageDescription`
-(and `NSCalendarsUsageDescription`, for macOS 13 and iOS 16 and older) in its
-Info plists. A sandboxed macOS build also needs the
-`com.apple.security.personal-information.calendars` entitlement. See
-`apps/notebook/src-tauri`.
+(and `NSCalendarsUsageDescription`, for iOS 16 and older) in its Info plist.
+See `apps/notebook/src-tauri`.
 
 ## Commands
 

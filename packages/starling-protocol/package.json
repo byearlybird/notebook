@@ -5,7 +5,6 @@
   "type": "module",
   "exports": {
     "./ids": "./src/ids.ts",
-    "./sync": "./src/sync.ts",
     "./account": "./src/account.ts",
     "./routes": "./src/routes.ts",
     "./test-utils": "./src/test-utils.ts"

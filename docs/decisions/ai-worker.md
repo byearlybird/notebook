@@ -2,7 +2,7 @@
 
 2026-10-27
 
-The apps are end-to-end encrypted: the passphrase stays on the device, and the relay only ever holds ciphertext. Some features still need a server to see plaintext: a language model can't summarize a week of ciphertext (recaps) or pick an icon for a meal it can't read (Plates' thumbnails). Rather than weaken the encryption or trust a server with identified plaintext, that work goes to a service that can't tell who sent it and keeps nothing, and what comes back is saved by the client through the same encrypted path as typed data.
+The apps are end-to-end encrypted: the passphrase stays on the device, and the sync server only ever holds ciphertext. Some features still need a server to see plaintext: a language model can't summarize a week of ciphertext (recaps) or pick an icon for a meal it can't read (Plates' thumbnails). Rather than weaken the encryption or trust a server with identified plaintext, that work goes to a service that can't tell who sent it and keeps nothing, and what comes back is saved by the client through the same encrypted path as typed data.
 
 ## Decision
 
@@ -23,7 +23,7 @@ Cloudflare's edge sees the client IP on any request, as it does for the apps. Wo
 
 | Tried                                    | Why not                                                                                                                                                                                 |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A route in an app's own Worker           | Shares a process and bindings with the accounts database, and turning its logs off turns the relay's off too. The separation is the privacy argument                                    |
+| A route in an app's own Worker           | Shares a process and bindings with the accounts database, and turning its logs off turns the sync server's off too. The separation is the privacy argument                              |
 | Vercel AI SDK with `workers-ai-provider` | Two or three dependencies (and Zod) for a call the binding makes in twenty lines. Worth revisiting if the provider needs to be swappable at runtime                                     |
 | Anthropic's API                          | Better at messy text, but zero data retention is a sales-led, per-organization enablement rather than a setting, and it adds a third party and a secret to the Worker                   |
 | A model on the device                    | Keeps the text at home entirely, but the models that run in a browser today aren't up to summarizing messy writing, and the download is tens of megabytes. The right end state, not yet |

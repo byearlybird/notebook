@@ -1,5 +1,5 @@
-import type { ReadTransaction } from "@byearlybird/starling-client";
-import type { collections } from "../db";
+import { rows } from "../records";
+import type { NotebookRead } from "../records";
 import {
   compareEntries,
   compareStrings,
@@ -17,19 +17,17 @@ export type SearchableEntry = { entry: Entry; parentText: string | null };
  * Every entry with text, newest day first, each day in the order it shows.
  * Search reads them all once and filters here as the search is typed: a
  * notebook's worth is small enough, as for the Tasks tab, and JavaScript folds
- * case in every script where SQLite folds only ASCII.
+ * case in every script.
  */
-export async function readSearchableEntries(
-  tx: ReadTransaction<typeof collections>,
-): Promise<SearchableEntry[]> {
-  const rows = (await tx.query("entries")).sort(compareEntries);
+export function readSearchableEntries(tx: NotebookRead): SearchableEntry[] {
+  const entries = rows(tx, "entries").sort(compareEntries);
   const searchable: SearchableEntry[] = [];
   const visit = (node: EntryNode, parentText: string | null) => {
     const { children, ...entry } = node;
     if (entry.text.trim() !== "") searchable.push({ entry, parentText });
     for (const child of children) visit(child, entry.text || null);
   };
-  for (const root of nestEntries(rows, topLevelEntries(rows).toSorted(compareRoots))) {
+  for (const root of nestEntries(entries, topLevelEntries(entries).toSorted(compareRoots))) {
     visit(root, null);
   }
   // toSorted is stable, so a day's entries keep the order they were visited in.

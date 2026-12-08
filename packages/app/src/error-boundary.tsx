@@ -8,8 +8,7 @@ type ErrorBoundaryProps = {
 };
 
 /**
- * Shows `fallback` after a render under it throws, mostly a read that
- * `useLiveQuery` throws. React logs every error a boundary catches, so this
+ * Shows `fallback` after a render under it throws, mostly a failed read. React logs every error a boundary catches, so this
  * only shows it. It stays failed until it unmounts; give it a `key` that
  * changes with the screen to start over on the next one.
  */

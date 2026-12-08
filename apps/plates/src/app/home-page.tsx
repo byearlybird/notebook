@@ -1,15 +1,14 @@
 import { ChartLineIcon, ListBulletsIcon, PlusIcon } from "@phosphor-icons/react";
-import { Page, PageCover, useLiveQuery } from "@studio/app";
+import { Page, PageCover } from "@studio/app";
 import { Button, TabBar, TabBarItem } from "@studio/ui";
 import { useState } from "react";
-import { usePlatesSpace } from "../db";
-import { readMeals } from "../meals/meal-queries";
 import type { Meal } from "../meals/meal-schema";
 import { MealSheet } from "../meals/meal-sheet";
 import type { MealTarget } from "../meals/meal-sheet";
 import { TimelineView } from "../meals/timeline-view";
 import { useMealIcons } from "../meals/use-meal-icons";
 import { SettingsButton } from "../settings/settings-button";
+import { useMeals } from "../plates";
 import { TrendsView } from "../trends/trends-view";
 
 type View = "timeline" | "trends";
@@ -20,7 +19,11 @@ type View = "timeline" | "trends";
  * same meals, so switching never waits on a read.
  */
 export function HomePage() {
-  const meals = useLiveQuery(usePlatesSpace(), readMeals, []);
+  // Undefined until the first load, and a read that fails goes
+  // to the error boundary.
+  const read = useMeals();
+  if (read.status === "error") throw read.error;
+  const meals = read.data;
   useMealIcons(meals);
   const [view, setView] = useState<View>("timeline");
   // The target outlives `open`, so the sheet keeps its content while it slides away.

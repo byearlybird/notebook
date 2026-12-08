@@ -2,7 +2,7 @@ name: plates
 options:
   bundleIdPrefix: com.byearlybird.plates
   deploymentTarget:
-    iOS: 15.0
+    iOS: 16.4
 fileGroups: [../../src]
 configs:
   debug: debug

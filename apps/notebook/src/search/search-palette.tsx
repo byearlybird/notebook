@@ -1,14 +1,14 @@
 import { useStore } from "@nanostores/react";
-import { useLastRead, useLiveQuery, useToday } from "@studio/app";
+import { useLastRead, useToday } from "@studio/app";
 import { SearchPalette } from "@studio/ui";
 import { formatCalendarDate, formatRelativeDay, localDayFromKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import { findMatch, readSearchableEntries, searchEntries, searchNeedle } from "./entry-search";
+import { findMatch, searchEntries, searchNeedle } from "./entry-search";
 import type { SearchableEntry } from "./entry-search";
 import { useDeferredValue, useMemo, useState } from "react";
 import { openHomeAt } from "../app/router";
 import { $search, $searchOpen } from "./search-state";
-import { useNotebookSpace } from "../entries/use-notebook";
+import { useNotebookQuery } from "../entries/use-notebook";
 import { usePinnedEntries } from "../entries/use-pinned-entries";
 
 /** Rows drawn at most; a search this broad is narrowed by typing more, not by scrolling. */
@@ -34,14 +34,10 @@ export function NotebookSearch() {
   const [present, setPresent] = useState(false);
   const reading = open || present;
   // Read only while searching: a read that reads nothing waits on no collection.
-  const read = useLiveQuery(
-    useNotebookSpace(),
-    (tx) => (reading ? readSearchableEntries(tx) : null),
-    [reading],
-  );
+  const read = useNotebookQuery("searchableEntries", reading ? [] : null);
   // The last entries read stay while closed, so reopening with a search still there shows its
   // results at once rather than growing the palette as the fresh read lands mid-arrival.
-  const entries = useLastRead(read ?? undefined);
+  const entries = useLastRead(read);
   // Typing stays responsive while a long notebook is filtered.
   const deferredSearch = useDeferredValue(search);
   const results = useMemo(

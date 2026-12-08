@@ -16,7 +16,6 @@ tauri-build = { version = "2.7.4", features = [] }
 log = "0.4"
 tauri = { version = "2.12.5", features = [] }
 tauri-plugin-log = "2"
-tauri-plugin-sqlite = { path = "../../../plugins/tauri-plugin-sqlite" }
 tauri-plugin-http = { version = "2", features = ["cookies"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"

@@ -1,6 +1,5 @@
 import { atom } from "nanostores";
-import type { NotebookSpace } from "../db";
-import { readListedTasks } from "./task-queries";
+import type { NotebookDb } from "../db";
 import type { ListedTask } from "./task-queries";
 
 /**
@@ -10,8 +9,8 @@ import type { ListedTask } from "./task-queries";
 export const $openedTasks = atom<ListedTask[] | undefined>(undefined);
 
 /** Reads the list Tasks opens with, for `openTab` to read before it opens the page. */
-export async function readOpenedTasks(space: NotebookSpace): Promise<void> {
+export async function readOpenedTasks(db: NotebookDb): Promise<void> {
   // Opens Tasks anyway on a failure: its own read fails too, and the page's error boundary says so.
-  const tasks = await space.read((tx) => readListedTasks(tx, [])).catch(() => undefined);
+  const tasks = await db.query.listedTasks([]).catch(() => undefined);
   $openedTasks.set(tasks);
 }

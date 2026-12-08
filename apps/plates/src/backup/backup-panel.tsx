@@ -12,8 +12,8 @@ import { describeParseError, localDayKey, parseJSON, plural } from "@studio/util
 import { save as chooseSavePath } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { useRef, useState } from "react";
-import { usePlatesSpace } from "../db";
-import { deleteAllMeals, exportPlates, importPlates, parsePlatesBackup } from "./backup";
+import { usePlates } from "../plates";
+import { exportPlates, parsePlatesBackup } from "./backup";
 
 type BackupStatus =
   | { readonly kind: "idle" }
@@ -24,7 +24,7 @@ type BackupStatus =
 
 /** Settings' export of every meal to a JSON file, import of one back, and deleting them all. */
 export function BackupPanel() {
-  const space = usePlatesSpace();
+  const db = usePlates();
   const fileInput = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<BackupStatus>({ kind: "idle" });
   const busy = status.kind === "busy";
@@ -32,7 +32,7 @@ export function BackupPanel() {
   async function exportFile() {
     setStatus({ kind: "busy" });
     try {
-      const { backup, skipped } = await exportPlates(space);
+      const { backup, skipped } = exportPlates(await db.query.meals());
       const saved = await saveFile(
         `plates-${localDayKey(new Date())}.json`,
         JSON.stringify(backup, null, 2),
@@ -73,7 +73,7 @@ export function BackupPanel() {
       return;
     }
     try {
-      const added = await importPlates(space, backup.value);
+      const added = await db.mutate.importMeals(backup.value.meals);
       setStatus({ kind: "done", message: describeImport(added) });
     } catch (error) {
       console.error("Failed to import meals", error);
@@ -84,13 +84,13 @@ export function BackupPanel() {
   async function deleteEverything() {
     setStatus({ kind: "busy" });
     try {
-      await deleteAllMeals(space);
+      await db.mutate.removeAll();
       setStatus({ kind: "done", message: "All meals deleted." });
     } catch (error) {
       console.error("Failed to delete every meal", error);
       setStatus({
         kind: "failed",
-        message: "Couldn't delete all your meals. Try again to delete the rest.",
+        message: "Couldn't delete your meals.",
       });
     }
   }

@@ -2,7 +2,7 @@ import { useStore } from "@nanostores/react";
 import { CalendarCheckIcon, HouseIcon, ListChecksIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
-import { useNotebookSpace } from "../entries/use-notebook";
+import { useNotebook } from "../entries/use-notebook";
 import { $tab, openTab } from "./router";
 import type { TabName } from "./router";
 
@@ -23,7 +23,7 @@ export function useTabNav(): {
   markedTab: TabName;
   tabButton: (tab: TabName) => ReactElement;
 } {
-  const space = useNotebookSpace();
+  const db = useNotebook();
   const routeTab = useStore($tab);
   const [marked, setMarked] = useState({ routeTab, tab: routeTab });
   // Set during render, so a route change shows its tab without a frame's delay.
@@ -34,7 +34,7 @@ export function useTabNav(): {
       type="button"
       onClick={() => {
         setMarked({ routeTab, tab });
-        openTab(tab, space);
+        openTab(tab, db);
       }}
     />
   );

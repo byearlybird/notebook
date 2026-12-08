@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 import type { DayKey } from "@studio/utils";
-import type { NotebookSpace } from "../src/db";
 import type { Entry, EntryID } from "../src/entries/entry-schema";
 import { readListedTasks, taskSections } from "../src/tasks/task-queries";
 import type { ListedTask, TaskEntry } from "../src/tasks/task-queries";
 import { dayKey, entryID, insertAll, nextEntryID, openTestNotebook } from "./testing";
+import type { TestNotebook } from "./testing";
 
-let space: NotebookSpace;
+let space: TestNotebook;
 
 beforeEach(async () => {
   space = await openTestNotebook();
@@ -40,8 +40,8 @@ function listed(text: string, date: DayKey): ListedTask {
 }
 
 async function listedTexts(keptIds: EntryID[] = []): Promise<string[]> {
-  return (await readListedTasks(space, keptIds)).map(({ task, parentText }) =>
-    parentText ? `${parentText} > ${task.text}` : task.text,
+  return (await space.transaction((tx) => readListedTasks(tx, keptIds))).map(
+    ({ task, parentText }) => (parentText ? `${parentText} > ${task.text}` : task.text),
   );
 }
 
@@ -103,7 +103,7 @@ test("a task with entries under it says so, since those keep it from being delet
   const seat = note("Window seat", { parentId: flights.id });
   await insertAll(space, [flights, seat, task("Pack", { sortKey: "a1" })]);
 
-  const tasks = await readListedTasks(space, []);
+  const tasks = await space.transaction((tx) => readListedTasks(tx, []));
   expect(tasks.map(({ task, hasChildren }) => [task.text, hasChildren])).toEqual([
     ["Book flights", true],
     ["Pack", false],

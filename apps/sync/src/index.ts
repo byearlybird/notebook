@@ -1,6 +1,6 @@
 import { createServer, signInEmail } from "@byearlybird/starling-server";
 
-export { SpaceObject } from "@byearlybird/starling-server";
+export { DatabaseObject } from "@byearlybird/starling-server";
 
 // One Starling server for every app, so an account signs in to all of them with one email and one
 // passphrase, and each app syncs a space of its own. Each request names its app in this header,
@@ -19,7 +19,7 @@ const servers = new Map(
   Object.entries(APPS).map(([id, { name, emailFrom }]) => [
     id,
     createServer<Env>({
-      spaces: (env) => env.SPACES,
+      databases: (env) => env.DATABASES,
       accounts: (env) => env.ACCOUNTS,
       email: (env) => signInEmail(env, { from: emailFrom }),
       app: { id, name },

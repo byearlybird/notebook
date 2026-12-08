@@ -3,7 +3,7 @@ import { AccountPanel } from "@studio/app";
 import { Button, Card, Sheet } from "@studio/ui";
 import { useState } from "react";
 import { BackupPanel } from "../backup/backup-panel";
-import { PLATES_APP } from "../db";
+import { PLATES_APP } from "../plates-app";
 
 /** The header's gear button and the sheet it opens, which holds the account, sync, and export and import */
 export function SettingsButton() {

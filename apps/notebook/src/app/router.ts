@@ -1,7 +1,7 @@
 import { createRouter, openPage } from "@nanostores/router";
 import type { DayKey } from "@studio/utils";
 import { atom, computed } from "nanostores";
-import type { NotebookSpace } from "../db";
+import type { NotebookDb } from "../db";
 import { readOpenedTasks } from "../tasks/opened-tasks";
 
 export type TabName = "home" | "tasks" | "habits";
@@ -44,22 +44,22 @@ let navigationCount = 0;
  * Tasks opens once its list is read, keeping the page before it on screen until then, so it
  * never shows empty for a moment first.
  */
-export function openTab(tab: TabName, space: NotebookSpace): void {
+export function openTab(tab: TabName, db: NotebookDb): void {
   navigationCount += 1;
   if (tab === "home" && $router.get()?.route === "home") {
     $homeTodayRequest.set($homeTodayRequest.get() + 1);
     return;
   }
   if (tab === "tasks") {
-    void openTasks(space);
+    void openTasks(db);
     return;
   }
   openPage($router, tab);
 }
 
-async function openTasks(space: NotebookSpace): Promise<void> {
+async function openTasks(db: NotebookDb): Promise<void> {
   const navigation = navigationCount;
-  await readOpenedTasks(space);
+  await readOpenedTasks(db);
   if (navigation !== navigationCount) return;
   openPage($router, "tasks");
 }

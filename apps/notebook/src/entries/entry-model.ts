@@ -170,6 +170,35 @@ export function toggledStatus(current: TaskStatus, status: TaskStatus): TaskStat
   return current === status ? "incomplete" : status;
 }
 
+/**
+ * One change to an entry's content, as data a mutator can be sent. `tick` is the checkbox, and
+ * `toggleStatus` asks for a status; `setStatus` and both of those leave a note, which has no
+ * status, as it is.
+ */
+export type ContentEdit =
+  | { kind: "setText"; text: string }
+  | { kind: "setKind"; entryKind: EntryKind }
+  | { kind: "setStatus"; status: TaskStatus }
+  | { kind: "tick" }
+  | { kind: "toggleStatus"; status: TaskStatus };
+
+export function edited(content: Content, edit: ContentEdit): Content {
+  switch (edit.kind) {
+    case "setText":
+      return { ...content, text: edit.text };
+    case "setKind":
+      return withKind(content, edit.entryKind);
+    case "setStatus":
+      return content.kind === "task" ? { ...content, status: edit.status } : content;
+    case "tick":
+      return toggleStatus(content);
+    case "toggleStatus":
+      return toggleTaskStatus(content, edit.status);
+    default:
+      return absurd(edit);
+  }
+}
+
 export function toggleStatus(content: Content): Content {
   if (content.kind !== "task") return content;
   return { ...content, status: tickedStatus(content.status) };

@@ -17,8 +17,8 @@ export default defineConfig(({ mode }) => {
     // TypeScript reads `#platform` from package.json's `imports`, which names `none.ts`, as tests do.
     resolve: { alias: { "#platform": platform } },
 
-    // SQLite's wasm build finds its .wasm file next to its own module, which prebundling moves.
-    optimizeDeps: { exclude: web ? ["@sqlite.org/sqlite-wasm"] : [] },
+    // The database's worker (src/db.worker.ts) is a module, as StarlingDB loads its wasm by URL.
+    worker: { format: "es" },
 
     build: { outDir: web ? "dist-web" : "dist" },
 

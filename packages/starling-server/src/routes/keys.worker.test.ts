@@ -1,7 +1,5 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, test, vi } from "vite-plus/test";
-import { parsePull } from "@byearlybird/starling-protocol/sync";
-import { valid } from "@byearlybird/starling-protocol/test-utils";
 import type { User } from "@byearlybird/starling-protocol/account";
 
 /** Requests to the Worker as a user signed in with an emailed code. */
@@ -47,11 +45,13 @@ async function signedIn(email: string) {
   }
 }
 
-/** How many records a space holds, read as an outside observer. */
-async function recordCount(spaceID: string) {
-  const result = await env.SPACES.getByName(spaceID).pull(valid(parsePull("observer", 0, 1000)));
-  if (result.kind !== "page") throw new Error("Expected a page of records");
-  return result.page.records.length;
+/** How a space's database answers the first request of a sync: 200 while it lives, 410 once deleted. */
+async function databaseStatus(spaceID: string) {
+  const answer = await env.DATABASES.getByName(spaceID).fetch("http://localhost/", {
+    method: "POST",
+    body: JSON.stringify({ v: 1 }),
+  });
+  return answer.status;
 }
 
 const bundle = (keyID: string, salt = "c2FsdA") => ({
@@ -97,28 +97,14 @@ test("a new key moves the account to a new space and deletes the old one's data,
   expect(changed.spaceID).toBe(setUp.spaceID);
   expect(await (await ada.readKey()).json()).toEqual({ bundle: bundle("k1", "bmV3") });
 
-  // Changing the passphrase keeps the space's records.
-  const push = (spaceID: string) =>
-    exports.default.fetch(new URL("/api/sync/push", "http://localhost"), {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie: ada.cookie },
-      body: JSON.stringify({
-        spaceID,
-        deviceID: "d",
-        mutationID: 1,
-        records: [
-          { kind: "write", label: "r1", base: 0, format: 3, keyID: "k1", payload: "ciphertext" },
-        ],
-      }),
-    });
-  expect((await push(setUp.spaceID)).status).toBe(200);
-  expect(await recordCount(setUp.spaceID)).toBe(1);
+  // Changing the passphrase keeps the space's database.
+  expect(await databaseStatus(setUp.spaceID)).toBe(200);
 
-  // Resetting encryption starts a new space and deletes the old one's records.
+  // Resetting encryption starts a new space and deletes the old one's database.
   const { account: reset } = await (
     await ada.saveKey({ bundle: bundle("k2"), replaces: "k1" })
   ).json<{ account: User }>();
-  expect(await recordCount(setUp.spaceID)).toBe(0);
+  expect(await databaseStatus(setUp.spaceID)).toBe(410);
   expect(reset.spaceID).not.toBe(setUp.spaceID);
   expect((await ada.me()).spaceID).toBe(reset.spaceID);
   const row = await env.ACCOUNTS.prepare("SELECT key_id FROM account_keys WHERE user_id = ?")
@@ -145,21 +131,4 @@ test("malformed bundles and cross-site saves are refused", async () => {
   );
   expect(crossSite.status).toBe(403);
   expect(await (await ada.readKey()).json()).toEqual({ bundle: null });
-});
-
-test("the relay refuses plaintext payloads", async () => {
-  const ada = await signedIn("ada-plaintext@example.com");
-  const push = (mutationID: number, keyID: string | null) =>
-    exports.default.fetch(new URL("/api/sync/push", "http://localhost"), {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie: ada.cookie },
-      body: JSON.stringify({
-        spaceID: ada.account.spaceID,
-        deviceID: "d",
-        mutationID,
-        records: [{ kind: "write", label: "r1", base: 0, format: 3, keyID, payload: "{}" }],
-      }),
-    });
-  expect((await push(1, null)).status).toBe(400);
-  expect((await push(1, "k1")).status).toBe(200);
 });

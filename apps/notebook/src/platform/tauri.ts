@@ -1,6 +1,4 @@
-import { tauriStorage } from "@byearlybird/starling-client";
 import { Channel, invoke } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { save as chooseSavePath } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { impactFeedback } from "@tauri-apps/plugin-haptics";
@@ -14,15 +12,9 @@ const SERVER_URL = import.meta.env.DEV
   : "https://sync.byearlybird.com/api/";
 
 export const platform: Platform = {
-  storage: tauriStorage({ name: "notebook-records", invoke }),
   // Tauri's fetch runs in Rust: the webview's own would be a cross-origin request, which WebKit
   // sends without the session cookie (docs/decisions/tauri-apps.md).
   server: { url: SERVER_URL, fetch: shellFetch },
-  // Closing the window waits for the row being typed in to save; Tauri closes it once this
-  // settles. The Quit menu item closes the window, so it waits too (src-tauri/src/lib.rs).
-  onLeave(flush) {
-    void getCurrentWindow().onCloseRequested(flush);
-  },
   openUrl,
   /**
    * A webview ignores a download link, so the user picks where the file goes, and the path chosen
@@ -48,4 +40,5 @@ export const platform: Platform = {
       await invoke("plugin:calendar|watch", { onChange: channel });
     },
   },
+  openFailedHint: null,
 };

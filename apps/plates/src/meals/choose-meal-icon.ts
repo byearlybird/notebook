@@ -1,7 +1,7 @@
 import { postToAi } from "@studio/app/ai";
 import { Err, isRecord, Ok, parseJSON } from "@studio/utils";
 import type { Result } from "@studio/utils";
-import type { PlatesSpace } from "../db";
+import type { PlatesDb } from "../db";
 import { isMealIconKey } from "./meal-icons";
 import type { MealIconKey } from "./meal-icons";
 import type { Meal } from "./meal-schema";
@@ -80,35 +80,22 @@ function namesWithoutIcons(meals: readonly Meal[]): string[] {
 }
 
 /**
- * Gives `icon` to every meal of this name that has none. Reads the meals
- * afresh, so one renamed or deleted while the request was out is left alone.
- */
-function writeMealIcon(space: PlatesSpace, name: string, icon: MealIconKey): Promise<void> {
-  const key = name.toLowerCase();
-  return space.transaction(async (tx) => {
-    for (const meal of await tx.query("meals")) {
-      if (meal.icon != null || meal.name.toLowerCase() !== key) continue;
-      await tx.update("meals", meal.id, { icon });
-    }
-  });
-}
-
-/**
  * Picks an icon for each of `names` and writes it to the meals of that name
- * still without one: the icon the name got before, else the ai Worker's pick.
+ * still without one, as the database then holds them, so one renamed or deleted
+ * while the request was out is left alone: the icon the name got before, else the ai Worker's pick.
  * One name at a time, so a long history doesn't send hundreds of requests at
  * once. A name with no answer keeps its fork and knife, and the reason is
  * logged. Rejects only if a local write fails.
  */
 async function pickMealIcons(
-  space: PlatesSpace,
+  db: PlatesDb,
   meals: readonly Meal[],
   names: readonly string[],
 ): Promise<void> {
   for (const name of names) {
     const known = iconEatenBefore(meals, name);
     const icon = known ? Ok(known) : await requestMealIcon(name);
-    if (icon.ok) await writeMealIcon(space, name, icon.value);
+    if (icon.ok) await db.mutate.setIcon(name, icon.value);
     else console.warn(`No icon for a meal: ${icon.error}`);
   }
 }

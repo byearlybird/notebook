@@ -1,4 +1,4 @@
-/** Where a page that may call the Worker comes from: the notebook's and Plates' dev servers, Tauri's bundled page on macOS and iOS, and the notebook on the web. */
+/** Where a page that may call the Worker comes from: the notebook's and Plates' dev servers, Tauri's bundled page on iOS, and the notebook on the web. */
 const ALLOWED_ORIGINS = new Set([
   "http://localhost:1420",
   "http://localhost:1426",

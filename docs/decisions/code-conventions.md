@@ -23,12 +23,12 @@ export const Err = <E>(error: E): Result<never, E> => ({ ok: false, error });
 - **Parse by hand** with the parse helpers (`isRecord`, `parseString`, `parseOneOf`, …): a string union is an `as const` array, and its type is `(typeof VALUES)[number]`.
 - **Chain steps with early returns:** `if (!x.ok) return x;`.
 - **Declare return types,** so `Ok(otherResult)` nesting one result in another is a compile error.
-- **Keep throwing for bugs,** for misuse of an API by its caller (an invalid collection definition or query), and for failures no caller can handle. `orThrow(result, what)` unwraps a `Result` where an `Err` is one of those, such as a malformed response from a server.
-- **Boundaries turn an `Err` into a response or status.** A route handler refuses invalid input itself, so anything it throws is a 500; the sync loop reports a response that fails to parse as a failed attempt.
+- **Keep throwing for bugs,** for misuse of an API by its caller, and for failures no caller can handle. `orThrow(result, what)` unwraps a `Result` where an `Err` is one of those, such as a malformed response from a server.
+- **Boundaries turn an `Err` into a response or status.** A route handler refuses invalid input itself, so anything it throws is a 500.
 
 ## Unions
 
-Every union is told apart by a field named `kind`, with kebab-case values, stored and wire formats included. Types are written by hand, fields are `readonly`, and values are plain object literals. The one exception is a Starling collection's record type, inferred from its schema with `Infer<typeof schema>` so the shape is written once ([schema-validation](schema-validation.md)). A single case is named with `Extract<T, { kind: "…" }>`.
+Every union is told apart by a field named `kind`, with kebab-case values, stored and wire formats included. Types are written by hand, fields are `readonly`, and values are plain object literals. A single case is named with `Extract<T, { kind: "…" }>`.
 
 ```ts
 type AccountDialog =

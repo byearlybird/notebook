@@ -1,6 +1,6 @@
-import type { ReadTransaction } from "@byearlybird/starling-client";
 import type { DayKey, DaySpan } from "@studio/utils";
-import type { collections } from "../db";
+import { rows } from "../records";
+import type { NotebookRead } from "../records";
 import { compareStrings } from "../entries/entry-model";
 import type { Habit, HabitCompletion, HabitID } from "./habit-schema";
 
@@ -50,7 +50,7 @@ export function habitsByDay(
   return byDay;
 }
 
-type Tx = ReadTransaction<typeof collections>;
+type Tx = NotebookRead;
 
 /** A habit as the drawer lists it: how many days it was done, and the last of them. */
 export type HabitSummary = { habit: Habit; doneDays: number; lastDoneOn: DayKey | undefined };
@@ -71,26 +71,26 @@ export function summarizeHabits({ habits, completions }: HabitRows): HabitSummar
   });
 }
 
-export async function readAllHabitRows(tx: Tx): Promise<HabitRows> {
-  return shownRows(await tx.query("habits"), await tx.query("habitCompletions"));
+export function readAllHabitRows(tx: Tx): HabitRows {
+  return shownRows(rows(tx, "habits"), rows(tx, "habitCompletions"));
 }
 
 /** Every habit, and the completions on the days of span. */
-export async function readHabitRows(tx: Tx, span: DaySpan | undefined): Promise<HabitRows> {
+export function readHabitRows(tx: Tx, span: DaySpan | undefined): HabitRows {
   return shownRows(
-    await tx.query("habits"),
+    rows(tx, "habits"),
     span
-      ? await tx.query("habitCompletions", {
+      ? rows(tx, "habitCompletions", {
           where: { date: { gte: span.first, lte: span.last } },
-          orderBy: { field: "date" },
+          orderBy: { date: "asc" },
         })
       : [],
   );
 }
 
 /** The habits shown and kept to, leaving out those merged into another. */
-export async function readHabits(tx: Tx): Promise<Habit[]> {
-  const habits = await tx.query("habits");
+export function readHabits(tx: Tx): Habit[] {
+  const habits = rows(tx, "habits");
   const targets = mergedTargets(habits);
   return habits.filter((habit) => !targets.has(habit.id));
 }

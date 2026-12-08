@@ -23,7 +23,7 @@ import { noRecovery, newPassphraseProblem } from "./passphrase";
 import { NewPassphraseFields, PassphraseStep } from "./passphrase-step";
 import { SignInForm } from "./sign-in-form";
 import { useAccount } from "./use-account";
-import { useSyncProblem } from "./use-sync-problem";
+import { useSyncFailing } from "./use-sync-failing";
 import type { AccountActions, AccountSession } from "./use-account";
 
 type AccountDialog =
@@ -77,7 +77,7 @@ export function WelcomeDialog({ app }: { app: AppIdentity }) {
  */
 export function AccountPanel({ app }: { app: AppIdentity }) {
   const { session, actions } = useAccount();
-  const syncProblem = useSyncProblem();
+  const syncFailing = useSyncFailing();
   const [dialog, setDialog] = useAccountDialog(session, CLOSED);
 
   const confirmSignOut = () => {
@@ -100,13 +100,7 @@ export function AccountPanel({ app }: { app: AppIdentity }) {
         onOpen={setDialog}
         onSignOut={confirmSignOut}
       />
-      {syncProblem?.kind === "record-too-large" && (
-        <p role="status" className="text-caption text-text-muted">
-          Something in your {app.data} is too large to sync, and later changes wait behind it.
-          Shorten your longest entry; your changes are saved on this device.
-        </p>
-      )}
-      {syncProblem?.kind === "failing" && (
+      {syncFailing && (
         <p role="status" className="text-caption text-text-muted">
           {app.name} hasn&apos;t been able to sync for a while and keeps trying. Your changes are
           saved on this device.

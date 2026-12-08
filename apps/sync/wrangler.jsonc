@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Starling's server for every app: accounts, key bundles and spaces. The Tauri apps call it at
+  // Starling's server for every app: accounts, key bundles and each space's database. The Tauri apps call it at
   // sync.byearlybird.com (see src/index.ts).
   "name": "earlybird-sync",
   "main": "./src/index.ts",
@@ -9,11 +9,17 @@
   "routes": [{ "pattern": "sync.byearlybird.com", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
-  // One sync log per space, each in its own SQLite-backed Durable Object
+  // One StarlingDB database per space, each in its own SQLite-backed Durable Object
   "durable_objects": {
-    "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
+    "bindings": [{ "name": "DATABASES", "class_name": "DatabaseObject" }],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpaceObject"] }],
+  // v3 deleted every space's records from before the apps kept theirs in StarlingDB
+  // (docs/decisions/notebook-starlingdb.md)
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["SpaceObject"] },
+    { "tag": "v2", "new_sqlite_classes": ["DatabaseObject"] },
+    { "tag": "v3", "deleted_classes": ["SpaceObject"] },
+  ],
   // Accounts, sessions, sign-in codes, key bundles and each account's space in each app; the schema
   // is @byearlybird/starling-server's. Releases apply its migrations.
   "d1_databases": [
@@ -35,7 +41,7 @@
       // Keeps it from inheriting the custom domain if it is ever deployed
       "routes": [],
       "durable_objects": {
-        "bindings": [{ "name": "SPACES", "class_name": "SpaceObject" }],
+        "bindings": [{ "name": "DATABASES", "class_name": "DatabaseObject" }],
       },
       "d1_databases": [
         {

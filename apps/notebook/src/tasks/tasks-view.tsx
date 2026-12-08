@@ -18,8 +18,7 @@ import {
 import { formatCalendarDate, formatRelativeDay, isSameDay, localDayFromKey } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useState } from "react";
-import { toggleStatus, toggleTaskStatus } from "../entries/entry-model";
-import type { Content } from "../entries/entry-model";
+import type { ContentEdit } from "../entries/entry-model";
 import type { EntryID, TaskStatus } from "../entries/entry-schema";
 import { useEntryActions } from "../entries/use-notebook";
 import { TaskCheckbox } from "../editor/entry-glyph";
@@ -71,9 +70,9 @@ export function TasksView() {
   const [movingTask, setMovingTask] = useState<TaskEntry | null>(null);
   const tasks = useListedTasks(keptIds);
 
-  const toggle = (task: TaskEntry, transform: (content: Content) => Content) => {
+  const toggle = (task: TaskEntry, edit: ContentEdit) => {
     if (!keptIds.includes(task.id)) setKeptIds([...keptIds, task.id]);
-    save(updateEntry(task.id, transform));
+    save(updateEntry(task.id, [edit]));
   };
 
   const datePick: DatePick | null = movingTask && {
@@ -146,7 +145,7 @@ function groupByFiling(tasks: ListedTask[]): Filing[] {
 type Section = { title: string; detail: string | null; tasks: ListedTask[] };
 
 type TaskActions = {
-  onToggle: (task: TaskEntry, transform: (content: Content) => Content) => void;
+  onToggle: (task: TaskEntry, edit: ContentEdit) => void;
   onMoveToDate: (task: TaskEntry) => void;
   onDelete: (task: TaskEntry) => void;
 };
@@ -215,12 +214,11 @@ function TaskRow({
   onMoveToDate,
   onDelete,
 }: TaskActions & { listed: ListedTask }) {
-  const setStatus = (status: TaskStatus) =>
-    onToggle(task, (content) => toggleTaskStatus(content, status));
+  const setStatus = (status: TaskStatus) => onToggle(task, { kind: "toggleStatus", status });
 
   return (
     <li className="flex items-start gap-2">
-      <TaskCheckbox status={task.status} onToggle={() => onToggle(task, toggleStatus)} />
+      <TaskCheckbox status={task.status} onToggle={() => onToggle(task, { kind: "tick" })} />
       <Menu>
         <MenuTrigger className={taskText({ status: task.status })}>
           {parentText ? <span className="text-text-muted">{parentText} › </span> : null}

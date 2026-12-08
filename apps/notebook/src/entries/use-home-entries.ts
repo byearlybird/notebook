@@ -1,13 +1,13 @@
 import { useStore } from "@nanostores/react";
-import { useLastRead, useLiveQuery } from "@studio/app";
-import { homeDays, readHomeRows } from "./entry-queries";
+import { useLastRead } from "@studio/app";
+import { homeDays } from "./entry-queries";
 import { keepUnchangedDays } from "./entry-model";
 import type { EntryDay } from "./entry-model";
 import type { Entry } from "./entry-schema";
 import { daySpan } from "@studio/utils";
 import { useEffect, useMemo, useState } from "react";
 import { $unsavedEntries, $unsavedMoves, confirmUnsaved, withUnsaved } from "./unsaved-entries";
-import { useNotebookSpace } from "./use-notebook";
+import { useNotebookQuery } from "./use-notebook";
 
 // A stable result while a query first loads, so memoized readers don't rerun.
 const NO_ENTRIES: Entry[] = [];
@@ -20,10 +20,7 @@ const NO_ENTRIES: Entry[] = [];
  */
 export function useHomeEntries(dates: Date[]): EntryDay[] {
   const span = daySpan(dates);
-  const latest = useLiveQuery(useNotebookSpace(), (tx) => readHomeRows(tx, span), [
-    span?.first,
-    span?.last,
-  ]);
+  const latest = useNotebookQuery("homeRows", [span]);
   // A new span of days starts from a loading state; the last rows stay on
   // screen until it reads, and `homeDays` picks its roots, so none show out of place.
   const stored = useLastRead(latest) ?? NO_ENTRIES;
