@@ -1,5 +1,6 @@
 import { formatCalendarDate, formatRelativeDay, formatWeekday } from "@studio/utils";
 import type { ReactNode } from "react";
+import { SectionHeader } from "../app/section-header";
 
 type DayLabel = { primary: string; secondary: string | null };
 
@@ -30,17 +31,20 @@ export function DayHeader({ date, action }: { date: Date; action?: ReactNode }) 
   const { full, compact } = formatDayHeader(date);
 
   return (
-    <header className="sticky top-0 z-10 -mx-2 mb-1 flex items-baseline gap-2 vellum-flush px-2 py-2">
-      <h2 className="text-subhead font-semibold">
-        <span className="max-lg:hidden">{full.primary}</span>
-        <span className="lg:hidden">{compact.primary}</span>
-      </h2>
-      <p className="text-caption font-medium text-text-muted">
-        <span className="max-lg:hidden">{full.secondary}</span>
-        <span className="lg:hidden">{compact.secondary}</span>
-      </p>
-      <span className="h-px flex-1 self-center bg-border" aria-hidden="true" />
-      {action ? <span className="shrink-0 self-center">{action}</span> : null}
-    </header>
+    <SectionHeader
+      title={
+        <>
+          <span className="max-lg:hidden">{full.primary}</span>
+          <span className="lg:hidden">{compact.primary}</span>
+        </>
+      }
+      detail={
+        <>
+          <span className="max-lg:hidden">{full.secondary}</span>
+          <span className="lg:hidden">{compact.secondary}</span>
+        </>
+      }
+      action={action}
+    />
   );
 }

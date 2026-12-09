@@ -57,32 +57,30 @@ graph LR
 
 | Path                                                                                                                           | What it is                                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| [`apps/notebook`](apps/notebook/README.md), [`apps/plates`](apps/plates/README.md)                                             | The apps: React pages that Tauri ships as native apps                                       |
+| [`apps/notebook`](apps/notebook/README.md), [`apps/plates`](apps/plates/README.md)                                             | The apps: React pages that install to a home screen                                         |
 | [`apps/sync`](apps/sync/README.md)                                                                                             | `earlybird-sync`, the Worker every app signs in and syncs through                           |
 | [`apps/ai`](apps/ai/README.md)                                                                                                 | A stateless Worker for the few features that need a model, built so it can't tell who asked |
 | [`apps/ui`](apps/ui/README.md)                                                                                                 | A gallery of the shared components                                                          |
 | [`packages/starling-*`](packages/starling-client/README.md)                                                                    | Starling: the session, the server, and what the two share                                   |
 | [`packages/app`](packages/app/README.md), [`packages/ui`](packages/ui/README.md), [`packages/utils`](packages/utils/README.md) | What the apps share: account screens and saving, the design system, and small helpers       |
-| `plugins/`                                                                                                                     | Tauri plugins in Rust: [keyboard](plugins/tauri-plugin-keyboard/README.md) tuning for iOS   |
 | [`docs/decisions`](docs/decisions/README.md)                                                                                   | Why it's built this way, and what was turned down                                           |
 
 ## Stack
 
-TypeScript and React 19, Tailwind CSS v4, Tauri 2 with Rust plugins, Cloudflare
+TypeScript and React 19, Tailwind CSS v4, Cloudflare
 Workers with Durable Objects and D1, and StarlingDB for the records. pnpm runs the
 workspace; Vite+ builds, tests with Vitest, lints with Oxlint and formats with
 Oxfmt.
 
 ## Running it
 
-Needs Node 24 and pnpm. The native apps also need a Mac with Xcode and Rust
-([Tauri's prerequisites](https://v2.tauri.app/start/prerequisites/)).
+Needs Node 24 and pnpm.
 
 ```sh
 pnpm install
 pnpm dev:sync                       # the sync Worker on port 8788
-pnpm --filter notebook dev:web      # the notebook in a browser
-pnpm --filter notebook tauri ios dev  # the notebook in the iOS simulator
+pnpm dev:notebook                   # the notebook in a browser
+pnpm dev:plates                     # Plates in a browser
 ```
 
 ```sh

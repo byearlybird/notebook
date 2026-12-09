@@ -1,12 +1,17 @@
 import { useStore } from "@nanostores/react";
 import { dataFile } from "@studio/app/account-data";
-import { AccountProvider, ErrorBoundary, SaveFailedDialog, WelcomeDialog } from "@studio/app";
+import {
+  AccountProvider,
+  ErrorBoundary,
+  SaveFailedDialog,
+  UpdatePrompt,
+  WelcomeDialog,
+} from "@studio/app";
 import { Button } from "@studio/ui";
 import { absurd, localDayFromKey, parseDayKey } from "@studio/utils";
 import { useSyncExternalStore } from "react";
 import { account, data } from "../client";
 import { NotebookTargetContext } from "../entries/use-notebook";
-import { platform } from "#platform";
 import { NOTEBOOK_APP } from "../notebook-app";
 import { HabitsView } from "../habits/habits-view";
 import { useMergeDuplicateHabits } from "../habits/use-habits";
@@ -44,7 +49,7 @@ function ReadFailed() {
   return (
     <div role="alert" className="flex flex-col items-start gap-3 p-6 text-sm">
       <p>Couldn't read your notebook.</p>
-      {platform.openFailedHint && <p className="text-muted">{platform.openFailedHint}</p>}
+      <p className="text-muted">This browser may be blocking storage for this site.</p>
       {/* Loading the page again reads the notebook afresh */}
       <Button size="sm" intent="secondary" onClick={() => window.location.reload()}>
         Try again
@@ -78,6 +83,7 @@ function Notebook({ file }: { file: string }) {
       <NotebookSearch />
       <SettingsSheet />
       <WelcomeDialog app={NOTEBOOK_APP} />
+      <UpdatePrompt app={NOTEBOOK_APP} />
       <SaveFailedDialog />
     </div>
   );

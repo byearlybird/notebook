@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Starling's server for every app: accounts, key bundles and each space's database. The Tauri apps call it at
-  // sync.byearlybird.com (see src/index.ts).
+  // Starling's server for every app: accounts, key bundles and each space's database. Each app's Worker
+  // forwards its page's /api/ here over a service binding (see src/index.ts).
   "name": "earlybird-sync",
   "main": "./src/index.ts",
   "upload_source_maps": true,

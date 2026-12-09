@@ -78,6 +78,8 @@ export type {
 } from "./input";
 export { LineChart } from "./line-chart";
 export type { LineChartProps } from "./line-chart";
+export { Message } from "./message";
+export type { MessageProps } from "./message";
 export { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "./menu";
 export type { MenuItemProps, MenuPopupProps, MenuSeparatorProps } from "./menu";
 export { Radio, RadioGroup } from "./radio";
@@ -111,6 +113,8 @@ export { ListRow } from "./list-row";
 export type { ListRowProps } from "./list-row";
 export { TabBar, TabBarItem } from "./tab-bar";
 export type { TabBarItemProps, TabBarProps } from "./tab-bar";
+export { TextButton } from "./text-button";
+export type { TextButtonProps } from "./text-button";
 export { Thinking } from "./thinking";
 export type { ThinkingProps } from "./thinking";
 export { ToggleButton } from "./toggle-button";

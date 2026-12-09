@@ -1,7 +1,7 @@
 name: Preview
 
 # A pull request that changes the component gallery gets its own build of it, to try a component
-# on a phone before merging. The gallery is the only app previewed: the others are Tauri builds.
+# on a phone before merging. The gallery is the only app previewed: the others keep records per origin and need a session.
 on:
   pull_request:
     types: [opened, synchronize, reopened]

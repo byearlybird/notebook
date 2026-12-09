@@ -6,6 +6,10 @@ and Plates build on it; `@studio/ui` holds the components it draws with.
 
 - **Starting an app.** `mountRoot` (`@studio/app/mount`) starts the page in
   `#root`, with the icons' size and the system's menu kept to text.
+- **Offline and updates.** `registerServiceWorker` (`@studio/app/pwa`) registers
+  the service worker an app's build makes with `vite-plugin-pwa`, and looks for
+  a new version hourly and on coming back to the foreground. `UpdatePrompt`
+  asks before reloading into one.
 - **Account.** `AccountPanel` and `WelcomeDialog` sign in with an emailed code and
   unlock the account's key with its passphrase (`src/account/`,
   `docs/decisions/encryption.md`). They read an `Account` from `AccountProvider`:

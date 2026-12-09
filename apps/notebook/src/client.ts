@@ -3,24 +3,29 @@ import { createClient } from "@starlingdb/worker";
 import { deviceName, openAccount, openOptions, syncFetch } from "@studio/app/account-client";
 import { accountData } from "@studio/app/account-data";
 import type { DataTarget } from "@studio/app/account-data";
-import { platform } from "#platform";
 import { databases, joining } from "./db";
 import type { NotebookHandle } from "./db";
 
 // What the notebook opens once, for the page's life: its database's client, and the Starling
 // session that signs in and says when the database syncs (docs/decisions/notebook-starlingdb.md).
 
+/**
+ * earlybird-sync's routes (apps/sync), on the page's own origin: the Worker that serves the page
+ * hands `/api/` to it (worker/index.ts), and `pnpm dev:sync` answers there in development.
+ */
+const SERVER_URL = new URL("/api/", window.location.origin).href;
+
 /** One server serves every app, so each request names the notebook. */
 const asNotebook: typeof fetch = (input, init) => {
   const headers = new Headers(init?.headers);
   headers.set("earlybird-app", "notebook");
-  return platform.server.fetch(input, { ...init, headers });
+  return fetch(input, { ...init, headers });
 };
 
 const sync = syncFetch(asNotebook);
 
 /** earlybird-sync as the notebook reaches it, for its own routes, such as `/api/caldav`. */
-export const notebookServer = { url: platform.server.url, fetch: asNotebook };
+export const notebookServer = { url: SERVER_URL, fetch: asNotebook };
 
 /**
  * The notebook's records, in a file in the page's origin private file system, which StarlingDB
@@ -30,11 +35,10 @@ const client = createClient(databases, {
   // Written out here because Vite finds a worker only by this form.
   worker: () => new Worker(new URL("./db.worker.ts", import.meta.url), { type: "module" }),
   device: deviceName("notebook"),
-  // Sync requests go from the worker to the page: in the app only the page has Tauri's fetch and
-  // its cookie, and on either build the page is where a refused session is heard of.
+  // Sync requests go from the worker to the page, which is where a refused session is heard of.
   fetch: sync.fetch,
   open: {
-    notebook: (target: DataTarget) => openOptions("notebook", target, platform.server.url),
+    notebook: (target: DataTarget) => openOptions("notebook", target, SERVER_URL),
   },
 });
 
@@ -53,7 +57,7 @@ export const account = openAccount({
   name: "notebook",
   data,
   client,
-  server: { url: platform.server.url, fetch: asNotebook },
+  server: notebookServer,
 });
 
 /**

@@ -3,6 +3,7 @@ import {
   ErrorBoundary,
   ReadFailed,
   SaveFailedDialog,
+  UpdatePrompt,
   WelcomeDialog,
 } from "@studio/app";
 import { useSyncExternalStore } from "react";
@@ -27,6 +28,7 @@ export function App() {
         )}
       </div>
       <WelcomeDialog app={PLATES_APP} />
+      <UpdatePrompt app={PLATES_APP} />
       <SaveFailedDialog />
     </AccountProvider>
   );

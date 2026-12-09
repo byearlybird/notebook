@@ -36,11 +36,9 @@ onMount($keyboardInsetPx, () => {
 });
 
 /**
- * Keeps the field being typed in above the keyboard. The iOS app pins its
- * webview (plugins/tauri-plugin-keyboard), so WebKit no longer scrolls the
- * page to reveal the caret: instead the app ends at the keyboard's top, via
- * `--keyboard-inset`, and the focused field scrolls into what's left. Its
- * `scroll-margin-bottom` keeps it clear of the entry toolbar.
+ * Keeps the field being typed in above the keyboard: the app ends at the
+ * keyboard's top, via `--keyboard-inset`, and the focused field scrolls into
+ * what's left. Its `scroll-margin-bottom` keeps it clear of the entry toolbar.
  */
 export function useKeyboardAvoidance(): void {
   useEffect(() => {

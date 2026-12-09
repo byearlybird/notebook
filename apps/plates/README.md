@@ -6,9 +6,9 @@ was. A snack takes only the health rating. The timeline shows every meal under i
 land on target and how that moves month to month. Signed in, meals sync between
 devices, end-to-end encrypted.
 
-Plates is an iOS app: this page, bundled and shown in the system webview by
-Tauri (`src-tauri`, `docs/decisions/tauri-apps.md`). It signs in and syncs through
-`earlybird-sync` (`apps/sync`).
+Plates is a web page at `plates.byearlybird.com`, which installs to a home
+screen and opens offline. It signs in and syncs through `earlybird-sync`
+(`apps/sync`).
 
 ## The two ratings
 
@@ -62,7 +62,7 @@ same number of days before. The charts and stat cards are `@studio/ui`'s
 ## Data
 
 The meals are a [StarlingDB](https://starlingdb.dev) database, a file in the
-webview's origin private file system (OPFS)
+page's origin private file system (OPFS)
 (`docs/decisions/plates-starlingdb.md`). StarlingDB reads and writes the file in
 a worker, since only a worker gets the synchronous file handle it needs.
 
@@ -79,21 +79,20 @@ which file is open, when it syncs, and deleting it on signing out.
   reads them and the mutators that write them. The page and the worker both
   import it. A mutator is one transaction, and runs in the worker.
 - `src/db.worker.ts` is the worker. `src/client.ts` starts it and the session,
-  sending sync requests through Tauri's HTTP plugin, which keeps the session
-  cookie. `src/plates.ts` has the hooks: `useMeals()` loads again after every
+  sending sync requests to the page's own origin under `/api/`, so they carry
+  the session cookie. `src/plates.ts` has the hooks: `useMeals()` loads again after every
   write and sync, and `usePlates()` gives the mutators.
 - `src/meals/meal-schema.ts` has the types. A record is a union on `kind`: a
   `meal` has `fullness`, a `snack` doesn't. Either may have an `icon`, the key of
   its thumbnail. StarlingDB has no schemas, so nothing checks a stored record
   against these types; the export parses each meal for that reason.
 
-The webview's data is not a file the system backs up by name, and iOS can clear
-it. Signed out, an export is the only copy outside the app.
+The browser's storage for the site is not a file the system backs up by name,
+and a browser can clear it. Signed out, an export is the only copy outside the
+app.
 
 Settings exports every meal and snack as one JSON file and imports one back
-(`src/backup/`). Export asks where to save with the system's dialog, since the
-webview ignores a download link; choosing a path is what lets the page write
-there (`dialog:allow-save`, `fs:allow-write-text-file`). Importing only adds:
+(`src/backup/`). Importing only adds:
 a meal already here is left as it is, so importing a file twice adds nothing.
 A meal deleted since the export comes back under a derived ID, as StarlingDB
 never reuses a deleted one. An import is one transaction: it adds every new meal
@@ -102,66 +101,43 @@ every meal here and, through sync, on the account's other devices.
 
 ## Running
 
-The app needs a Mac with Xcode and Rust's iOS targets
-([Tauri's prerequisites](https://v2.tauri.app/start/prerequisites/#ios)). From
-the repo root:
+From the repo root:
 
 ```sh
 pnpm install
 pnpm dev:sync                           # earlybird-sync on port 8788, to sign in and sync in development
-pnpm --filter plates tauri ios init     # once: generates src-tauri/gen/apple, the Xcode project
-pnpm --filter plates tauri ios dev      # the app in the simulator, on the dev server
-pnpm --filter plates tauri ios build    # the app to ship
+pnpm dev:plates                         # the page at http://localhost:1426, /api/ proxied to dev:sync
+pnpm exec vp run --filter plates build  # the page (dist)
 pnpm exec vp run --filter plates test   # unit tests (Vitest)
-pnpm exec vp run --filter plates build  # the page (dist), which Tauri bundles
+pnpm --filter plates release            # build and deploy it to plates.byearlybird.com
 ```
 
-`tauri ios dev` starts the page's dev server itself (`pnpm dev`, port 1426).
-Use the simulator: it loads the page from `localhost`, which a webview treats as
-secure. A phone loads the dev server by the Mac's address over plain HTTP, where
-a webview offers no OPFS, so on a phone run a build. In development the app signs
-in and syncs through `pnpm dev:sync`, `earlybird-sync`'s development Worker on
-port 8788, run beside it: sign-in codes print in its output.
-
-The app needs iOS 16.4 (`bundle.iOS.minimumSystemVersion` in
-`tauri.conf.json`, and the Xcode project's deployment target): older WebKit's
-file handles lack the synchronous calls StarlingDB makes.
-
-Change the Tauri project with its CLI where it can (`pnpm --filter plates tauri
-add <plugin>`, `tauri icon app-icon.png`). `src-tauri/capabilities/default.json`
-lists what the page may ask of the app, with the URLs it may reach through the
-HTTP plugin, and `app.security.csp` in
-`tauri.conf.json` lets the page compile StarlingDB's wasm
-(`'wasm-unsafe-eval'`).
-
-The iOS icon has light, dark and tinted versions, which `tauri icon` does not
-make: they are the three 1024px images in
-`src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset`, named in its
-`Contents.json`. The dark one is `app-icon.png` itself.
-
-The icons come from two pictures. `app-icon.png` fills its square, as iOS
-wants; iOS rounds it. macOS draws an icon as given, so `app-icon-macos.png` is
-the same art inset in macOS's rounded square, and the desktop icons
-(`icons/*.png`, `icon.icns`, `icon.ico`) come from it:
-`tauri icon app-icon-macos.png -o <dir>`, then copy those files over. The iOS
-icon is the asset catalog's own, above, not one of these.
+- The `earlybird-plates` Worker (`worker/index.ts`, `wrangler.jsonc`) serves the
+  build and hands `/api/` to `earlybird-sync` over a service binding, naming
+  Plates in the `earlybird-app` header. Being same-origin, the page's `fetch`
+  carries the session cookie.
+- The page installs as a PWA: `vite-plugin-pwa` generates the manifest and a
+  Workbox service worker that keeps every file of the build, StarlingDB's wasm
+  included, so the installed app opens offline. `main.tsx` registers it
+  (`@studio/app/pwa`), and `UpdatePrompt` asks before reloading into a new
+  version. The dev server runs no service worker: test offline and install
+  behaviour against a build.
+- The page needs Safari 16.4: older WebKit's file handles lack the synchronous
+  calls StarlingDB makes.
+- `public/_headers` holds the content security policy Cloudflare sends with
+  the page; `'wasm-unsafe-eval'` lets it compile StarlingDB's wasm.
+- The icons in `public/` are `app-icon.png` resized, with `sips -z <px> <px>
+  app-icon.png --out public/<name>.png`: 192 and 512 for the manifest, 180 for
+  `apple-touch-icon.png`, 64 for `favicon.png`. The art fills its square, which
+  iOS rounds.
+- In development the page signs in and syncs through `pnpm dev:sync`,
+  `earlybird-sync`'s development Worker on port 8788, run beside it: sign-in
+  codes print in its output. Run `pnpm dev:ai` too to get icons.
 
 ## Releasing
 
-The page ships in the app, built with `tauri ios build`; nothing of Plates
-deploys. Sign-in codes come from `plates@byearlybird.com`, which
+Every merge to `main` builds the page and deploys it with `release`
+(`.github/workflows/deploy.yml`). An open or installed page offers the new
+version the next time it looks for one: on coming back to the foreground, and
+hourly. Sign-in codes come from `plates@byearlybird.com`, which
 `earlybird-sync` sends.
-
-A build for App Store Connect (TestFlight and the App Store) is exported for
-it, with a build number that rises with every upload:
-
-```sh
-pnpm --filter plates tauri ios build --export-method app-store-connect --build-number <n>
-```
-
-The CLI writes the export options on each build, so
-`gen/apple/ExportOptions.plist` (`debugging`) is not what decides this.
-`gen/apple/plates_iOS/PrivacyInfo.xcprivacy` is the privacy manifest: the
-email address sign-in collects, and the reasons for the system APIs the Rust
-side calls. If an upload's email names an API it misses (ITMS-91053), add it
-there.

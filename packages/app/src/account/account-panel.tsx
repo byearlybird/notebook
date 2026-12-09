@@ -13,6 +13,7 @@ import {
   MenuPopup,
   MenuSeparator,
   MenuTrigger,
+  Message,
 } from "@studio/ui";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -101,10 +102,10 @@ export function AccountPanel({ app }: { app: AppIdentity }) {
         onSignOut={confirmSignOut}
       />
       {syncFailing && (
-        <p role="status" className="text-caption text-text-muted">
+        <Message tone="muted">
           {app.name} hasn&apos;t been able to sync for a while and keeps trying. Your changes are
           saved on this device.
-        </p>
+        </Message>
       )}
       <AccountDialogs
         app={app}

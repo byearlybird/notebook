@@ -1,13 +1,14 @@
-import { platform } from "#platform";
 import {
   Button,
   Field,
   FieldDescription,
   FieldLabel,
   Input,
+  Message,
   SegmentedControl,
   SegmentedControlItem,
   Switch,
+  TextButton,
 } from "@studio/ui";
 import { useState } from "react";
 import { notebookServer } from "../client";
@@ -91,6 +92,8 @@ function AccountCalendars({ account, error }: { account: CalendarAccount; error?
           Remove
         </Button>
       </div>
+      {/* Not a Message: it comes from the background read and stands while that fails,
+          so an alert would interrupt each time Settings opens. */}
       {error !== undefined && <p className="text-caption text-danger">{error}</p>}
       {calendars.length === 0 ? (
         <p className="text-label text-text-muted">This account has no calendars with events.</p>
@@ -212,16 +215,14 @@ function AddAccount({
         />
         <FieldDescription>
           Not your {name} password: one made for Notebook alone, which you can revoke.{" "}
-          <button
-            type="button"
-            className="text-info underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-            onClick={() => void platform.openUrl(APP_PASSWORD_HELP[provider])}
+          <TextButton
+            onClick={() => window.open(APP_PASSWORD_HELP[provider], "_blank", "noopener")}
           >
             How to make one
-          </button>
+          </TextButton>
         </FieldDescription>
       </Field>
-      {linking.kind === "failed" && <p className="text-caption text-danger">{linking.error}</p>}
+      {linking.kind === "failed" && <Message tone="danger">{linking.error}</Message>}
       <Button type="submit" size="sm" className="self-start" disabled={linking.kind === "linking"}>
         {linking.kind === "linking" ? "Connecting…" : `Connect ${name}`}
       </Button>

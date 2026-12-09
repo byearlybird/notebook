@@ -7,7 +7,7 @@ import type { Recap } from "./recaps/recap-schema";
 
 // The notebook's records as its code reads them, each carrying its ID, over StarlingDB, which
 // keeps a record's ID beside its values. Queries and mutators run in the database's worker, so
-// this file and what uses it import nothing of React, Tauri or the platform.
+// this file and what uses it import nothing of React or the page.
 
 /** The notebook's collections, each record with its client-generated ID. */
 export type Records = {

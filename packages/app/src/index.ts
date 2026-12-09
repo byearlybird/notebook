@@ -8,6 +8,7 @@ export { Page, PageCover } from "./page/page";
 export { ReadFailed } from "./page/read-failed";
 export { save } from "./save";
 export { SaveFailedDialog } from "./save-failed-dialog";
+export { UpdatePrompt } from "./update-prompt";
 export { useDebouncedSave } from "./use-debounced-save";
 export { useLastRead } from "./use-last-read";
 export { useToday } from "./use-today";

@@ -151,7 +151,7 @@ function HabitList({
   return (
     <div className="flex flex-col gap-8">
       <section aria-labelledby="active-habits" className="flex flex-col gap-2">
-        <h3 id="active-habits" className={SECTION_HEADING}>
+        <h3 id="active-habits" className="text-label font-semibold text-text-muted">
           Active · {active.length} of {MAX_ACTIVE_HABITS}
         </h3>
         <HabitRows summaries={active} onOpen={onOpen} />
@@ -174,7 +174,7 @@ function HabitList({
 
       {archived.length > 0 && (
         <section aria-labelledby="archived-habits" className="flex flex-col gap-2">
-          <h3 id="archived-habits" className={SECTION_HEADING}>
+          <h3 id="archived-habits" className="text-label font-semibold text-text-muted">
             Archived
           </h3>
           <HabitRows summaries={archived} onOpen={onOpen} />
@@ -183,8 +183,6 @@ function HabitList({
     </div>
   );
 }
-
-const SECTION_HEADING = "text-label font-medium text-text-muted";
 
 function HabitRows({
   summaries,

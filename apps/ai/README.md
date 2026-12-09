@@ -28,7 +28,7 @@ pnpm exec vp run --filter ai types  # regenerate worker-configuration.d.ts after
 pnpm exec vp run --filter ai release
 ```
 
-It deploys to `ai.byearlybird.com` on every merge. The Tauri apps call
+It deploys to `ai.byearlybird.com` on every merge. The apps' pages call
 production, or `pnpm dev:ai` in development.
 
 ## What it promises
@@ -37,7 +37,7 @@ We never store what you send or anything that identifies you. Our AI provider
 doesn't keep it either, and never trains on it.
 
 - **It can't tell who you are.** There is no sign-in and no account database.
-  The apps send their requests with `credentials: "omit"`, so the webview
+  The apps send their requests with `credentials: "omit"`, so the browser
   attaches no cookies and no auth header. The body is `{ text }` and nothing
   else.
 - **It keeps nothing.** Its only binding is Workers AI: no KV, D1, R2 or
@@ -59,7 +59,7 @@ doesn't keep it either, and never trains on it.
   for the notebook itself. Hiding that would need an oblivious relay.
 - Nothing meters an anonymous caller. Caps bound what one request can cost (690,000
   characters to recap, a 200-character meal name), and
-  the origin allowlist (the Tauri apps, and the notebook's and Plates' dev
+  the origin allowlist (the notebook's and Plates' pages, and their dev
   servers on localhost)
   refuses other sites' pages with a 403, since CORS alone only hides the reply.
   Anything that isn't a browser can leave out the Origin and send what it likes. Rate limiting that doesn't identify users is a follow-up.

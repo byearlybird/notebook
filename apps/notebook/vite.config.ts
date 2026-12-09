@@ -1,37 +1,55 @@
-import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, lazyPlugins } from "vite-plus";
+import { VitePWA } from "vite-plugin-pwa";
 
-const PLATFORM_BY_MODE: Partial<Record<string, string>> = { web: "web", test: "none" };
+// The page the `earlybird-notebook` Worker serves (wrangler.jsonc), installable to a home screen.
+export default defineConfig({
+  plugins: lazyPlugins(() => [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      // A new version waits until the user accepts the in-app prompt (@studio/app's UpdatePrompt)
+      registerType: "prompt",
+      injectRegister: false,
+      manifest: {
+        id: "/",
+        name: "Notebook by Early Bird",
+        short_name: "Notebook",
+        description: "Daily notes and tasks, kept on your device.",
+        start_url: "/",
+        scope: "/",
+        display: "standalone",
+        categories: ["productivity"],
+        background_color: "#0b0a09",
+        theme_color: "#0b0a09",
+        icons: [
+          { src: "pwa-192.png", sizes: "192x192", type: "image/png" },
+          { src: "pwa-512.png", sizes: "512x512", type: "image/png" },
+          { src: "pwa-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        ],
+      },
+      workbox: {
+        // The whole page is kept for offline use, StarlingDB's wasm included
+        globPatterns: ["**/*.{js,css,html,png,woff2,wasm}"],
+        navigateFallback: "/index.html",
+        // The Worker answers /api/, so the service worker never serves the page there
+        navigateFallbackDenylist: [/^\/api\//],
+      },
+    }),
+  ]),
 
-// One page, two builds: by default the page Tauri bundles (src-tauri/tauri.conf.json); `--mode web`
-// the browser's, served by `worker/`, whose dev server forwards `/api/` as that Worker does.
-export default defineConfig(({ mode }) => {
-  const web = mode === "web";
-  const platformFile = PLATFORM_BY_MODE[mode] ?? "tauri";
-  const platform = fileURLToPath(new URL(`./src/platform/${platformFile}.ts`, import.meta.url));
-  return {
-    plugins: lazyPlugins(() => [react(), tailwindcss()]),
+  // The database's worker (src/db.worker.ts) is a module, as StarlingDB loads its wasm by URL.
+  worker: { format: "es" },
 
-    // TypeScript reads `#platform` from package.json's `imports`, which names `none.ts`, as tests do.
-    resolve: { alias: { "#platform": platform } },
+  server: {
+    port: 1420,
+    strictPort: true,
+    // As the Worker does in production (worker/index.ts): `pnpm dev:sync` answers /api/
+    proxy: { "/api/": "http://localhost:8788" },
+  },
 
-    // The database's worker (src/db.worker.ts) is a module, as StarlingDB loads its wasm by URL.
-    worker: { format: "es" },
-
-    build: { outDir: web ? "dist-web" : "dist" },
-
-    server: {
-      port: 1420,
-      strictPort: true,
-      // `tauri ios dev` sets this to the address a phone can reach the dev server at
-      host: process.env.TAURI_DEV_HOST || false,
-      proxy: web ? { "/api/": "http://localhost:8788" } : undefined,
-    },
-
-    test: {
-      include: ["tests/**/*.test.ts"],
-    },
-  };
+  test: {
+    include: ["tests/**/*.test.ts"],
+  },
 });

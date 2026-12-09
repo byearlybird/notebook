@@ -1,4 +1,5 @@
 import { CaretDownIcon, ClockIcon } from "@phosphor-icons/react";
+import { Message, TextButton } from "@studio/ui";
 import { formatCalendarDate, formatRelativeDay, localDayKey } from "@studio/utils";
 import { cx } from "class-variance-authority";
 
@@ -63,18 +64,12 @@ export function EatenAtPicker({
           />
         </span>
         {onReset && value && (
-          <button
-            type="button"
-            onClick={onReset}
-            className="rounded-detail px-1 text-label text-text-muted underline underline-offset-2 outline-none hover:text-text focus-visible:outline-2 focus-visible:outline-focus-ring"
-          >
+          <TextButton tone="muted" className="px-1 text-label" onClick={onReset}>
             Use now
-          </button>
+          </TextButton>
         )}
       </div>
-      {value && value > now && (
-        <p className="text-caption text-danger">That time hasn't happened yet.</p>
-      )}
+      {value && value > now && <Message tone="danger">That time hasn't happened yet.</Message>}
     </div>
   );
 }

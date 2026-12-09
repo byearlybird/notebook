@@ -8,7 +8,8 @@
     "./account-client": "./src/data/account-client.ts",
     "./account-data": "./src/data/account-data.ts",
     "./ai": "./src/ai.ts",
-    "./mount": "./src/mount.tsx"
+    "./mount": "./src/mount.tsx",
+    "./pwa": "./src/pwa.ts"
   },
   "scripts": {
     "build": "tsc -b"
@@ -22,7 +23,8 @@
     "@studio/ui": "workspace:*",
     "@studio/utils": "workspace:*",
     "class-variance-authority": "^0.7.1",
-    "nanostores": "^1.5.5"
+    "nanostores": "^1.5.5",
+    "vite-plugin-pwa": "^2.0.0"
   },
   "devDependencies": {
     "@types/react": "^19.2.18",

@@ -7,10 +7,10 @@ import {
   DialogDescription,
   DialogPopup,
   DialogTitle,
+  Message,
 } from "@studio/ui";
 import { describeParseError, localDayKey, parseJSON, plural } from "@studio/utils";
 import { useRef, useState } from "react";
-import { platform } from "#platform";
 import { useNotebook } from "../entries/use-notebook";
 import type { ImportCounts } from "./backup-actions";
 import { parseNotebookBackup } from "./backup-schema";
@@ -33,11 +33,8 @@ export function BackupPanel() {
     setStatus({ kind: "busy" });
     try {
       const { backup, skipped } = await db.query.exportNotebook();
-      const saved = await platform.saveTextFile(
-        `notebook-${localDayKey(new Date())}.json`,
-        JSON.stringify(backup, null, 2),
-      );
-      if (!saved || skipped.length === 0) {
+      downloadJSON(`notebook-${localDayKey(new Date())}.json`, JSON.stringify(backup, null, 2));
+      if (skipped.length === 0) {
         setStatus({ kind: "idle" });
         return;
       }
@@ -129,16 +126,8 @@ export function BackupPanel() {
           }}
         />
       </div>
-      {status.kind === "done" && (
-        <p role="status" className="text-caption text-text-muted">
-          {status.message}
-        </p>
-      )}
-      {status.kind === "failed" && (
-        <p role="alert" className="text-caption text-danger">
-          {status.message}
-        </p>
-      )}
+      {status.kind === "done" && <Message tone="muted">{status.message}</Message>}
+      {status.kind === "failed" && <Message tone="danger">{status.message}</Message>}
       <Dialog
         open={status.kind === "confirming-delete"}
         onOpenChange={(open) => {
@@ -161,6 +150,15 @@ export function BackupPanel() {
       </Dialog>
     </div>
   );
+}
+
+function downloadJSON(name: string, text: string): void {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  link.download = name;
+  link.click();
+  // Safari starts the download after the click returns, so the URL outlives it a moment.
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 function describeSkipped(count: number): string {

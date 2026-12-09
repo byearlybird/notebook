@@ -2,6 +2,7 @@ import { PencilSimpleIcon, SealCheckIcon } from "@phosphor-icons/react";
 import { save, useToday } from "@studio/app";
 import {
   Button,
+  Card,
   Dialog,
   DialogActions,
   DialogCancel,
@@ -156,7 +157,7 @@ function DetailBody({
 
   return (
     <div className="flex grow flex-col gap-6">
-      <section className="flex flex-col gap-2 rounded-content border border-border bg-surface px-4 py-3">
+      <Card render={<section />} className="gap-2 px-4 py-3">
         <div className="flex items-baseline justify-between gap-3">
           <h3 className="text-label font-semibold">{settled ? "Settling in" : "Building"}</h3>
           <span className="text-caption text-text-muted tabular-nums">
@@ -170,7 +171,7 @@ function DetailBody({
             ? `Most people find a daily habit feels automatic after about ${SETTLE_DAYS} days, though it ranges from a few weeks to many months. If this one runs itself now, make room for the next.`
             : `Most people need about ${SETTLE_DAYS} days for a habit to feel automatic. Missing a day here and there doesn't reset that. ${plural(SETTLE_DAYS - daysActive, "day")} to go.`}
         </p>
-      </section>
+      </Card>
 
       <div className="grid grid-cols-2 gap-2">
         <Stat

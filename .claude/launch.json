@@ -8,10 +8,16 @@
       "port": 1421
     },
     {
-      "name": "notebook-web",
+      "name": "notebook",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "notebook", "run", "dev:web"],
+      "runtimeArgs": ["run", "dev:notebook"],
       "port": 1420
+    },
+    {
+      "name": "plates",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["run", "dev:plates"],
+      "port": 1426
     },
     {
       "name": "ai",

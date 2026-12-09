@@ -17,8 +17,6 @@
     "lint": "vp lint",
     "fmt": "vp fmt",
     "typecheck": "vp run -r typecheck",
-    "release": "node scripts/release.ts",
-    "testflight": "node --env-file-if-exists=.env scripts/testflight.ts",
     "types": "vp run -r types"
   },
   "devDependencies": {

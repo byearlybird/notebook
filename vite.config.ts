@@ -7,8 +7,6 @@ export default defineConfig({
   fmt: {
     ignorePatterns: [
       ".agents/**",
-      // Icon Composer writes these in its own style
-      "apps/*/src-tauri/icons/*.icon/**",
       "apps/*/worker-configuration.d.ts",
       "packages/starling-server/worker-configuration.d.ts",
     ],

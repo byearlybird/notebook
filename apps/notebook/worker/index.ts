@@ -1,5 +1,5 @@
-// Hands `/api/` to earlybird-sync so sign-in and sync are same-origin for the web page. Builds of
-// the macOS and iOS apps from before 2026-11-13 still call this origin's `/api/` too.
+// Hands `/api/` to earlybird-sync so sign-in and sync are same-origin for the page: its own
+// `fetch` carries the session cookie and passes the server's cross-site check, with no CORS.
 
 type Env = { SYNC: { fetch(request: Request): Promise<Response> } };
 

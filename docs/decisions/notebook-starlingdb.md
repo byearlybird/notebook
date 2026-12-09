@@ -2,7 +2,7 @@
 
 2026-12-08
 
-The notebook follows Plates onto [StarlingDB](https://starlingdb.dev) ([plates-starlingdb](plates-starlingdb.md)), in both its builds: the iOS app and the web page. What that record says of the file, its sealing, the server's route, polling, iOS 16.4 and the content security policy holds here too, and the code for it is shared (`accountData` and `account-client` in `@studio/app`). This record is what differs.
+The notebook follows Plates onto [StarlingDB](https://starlingdb.dev) ([plates-starlingdb](plates-starlingdb.md)). What that record says of the file, its sealing, the server's route, polling, Safari 16.4 and the content security policy holds here too, and the code for it is shared (`accountData` and `account-client` in `@studio/app`). This record is what differs.
 
 ## Decision
 

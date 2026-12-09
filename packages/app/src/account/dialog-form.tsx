@@ -7,6 +7,7 @@ import {
   Field,
   FieldLabel,
   Input,
+  Message,
 } from "@studio/ui";
 import type { InputProps } from "@studio/ui";
 import { useState } from "react";
@@ -64,11 +65,7 @@ export function DialogForm({
       <DialogDescription>{description}</DialogDescription>
       <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
         {children}
-        {error && (
-          <p role="alert" className="text-caption text-danger">
-            {error}
-          </p>
-        )}
+        {error && <Message tone="danger">{error}</Message>}
         <DialogActions>
           {secondaryAction}
           <Button type="submit" intent={intent} disabled={busy}>

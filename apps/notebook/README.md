@@ -2,9 +2,8 @@
 
 A minimal notebook: a ruled list of entries you edit in place, grouped under
 the day each is filed under, kept in StarlingDB and synced end-to-end encrypted.
-It is an iOS app: this page, bundled and shown in the system webview by Tauri
-(`src-tauri`). On a Mac it is the same page on the web. It signs in and syncs
-through `earlybird-sync` (`apps/sync`, `docs/decisions/tauri-apps.md`).
+It is a web page at `notebook.byearlybird.com`, which installs to a home screen
+and opens offline. It signs in and syncs through `earlybird-sync` (`apps/sync`).
 `docs/decisions/notebook-records.md` says why rows are records rather than one
 document.
 
@@ -137,8 +136,9 @@ the actions between scroll sideways when they don't fit:
 Every action has a shortcut while the row is edited (`SHORTCUTS` in
 `src/editor/entry-keys.ts`); with a mouse, each button's tooltip shows it.
 With a mouse the toolbar floats at the bottom of the window, centred under the
-days. Where the primary pointer is coarse it spans the screen, held above the
-keyboard by `$keyboardInsetPx`, with larger hit areas.
+days. Where the primary pointer is coarse it docks on the keyboard, placed by
+`$keyboardInsetPx`: a strip the screen's width with a sheet's rounded top corners, and
+larger hit areas.
 
 ## Tabs
 
@@ -190,7 +190,7 @@ of them in full. Events aren't entries: they never show in the days,
 Tasks, Pinned or recaps.
 
 - The calendars are an iCloud or Fastmail account's, linked in Settings with
-  an app password and read over CalDAV, the same on iOS and the web
+  an app password and read over CalDAV
   (`docs/decisions/calendars.md`). The account is a synced `calendarAccounts`
   record (`calendar-account.ts`) with a switch per calendar; linking one needs
   a signed-in notebook.
@@ -388,72 +388,45 @@ the color palette is deliberately closed.
 
 ## Running
 
-The app needs a Mac with Xcode and Rust's iOS targets
-([Tauri's prerequisites](https://v2.tauri.app/start/prerequisites/)). From the
-repo root:
+From the repo root:
 
 ```sh
 pnpm install
 pnpm dev:sync                             # earlybird-sync on port 8788, to sign in and sync in development
-pnpm --filter notebook tauri ios init     # once: generates src-tauri/gen/apple, the Xcode project
-pnpm --filter notebook tauri ios dev      # the iOS app in the simulator, on the dev server
-pnpm --filter notebook tauri ios build    # the iOS app to ship
-pnpm exec vp run --filter notebook build  # the page (dist), which Tauri bundles
+pnpm dev:notebook                         # the page at http://localhost:1420, /api/ proxied to dev:sync
+pnpm exec vp run --filter notebook build  # the page (dist)
 pnpm exec vp run --filter notebook test   # unit tests (Vitest)
-pnpm --filter notebook dev:web            # the page in a browser, /api/ proxied to pnpm dev:sync
-pnpm --filter notebook build:web          # the web page (dist-web)
-pnpm --filter notebook release:web        # build and deploy it to notebook.byearlybird.com
+pnpm --filter notebook release            # build and deploy it to notebook.byearlybird.com
 ```
 
-- What differs between the app and the web is in `src/platform/`: `tauri.ts`
-  and `web.ts` each give a `Platform` (storage, the server, saving a file,
-  opening a link), and the `#platform` alias picks one by Vite mode.
-  Nothing else imports Tauri
-  ([tauri-apps](../../docs/decisions/tauri-apps.md)).
-
-- `src/client.ts` reaches `earlybird-sync` at `sync.byearlybird.com` through
-  Tauri's HTTP plugin, which keeps the session cookie, naming the notebook in
-  the `earlybird-app` header, and sync polls.
-  Records are in the webview's OPFS, so the app needs iOS 16.4.
-  Exporting a backup asks where to save with the system's dialog. On the web
-  the page reaches it at its own origin's `/api/`, which the `earlybird-notebook`
-  Worker (`worker/index.ts`) hands to `earlybird-sync`.
-- Change the Tauri project with its CLI where it can (`pnpm --filter notebook
-  tauri add <plugin>`, `tauri icon app-icon.png`).
-  `src-tauri/capabilities/default.json` lists what the page may ask of the app.
-- The iOS icon has light, dark and tinted versions, which `tauri icon` does
-  not make: they are the three 1024px images in
-  `src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset`, named in its
-  `Contents.json`. The dark one is `app-icon.png` itself.
-- The icons come from two pictures. `app-icon.png` fills its square, as iOS
-  wants; iOS rounds it. macOS draws an icon as given, so
-  `app-icon-macos.png` is the same art inset in macOS's rounded square, and the
-  desktop icons (`icons/*.png`, `icon.icns`, `icon.ico`) come from it:
-  `tauri icon app-icon-macos.png -o <dir>`, then copy those files over. The
-  iOS icon is the asset catalog's own, above, not one of these.
-- `tauri ios dev` starts the page's dev server itself
-  (`pnpm dev`, port 1420). In development the app signs in and syncs through
-  `pnpm dev:sync`, `earlybird-sync`'s development Worker on port 8788, run
-  beside it: the D1 migrations apply locally first, and sign-in codes print in
-  its output. Without it the app still works, signed out. A phone gets no
-  session, since `localhost` there is the phone and the cookie is only kept
-  on loopback outside HTTPS; the simulator does.
+- `src/client.ts` reaches `earlybird-sync` at the page's own origin, under
+  `/api/`, which the `earlybird-notebook` Worker (`worker/index.ts`) hands to it
+  over a service binding, naming the notebook in the `earlybird-app` header.
+  Being same-origin, the page's `fetch` carries the session cookie. Sync polls.
+- Records are in the browser's OPFS for that origin, which needs Safari 16.4.
+  A browser may clear them; what had synced comes back on signing in and
+  unlocking.
+- The page installs as a PWA: `vite-plugin-pwa` generates the manifest and a
+  Workbox service worker that keeps every file of the build, StarlingDB's wasm
+  included, so the installed app opens offline. `main.tsx` registers it
+  (`@studio/app/pwa`), and `UpdatePrompt` asks before reloading into a new
+  version. The dev server runs no service worker: test offline and install
+  behaviour against a build.
+- `public/_headers` holds the content security policy Cloudflare sends with
+  the page.
+- The icons in `public/` are `app-icon.png` resized, with `sips -z <px> <px>
+  app-icon.png --out public/<name>.png`: 192 and 512 for the manifest, 180 for
+  `apple-touch-icon.png`, 64 for `favicon.png`. The art fills its square, which
+  iOS rounds.
+- In development the page signs in and syncs through `pnpm dev:sync`,
+  `earlybird-sync`'s development Worker on port 8788, run beside it: the D1
+  migrations apply locally first, and sign-in codes print in its output.
+  Without it the page still works, signed out.
 
 ## Releasing
 
-The page ships in the iOS app, built with `tauri ios build`, and on the web with `release:web`. Sign-in codes come from
-`notebook@byearlybird.com`, which `earlybird-sync` sends.
-
-An iOS build for App Store Connect (TestFlight and the App Store) is exported
-for it, with a build number that rises with every upload:
-
-```sh
-pnpm --filter notebook tauri ios build --export-method app-store-connect --build-number <n>
-```
-
-The CLI writes the export options on each build, so
-`gen/apple/ExportOptions.plist` (`debugging`) is not what decides this.
-`gen/apple/notebook_iOS/PrivacyInfo.xcprivacy` is the iOS privacy manifest:
-the email address sign-in collects, and the reasons for the system APIs the
-Rust side calls. If an upload's email names an API it misses (ITMS-91053), add
-it there.
+Every merge to `main` builds the page and deploys it with `release`
+(`.github/workflows/deploy.yml`). An open or installed page offers the new
+version the next time it looks for one: on coming back to the foreground, and
+hourly. Sign-in codes come from `notebook@byearlybird.com`, which
+`earlybird-sync` sends.

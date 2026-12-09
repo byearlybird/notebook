@@ -25,7 +25,7 @@ export function mountRoot(): (children: ReactNode) => void {
 }
 
 /**
- * A right-click anywhere else would open the webview's own menu, which offers
+ * A right-click anywhere else would open the browser's own menu, which offers
  * to reload the page. Where there is text to act on, a field or a selection,
  * the system's menu stays: it holds cut, copy, paste and spelling.
  */

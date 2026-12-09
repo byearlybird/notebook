@@ -24,9 +24,16 @@ jobs:
       fail-fast: false
       # Every merge deploys every app, so a failed deploy is repaired by the next merge rather than
       # waiting for one that touches that app. Unchanged assets aren't re-uploaded. `sync` is
-      # earlybird-sync, which the Tauri apps call at sync.byearlybird.com.
+      # earlybird-sync, which the apps' pages reach through their own Workers. `notebook` and
+      # `plates` are those pages, which have to ship with sync: a page left on an older build
+      # calls routes the server no longer has.
       matrix:
-        app: [sync, ui, ai]
+        include:
+          - { app: sync, script: release }
+          - { app: ui, script: release }
+          - { app: ai, script: release }
+          - { app: notebook, script: release }
+          - { app: plates, script: release }
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -38,4 +45,4 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vp run --filter ${{ matrix.app }} release
+      - run: pnpm exec vp run --filter ${{ matrix.app }} ${{ matrix.script }}

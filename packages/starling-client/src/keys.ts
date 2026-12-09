@@ -32,7 +32,7 @@ export interface KeyClient {
   save(bundle: KeyBundle, replaces: KeyID | null): Promise<User>;
 }
 
-/** The server's `keys` route, below `base`. `request` is the app shell's `fetch`. */
+/** The server's `keys` route, below `base`. `request` is the app's `fetch`. */
 export function httpKeyClient(base: URL, request: Fetch): KeyClient {
   const route = new URL("keys", base);
   return {

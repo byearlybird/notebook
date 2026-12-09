@@ -9,9 +9,9 @@ import {
   UsersIcon,
   XCircleIcon,
 } from "@phosphor-icons/react";
+import { TextButton } from "@studio/ui";
 import { absurd, addDays, formatDateRange, isSameDay, plural } from "@studio/utils";
 import type { ReactNode } from "react";
-import { platform } from "#platform";
 import type { Attendee, AttendeeStatus, CalendarOccurrence, EventDetails } from "./calendar-event";
 
 /** An event's run time, calendar, place, link and attendees, for a drawer. */
@@ -49,13 +49,12 @@ function DetailFacts({ details }: { details: EventDetails }) {
       )}
       {link !== null && (
         <Fact icon={<ArrowSquareOutIcon />} label="Link">
-          <button
-            type="button"
-            className="text-left text-info underline-offset-2 wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-            onClick={() => void openLink(link)}
+          <TextButton
+            className="text-left wrap-anywhere"
+            onClick={() => window.open(link, "_blank", "noopener")}
           >
             {linkLabel(link)}
-          </button>
+          </TextButton>
         </Fact>
       )}
       {attendees.length > 0 && (
@@ -128,14 +127,6 @@ function StatusIcon({ status }: { status: AttendeeStatus }) {
       return <CircleIcon aria-hidden="true" />;
     default:
       return absurd(status);
-  }
-}
-
-async function openLink(link: string): Promise<void> {
-  try {
-    await platform.openUrl(link);
-  } catch (error) {
-    console.error("Couldn't open the event's link", error);
   }
 }
 

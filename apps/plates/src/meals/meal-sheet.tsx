@@ -15,7 +15,6 @@ import {
   Slider,
 } from "@studio/ui";
 import { save } from "@studio/app";
-import { notificationFeedback, selectionFeedback } from "@tauri-apps/plugin-haptics";
 import { useId, useState } from "react";
 import { usePlates } from "../plates";
 import { iconOnSave } from "./choose-meal-icon";
@@ -138,7 +137,6 @@ function MealForm({
               ? { kind, name: trimmedName, fullness, health, ...rest }
               : { kind, name: trimmedName, health, ...rest };
           save(editing ? db.mutate.edit(editing.id, meal) : db.mutate.add(meal));
-          void notificationFeedback("success");
           onDone();
         }}
       >
@@ -259,11 +257,7 @@ function Rating({
         max={scale.max}
         target={scale.target}
         value={value}
-        onValueChange={(next) => {
-          // A click on each new step, like a picker wheel's detents.
-          if (next !== value) void selectionFeedback();
-          onValueChange(next);
-        }}
+        onValueChange={onValueChange}
         getAriaValueText={(step) => `${step}, ${levelOf(step).name}`}
       />
     </Card>

@@ -18,7 +18,7 @@ export interface AccountClient {
 /**
  * The `auth/*` routes `createServer` in `@byearlybird/starling-server` serves, and the
  * server's `me` for the current session, below `base`. Signing in sets the session
- * cookie, which `request`, the app shell's `fetch`, keeps and scripts cannot read.
+ * cookie, which the browser keeps and scripts cannot read.
  */
 export function httpAccountClient(base: URL, request: Fetch): AccountClient {
   return {

@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Plates: the page `vp build` makes, and earlybird-sync's routes under /api/ on the same origin
+  // (worker/index.ts). `pnpm --filter plates release` deploys it, as every merge to main does.
+  "name": "earlybird-plates",
+  "main": "./worker/index.ts",
+  "upload_source_maps": true,
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    // Before the assets, so a navigation to an /api/ route never gets the page instead
+    "run_worker_first": ["/api/*"],
+  },
+  "services": [{ "binding": "SYNC", "service": "earlybird-sync" }],
+  // Applied when this Worker kept spaces of its own; v2 removed them. Kept so a deploy matches what
+  // Cloudflare has recorded.
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["SpaceObject"] },
+    { "tag": "v2", "deleted_classes": ["SpaceObject"] },
+  ],
+  "routes": [{ "pattern": "plates.byearlybird.com", "custom_domain": true }],
+  // One origin only: the records and key are kept per origin, and the server refuses cross-site writes
+  "workers_dev": false,
+  "preview_urls": false,
+}

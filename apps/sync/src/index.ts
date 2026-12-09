@@ -6,7 +6,7 @@ export { DatabaseObject } from "@byearlybird/starling-server";
 
 // One Starling server for every app, so an account signs in to all of them with one email and one
 // passphrase, and each app syncs a space of its own. Each request names its app in this header,
-// which the Tauri apps send from outside the webview, with Tauri's HTTP plugin. Trusting the
+// which the app's own Worker sets as it forwards `/api/` (apps/<app>/worker/index.ts). Trusting the
 // caller is safe, since the app only chooses which of the session's own spaces a request reaches,
 // and which address a sign-in code comes from.
 const APP_HEADER = "earlybird-app";

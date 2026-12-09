@@ -25,8 +25,8 @@ export function deviceName(name: string): string {
 
 /**
  * How a target's file opens. An account's file is sealed with the account's secret and syncs
- * with its space's database on the server at `serverUrl`, polling as the Starling apps do: the
- * server has no socket a webview could open with the session's cookie.
+ * with its space's database on the server at `serverUrl`, polling: the server has no
+ * socket for a change feed.
  */
 export function openOptions(name: string, target: DataTarget, serverUrl: string): OpenOptions {
   const file = dataFile(name, target);

@@ -7,10 +7,9 @@ import {
   DialogDescription,
   DialogPopup,
   DialogTitle,
+  Message,
 } from "@studio/ui";
 import { describeParseError, localDayKey, parseJSON, plural } from "@studio/utils";
-import { save as chooseSavePath } from "@tauri-apps/plugin-dialog";
-import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { useRef, useState } from "react";
 import { usePlates } from "../plates";
 import { exportPlates, parsePlatesBackup } from "./backup";
@@ -33,11 +32,8 @@ export function BackupPanel() {
     setStatus({ kind: "busy" });
     try {
       const { backup, skipped } = exportPlates(await db.query.meals());
-      const saved = await saveFile(
-        `plates-${localDayKey(new Date())}.json`,
-        JSON.stringify(backup, null, 2),
-      );
-      if (!saved || skipped.length === 0) {
+      downloadJSON(`plates-${localDayKey(new Date())}.json`, JSON.stringify(backup, null, 2));
+      if (skipped.length === 0) {
         setStatus({ kind: "idle" });
         return;
       }
@@ -137,16 +133,8 @@ export function BackupPanel() {
           }}
         />
       </div>
-      {status.kind === "done" && (
-        <p role="status" className="text-caption text-text-muted">
-          {status.message}
-        </p>
-      )}
-      {status.kind === "failed" && (
-        <p role="alert" className="text-caption text-danger">
-          {status.message}
-        </p>
-      )}
+      {status.kind === "done" && <Message tone="muted">{status.message}</Message>}
+      {status.kind === "failed" && <Message tone="danger">{status.message}</Message>}
       <Dialog
         open={status.kind === "confirming-delete"}
         onOpenChange={(open) => {
@@ -182,17 +170,11 @@ function describeImport(added: number): string {
   return `Added ${plural(added, "meal")}.`;
 }
 
-/**
- * Asks where to save `text`, suggesting `name`, and writes it there; false when the user
- * cancels. The system's dialog, since the webview ignores a download link. Choosing a path
- * in it is what lets the page write there (src-tauri/capabilities/default.json).
- */
-async function saveFile(name: string, text: string): Promise<boolean> {
-  const path = await chooseSavePath({
-    defaultPath: name,
-    filters: [{ name: "JSON", extensions: ["json"] }],
-  });
-  if (path === null) return false;
-  await writeTextFile(path, text);
-  return true;
+function downloadJSON(name: string, text: string): void {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  link.download = name;
+  link.click();
+  // Safari starts the download after the click returns, so the URL outlives it a moment.
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }

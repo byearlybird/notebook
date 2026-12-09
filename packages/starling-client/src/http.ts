@@ -29,9 +29,9 @@ async function refusal(response: Response): Promise<never> {
 }
 
 /**
- * How requests reach the server: the app shell's `fetch`, such as the one from Tauri's HTTP
- * plugin, which keeps the session cookie. The page's own would be a cross-origin request,
- * sent without it (docs/decisions/tauri-apps.md).
+ * How requests reach the server: the app's `fetch`, which names the app to a server that serves
+ * several. The server is on the page's own origin, so the browser sends the session cookie
+ * (docs/decisions/web-apps.md).
  */
 export type Fetch = typeof fetch;
 

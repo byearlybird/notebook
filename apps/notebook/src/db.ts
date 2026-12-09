@@ -45,8 +45,8 @@ function addMissing(tx: NotebookTx, records: ReturnType<typeof everyRecord>): vo
 
 /**
  * The notebook's one database (docs/decisions/notebook-starlingdb.md). This file is the page's
- * and the worker's (`db.worker.ts`), so it and what it imports use nothing of React, Tauri or
- * the platform. Queries and mutators run in the worker, each mutator as one transaction, so a
+ * and the worker's (`db.worker.ts`), so it and what it imports use nothing of React or the
+ * page. Queries and mutators run in the worker, each mutator as one transaction, so a
  * second keystroke never computes its placement from rows the first is changing.
  */
 const Notebook = defineDatabase<NotebookSchema>()({

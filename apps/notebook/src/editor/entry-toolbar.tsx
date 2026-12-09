@@ -47,9 +47,6 @@ export type EntryTools = {
   onToggleStatus: (status: TaskStatus) => void;
 };
 
-/** The toolbar floats clear of the keyboard rather than docking to it. */
-const FLOAT_GAP_PX = 8;
-
 /** How far in from a clipped edge the scrolling actions fade, hinting there's more. */
 const SCROLL_FADE_PX = 40;
 
@@ -58,25 +55,26 @@ const COPIED_FEEDBACK_MS = 1500;
 
 /**
  * A touch keyboard can't send the row's shortcuts and covers the bottom of the
- * screen, so there the toolbar spans the width just above it. Elsewhere it
- * floats at the bottom of the window, as wide as its buttons, above the tab bar
- * on a narrow window and centred under the days on a wide one, anchored to
- * `--notes-column` (`WeekView`). Where anchoring isn't supported it centres in the window instead.
- * Spanning the width, a task's eight buttons only fit a 375px phone with
- * tighter gaps.
+ * screen, so there the toolbar docks on it: a strip the window's width, vellum
+ * with a sheet's rounded top corners. The vellum carries on below the strip
+ * (`after:`), under the see-through bar Safari puts on the keyboard in a
+ * browser tab, where the page would otherwise show through. Elsewhere
+ * the toolbar floats at the bottom of the window, as wide as its buttons, above
+ * the tab bar on a narrow window and centred under the days on a wide one,
+ * anchored to `--notes-column` (`WeekView`). Where anchoring isn't supported it
+ * centres in the window instead. Docked, a task's eight buttons only fit a
+ * 375px phone with tighter gaps.
  */
-const toolbar = cva(
-  "z-40 flex items-center rounded-control border border-vellum-edge vellum p-1 shadow-float",
-  {
-    variants: {
-      placement: {
-        aboveKeyboard: "fixed inset-x-2 gap-0.5",
-        floating:
-          "fixed bottom-6 left-1/2 w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 gap-1 [position-anchor:--notes-column] max-md:bottom-(--tab-bar-clearance) md:left-[anchor(center)]",
-      },
+const toolbar = cva("z-40 flex items-center border-vellum-edge vellum shadow-float", {
+  variants: {
+    placement: {
+      docked:
+        "fixed inset-x-0 gap-0.5 rounded-t-overlay border-t px-2 pt-2 pb-1 after:absolute after:inset-x-0 after:top-full after:h-30 after:bg-vellum after:content-['']",
+      floating:
+        "fixed bottom-6 left-1/2 w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 gap-1 rounded-control border p-1 [position-anchor:--notes-column] max-md:bottom-(--tab-bar-clearance) md:left-[anchor(center)]",
     },
   },
-);
+});
 
 /**
  * Leaving the textarea commits the row, so a press on the toolbar must not take
@@ -124,14 +122,14 @@ export function EntryToolbar({
     onToggleStatus,
   } = tools;
 
-  const aboveKeyboard = isCoarsePointer();
+  const docked = isCoarsePointer();
   return (
     <TooltipProvider>
       <div
         role="toolbar"
         aria-label="Entry tools"
-        className={toolbar({ placement: aboveKeyboard ? "aboveKeyboard" : "floating" })}
-        style={aboveKeyboard ? { bottom: keyboardInsetPx + FLOAT_GAP_PX } : undefined}
+        className={toolbar({ placement: docked ? "docked" : "floating" })}
+        style={docked ? { bottom: keyboardInsetPx } : undefined}
         onMouseDown={keepFocus}
       >
         <ToggleGroup<EntryKind>

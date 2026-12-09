@@ -1,13 +1,14 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // The notebook on the web: the page built with `vp build --mode web`, and earlybird-sync's routes
-  // under /api/ on the same origin (worker/index.ts). `pnpm --filter notebook release:web` deploys it.
+  // The notebook: the page `vp build` makes, and earlybird-sync's routes under /api/ on the same
+  // origin (worker/index.ts). `pnpm --filter notebook release` deploys it, as every merge to main
+  // does.
   "name": "earlybird-notebook",
   "main": "./worker/index.ts",
   "upload_source_maps": true,
   "compatibility_date": "2026-10-01",
   "assets": {
-    "directory": "./dist-web",
+    "directory": "./dist",
     "not_found_handling": "single-page-application",
     // Before the assets, so a navigation to an /api/ route never gets the page instead
     "run_worker_first": ["/api/*"],

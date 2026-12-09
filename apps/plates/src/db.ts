@@ -14,7 +14,7 @@ const toMeal = ({ id, values }: Found<StoredMeal>): Meal => ({
 
 /**
  * Plates' one database. This file is the page's and the worker's (`db.worker.ts`), so it imports
- * nothing of React or Tauri. Queries and mutators run in the worker, each mutator as one
+ * nothing of React or the page. Queries and mutators run in the worker, each mutator as one
  * transaction.
  */
 const Plates = defineDatabase<PlatesSchema>()({

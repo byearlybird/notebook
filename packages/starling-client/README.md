@@ -17,7 +17,7 @@ export const session = openSession({
 session.subscribe(() => render(session.session));
 ```
 
-`data` is what the session drives: `startSync(key, spaceID)`, `hasPendingChanges()`, `onSessionRefused(listener)` and `delete()`. The apps build theirs with `accountData` from `@studio/app`, which opens the account's StarlingDB file sealed with `key.secret`. `server` is where the server's routes are, and the app shell's `fetch`, such as the one from Tauri's HTTP plugin, which keeps the session cookie. Pass `names` to keep names an app used before. `close()` stops the session's background work.
+`data` is what the session drives: `startSync(key, spaceID)`, `hasPendingChanges()`, `onSessionRefused(listener)` and `delete()`. The apps build theirs with `accountData` from `@studio/app`, which opens the account's StarlingDB file sealed with `key.secret`. `server` is where the server's routes are, and the app's `fetch` to reach them, which names the app in a header. Pass `names` to keep names an app used before. `close()` stops the session's background work.
 
 ## The session
 

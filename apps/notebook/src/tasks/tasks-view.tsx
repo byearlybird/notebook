@@ -25,6 +25,7 @@ import { TaskCheckbox } from "../editor/entry-glyph";
 import { MoveToDatePicker } from "../editor/move-to-date-picker";
 import type { DatePick } from "../editor/use-date-pick";
 import { openHomeAt } from "../app/router";
+import { SectionHeader } from "../app/section-header";
 import { TabPage } from "../app/tab-page";
 import { taskSections } from "./task-queries";
 import { useListedTasks } from "./use-listed-tasks";
@@ -162,11 +163,7 @@ function TaskSection({
 }) {
   return (
     <section aria-label={title}>
-      <header className="sticky top-0 z-10 -mx-2 mb-1 flex items-baseline gap-2 vellum-flush px-2 py-2">
-        <h2 className="text-subhead font-semibold">{title}</h2>
-        {detail ? <p className="text-caption font-medium text-text-muted">{detail}</p> : null}
-        <span className="h-px flex-1 self-center bg-border" aria-hidden="true" />
-      </header>
+      <SectionHeader title={title} detail={detail} />
       <Card className="divide-y divide-border">
         {groupByFiling(tasks).map(({ filed, tasks: filedTasks }) => {
           const label = filedLabel(filed, today);

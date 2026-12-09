@@ -3,8 +3,7 @@ import type { AppRouteContext } from "@byearlybird/starling-server";
 /**
  * `POST /api/caldav`, the notebook's own route: passes one CalDAV request to iCloud or Fastmail for a
  * signed-in notebook user. A browser can't send it itself, since neither host
- * answers CORS, and the iOS app uses the same route rather than a second path
- * (docs/decisions/calendars.md). Nothing is stored or logged.
+ * answers CORS (docs/decisions/calendars.md). Nothing is stored or logged.
  *
  * The request names its target in headers, and its body is the XML to send:
  * - `caldav-method`: `PROPFIND` or `REPORT`

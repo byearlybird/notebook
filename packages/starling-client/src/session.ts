@@ -105,8 +105,7 @@ export type SessionOptions = {
   /** Other names for what the app keeps on the device, such as names an app used before. */
   names?: Partial<StorageNames>;
   /**
-   * The server: where its routes are, and the app shell's `fetch`, such as the one from Tauri's
-   * HTTP plugin, which keeps the session cookie; see `Fetch`.
+   * The server: where its routes are, and the app's `fetch` to reach them; see `Fetch`.
    */
   server: { url: string | URL; fetch: Fetch };
   // Each part below defaults to the webview's, named after `name`, or to the server's routes. Tests replace them.
