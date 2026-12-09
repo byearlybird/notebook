@@ -4,7 +4,6 @@ import { AccountProvider, ErrorBoundary, SaveFailedDialog, WelcomeDialog } from 
 import { Button } from "@studio/ui";
 import { absurd, localDayFromKey, parseDayKey } from "@studio/utils";
 import { useSyncExternalStore } from "react";
-import { useCalendarSync } from "../calendar/calendar-store";
 import { account, data } from "../client";
 import { NotebookTargetContext } from "../entries/use-notebook";
 import { platform } from "#platform";
@@ -17,6 +16,7 @@ import { TabNav } from "./tab-nav";
 import { $dayOpenCount, $router } from "./router";
 import { NotebookSearch } from "../search/search-palette";
 import { SettingsSheet } from "../settings/settings-sheet";
+import { useCalendarSync } from "../calendar/calendar-store";
 import { TasksView } from "../tasks/tasks-view";
 import { useKeyboardAvoidance } from "../editor/keyboard-inset";
 
@@ -54,9 +54,9 @@ function ReadFailed() {
 }
 
 function Notebook({ file }: { file: string }) {
-  useCalendarSync();
   useKeyboardAvoidance();
   useMergeDuplicateHabits();
+  useCalendarSync();
   const page = useStore($router);
   const dayOpenCount = useStore($dayOpenCount);
   return (

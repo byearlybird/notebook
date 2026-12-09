@@ -2,6 +2,7 @@ import { defineDatabase } from "@starlingdb/worker";
 import type { Handle } from "@starlingdb/worker";
 import type { DaySpan } from "@studio/utils";
 import { deleteAllData, exportNotebook, importNotebook } from "./backup/backup-actions";
+import { calendarAccountMutators } from "./calendar/calendar-account-actions";
 import { entryMutators } from "./entries/entry-actions";
 import { readEarliestEntryDay, readHomeRows } from "./entries/entry-queries";
 import { habitMutators } from "./habits/habit-actions";
@@ -19,6 +20,7 @@ function everyRecord(tx: NotebookRead) {
     habits: tx.query("habits"),
     habitCompletions: tx.query("habitCompletions"),
     recaps: tx.query("recaps"),
+    calendarAccounts: tx.query("calendarAccounts"),
   };
 }
 
@@ -38,6 +40,7 @@ function addMissing(tx: NotebookTx, records: ReturnType<typeof everyRecord>): vo
   addAbsent(tx, "habits", records.habits);
   addAbsent(tx, "habitCompletions", records.habitCompletions);
   addAbsent(tx, "recaps", records.recaps);
+  addAbsent(tx, "calendarAccounts", records.calendarAccounts);
 }
 
 /**
@@ -66,11 +69,13 @@ const Notebook = defineDatabase<NotebookSchema>()({
     isEmpty: (tx: NotebookRead) =>
       COLLECTIONS.every((collection) => tx.query(collection, { limit: 1 }).length === 0),
     everyRecord,
+    calendarAccounts: (tx: NotebookRead) => rows(tx, "calendarAccounts"),
   },
   mutators: {
     ...entryMutators,
     ...habitMutators,
     ...recapMutators,
+    ...calendarAccountMutators,
     importNotebook,
     deleteAllData,
     addMissing,

@@ -1,26 +1,30 @@
-# The notebook reads the device's calendars through EventKit
+# The notebook reads iCloud and Fastmail calendars over CalDAV
 
-2026-11-15
+2026-12-08
 
-The notebook shows the selected day's calendar events beside its days. Until now each calendar was a pasted private iCal link, kept in a synced `calendars` collection; the app fetched every feed through Tauri's HTTP plugin every 15 minutes and expanded repeats with `ical.js` in a Web Worker. Users had to find a secret link per calendar, the link synced as a secret, and the HTTP capability had to allow any `https` host.
+The notebook shows the selected day's calendar events beside its days. They were read on iOS through EventKit (`plugins/tauri-plugin-calendar`), with nothing synced. When the Mac app went, Macs ran the web page, which has no device calendars, so a Mac showed no events. A second way to read calendars on the web would have meant two implementations to keep.
 
 ## Decision
 
-- **The calendars are the device's own, read through EventKit** (`plugins/tauri-plugin-calendar`, in Swift). The notebook's app is iOS's alone (until 2026-12-08 macOS's too, through Rust over `objc2-event-kit`), where the system already syncs every account the user added (iCloud, Google, Exchange, Fastmail, CalDAV) and any calendar subscribed to by link. EventKit expands repeats, works offline and says when anything changes, so there is no feed to fetch, parse or poll.
-- **Nothing about calendars syncs.** EventKit's calendar IDs differ on each device, so which calendars show is a switch per calendar kept in the device's `localStorage`. All show until switched off. Records left in the old `calendars` collection stay in spaces unread. The collection stays defined, with only its `id`, so deleting all data still removes them and the private links they hold.
-- **A calendar from a link is subscribed to in the Calendar app,** which then shows it like any other. The notebook has no form for links.
-- **The HTTP capability allows `earlybird-sync` alone again**, since nothing else is fetched through the plugin.
+- **One implementation for iOS and the web: an iCloud or Fastmail account, read over CalDAV with an app-specific password.** It's linked in Settings and kept as a `calendarAccounts` record, synced and sealed with the account's key like every record, so it's linked once for every device and earlybird-sync stores the app password unread. Backups leave it out, since a backup file isn't sealed. Which calendars show is a switch on the record, so it syncs too.
+- **Both platforms reach the providers through `POST /api/caldav` on `earlybird-sync`** (`apps/sync/src/caldav.ts`). A browser can't call iCloud or Fastmail itself, as neither answers CORS, and iOS takes the same path rather than a second one. The route serves signed-in notebook users only, reaches only iCloud's and Fastmail's CalDAV hosts, follows their redirects itself, checking each, and stores nothing.
+- **The requests are written by hand, and `ical.js` reads the events.** Discovery is three `PROPFIND`s when an account is linked and again once each launch; events are one `REPORT` per shown calendar, from three months back to a year ahead. Repeats are expanded with `ical.js` in a Web Worker. The reads happen on opening, when an account or switch changes, every five minutes, and on coming back to the app.
+- **Google and Outlook are not supported.** Each needs an OAuth app with verification for the calendar scope.
+- **Records left in the old `calendars` collection stay in spaces unread.** Nobody used them, and nothing defines the collection.
 
 ## Rejected
 
-| Alternative                                                                | Why not                                                                                                                                                                                                                             |
-| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Keep iCal links                                                            | A secret per calendar to find, sync and keep out of backups; polling; our own recurrence expansion; any-host HTTP                                                                                                                   |
-| Link accounts (Google and Microsoft OAuth, CalDAV for iCloud and Fastmail) | A Google Cloud project with app verification for the calendar scope, a Microsoft Entra registration, tokens to store and refresh, two protocols, and app passwords for iCloud and Fastmail, all for accounts the device already has |
+| Alternative                                    | Why not                                                                                                      |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Keep EventKit on iOS beside CalDAV on the web  | Two implementations of one feature, and different calendars on each of a user's devices                      |
+| iOS calling the providers directly             | A second transport to keep for the one platform that could                                                   |
+| `tsdav` for the CalDAV requests                | A dependency for a few requests; `ical.js` was needed anyway                                                 |
+| Pasted iCal links                              | A secret per calendar to find and sync, and polling every feed; tried until 2026-11-15                       |
+| Link Google and Microsoft accounts too (OAuth) | A Google Cloud project with app verification, a Microsoft Entra registration and tokens to store and refresh |
 
 ## Consequences
 
-- Each device asks for access once. A denied device shows a line pointing to Privacy & Security.
-- Another platform needs its own half of the plugin: Android has `CalendarContract`, much like EventKit. Windows has no store most users' calendars reach, so a Windows build would need links or linked accounts after all.
-- The iOS Info plist says why calendars are read.
-- The web page has no calendars, so a Mac, which runs the notebook on the web, has none either.
+- earlybird-sync sees the app password and events in transit, which the rest of Starling never does with a user's data. It keeps neither.
+- Calendars need a signed-in account; EventKit's needed none.
+- iOS gives up Google, Outlook and subscribed calendars, offline events and instant updates: a change shows within five minutes, or on coming back to the app.
+- Recurrence, time zones and each provider's quirks are the notebook's to handle.

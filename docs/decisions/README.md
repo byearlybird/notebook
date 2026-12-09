@@ -24,5 +24,5 @@ Why the repo is built the way it is, for Starling and the apps alike. Code and R
 - [tauri-apps](tauri-apps.md): the notebook and Plates are iOS apps built with Tauri, and the notebook also runs on the web; they sign in and sync through `earlybird-sync`, reached through Tauri's HTTP plugin.
 - [plates-starlingdb](plates-starlingdb.md): Plates keeps its meals in a StarlingDB file in the webview's OPFS, through `@starlingdb/worker`, synced sealed with the account's key through `earlybird-sync`.
 - [notebook-starlingdb](notebook-starlingdb.md): the notebook keeps its records in StarlingDB too, in both its builds, with every write a mutator in the database's worker.
-- [calendars](calendars.md): the notebook reads the device's calendars through EventKit, not pasted iCal links or accounts linked to it.
+- [calendars](calendars.md): the notebook drops the device's calendars for an iCloud or Fastmail account read over CalDAV, the same on iOS and the web.
 - [notebook-records](notebook-records.md): entries are records, filed under a day; recaps are their own records.

@@ -1,14 +1,14 @@
 import { expect, test } from "vite-plus/test";
 import { eventsOnDay } from "../src/calendar/calendar-day";
 import type { Occurrence } from "../src/calendar/calendar-day";
-import { allDayEndMs, eventLink } from "../src/calendar/calendar-native";
+import { eventLink } from "../src/calendar/calendar-event";
 
 // Dates are built in local time, so expectations hold in any time zone the tests run in.
 
-/** An all-day event as EventKit gives it: from local midnight to 23:59:59 on its last day. */
+/** An all-day event, from local midnight to the midnight after its last day. */
 function allDay(title: string, first: Date, last: Date): Occurrence {
-  const endMs = new Date(last.getFullYear(), last.getMonth(), last.getDate(), 23, 59, 59).getTime();
-  return { title, allDay: true, startMs: first.getTime(), endMs: allDayEndMs(endMs) };
+  const endMs = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1).getTime();
+  return { title, allDay: true, startMs: first.getTime(), endMs };
 }
 
 function timed(title: string, start: Date, end: Date): Occurrence {
@@ -34,17 +34,6 @@ test("an all-day event shows on each day it covers, and not the day after its la
   ]);
   expect(titlesOn(occurrences, new Date(2026, 9, 28))).toEqual(["Lisbon"]);
   expect(titlesOn(occurrences, new Date(2026, 9, 29))).toEqual([]);
-});
-
-test("an all-day end already at midnight is kept", () => {
-  const midnightMs = new Date(2026, 9, 28).getTime();
-  expect(allDayEndMs(midnightMs)).toBe(midnightMs);
-});
-
-test("an all-day event across the end of daylight saving time ends at the local midnight after it", () => {
-  // Most zones that observe it leave daylight saving time between late October and early November.
-  const event = allDay("Half term", new Date(2026, 9, 24), new Date(2026, 10, 1));
-  expect(event.endMs).toBe(new Date(2026, 10, 2).getTime());
 });
 
 test("an event past midnight ends on the next day, and one spanning a whole day counts as all-day there", () => {
@@ -79,9 +68,9 @@ test("an event's link is the first video-call address in its URL, location or no
     "https://meet.google.com/abc",
   );
   // A URL that isn't a call, such as an app's own or a tool's page, gives way to the notes'
-  expect(eventLink("x-apple-eventkit://123", null, "Join at https://zoom.us/j/42.")).toBe(
-    "https://zoom.us/j/42",
-  );
+  expect(
+    eventLink("https://calendar.example.com/e/123", null, "Join at https://zoom.us/j/42."),
+  ).toBe("https://zoom.us/j/42");
   expect(
     eventLink(
       "https://acme.latticehq.com/1on1",

@@ -19,6 +19,5 @@ export const platform: Platform = {
     return true;
   },
   tapFeedback() {},
-  calendar: null,
   openFailedHint: "This browser may be blocking storage for this site.",
 };

@@ -1,5 +1,6 @@
 import type { Query, Tx } from "@starlingdb/core";
 import type { ReadTx } from "@starlingdb/worker";
+import type { CalendarAccount } from "./calendar/calendar-account";
 import type { Entry } from "./entries/entry-schema";
 import type { Habit, HabitCompletion } from "./habits/habit-schema";
 import type { Recap } from "./recaps/recap-schema";
@@ -14,6 +15,7 @@ export type Records = {
   habits: Habit;
   habitCompletions: HabitCompletion;
   recaps: Recap;
+  calendarAccounts: CalendarAccount;
 };
 export type CollectionName = keyof Records;
 
@@ -23,6 +25,7 @@ export const COLLECTIONS = [
   "habits",
   "habitCompletions",
   "recaps",
+  "calendarAccounts",
 ] as const satisfies readonly CollectionName[];
 
 // `Omit` alone would fold an entry's two kinds into one shape.

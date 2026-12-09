@@ -15,8 +15,8 @@ ever holds ciphertext.
 <!-- Screenshot: apps/notebook -->
 
 A minimal notebook: a ruled list of entries you edit in place, filed under the
-day they belong to. Tasks, habits and the device's calendar events sit beside
-the notes, and each week can end with a short recap. Runs on iOS, and
+day they belong to. Tasks, habits and your iCloud or Fastmail
+calendar events sit beside the notes, and each week can end with a short recap. Runs on iOS, and
 on the web at [notebook.byearlybird.com](https://notebook.byearlybird.com).
 [README](apps/notebook/README.md)
 
@@ -55,16 +55,16 @@ graph LR
 
 ## Repository layout
 
-| Path                                                                                                                           | What it is                                                                                                                                                           |
-| ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`apps/notebook`](apps/notebook/README.md), [`apps/plates`](apps/plates/README.md)                                             | The apps: React pages that Tauri ships as native apps                                                                                                                |
-| [`apps/sync`](apps/sync/README.md)                                                                                             | `earlybird-sync`, the Worker every app signs in and syncs through                                                                                                    |
-| [`apps/ai`](apps/ai/README.md)                                                                                                 | A stateless Worker for the few features that need a model, built so it can't tell who asked                                                                          |
-| [`apps/ui`](apps/ui/README.md)                                                                                                 | A gallery of the shared components                                                                                                                                   |
-| [`packages/starling-*`](packages/starling-client/README.md)                                                                    | Starling: the session, the server, and what the two share                                                                                                            |
-| [`packages/app`](packages/app/README.md), [`packages/ui`](packages/ui/README.md), [`packages/utils`](packages/utils/README.md) | What the apps share: account screens and saving, the design system, and small helpers                                                                                |
-| `plugins/`                                                                                                                     | Tauri plugins in Rust: [calendars](plugins/tauri-plugin-calendar/README.md) through EventKit, and [keyboard](plugins/tauri-plugin-keyboard/README.md) tuning for iOS |
-| [`docs/decisions`](docs/decisions/README.md)                                                                                   | Why it's built this way, and what was turned down                                                                                                                    |
+| Path                                                                                                                           | What it is                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| [`apps/notebook`](apps/notebook/README.md), [`apps/plates`](apps/plates/README.md)                                             | The apps: React pages that Tauri ships as native apps                                       |
+| [`apps/sync`](apps/sync/README.md)                                                                                             | `earlybird-sync`, the Worker every app signs in and syncs through                           |
+| [`apps/ai`](apps/ai/README.md)                                                                                                 | A stateless Worker for the few features that need a model, built so it can't tell who asked |
+| [`apps/ui`](apps/ui/README.md)                                                                                                 | A gallery of the shared components                                                          |
+| [`packages/starling-*`](packages/starling-client/README.md)                                                                    | Starling: the session, the server, and what the two share                                   |
+| [`packages/app`](packages/app/README.md), [`packages/ui`](packages/ui/README.md), [`packages/utils`](packages/utils/README.md) | What the apps share: account screens and saving, the design system, and small helpers       |
+| `plugins/`                                                                                                                     | Tauri plugins in Rust: [keyboard](plugins/tauri-plugin-keyboard/README.md) tuning for iOS   |
+| [`docs/decisions`](docs/decisions/README.md)                                                                                   | Why it's built this way, and what was turned down                                           |
 
 ## Stack
 

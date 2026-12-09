@@ -177,7 +177,7 @@ the month calendar, with its events, as a bottom sheet.
 
 ### Calendar events
 
-The selected day's events from the device's calendars show under the month
+The selected day's events from the linked calendars show under the month
 calendar, read-only (`src/calendar/`). The selected day follows the scroll, so
 the list shows the day at the top of the view, or the one picked in the
 calendar. All-day events come first, then any that began the day before, then
@@ -189,15 +189,21 @@ another day's first, with how many more there are; it opens a drawer with all
 of them in full. Events aren't entries: they never show in the days,
 Tasks, Pinned or recaps.
 
-- The calendars are EventKit's, read through `plugins/tauri-plugin-calendar`
-  (`docs/decisions/calendars.md`): every account the device has, such as
-  iCloud, Google, Exchange or a subscription added in the Calendar app.
-  Nothing about them is stored or synced. Settings asks for access, then has
-  a switch for each calendar, kept on this device (`calendar-store.ts`).
-- The app reads them on opening, whenever EventKit says they changed, and on
-  coming back to the app (`useCalendarSync`, mounted in the root layout).
-- Events show from the start of last year to the end of next, within
-  EventKit's four-year limit; days outside that range show none.
+- The calendars are an iCloud or Fastmail account's, linked in Settings with
+  an app password and read over CalDAV, the same on iOS and the web
+  (`docs/decisions/calendars.md`). The account is a synced `calendarAccounts`
+  record (`calendar-account.ts`) with a switch per calendar; linking one needs
+  a signed-in notebook.
+- `caldav.ts` discovers an account's calendars and reads their events through
+  earlybird-sync's `/api/caldav`; `xml.ts` reads the replies (a Web Worker has
+  no `DOMParser`); `calendar-feed.ts` expands repeats with `ical.js` in a
+  worker (`expand-occurrences.ts`), each occurrence carrying its place, call
+  link and attendees.
+- `useCalendarSync` (`calendar-store.ts`, mounted in the root layout) reads on
+  opening, when an account or switch changes, every five minutes and on
+  coming back to the app, from three months back to a year ahead; days
+  outside that show none. It finds each account's calendars again once a
+  launch, so a new one appears.
 
 ### Pinned
 
@@ -309,8 +315,9 @@ signing out, which removes the notes from that device. While the account waits
 on you, for a passphrase or a session that ended before everything synced,
 Settings wears a dot, in the sidebar or on the gear in Home's top bar.
 
-The Calendars section adds and removes calendars (see Calendar events above),
-and says why one didn't load.
+The Calendars section links and removes iCloud and Fastmail accounts and has a
+switch for each calendar (see Calendar events above), and says why an
+account didn't load.
 
 Settings also exports the whole notebook (entries, habits, check-ins and recaps) as
 one JSON file, and imports one back (`src/backup/`):
@@ -338,8 +345,8 @@ out; signing in with an emailed code and choosing a passphrase starts sync,
 and notes written before sign-in join the account. Nobody can recover a
 forgotten passphrase: starting over deletes the synced notes.
 
-- **Collections** (`src/records.ts`): `entries`, `habits`, `habitCompletions`
-  and `recaps`, each keyed by id, in a file in the page's OPFS:
+- **Collections** (`src/records.ts`): `entries`, `habits`, `habitCompletions`,
+  `recaps` and `calendarAccounts`, each keyed by id, in a file in the page's OPFS:
   `notebook.starling` signed out, and `notebook-<space>.starling` for an
   account, which is the one that syncs. StarlingDB keeps a record's ID beside
   its values; `rows`, `row` and `insert` give the code records that carry it.
@@ -400,8 +407,8 @@ pnpm --filter notebook release:web        # build and deploy it to notebook.byea
 
 - What differs between the app and the web is in `src/platform/`: `tauri.ts`
   and `web.ts` each give a `Platform` (storage, the server, saving a file,
-  opening a link, calendars), and the `#platform` alias picks one by Vite mode.
-  Nothing else imports Tauri. On the web there are no calendars
+  opening a link), and the `#platform` alias picks one by Vite mode.
+  Nothing else imports Tauri
   ([tauri-apps](../../docs/decisions/tauri-apps.md)).
 
 - `src/client.ts` reaches `earlybird-sync` at `sync.byearlybird.com` through

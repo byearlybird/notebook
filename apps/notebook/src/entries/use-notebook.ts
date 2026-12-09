@@ -1,6 +1,7 @@
 import type { DataTarget } from "@studio/app/account-data";
 import { createContext, use } from "react";
 import { useDatabase, useQuery } from "../client";
+import type { CalendarAccountActions } from "../calendar/calendar-account-actions";
 import type { NotebookDb } from "../db";
 import type { HabitActions } from "../habits/habit-actions";
 import type { RecapActions } from "../recaps/recap-actions";
@@ -12,7 +13,7 @@ import type { EntryActions } from "./entry-actions";
  */
 export const NotebookTargetContext = createContext<DataTarget | null>(null);
 
-function useNotebookTarget(): DataTarget {
+export function useNotebookTarget(): DataTarget {
   const target = use(NotebookTargetContext);
   if (!target) throw new Error("The notebook's data needs App's NotebookTargetContext above it");
   return target;
@@ -53,3 +54,4 @@ export function useNotebookQuery<Name extends keyof Queries>(
 export const useEntryActions = (): EntryActions => useNotebook().mutate;
 export const useHabitActions = (): HabitActions => useNotebook().mutate;
 export const useRecapActions = (): RecapActions => useNotebook().mutate;
+export const useCalendarAccountActions = (): CalendarAccountActions => useNotebook().mutate;

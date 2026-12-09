@@ -1,4 +1,3 @@
-import { platform } from "#platform";
 import { useStore } from "@nanostores/react";
 import { AccountPanel } from "@studio/app";
 import { Card, Sheet } from "@studio/ui";
@@ -30,14 +29,12 @@ export function SettingsSheet() {
           </h2>
           <AccountPanel app={NOTEBOOK_APP} />
         </Card>
-        {platform.calendar !== null && (
-          <Card render={<section aria-labelledby="settings-calendars" />} className="gap-3 p-4">
-            <h2 id="settings-calendars" className="text-subhead">
-              Calendars
-            </h2>
-            <CalendarPanel />
-          </Card>
-        )}
+        <Card render={<section aria-labelledby="settings-calendars" />} className="gap-3 p-4">
+          <h2 id="settings-calendars" className="text-subhead">
+            Calendars
+          </h2>
+          <CalendarPanel />
+        </Card>
         <Card render={<section aria-labelledby="settings-data" />} className="gap-3 p-4">
           <h2 id="settings-data" className="text-subhead">
             Data

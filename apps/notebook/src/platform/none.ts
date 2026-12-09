@@ -12,6 +12,5 @@ export const platform: Platform = {
   openUrl: absent,
   saveTextFile: absent,
   tapFeedback: absent,
-  calendar: null,
   openFailedHint: null,
 };

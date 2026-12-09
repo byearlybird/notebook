@@ -39,9 +39,10 @@ The type scale (`text-display`, `text-title`, `text-heading`, `text-subhead`,
 `text-body`, `text-label`, `text-control`, `text-caption`, `text-micro`) carries
 its own line-height, letter-spacing, and weight, so it needs no companion
 utilities.
-Karla, set on the root as `font-sans`, for all text but the serif: Fraunces
-(`font-serif`), for a screen's large title (`page-title`, the title scale in
-it) and the welcome wordmark. Three radii:
+Karla, set on the root as `font-sans`, for all text. A screen's large title
+(`page-title`, the title scale in `font-title`) and the welcome wordmark use
+`--font-title`, Karla unless an app sets its own in its `@theme`, as Plates
+does with Fraunces. Three radii:
 `rounded-content` for surfaces such as cards, sheets and menus, `rounded-detail`
 for small things inside them such as checkboxes and highlighted rows, and
 `rounded-control` for buttons and fields.

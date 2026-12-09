@@ -10,21 +10,11 @@ import {
   XCircleIcon,
 } from "@phosphor-icons/react";
 import { absurd, addDays, formatDateRange, isSameDay, plural } from "@studio/utils";
-import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { platform } from "#platform";
-import { eventDetails } from "./calendar-native";
-import type { Attendee, AttendeeStatus, CalendarOccurrence, EventDetails } from "./calendar-native";
+import type { Attendee, AttendeeStatus, CalendarOccurrence, EventDetails } from "./calendar-event";
 
-type DetailsState =
-  | { readonly kind: "loading" }
-  | { readonly kind: "ready"; readonly details: EventDetails }
-  | { readonly kind: "failed" };
-
-/**
- * An event's run time, calendar, place, link and attendees, for a drawer.
- * The last three are read from EventKit when it opens, not with the day's events.
- */
+/** An event's run time, calendar, place, link and attendees, for a drawer. */
 export function EventFacts({
   occurrence,
   calendarName,
@@ -32,7 +22,6 @@ export function EventFacts({
   occurrence: CalendarOccurrence;
   calendarName: string | null;
 }) {
-  const details = useEventDetails(occurrence);
   return (
     <dl className="flex flex-col gap-3 text-label">
       <Fact icon={<ClockIcon />} label="Time">
@@ -44,25 +33,12 @@ export function EventFacts({
           {calendarName}
         </Fact>
       )}
-      <DetailFacts state={details} />
+      <DetailFacts details={occurrence.details} />
     </dl>
   );
 }
 
-function DetailFacts({ state }: { state: DetailsState }) {
-  switch (state.kind) {
-    case "loading":
-      return null;
-    case "failed":
-      return <p className="text-caption text-danger">Couldn't read this event's details.</p>;
-    case "ready":
-      return <ReadyFacts details={state.details} />;
-    default:
-      return absurd(state);
-  }
-}
-
-function ReadyFacts({ details }: { details: EventDetails }) {
+function DetailFacts({ details }: { details: EventDetails }) {
   const { location, link, attendees } = details;
   return (
     <>
@@ -153,34 +129,6 @@ function StatusIcon({ status }: { status: AttendeeStatus }) {
     default:
       return absurd(status);
   }
-}
-
-const NO_DETAILS: EventDetails = { location: null, link: null, attendees: [] };
-
-/** Reads the occurrence's details from EventKit once its drawer shows it. */
-function useEventDetails({ id, startMs }: CalendarOccurrence): DetailsState {
-  // Tagged with the occurrence it was read for, so another's read shows as loading.
-  const [read, setRead] = useState<{ id: string; startMs: number; state: DetailsState } | null>(
-    null,
-  );
-  useEffect(() => {
-    if (id === null) return;
-    let current = true;
-    void eventDetails(id, startMs).then((result) => {
-      if (!current) return;
-      const state: DetailsState = result.ok
-        ? { kind: "ready", details: result.value }
-        : { kind: "failed" };
-      setRead({ id, startMs, state });
-    });
-    return () => {
-      current = false;
-    };
-  }, [id, startMs]);
-
-  // An event EventKit gave no identifier has nothing more to read.
-  if (id === null) return { kind: "ready", details: NO_DETAILS };
-  return read?.id === id && read.startMs === startMs ? read.state : { kind: "loading" };
 }
 
 async function openLink(link: string): Promise<void> {

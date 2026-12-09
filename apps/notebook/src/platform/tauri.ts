@@ -1,4 +1,3 @@
-import { Channel, invoke } from "@tauri-apps/api/core";
 import { save as chooseSavePath } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { impactFeedback } from "@tauri-apps/plugin-haptics";
@@ -31,14 +30,6 @@ export const platform: Platform = {
   },
   tapFeedback() {
     void impactFeedback("light");
-  },
-  calendar: {
-    invoke,
-    async watch(onChange) {
-      const channel = new Channel<unknown>();
-      channel.onmessage = onChange;
-      await invoke("plugin:calendar|watch", { onChange: channel });
-    },
   },
   openFailedHint: null,
 };

@@ -6,14 +6,14 @@ import { cva } from "class-variance-authority";
 import { useEffect, useMemo, useState } from "react";
 import { eventsOnDay } from "./calendar-day";
 import type { CalendarEvent, DayEvent } from "./calendar-day";
-import type { CalendarOccurrence } from "./calendar-native";
+import type { CalendarOccurrence } from "./calendar-event";
 import { useVisibleCalendars } from "./calendar-store";
 import { EventFacts } from "./event-details";
 
 type ListedEvent = DayEvent<CalendarOccurrence>;
 
 /**
- * The device's calendars' events on the selected day, under the month
+ * The calendars' events on the selected day, under the month
  * calendar in the desktop sidebar. The month already shows which day, so
  * there's no heading, and a day with nothing on it shows nothing. A row opens
  * the event in a drawer. A narrow screen lists them from `DayEventsButton`.

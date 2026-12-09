@@ -8,13 +8,10 @@ pub fn run() {
         // Taps under the finger.
         .plugin(tauri_plugin_haptics::init());
 
-    // The device's calendars, for the days' events (plugins/tauri-plugin-calendar), and the
-    // webview pinned against the software keyboard, which the page avoids itself
+    // The webview pinned against the software keyboard, which the page avoids itself
     // (plugins/tauri-plugin-keyboard).
     #[cfg(target_os = "ios")]
-    let builder = builder
-        .plugin(tauri_plugin_calendar::init())
-        .plugin(tauri_plugin_keyboard::init());
+    let builder = builder.plugin(tauri_plugin_keyboard::init());
 
     builder
         .setup(|app| {

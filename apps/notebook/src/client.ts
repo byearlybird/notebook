@@ -19,6 +19,9 @@ const asNotebook: typeof fetch = (input, init) => {
 
 const sync = syncFetch(asNotebook);
 
+/** earlybird-sync as the notebook reaches it, for its own routes, such as `/api/caldav`. */
+export const notebookServer = { url: platform.server.url, fetch: asNotebook };
+
 /**
  * The notebook's records, in a file in the page's origin private file system, which StarlingDB
  * reads and writes in a worker (`db.worker.ts`).

@@ -1,5 +1,4 @@
 @import "@fontsource-variable/karla";
-@import "@fontsource-variable/fraunces";
 @import "tailwindcss";
 
 /* The current page among links (`aria-current="page"`), e.g. a selected list item */
@@ -68,7 +67,9 @@
     0 2px 6px -2px var(--color-lift-shade), 0 22px 44px -12px var(--color-lift-shade);
 
   --font-sans: "Karla Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Fraunces Variable", ui-serif, Georgia, serif;
+  /* The font of a screen's large title and the welcome wordmark. An app may
+     set its own in its `@theme`, as Plates does. */
+  --font-title: var(--font-sans);
 
   --text-display: 2rem;
   --text-display--line-height: 1.1;
@@ -345,10 +346,10 @@
   }
 }
 
-/* A screen's large title: the title scale in the serif. Kept apart from
-   `text-title`, which also sets figures that stay in Karla. */
+/* A screen's large title: the title scale in the app's title font. Kept apart
+   from `text-title`, which also sets figures that stay in Karla. */
 @utility page-title {
-  @apply font-serif text-title;
+  @apply font-title text-title;
 }
 
 /* Shows an element only once the page has scrolled past its first couple of

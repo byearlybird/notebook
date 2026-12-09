@@ -26,7 +26,7 @@ export type CalendarEvent =
  * Whether an occurrence falls in `[fromMs, toMs)`. One with no length, such as
  * a reminder, counts where it starts.
  */
-function overlaps(occurrence: Occurrence, fromMs: number, toMs: number): boolean {
+export function overlaps(occurrence: Occurrence, fromMs: number, toMs: number): boolean {
   const { startMs, endMs } = occurrence;
   return startMs < toMs && (endMs > fromMs || startMs >= fromMs);
 }

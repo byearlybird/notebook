@@ -184,7 +184,7 @@ function HabitList({
   );
 }
 
-const SECTION_HEADING = "font-display text-label font-medium text-text-muted";
+const SECTION_HEADING = "text-label font-medium text-text-muted";
 
 function HabitRows({
   summaries,

@@ -44,9 +44,5 @@
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
-	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Notebook shows your calendars&apos; events beside your days. They stay on this device.</string>
-	<key>NSCalendarsUsageDescription</key>
-	<string>Notebook shows your calendars&apos; events beside your days. They stay on this device.</string>
 </dict>
 </plist>
