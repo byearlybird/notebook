@@ -1,5 +1,6 @@
 import { openSession } from "@byearlybird/starling-client";
 import type { SessionData } from "@byearlybird/starling-client";
+import type { DatabaseID, SpaceID } from "@byearlybird/starling-protocol/ids";
 import type { OpenOptions, OverallStatus } from "@starlingdb/worker";
 import { listeners } from "@studio/utils";
 import type { Account } from "../account/account";
@@ -16,15 +17,31 @@ export function deviceName(name: string): string {
   return device;
 }
 
-/** Syncs by polling: the server has no socket for a change feed. */
-export function openOptions(name: string, target: DataTarget, serverUrl: string): OpenOptions {
+/**
+ * A database syncs when it opens and after each write here. To hear of other devices' writes it
+ * polls, as the server has no socket for a change feed, or, `"on-demand"`, syncs only when the app
+ * calls `sync()`.
+ */
+export function openOptions(
+  name: string,
+  target: DataTarget,
+  serverUrl: string,
+  database: DatabaseID,
+  syncs: "polling" | "on-demand" = "polling",
+): OpenOptions {
   const file = dataFile(name, target);
   if (target.kind !== "account-syncing") return { file };
+  const url = syncUrl(serverUrl, target.spaceID, database);
   return {
     file,
     secret: target.secret,
-    sync: { url: `${serverUrl}database/sync?space=${target.spaceID}`, pollMs: 5_000 },
+    sync: syncs === "polling" ? { url, pollMs: 5_000 } : { url },
   };
+}
+
+function syncUrl(serverUrl: string, spaceID: SpaceID, database: DatabaseID): string {
+  const query = new URLSearchParams({ space: spaceID, database });
+  return `${serverUrl}database/sync?${query}`;
 }
 
 /** A sync answered 401 is how a device that stays open learns its session ended. */

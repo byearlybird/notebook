@@ -43,14 +43,14 @@ Create the database once with `wrangler d1 create my-app-accounts`, apply the sc
 
 Every route is below `/api/`, and `serve` answers every request, with a 404 for a path outside it. Every route gets one context, whose `user()` looks up the session on the first call, and one `serveRoute` serves them all, so errors, JSON and cross-site refusal work the same everywhere. Unknown paths under `/api/` are refused:
 
-| Route                      | Does                                                                                                                                                              |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST auth/code`           | Emails a six-digit sign-in code to `{ email }`, answering `{ kind: "sent" }`; 429 with `Retry-After` past the rate limits                                         |
-| `POST auth/verify`         | Exchanges `{ email, code }` for a session cookie and `{ account }`, creating the account and its personal space on first sign-in                                  |
-| `POST auth/sign-out`       | Ends the session and clears its cookie                                                                                                                            |
-| `POST auth/delete-account` | Deletes the session's account: its sessions, key bundle and its spaces in every app, with their records. A 401 without a session                                  |
-| `GET`, `POST keys`         | Reads the account's key bundle, `{ bundle }`, null before it has one; saves `{ bundle, replaces }`, a 409 unless `replaces` is the current key ID (null for none) |
-| `GET me`                   | `{ me: { userID, email, spaceID } }`, or `{ me: null }` when signed out; clients sync the space it names. Extends a session in use                                |
-| `POST database/sync`       | StarlingDB's sync for `?space=`, passed to the space's `DatabaseObject`; 401 without a session, 403 for another account's space, 410 once the space is deleted    |
+| Route                      | Does                                                                                                                                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST auth/code`           | Emails a six-digit sign-in code to `{ email }`, answering `{ kind: "sent" }`; 429 with `Retry-After` past the rate limits                                                                         |
+| `POST auth/verify`         | Exchanges `{ email, code }` for a session cookie and `{ account }`, creating the account and its personal space on first sign-in                                                                  |
+| `POST auth/sign-out`       | Ends the session and clears its cookie                                                                                                                                                            |
+| `POST auth/delete-account` | Deletes the session's account: its sessions, key bundle and its spaces in every app, with their records. A 401 without a session                                                                  |
+| `GET`, `POST keys`         | Reads the account's key bundle, `{ bundle }`, null before it has one; saves `{ bundle, replaces }`, a 409 unless `replaces` is the current key ID (null for none)                                 |
+| `GET me`                   | `{ me: { userID, email, spaceID } }`, or `{ me: null }` when signed out; clients sync the space it names. Extends a session in use                                                                |
+| `POST database/sync`       | StarlingDB's sync for `?space=` and `&database=`, passed to its `DatabaseObject`; 401 without a session, 403 for another account's space, 409 past a space's limit, 410 once its space is deleted |
 
 POSTs that a browser marks as cross-site (`Sec-Fetch-Site`) are refused. A malformed email, code, key bundle or body is a 400 saying why: the stores parse their input and return a `Result`, and the routes turn a failure into the refusal ([code-conventions](../../../docs/adr/0009-result-kind-unions-and-branded-ids.md)).

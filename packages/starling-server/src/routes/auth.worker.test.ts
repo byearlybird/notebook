@@ -68,7 +68,7 @@ test("signing in with an emailed code opens the account's own space and nothing 
     expect(await (await request("/api/me")).json()).toEqual({ me: null });
 
     const sync = (spaceID: string, cookie?: string) =>
-      post(`/api/database/sync?space=${spaceID}`, SYNC, { cookie });
+      post(`/api/database/sync?space=${spaceID}&database=main`, SYNC, { cookie });
     expect((await sync(ada.account.spaceID)).status).toBe(401);
     expect((await sync(ada.account.spaceID, ada.cookie)).status).toBe(200);
 
@@ -93,7 +93,7 @@ test("deleting an account ends its session and removes what it synced", async ()
 
     const ada = await signIn("ada-deleted@example.com");
     const sync = (spaceID: string, cookie: string) =>
-      post(`/api/database/sync?space=${spaceID}`, SYNC, { cookie });
+      post(`/api/database/sync?space=${spaceID}&database=main`, SYNC, { cookie });
     expect((await sync(ada.account.spaceID, ada.cookie)).status).toBe(200);
 
     const deleted = await post("/api/auth/delete-account", {}, { cookie: ada.cookie });

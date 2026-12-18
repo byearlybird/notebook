@@ -10,6 +10,7 @@ import { readHabitRows, readHabits } from "./habits/habit-queries";
 import { recapMutators } from "./recaps/recap-actions";
 import { COLLECTIONS, rows } from "./records";
 import type { CollectionName, NotebookRead, NotebookSchema, NotebookTx } from "./records";
+import { Home } from "./notebooks/notebook-list";
 import { readSearchableEntries } from "./search/entry-search";
 import { readListedTasks } from "./tasks/task-queries";
 
@@ -60,6 +61,11 @@ const Notebook = defineDatabase<NotebookSchema>()({
         orderBy: { weekStart: "asc" },
       }),
     backUpNotebook,
+    markdownSource: (tx: NotebookRead) => ({
+      entries: rows(tx, "entries"),
+      habits: readHabits(tx),
+      completions: rows(tx, "habitCompletions"),
+    }),
     isEmpty: (tx: NotebookRead) =>
       COLLECTIONS.every((collection) => tx.query(collection, { limit: 1 }).length === 0),
     everyRecord,
@@ -76,15 +82,8 @@ const Notebook = defineDatabase<NotebookSchema>()({
   },
 });
 
-export const databases = { notebook: Notebook };
+export const databases = { home: Home, notebook: Notebook };
 
 export type NotebookDb = Pick<NotebookHandle, "query" | "mutate">;
 
 export type NotebookHandle = Handle<typeof Notebook>;
-
-export const joining = {
-  isEmpty: (db: NotebookDb) => db.query.isEmpty(),
-  copy: async (from: NotebookDb, to: NotebookDb): Promise<void> => {
-    await to.mutate.addMissing(await from.query.everyRecord());
-  },
-};

@@ -1,7 +1,9 @@
+import { parseDatabaseID } from "@byearlybird/starling-protocol/ids";
 import { createHooks } from "@starlingdb/react";
 import { createClient } from "@starlingdb/worker";
 import { deviceName, openAccount, openOptions, syncFetch } from "@studio/app/account-client";
 import { accountData } from "@studio/app/account-data";
+import { orThrow } from "@studio/utils";
 import type { DataTarget } from "@studio/app/account-data";
 import { databases } from "./db";
 
@@ -19,13 +21,17 @@ const appFetch: typeof fetch = (input, init) => {
 
 const sync = syncFetch(appFetch);
 
+const PLATES_DATABASE = orThrow(parseDatabaseID("plates"), "Plates' database ID");
+
 const client = createClient(databases, {
   // Written out here because Vite finds a worker only by this form.
   worker: () => new Worker(new URL("./db.worker.ts", import.meta.url), { type: "module" }),
   device: deviceName("plates"),
   // Sync requests go from the worker to the page, which is where a refused session is heard of.
   fetch: sync.fetch,
-  open: { plates: (target: DataTarget) => openOptions("plates", target, SERVER_URL) },
+  open: {
+    plates: (target: DataTarget) => openOptions("plates", target, SERVER_URL, PLATES_DATABASE),
+  },
 });
 
 export const data = accountData({

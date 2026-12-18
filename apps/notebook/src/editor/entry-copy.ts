@@ -1,7 +1,7 @@
+import { entryLines, entryTreeLines } from "../entries/entry-markdown";
+import type { MarkdownTree } from "../entries/entry-markdown";
 import type { Content } from "../entries/entry-model";
-import type { EntryID, TaskStatus } from "../entries/entry-schema";
-
-type CopiedEntry = Content & { children: readonly CopiedEntry[] };
+import type { EntryID } from "../entries/entry-schema";
 
 type SelectableEntry = Content & {
   id: EntryID;
@@ -9,32 +9,9 @@ type SelectableEntry = Content & {
   children: readonly SelectableEntry[];
 };
 
-const INDENT = "  ";
-
-const CHECKBOX: Record<TaskStatus, string> = {
-  incomplete: "[ ] ",
-  complete: "[x] ",
-};
-
-function itemLines(entry: Content, depth: number): string[] {
-  const indent = INDENT.repeat(depth);
-  const checkbox = entry.kind === "task" ? CHECKBOX[entry.status] : "";
-  const [first = "", ...rest] = entry.text.split("\n");
-  return [
-    `${indent}- ${checkbox}${first}`.trimEnd(),
-    ...rest.map((line) => `${indent}${INDENT}${line}`.trimEnd()),
-  ];
-}
-
-export function copiedText(entry: Content, children: readonly CopiedEntry[]): string {
+export function copiedText(entry: Content, children: readonly MarkdownTree[]): string {
   if (children.length === 0) return entry.text;
-  const lines: string[] = [];
-  const addItem = (item: CopiedEntry, depth: number) => {
-    lines.push(...itemLines(item, depth));
-    for (const child of item.children) addItem(child, depth + 1);
-  };
-  addItem({ ...entry, children }, 0);
-  return lines.join("\n");
+  return entryTreeLines({ ...entry, children }).join("\n");
 }
 
 /** A folded row brings the rows under it, which are its own though they don't show. */
@@ -54,7 +31,7 @@ export function copiedRows(
   if (!only) return "";
   if (rows.length === 1) return only.entry.text;
   const shallowest = Math.min(...rows.map((row) => row.depth));
-  return rows.flatMap((row) => itemLines(row.entry, row.depth - shallowest)).join("\n");
+  return rows.flatMap((row) => entryLines(row.entry, row.depth - shallowest)).join("\n");
 }
 
 export function copyText(text: string): Promise<boolean> {
@@ -67,6 +44,6 @@ export function copyText(text: string): Promise<boolean> {
   );
 }
 
-export function copyEntry(entry: Content, children: readonly CopiedEntry[]): Promise<boolean> {
+export function copyEntry(entry: Content, children: readonly MarkdownTree[]): Promise<boolean> {
   return copyText(copiedText(entry, children));
 }

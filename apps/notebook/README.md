@@ -25,6 +25,9 @@ To run it yourself, see [Develop locally](#develop-locally).
   left on past days. The Habits tab is where habits are added and edited, and
   reads them back: a month of days done for each, and the days done per week
   over the last twelve, and a tap on a habit's icon marks today done.
+- **Several notebooks.** Switch at the head of the sidebar, or from the
+  notebook button on a phone. Search, Tasks, Habits and backups cover the open
+  one.
 - **Your calendar beside your notes.** Events from iCloud or Fastmail show
   read-only, and one click adds an event to the day's notes.
 - **Weekly recaps.** A short summary of the week, written on request.
@@ -63,6 +66,18 @@ signed out and empty.
 - Records live in the browser's storage for the site, which a browser can
   clear. Signed out, a backup from Settings is the only other copy.
 
+## Where things live
+
+Each notebook is a StarlingDB file of its own, and a home database lists them
+([several databases](../../docs/adr/0010-a-space-holds-several-databases.md)):
+
+- `src/notebooks/notebook-list.ts`: the home database. The first notebook is
+  the file the only notebook had, so what a device holds carries over.
+- `src/notebooks/all-notebooks.ts`: every notebook as one handle, for signing
+  in, signing out and the check for unsent changes.
+- `src/client.ts`: how each file is opened and synced.
+- `src/notebooks/open-notebook.ts`: which notebook this device has open.
+
 ## How it fits in this repo
 
 - [`@studio/app`](../../packages/app/README.md): the account screens, saving
@@ -78,6 +93,7 @@ signed out and empty.
 
 - Decisions: [records](docs/adr/0001-entries-are-records-edited-one-row-at-a-time.md),
   [StarlingDB](../../docs/adr/0005-app-records-in-starlingdb.md),
+  [several notebooks](../../docs/adr/0010-a-space-holds-several-databases.md),
   [calendars](../../docs/adr/0008-calendars-over-caldav.md)
 - Engineering standards: [CLAUDE.md](../../CLAUDE.md)
 - License: [MPL 2.0](../../LICENSE)

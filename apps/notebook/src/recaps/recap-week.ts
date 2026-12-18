@@ -1,7 +1,7 @@
-import { absurd, addDays, formatDateRange, localDayKey, plural } from "@studio/utils";
+import { addDays, formatDateRange, localDayKey, plural } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import type { EntryDay, EntryNode } from "../entries/entry-model";
-import type { TaskStatus } from "../entries/entry-schema";
+import { entryTreeLines } from "../entries/entry-markdown";
+import type { EntryDay } from "../entries/entry-model";
 import type { HabitLane } from "../habits/habit-lanes";
 import type { Recap } from "./recap-schema";
 
@@ -36,24 +36,6 @@ export function newestByWeek(recaps: readonly Recap[]): Map<DayKey, Recap> {
   return byWeek;
 }
 
-const INDENT = "  ";
-
-const TASK_MARK: Record<TaskStatus, string> = {
-  incomplete: "[ ]",
-  complete: "[x]",
-};
-
-function entryLine(entry: EntryNode): string {
-  switch (entry.kind) {
-    case "task":
-      return `${TASK_MARK[entry.status]} ${entry.text}`;
-    case "note":
-      return entry.text;
-    default:
-      return absurd(entry);
-  }
-}
-
 function habitLine({ habit, doneCount }: HabitLane): string {
   return `${habit.name}: done ${plural(doneCount, "day")}`;
 }
@@ -62,13 +44,6 @@ function habitLine({ habit, doneCount }: HabitLane): string {
 export function weekOutline(days: readonly EntryDay[], lanes: readonly HabitLane[]): string {
   if (!hasRecapContent(days, lanes)) return "";
   const lines: string[] = [];
-  const addEntry = (entry: EntryNode, depth: number) => {
-    const indent = INDENT.repeat(depth);
-    const [first = "", ...rest] = entryLine(entry).split("\n");
-    lines.push(`${indent}- ${first}`.trimEnd());
-    for (const line of rest) lines.push(`${indent}${INDENT}${line}`.trimEnd());
-    for (const child of entry.children) addEntry(child, depth + 1);
-  };
   for (const day of days) {
     if (day.entries.length === 0) continue;
     if (lines.length > 0) lines.push("");
@@ -79,7 +54,7 @@ export function weekOutline(days: readonly EntryDay[], lanes: readonly HabitLane
       day: "numeric",
     });
     lines.push(`## ${heading}`);
-    for (const entry of day.entries) addEntry(entry, 0);
+    for (const entry of day.entries) lines.push(...entryTreeLines(entry));
   }
   if (lanes.length > 0) {
     if (lines.length > 0) lines.push("");

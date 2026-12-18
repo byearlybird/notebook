@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTabNav, VIEW_TABS } from "./tabs";
 import { shortcutLabel } from "../editor/entry-keys";
 import { NavPinned } from "./nav-pinned";
+import { NotebookMenu } from "../notebooks/notebook-switcher";
 import { openSearch, SEARCH_SHORTCUT } from "../search/search-state";
 import { openSettings } from "../settings/settings-state";
 import { SettingsIcon } from "../settings/settings-icon";
@@ -36,6 +37,9 @@ export function NavSidebar() {
           rows line up: change one with the other. */}
       <div className="h-7 shrink-0" />
       <SidebarNav className="min-h-0 flex-1 px-3 pt-2 pb-6">
+        <div className="mb-3">
+          <NotebookMenu />
+        </div>
         <div className="flex flex-col gap-1">
           <SidebarNavItem render={<button type="button" />} onClick={openSearch}>
             <MagnifyingGlassIcon />

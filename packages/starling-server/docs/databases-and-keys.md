@@ -4,7 +4,10 @@ What the server stores for each space and account. Part of [`@byearlybird/starli
 
 ## StarlingDB databases
 
-The apps keep their records in [StarlingDB](https://starlingdb.dev) ([plates-starlingdb](../../../docs/adr/0005-app-records-in-starlingdb.md)). A space's ID names a `DatabaseObject`, StarlingDB's `SyncedObject`, in the `databases` namespace `createServer` is given. `database/sync` checks that the session's account owns the space, then hands the request over unread. Deleting a space destroys its database, which then answers every sync with a 410.
+The apps keep their records in [StarlingDB](https://starlingdb.dev) ([plates-starlingdb](../../../docs/adr/0005-app-records-in-starlingdb.md)). A space can hold several databases ([multiple-databases](../../../docs/adr/0010-a-space-holds-several-databases.md)). Each is a `DatabaseObject`, StarlingDB's `SyncedObject`, in the `databases` namespace `createServer` is given, named `<space>/<database>` (`src/database.ts`). Deleting a space also deletes the one object each space had before databases were named, named by the space alone. `database/sync` checks that the session's account owns the space, then hands the request over unread.
+
+- **The server lists a space's databases** in `space_databases`, when each first syncs, since it cannot read the records an app lists them in. A space may have 1000; a sync to one more is refused with a 409.
+- **Only a whole space is deleted.** It destroys every object the space lists, which then answer every sync with a 410. A database an app deletes stays on the server, sealed, until then, and counts against the 1000.
 
 ## Encryption keys
 

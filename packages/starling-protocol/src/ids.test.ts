@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { newKeyID, parseKeyID, parseSpaceID } from "./ids";
+import { newDatabaseID, newKeyID, parseDatabaseID, parseKeyID, parseSpaceID } from "./ids";
 
 test("a value parses to itself, branded, or fails saying why", () => {
   expect(parseSpaceID("space-1")).toEqual({ ok: true, value: "space-1" });
@@ -8,4 +8,7 @@ test("a value parses to itself, branded, or fails saying why", () => {
   expect(parseKeyID(newKeyID())).toMatchObject({ ok: true });
   for (const bad of ["", "has space", "x".repeat(65)])
     expect(parseKeyID(bad)).toMatchObject({ ok: false });
+  expect(parseDatabaseID(newDatabaseID())).toMatchObject({ ok: true });
+  for (const bad of ["", "a/b", "x".repeat(65), 7])
+    expect(parseDatabaseID(bad)).toMatchObject({ ok: false });
 });

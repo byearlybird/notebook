@@ -1,4 +1,9 @@
-import { DownloadSimpleIcon, TrashIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import {
+  DownloadSimpleIcon,
+  FileTextIcon,
+  TrashIcon,
+  UploadSimpleIcon,
+} from "@phosphor-icons/react";
 import {
   Button,
   Dialog,
@@ -12,7 +17,9 @@ import {
 import { describeParseError, localDayKey, parseJSON } from "@studio/utils";
 import { useRef, useState } from "react";
 import { useNotebook } from "../entries/use-notebook";
+import { useNotebooks } from "../notebooks/use-notebooks";
 import { parseNotebookBackup } from "./backup-schema";
+import { notebookMarkdown } from "./notebook-markdown";
 import type { NotebookBackup } from "./backup-schema";
 
 type BackupStatus =
@@ -25,6 +32,7 @@ type BackupStatus =
 
 export function BackupPanel() {
   const db = useNotebook();
+  const { open } = useNotebooks();
   const fileInput = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<BackupStatus>({ kind: "idle" });
   const busy = status.kind === "busy";
@@ -33,7 +41,11 @@ export function BackupPanel() {
     setStatus({ kind: "busy" });
     try {
       const { backup, skipped } = await db.query.backUpNotebook();
-      downloadJSON(`notebook-${localDayKey(new Date())}.json`, JSON.stringify(backup, null, 2));
+      downloadFile(
+        `${notebookSlug(open.name)}-backup-${localDayKey(new Date())}.json`,
+        JSON.stringify(backup, null, 2),
+        "application/json",
+      );
       if (skipped.length === 0) {
         setStatus({ kind: "idle" });
         return;
@@ -43,6 +55,19 @@ export function BackupPanel() {
     } catch (error) {
       console.error("Failed to back up the notebook", error);
       setStatus({ kind: "failed", message: "Couldn't back up the notebook." });
+    }
+  }
+
+  async function exportMarkdown() {
+    setStatus({ kind: "busy" });
+    try {
+      const now = new Date();
+      const markdown = notebookMarkdown(open.name, await db.query.markdownSource(), now);
+      downloadFile(`${notebookSlug(open.name)}-${localDayKey(now)}.md`, markdown, "text/markdown");
+      setStatus({ kind: "idle" });
+    } catch (error) {
+      console.error("Failed to export the notebook", error);
+      setStatus({ kind: "failed", message: "Couldn't export the notebook." });
     }
   }
 
@@ -96,7 +121,8 @@ export function BackupPanel() {
     <div className="flex flex-col gap-3">
       <p className="text-caption text-text-muted">
         A backup saves every entry, habit and recap to a JSON file. Restoring one replaces what this
-        notebook holds with what the file holds.
+        notebook holds with what the file holds. Export writes your entries and habits, day by day,
+        to a Markdown file to read elsewhere.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button intent="secondary" size="sm" disabled={busy} onClick={() => void backUp()}>
@@ -111,6 +137,10 @@ export function BackupPanel() {
         >
           <UploadSimpleIcon aria-hidden="true" />
           Restore backup
+        </Button>
+        <Button intent="secondary" size="sm" disabled={busy} onClick={() => void exportMarkdown()}>
+          <FileTextIcon aria-hidden="true" />
+          Export Markdown
         </Button>
         <Button
           intent="outline-danger"
@@ -185,9 +215,18 @@ export function BackupPanel() {
   );
 }
 
-function downloadJSON(name: string, text: string): void {
+/** Names files after the notebook, so those of two notebooks on one day are told apart. */
+function notebookSlug(notebookName: string): string {
+  const slug = notebookName
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-|-$/g, "");
+  return slug || "notebook";
+}
+
+function downloadFile(name: string, text: string, type: string): void {
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  link.href = URL.createObjectURL(new Blob([text], { type }));
   link.download = name;
   link.click();
   // Safari starts the download after the click returns, so the URL outlives it a moment.

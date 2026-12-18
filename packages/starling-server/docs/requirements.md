@@ -9,8 +9,10 @@ What the package's modules meet. Update this with behavior changes. Part of [`@b
 
 ## StarlingDB databases (`src/database.ts`, `src/routes/database.ts`)
 
-- An account can sync a StarlingDB database with its own space, and no other account's
-- Deleting a space deletes its database
+- An account can sync StarlingDB databases with its own space, and no other account's
+- A space holds several databases, named by the app, each synced apart; a request must name one
+- A space can have at most 1000 databases
+- Deleting a space deletes every database it has
 
 ## Accounts (`src/auth.ts`, `src/routes/auth.ts`)
 

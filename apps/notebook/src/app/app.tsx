@@ -1,5 +1,7 @@
+import { newDatabaseID } from "@byearlybird/starling-protocol/ids";
 import { useStore } from "@nanostores/react";
 import { dataFile } from "@studio/app/account-data";
+import type { DataTarget } from "@studio/app/account-data";
 import {
   AccountProvider,
   ErrorBoundary,
@@ -9,9 +11,18 @@ import {
 } from "@studio/app";
 import { Button } from "@studio/ui";
 import { absurd, localDayFromKey, parseDayKey } from "@studio/utils";
-import { useSyncExternalStore } from "react";
-import { account, data } from "../client";
-import { NotebookTargetContext } from "../entries/use-notebook";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { account, data, useDatabase, useQuery } from "../client";
+import { NotebookContext } from "../entries/use-notebook";
+import { ManageNotebooksSheet, NewNotebookDialog } from "../notebooks/manage-notebooks";
+import { shownNotebook } from "../notebooks/notebook-list";
+import type { NotebookListing } from "../notebooks/notebook-list";
+import { $openNotebook } from "../notebooks/open-notebook";
+import {
+  NotebooksContext,
+  useDeletedNotebookCleanup,
+  useHomeSync,
+} from "../notebooks/use-notebooks";
 import { NOTEBOOK_APP } from "../notebook-app";
 import { HabitsView } from "../habits/habits-view";
 import { DailyNotesView } from "../home/daily-notes-view";
@@ -29,13 +40,53 @@ export function App() {
   return (
     <AccountProvider account={account}>
       {target && (
-        <NotebookTargetContext value={target}>
-          <ErrorBoundary key={dataFile("notebook", target)} fallback={<ReadFailed />}>
-            <Notebook file={dataFile("notebook", target)} />
-          </ErrorBoundary>
-        </NotebookTargetContext>
+        <ErrorBoundary key={dataFile("notebook", target)} fallback={<ReadFailed />}>
+          <Notebooks target={target} />
+        </ErrorBoundary>
       )}
     </AccountProvider>
+  );
+}
+
+/** Shows the notebook this device opened last, from the list in the home database. */
+function Notebooks({ target }: { target: DataTarget }) {
+  const { data: listed, error } = useQuery(["home", target], "notebooks");
+  const home = useDatabase(["home", target]);
+  const wanted = useStore($openNotebook);
+  const shown = listed && shownNotebook(listed, wanted);
+  const [replaceFailed, setReplaceFailed] = useState<unknown>();
+  useDeletedNotebookCleanup(target, shown?.id);
+  useHomeSync(target);
+  const isEmpty = listed?.length === 0;
+  useEffect(() => {
+    if (isEmpty) home.mutate.replaceEmptyList(newDatabaseID()).catch(setReplaceFailed);
+  }, [isEmpty, home]);
+  if (error) throw error;
+  if (replaceFailed) throw replaceFailed;
+  if (!listed || !shown) return null;
+  return <ShownNotebook target={target} listed={listed} open={shown} />;
+}
+
+function ShownNotebook({
+  target,
+  listed,
+  open,
+}: {
+  target: DataTarget;
+  listed: readonly NotebookListing[];
+  open: NotebookListing;
+}) {
+  const ref = useMemo(() => ({ target, notebookID: open.id }), [target, open.id]);
+  const notebooks = useMemo(() => ({ target, listed, open }), [target, listed, open]);
+  const file = `${dataFile("notebook", target)}:${open.id}`;
+  return (
+    <NotebooksContext value={notebooks}>
+      <NotebookContext value={ref}>
+        <ErrorBoundary key={file} fallback={<ReadFailed />}>
+          <Notebook file={file} />
+        </ErrorBoundary>
+      </NotebookContext>
+    </NotebooksContext>
   );
 }
 
@@ -69,6 +120,8 @@ function Notebook({ file }: { file: string }) {
       <TabNav />
       <NotebookSearch />
       <SettingsSheet />
+      <NewNotebookDialog />
+      <ManageNotebooksSheet />
       <WelcomeDialog app={NOTEBOOK_APP} />
       <UpdatePrompt app={NOTEBOOK_APP} />
       <SaveFailedDialog />

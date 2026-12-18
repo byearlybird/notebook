@@ -24,7 +24,9 @@ mountRoot()(<App />);
 - **Account screens.** `AccountPanel` and `WelcomeDialog` sign in with an
   emailed code and unlock the account's key with its passphrase.
 - **Synced data.** `accountData` (`/account-data`) and `openAccount`
-  (`/account-client`) join a Starling session to an app's StarlingDB file.
+  (`/account-client`) join a Starling session to an app's StarlingDB data,
+  one file or a handle over several. `openOptions` syncs a file with one of
+  the space's databases.
 - **Saving and reading.** `save`, `useDebouncedSave`, `SaveFailedDialog` and
   `useLastRead`.
 - **Pages.** `Page`, `PageCover` and `ReadFailed`.

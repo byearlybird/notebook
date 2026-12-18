@@ -6,6 +6,7 @@ import type { EmailSender } from "./email";
 import { createKeys } from "./keys";
 import { failure, routeName, serveRoute } from "./routes/serve";
 import type { Route } from "./routes/serve";
+import { spaceDatabases } from "./database";
 import type { DatabaseObject } from "./database";
 import { databaseRoutes } from "./routes/database";
 import { authRoutes, sessionToken } from "./routes/auth";
@@ -54,9 +55,8 @@ export function createServer<Env>({
     async serve(request: Request, env: Env): Promise<Response> {
       const name = routeName(request);
       if (name === undefined) return failure(404, "Not found");
-      // Destroying a database that was never synced leaves an object that answers 410, which
-      // is right for a space nothing names any more.
-      const deleteSpace = (spaceID: SpaceID) => databases(env).getByName(spaceID).destroy();
+      const spaces = spaceDatabases({ objects: databases(env), accounts: accounts(env) });
+      const deleteSpace = (spaceID: SpaceID) => spaces.deleteSpace(spaceID);
       const auth = createAuth({
         db: accounts(env),
         sendEmail: email(env),
@@ -70,7 +70,7 @@ export function createServer<Env>({
         request,
         user: () =>
           (user ??= auth.accountForSession(sessionToken(request)).then((found) => found ?? null)),
-        databases: databases(env),
+        databases: spaces,
         auth,
         keys: createKeys({
           db: accounts(env),

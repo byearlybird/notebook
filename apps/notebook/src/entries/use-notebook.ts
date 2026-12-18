@@ -4,19 +4,23 @@ import { useDatabase, useQuery } from "../client";
 import type { CalendarAccountActions } from "../calendar/calendar-account-actions";
 import type { NotebookDb } from "../db";
 import type { HabitActions } from "../habits/habit-actions";
+import type { NotebookRef } from "../notebooks/all-notebooks";
 import type { RecapActions } from "../recaps/recap-actions";
 import type { EntryActions } from "./entry-actions";
 
-export const NotebookTargetContext = createContext<DataTarget | null>(null);
+/** The open notebook, which every read and write below it goes to. */
+export const NotebookContext = createContext<NotebookRef | null>(null);
 
-export function useNotebookTarget(): DataTarget {
-  const target = use(NotebookTargetContext);
-  if (!target) throw new Error("The notebook's data needs App's NotebookTargetContext above it");
-  return target;
+function useNotebookRef(): NotebookRef {
+  const ref = use(NotebookContext);
+  if (!ref) throw new Error("The notebook's data needs App's NotebookContext above it");
+  return ref;
 }
 
+export const useNotebookTarget = (): DataTarget => useNotebookRef().target;
+
 export function useNotebook(): NotebookDb {
-  return useDatabase(["notebook", useNotebookTarget()]);
+  return useDatabase(["notebook", useNotebookRef()]);
 }
 
 type Queries = NotebookDb["query"];
@@ -29,15 +33,15 @@ export function useNotebookQuery<Name extends keyof Queries>(
   name: Name,
   args: Parameters<Queries[Name]> | null,
 ): Awaited<ReturnType<Queries[Name]>> | undefined {
-  const target = useNotebookTarget();
+  const ref = useNotebookRef();
   // Rest arguments can't be typed per query through the hook's own generics, so they are
   // checked here, against the query named.
   const read = useQuery as (
-    database: ["notebook", DataTarget] | null,
+    database: ["notebook", NotebookRef] | null,
     query: Name,
     ...args: unknown[]
   ) => { status: string; data?: Awaited<ReturnType<Queries[Name]>>; error?: unknown };
-  const result = read(args === null ? null : ["notebook", target], name, ...(args ?? []));
+  const result = read(args === null ? null : ["notebook", ref], name, ...(args ?? []));
   if (result.status === "error") throw result.error;
   return result.data;
 }

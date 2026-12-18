@@ -1,6 +1,6 @@
 # 0004. One account and one sync server across every app
 
-- **Status:** Accepted
+- **Status:** Accepted; that a space is one database is superseded by [0010](0010-a-space-holds-several-databases.md)
 - **Date:** 2026-11-12
 
 ## Context

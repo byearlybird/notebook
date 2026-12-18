@@ -3,8 +3,10 @@ import { createClient } from "@starlingdb/worker";
 import { deviceName, openAccount, openOptions, syncFetch } from "@studio/app/account-client";
 import { accountData } from "@studio/app/account-data";
 import type { DataTarget } from "@studio/app/account-data";
-import { databases, joining } from "./db";
-import type { NotebookHandle } from "./db";
+import { databases } from "./db";
+import { openAllNotebooks } from "./notebooks/all-notebooks";
+import type { AllNotebooks, NotebookOpeners, NotebookRef } from "./notebooks/all-notebooks";
+import { FIRST_NOTEBOOK, HOME_DATABASE } from "./notebooks/notebook-list";
 
 /**
  * The Worker that serves the page hands this path to earlybird-sync (worker/index.ts); `pnpm
@@ -29,15 +31,31 @@ const client = createClient(databases, {
   // Sync requests go from the worker to the page, which is where a refused session is heard of.
   fetch: sync.fetch,
   open: {
-    notebook: (target: DataTarget) => openOptions("notebook", target, SERVER_URL),
+    // The list changes rarely, so it syncs when the page asks (useHomeSync), not every few seconds.
+    home: (target: DataTarget) =>
+      openOptions("notebook-home", target, SERVER_URL, HOME_DATABASE, "on-demand"),
+    // The first notebook keeps the file the only notebook had, so its records stay on the device
+    // and fill its database on the server again.
+    notebook: ({ target, notebookID }: NotebookRef) =>
+      openOptions(
+        notebookID === FIRST_NOTEBOOK ? "notebook" : `notebook-${notebookID}`,
+        target,
+        SERVER_URL,
+        notebookID,
+      ),
   },
 });
 
-export const data = accountData<NotebookHandle>({
+export const openers: NotebookOpeners = {
+  home: (target) => client.open("home", target),
+  notebook: (ref) => client.open("notebook", ref),
+};
+
+export const data = accountData<AllNotebooks>({
   name: "notebook",
-  open: (target) => client.open("notebook", target),
-  isEmpty: joining.isEmpty,
-  copy: joining.copy,
+  open: (target) => openAllNotebooks(openers, target),
+  isEmpty: (all) => all.isEmpty(),
+  copy: (from, to) => from.copyInto(to),
   storage: localStorage,
   reload: () => window.location.reload(),
   onSessionRefused: sync.onSessionRefused,
@@ -50,15 +68,20 @@ export const account = openAccount({
   server: notebookServer,
 });
 
+/**
+ * Starts opening Home before React mounts. Not the notebook last open: until Home says it is still
+ * listed, opening it could sync a notebook deleted since, or one of another account, into the space.
+ */
 export function openAtLaunch(): void {
+  const open = (target: DataTarget) => void client.open("home", target);
   if (data.target) {
-    client.open("notebook", data.target);
+    open(data.target);
     return;
   }
   const stop = data.subscribe(() => {
     if (!data.target) return;
     stop();
-    client.open("notebook", data.target);
+    open(data.target);
   });
 }
 
