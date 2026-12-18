@@ -8,15 +8,12 @@ import { expect, test } from "vite-plus/test";
 import { databaseRoutes } from "./database";
 import { serveRoute } from "./serve";
 
-// The route over real database objects, with StarlingDB's own `Db` as each device.
-
 const identityOf = (email: string, run: string): User => ({
   userID: `user:${email}`,
   email,
   spaceID: valid(parseSpaceID(`personal:${run}:${email}`)),
 });
 
-/** One request of a sync, sent as `user` for the space `spaceID`. */
 function send(user: User | null, spaceID: string, request: SyncRequest): Promise<Response> {
   const http = new Request(`http://localhost/api/database/sync?space=${spaceID}`, {
     method: "POST",
@@ -30,7 +27,6 @@ function send(user: User | null, spaceID: string, request: SyncRequest): Promise
   }));
 }
 
-/** A device of `user`, whose `sync` goes through the route. */
 function device(user: User, name: string) {
   const db = new Db<{ meals: { name: string } }>(memoryFile(), name);
   const sync = () =>

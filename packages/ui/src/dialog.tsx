@@ -5,16 +5,12 @@ import type { ReactNode } from "react";
 
 import { Button } from "./button";
 
-// Root, trigger, and close carry no styling of their own. Give a trigger the
-// look of a button by rendering one: `<DialogTrigger render={<Button />}>`.
 export const Dialog = BaseDialog.Root;
 export const DialogTrigger = BaseDialog.Trigger;
 export const DialogClose = BaseDialog.Close;
 
 /**
- * The scrim behind a dialog, shared with `SearchPalette`, which places its own popup.
- * Forced because Base UI skips the backdrop of a dialog nested in another overlay (such as
- * a sheet), which left the sheet undimmed beside the dialog.
+ * Forced because Base UI skips the backdrop of a dialog nested in another overlay, such as a sheet.
  */
 export function DialogBackdrop() {
   return (
@@ -29,10 +25,6 @@ export interface DialogPopupProps extends Omit<BaseDialog.Popup.Props, "classNam
   className?: string;
 }
 
-/**
- * The centered panel, together with the portal and the backdrop behind it --
- * the three always travel together, so they are one part here.
- */
 export function DialogPopup({ className, ...props }: DialogPopupProps) {
   return (
     <BaseDialog.Portal>
@@ -54,13 +46,7 @@ export interface DialogTitleProps extends Omit<BaseDialog.Title.Props, "classNam
 
 export function DialogTitle({ className, ...props }: DialogTitleProps) {
   return (
-    <BaseDialog.Title
-      {...props}
-      className={
-        // The end padding keeps a long title clear of `DialogCloseButton`.
-        cx("mb-2 pe-10 text-heading text-text", className)
-      }
-    />
+    <BaseDialog.Title {...props} className={cx("mb-2 pe-10 text-heading text-text", className)} />
   );
 }
 
@@ -77,12 +63,10 @@ export function DialogDescription({ className, ...props }: DialogDescriptionProp
   );
 }
 
-/** The row of buttons that answers the dialog, at its foot and aligned to the end. */
 export function DialogActions({ children }: { children: ReactNode }) {
   return <div className="flex justify-end gap-3">{children}</div>;
 }
 
-/** The secondary button in `DialogActions` that closes the dialog without acting: "Cancel" unless told otherwise. */
 export function DialogCancel({ children = "Cancel" }: { children?: ReactNode }) {
   return <BaseDialog.Close render={<Button intent="secondary" />}>{children}</BaseDialog.Close>;
 }
@@ -92,10 +76,6 @@ export type DialogCloseButtonProps = Omit<
   "children" | "className" | "render"
 >;
 
-/**
- * The corner × that dismisses the dialog. Leave it out of a dialog that must
- * be answered rather than dismissed.
- */
 export function DialogCloseButton(props: DialogCloseButtonProps) {
   return (
     <BaseDialog.Close

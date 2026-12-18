@@ -4,7 +4,6 @@ import {
   Err,
   isRecord,
   Ok,
-  orThrow,
   parseArray,
   parseCount,
   parseNullable,
@@ -13,26 +12,20 @@ import {
 } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import { parseMealID } from "../meals/meal-schema";
-import type { Meal, MealID, PlatesSchema } from "../meals/meal-schema";
+import type { Meal, PlatesSchema } from "../meals/meal-schema";
 import { FULLNESS, HEALTH } from "../meals/scales";
 
-/**
- * Every meal and snack, as the JSON file Settings exports and imports. Meals
- * keep their stored shape, so a file reads back as it was written. Raise
- * `version` for any change an older app couldn't read.
- */
+/** Raise `version` for any change an older app couldn't read. */
 export type PlatesBackup = {
   readonly format: "plates";
   readonly version: 1;
   readonly meals: readonly Meal[];
 };
 
-/** A stored meal an export left out, and why it didn't parse. */
 type SkippedMeal = { readonly id: unknown; readonly error: ParseError };
 
 const MEAL_KINDS = ["meal", "snack"] as const;
 
-/** A whole step of a scale. */
 function parseRating(
   value: unknown,
   scale: { readonly min: number; readonly max: number },
@@ -61,7 +54,6 @@ function parseMeal(value: unknown): Result<Meal, ParseError> {
   if (!health.ok) return health;
   const eatenAt = parseTimestamp(value.eatenAt, "meal time");
   if (!eatenAt.ok) return eatenAt;
-  // Any string, as the schema allows: a newer version may know more icons.
   const icon =
     value.icon === undefined
       ? Ok(null)
@@ -88,14 +80,8 @@ function parseMeal(value: unknown): Result<Meal, ParseError> {
   }
 }
 
-/**
- * A backup of the stored meals, each parsed as an import will read it, so an
- * export never writes a file its own import refuses. A meal that doesn't parse
- * is left out and listed rather than failing the export: one bad record
- * shouldn't stop the rest being saved. The database checks no record against
- * its type, so a stored meal can hold anything.
- */
-export function exportPlates(stored: readonly Meal[]): {
+/** Each meal is parsed as a restore will read it, so no backup is one its own restore refuses. */
+export function backUpPlates(stored: readonly Meal[]): {
   backup: PlatesBackup;
   skipped: SkippedMeal[];
 } {
@@ -109,58 +95,21 @@ export function exportPlates(stored: readonly Meal[]): {
   return { backup: { format: "plates", version: 1, meals }, skipped };
 }
 
-/** A file's parsed JSON as a backup. A file with any malformed meal is refused whole. */
 export function parsePlatesBackup(value: unknown): Result<PlatesBackup, ParseError> {
   if (!isRecord(value) || value.format !== "plates") {
-    return Err({ kind: "invalid", label: "Plates export" });
+    return Err({ kind: "invalid", label: "Plates backup" });
   }
-  if (value.version !== 1) return Err({ kind: "invalid", label: "Plates export version" });
+  if (value.version !== 1) return Err({ kind: "invalid", label: "Plates backup version" });
   const meals = parseArray(value.meals, parseMeal, "meals");
   if (!meals.ok) return meals;
   return Ok({ format: "plates", version: 1, meals: meals.value });
 }
 
 /**
- * The ID an import adds a meal under when its own was deleted here, and the
- * next one when that was deleted too. StarlingDB refuses an ID that was ever
- * deleted, so a meal deleted since the export comes back under one of these.
- * Deriving them from the old ID, rather than drawing a random one, lets a
- * second import of the same file find what the first added.
+ * Replaces the meals here with the backup's. StarlingDB refuses an ID that was ever deleted, and a
+ * restore deletes what is here, so every meal comes back under a new ID.
  */
-const importID = (id: MealID, attempt: number): MealID =>
-  orThrow(parseMealID(`${id}~imported${attempt === 1 ? "" : attempt}`), "Imported meal ID");
-
-/**
- * Adds the meal unless it's here already, under its own ID or one of its import IDs; whether it
- * added it. It goes under the first of those IDs never used, past each that was deleted.
- */
-function addMeal(tx: Tx<PlatesSchema>, { id: ownID, ...meal }: Meal): boolean {
-  for (let attempt = 0; ; attempt++) {
-    const id = attempt === 0 ? ownID : importID(ownID, attempt);
-    const state = tx.state("meals", id);
-    switch (state.kind) {
-      case "live":
-        return false;
-      case "absent":
-        tx.insert("meals", id, meal);
-        return true;
-      case "deleted":
-        continue;
-      default:
-        return absurd(state);
-    }
-  }
-}
-
-/**
- * Adds a backup's meals and returns how many it added, for the `importMeals`
- * mutator (`db.ts`), so all of them commit together or none do. A meal already
- * here is left as it is, since this device's copy may hold newer edits:
- * importing a file twice, or this device's own export, adds nothing. A meal
- * deleted since comes back, however often it was imported and deleted before.
- */
-export function addMeals(tx: Tx<PlatesSchema>, meals: readonly Meal[]): number {
-  let added = 0;
-  for (const meal of meals) if (addMeal(tx, meal)) added += 1;
-  return added;
+export function restoreMeals(tx: Tx<PlatesSchema>, meals: readonly Meal[]): void {
+  for (const { id } of tx.query("meals")) tx.delete("meals", id);
+  for (const { id: _, ...meal } of meals) tx.insert("meals", crypto.randomUUID(), meal);
 }

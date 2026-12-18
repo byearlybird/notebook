@@ -3,14 +3,6 @@ import type { ComponentPropsWithRef } from "react";
 
 export type ThinkingProps = ComponentPropsWithRef<"span">;
 
-/**
- * Shows that an answer is being worked out: a pen coil bent into a ring that
- * draws itself, rests, and lifts from its tail. For doing something --
- * searching, reading, writing -- use `Working`. Pass a label as children
- * ("Planning your week"); without children, screen readers hear "Thinking".
- *
- * The mark is one line of text tall, so it matches whatever text sits beside it.
- */
 export function Thinking({ children, className, ...props }: ThinkingProps) {
   return (
     <span

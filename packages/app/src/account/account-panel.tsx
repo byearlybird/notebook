@@ -29,27 +29,19 @@ import type { AccountActions, AccountSession } from "./use-account";
 
 type AccountDialog =
   | { readonly kind: "closed" }
-  /** The first-launch invitation to sign in; see `WelcomeDialog`. */
   | { readonly kind: "welcome" }
   | { readonly kind: "sign-in" }
-  /** Sets up or unlocks the passphrase, whichever the session needs; sign-in goes straight on to it. */
   | { readonly kind: "passphrase" }
   | { readonly kind: "reset-passphrase" }
   | { readonly kind: "change-passphrase" }
   | { readonly kind: "sign-out"; readonly unsynced: "none" | "some" | "unknown" }
   | { readonly kind: "sign-out-failed" }
-  /** Confirms deleting the account signed in as `email`, which the user types to go on. */
   | { readonly kind: "delete-account"; readonly email: string };
 
 const CLOSED: AccountDialog = { kind: "closed" };
 
 const WELCOMED_KEY = "welcomed";
 
-/**
- * Shown once, on first launch: the app's name, and an invitation to sign in to
- * sync that leads straight into sign-in. Either answer, or dismissing it,
- * keeps it from showing again.
- */
 export function WelcomeDialog({ app }: { app: AppIdentity }) {
   const { session, actions } = useAccount();
   const [dialog, setDialog] = useAccountDialog(session, () =>
@@ -60,8 +52,7 @@ export function WelcomeDialog({ app }: { app: AppIdentity }) {
     setDialog(next);
   };
 
-  // Someone already signed in on this device has nothing to be invited to. The
-  // session can still be starting on first render, which says nothing yet.
+  // The session can still be starting on first render, which says nothing yet.
   const welcoming = dialog.kind === "welcome";
   if (welcoming && session.kind !== "signed-out" && session.kind !== "starting") open(CLOSED);
   const shown = welcoming && session.kind === "starting" ? CLOSED : dialog;
@@ -71,11 +62,6 @@ export function WelcomeDialog({ app }: { app: AppIdentity }) {
   );
 }
 
-/**
- * Who the app syncs as: a way to sign in, the passphrase sync needs on this
- * device, sign-out and deleting the account. The app's data works the same whether or not anyone is
- * signed in. It reads no collections, so it takes no app's client type.
- */
 export function AccountPanel({ app }: { app: AppIdentity }) {
   const { session, actions } = useAccount();
   const syncFailing = useSyncFailing();
@@ -84,7 +70,6 @@ export function AccountPanel({ app }: { app: AppIdentity }) {
   const confirmSignOut = () => {
     actions.hasUnsyncedChanges().then(
       (unsynced) => setDialog({ kind: "sign-out", unsynced: unsynced ? "some" : "none" }),
-      // Signing out stays possible; the dialog warns that changes may be lost instead.
       (error: unknown) => {
         console.error("Could not check for unsynced changes", error);
         setDialog({ kind: "sign-out", unsynced: "unknown" });
@@ -118,13 +103,11 @@ export function AccountPanel({ app }: { app: AppIdentity }) {
   );
 }
 
-/** The open account dialog, which closes the passphrase step once the session needs none. */
 function useAccountDialog(session: AccountSession, initial: AccountDialog | (() => AccountDialog)) {
   const [dialog, setDialog] = useState(initial);
 
-  // A session can need no passphrase step after all, such as when this device
-  // already holds the key, so the step closes rather than wait for one. Set
-  // during render, as React suggests for state that follows a changed value.
+  // A session can need no passphrase step after all, such as when this device already holds the
+  // key.
   const awaitsPassphrase =
     session.kind === "starting" || session.kind === "needs-passphrase" || session.kind === "locked";
   if (dialog.kind === "passphrase" && !awaitsPassphrase) setDialog(CLOSED);
@@ -231,7 +214,6 @@ function AccountStatus({ app, session, actions, onOpen, onSignOut }: AccountStat
     case "syncing":
       return (
         <Menu>
-          {/* Disabled while the server can't confirm the saved account, which both actions need. */}
           <MenuTrigger
             disabled={!session.confirmed}
             render={<Button size="sm" intent="secondary" className="min-w-0 justify-between" />}
@@ -273,7 +255,6 @@ type AccountDialogsProps = {
   onOpen: (dialog: AccountDialog) => void;
 };
 
-/** The account's one dialog, showing the step `dialog` names. */
 function AccountDialogs({ app, dialog: current, session, actions, onOpen }: AccountDialogsProps) {
   const onDone = () => onOpen(CLOSED);
 
@@ -290,9 +271,8 @@ function AccountDialogs({ app, dialog: current, session, actions, onOpen }: Acco
       case "welcome":
         return (
           <DialogPopup>
-            {/* The wordmark, a step above a page title. No nudge lines "by" up under
-                the name: each app's first letter sits a different distance
-                inside its box, so any one nudge suits one name and not the rest. */}
+            {/* No nudge lines "by" up under the name: each app's first letter sits a different
+                distance inside its box. */}
             <div className="mb-8">
               <p className="font-title text-display text-accent">{app.name}</p>
               <p className="text-subhead font-normal text-text-muted">by Early Bird</p>
@@ -388,8 +368,6 @@ function AccountDialogs({ app, dialog: current, session, actions, onOpen }: Acco
                   onDone();
                   actions.signOut().catch((error: unknown) => {
                     console.error("Sign out failed", error);
-                    // Shows only while this dialog's host is still mounted: closing
-                    // Settings before sign-out fails leaves the failure to the log alone.
                     onOpen({ kind: "sign-out-failed" });
                   });
                 }}
@@ -420,7 +398,6 @@ function AccountDialogs({ app, dialog: current, session, actions, onOpen }: Acco
             onSubmit={async (form) => {
               if (formText(form, "email").trim().toLowerCase() !== dialog.email)
                 return "That isn't this account's email address.";
-              // The device reloads once its data is gone, which closes the dialog.
               await actions.deleteAccount();
             }}
           >

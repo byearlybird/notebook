@@ -1,7 +1,5 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Plates: the page `vp build` makes, and earlybird-sync's routes under /api/ on the same origin
-  // (worker/index.ts). `pnpm --filter plates release` deploys it, as every merge to main does.
   "name": "earlybird-plates",
   "main": "./worker/index.ts",
   "upload_source_maps": true,
@@ -13,8 +11,7 @@
     "run_worker_first": ["/api/*"],
   },
   "services": [{ "binding": "SYNC", "service": "earlybird-sync" }],
-  // Applied when this Worker kept spaces of its own; v2 removed them. Kept so a deploy matches what
-  // Cloudflare has recorded.
+  // Cloudflare has recorded these as applied, so a deploy has to keep matching them.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["SpaceObject"] },
     { "tag": "v2", "deleted_classes": ["SpaceObject"] },

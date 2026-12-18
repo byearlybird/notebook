@@ -20,11 +20,13 @@ const buttonVariants = cva(
       },
       size: {
         default: "px-6 py-2.5 text-control",
-        // The one action a screen is for, floating over its content; the page places it
         fab: "size-15 shrink-0 p-0 shadow-float [&>svg]:size-6",
         icon: "size-10 shrink-0 p-0",
         "icon-sm": "size-8 shrink-0 p-0 [&>svg]:size-3.5",
         sm: "px-4 py-2 text-label",
+        // As tall as a line of text, to sit in a header row without making it taller. Its press
+        // area reaches past it on a touch screen.
+        xs: "relative h-6 px-3 text-label pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-2.5",
       },
     },
     defaultVariants: {

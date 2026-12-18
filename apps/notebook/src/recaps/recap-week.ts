@@ -5,37 +5,28 @@ import type { TaskStatus } from "../entries/entry-schema";
 import type { HabitLane } from "../habits/habit-lanes";
 import type { Recap } from "./recap-schema";
 
-/** The Sunday that ends the week beginning weekStart. */
 function weekEnd(weekStart: Date): Date {
   return addDays(weekStart, 6);
 }
 
-/** "Oct 12 - 18": the week as its slot and copied text name it. */
 export function formatWeek(weekStart: Date, now: Date): string {
   return formatDateRange(weekStart, weekEnd(weekStart), { now });
 }
 
-/**
- * Whether a week has anything to sum up: something written or a habit done.
- * A habit missed every day alone isn't worth a recap.
- */
 function hasRecapContent(days: readonly EntryDay[], lanes: readonly HabitLane[]): boolean {
-  return days.some((day) => day.entries.length > 0) || lanes.some((lane) => lane.doneCount > 0);
+  return days.some((day) => day.entries.length > 0) || lanes.length > 0;
 }
 
-/** Whether a week's slot offers a recap: once its Sunday has come, and only if it has content. */
 export function canRecap(
   weekStart: Date,
   today: Date,
   days: readonly EntryDay[],
   lanes: readonly HabitLane[],
 ): boolean {
-  // ISO calendar dates have the same lexical and chronological order.
   if (localDayKey(weekEnd(weekStart)) > localDayKey(today)) return false;
   return hasRecapContent(days, lanes);
 }
 
-/** Each week's newest recap, keyed by its `weekStart`. */
 export function newestByWeek(recaps: readonly Recap[]): Map<DayKey, Recap> {
   const byWeek = new Map<DayKey, Recap>();
   for (const recap of recaps) {
@@ -50,7 +41,6 @@ const INDENT = "  ";
 const TASK_MARK: Record<TaskStatus, string> = {
   incomplete: "[ ]",
   complete: "[x]",
-  cancelled: "[-]",
 };
 
 function entryLine(entry: EntryNode): string {
@@ -64,19 +54,11 @@ function entryLine(entry: EntryNode): string {
   }
 }
 
-/** "Run: done 4 of 7 days"; a habit not active that week shows only days done, so it has no "of". */
-function habitLine({ habit, active, doneCount, dueCount }: HabitLane): string {
-  if (!active) return `${habit.name}: done ${plural(doneCount, "day")}`;
-  return `${habit.name}: done ${doneCount} of ${plural(dueCount, "day")}`;
+function habitLine({ habit, doneCount }: HabitLane): string {
+  return `${habit.name}: done ${plural(doneCount, "day")}`;
 }
 
-/**
- * A week as the outline the ai service reads: a heading per day written in,
- * then its trees as a nested Markdown list, tasks marked with their status,
- * then a Habits heading with how often each habit was done,
- * as the service's prompt describes. Days with nothing written are left out;
- * a week with nothing to recap is "".
- */
+/** The ai service's prompt (apps/ai) describes this format; change one with the other. */
 export function weekOutline(days: readonly EntryDay[], lanes: readonly HabitLane[]): string {
   if (!hasRecapContent(days, lanes)) return "";
   const lines: string[] = [];

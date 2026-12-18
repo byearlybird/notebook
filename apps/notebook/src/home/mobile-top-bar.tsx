@@ -2,19 +2,13 @@ import { CaretDownIcon, GearIcon } from "@phosphor-icons/react";
 import { Button, Drawer, DrawerPopup, DrawerTitle } from "@studio/ui";
 import { formatMonthYear } from "@studio/utils";
 import { useState } from "react";
+import { QuietButton } from "../app/quiet-button";
 import { HomeModeSwitch, HomeModeToggle } from "./home-mode-switch";
 import type { HomeMode } from "./home-mode-switch";
 import { MonthCalendar } from "./month-calendar";
 import { openSettings } from "../settings/settings-state";
 import { SettingsIcon } from "../settings/settings-icon";
 
-/**
- * Home's top bar on a narrow screen, for what its sidebar holds on a wide one:
- * the month opens the calendar in a sheet. On a phone, which has no sidebar, the
- * gear at its end opens Settings. Unlike the other tabs' bars, it
- * draws its edge from the start: Home opens partway through the days, so
- * there's always content under it.
- */
 export function MobileTopBar({
   selectedDate,
   today,
@@ -33,15 +27,14 @@ export function MobileTopBar({
   return (
     <header className="flex h-[calc(var(--safe-top)+3.5rem)] shrink-0 items-center gap-1 border-b border-vellum-edge bg-bg px-2 pt-(--safe-top) lg:hidden">
       <h1 className="flex flex-1 items-center text-heading font-semibold">
-        <button
-          type="button"
+        <QuietButton
           aria-haspopup="dialog"
-          className="flex h-10 items-center gap-2 rounded-control px-2 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none [&>svg]:size-4 [&>svg]:text-text-muted"
+          className="flex h-10 items-center gap-2 [&>svg]:size-4 [&>svg]:text-text-muted"
           onClick={() => setCalendarOpen(true)}
         >
           {formatMonthYear(selectedDate)}
           <CaretDownIcon aria-hidden="true" />
-        </button>
+        </QuietButton>
       </h1>
       <HomeModeToggle mode={mode} onChange={onModeChange} className="md:hidden" />
       <HomeModeSwitch mode={mode} onChange={onModeChange} className="mr-2 max-md:hidden" />

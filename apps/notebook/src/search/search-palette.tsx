@@ -11,7 +11,6 @@ import { $search, $searchOpen } from "./search-state";
 import { useNotebookQuery } from "../entries/use-notebook";
 import { usePinnedEntries } from "../entries/use-pinned-entries";
 
-/** Rows drawn at most; a search this broad is narrowed by typing more, not by scrolling. */
 const SHOWN_LIMIT = 50;
 
 function dayLabel(dayKey: DayKey, today: Date): string {
@@ -19,26 +18,15 @@ function dayLabel(dayKey: DayKey, today: Date): string {
   return formatRelativeDay(date, today) ?? formatCalendarDate(date, { now: today });
 }
 
-/**
- * Search over the whole app: Cmd+K, the sidebar's Search, or the
- * phone's search button opens it. Empty, it lists the pinned entries; typed
- * into, it finds entries by their text as it is typed, newest day first, the
- * match marked. Choosing one opens its day in Home, where it is edited.
- */
 export function NotebookSearch() {
   const open = useStore($searchOpen);
   const today = useToday();
   const search = useStore($search);
 
-  // Until the palette has finished closing, so its results stay while it fades.
   const [present, setPresent] = useState(false);
   const reading = open || present;
-  // Read only while searching: a read that reads nothing waits on no collection.
   const read = useNotebookQuery("searchableEntries", reading ? [] : null);
-  // The last entries read stay while closed, so reopening with a search still there shows its
-  // results at once rather than growing the palette as the fresh read lands mid-arrival.
   const entries = useLastRead(read);
-  // Typing stays responsive while a long notebook is filtered.
   const deferredSearch = useDeferredValue(search);
   const results = useMemo(
     () => (entries ? searchEntries(entries, deferredSearch) : []),
@@ -46,9 +34,6 @@ export function NotebookSearch() {
   );
   const needle = searchNeedle(deferredSearch);
   const showingPinned = needle === "";
-  // An empty search finds nothing, so it lists the pinned entries instead: on a phone,
-  // search is where they're kept, as the nav sidebar keeps them on a wide screen. Read as the
-  // sidebar reads them, so both list the same entries in the same order, empty ones included.
   const pinnedEntries = usePinnedEntries();
   const pinned = useMemo<SearchableEntry[]>(
     () => pinnedEntries?.map((entry) => ({ entry, parentText: null })) ?? [],

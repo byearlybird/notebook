@@ -35,11 +35,7 @@ import { TeaBagIcon } from "@phosphor-icons/react/dist/csr/TeaBag";
 import { WineIcon } from "@phosphor-icons/react/dist/csr/Wine";
 import type { Icon } from "@phosphor-icons/react";
 
-/**
- * The icons a meal's thumbnail can show, under the keys the ai Worker picks
- * from (apps/ai/src/meal-icon.ts, which says what food each stands for). A
- * meal stores its key.
- */
+/** The keys are the ones the ai Worker picks from (apps/ai/src/meal-icon.ts). */
 const MEAL_ICONS = {
   fish: FishIcon,
   shrimp: ShrimpIcon,
@@ -82,10 +78,6 @@ function isMealIconKey(key: string): key is MealIconKey {
   return Object.hasOwn(MEAL_ICONS, key);
 }
 
-/**
- * The key to show for a meal's stored one: the plain fork and knife for a meal
- * with none yet, or with one only a newer version of the app knows.
- */
 function shownIconKey(key: string | null | undefined): MealIconKey {
   return key != null && isMealIconKey(key) ? key : "fork-knife";
 }

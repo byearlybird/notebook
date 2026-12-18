@@ -6,14 +6,12 @@ import { absurd, Err, Ok } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import type { AccountContext } from "./context";
 
-/** The key a save replaces: null, or absent, for an account's first. */
 function parseReplaces(value: unknown): Result<KeyID | null, ParseError> {
   if (value === undefined || value === null) return Ok(null);
   const keyID = parseKeyID(value);
   return keyID.ok ? keyID : Err({ kind: "invalid", label: "key ID to replace" });
 }
 
-/** `keys`: the signed-in account's key bundle, which it reads to unlock sync and saves to set up, reset or change its passphrase. */
 export const keyRoutes: Record<string, Route<AccountContext>> = {
   keys: {
     async GET({ user: identify, keys }) {

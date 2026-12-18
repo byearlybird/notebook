@@ -10,11 +10,8 @@ export interface ToggleGroupProps<Value extends string> extends Omit<
 }
 
 /**
- * A row of icon buttons that share one pressed state -- lighter than a
- * `SegmentedControl`, for a toolbar where the choice sits among other
- * actions. One item is pressed at a time unless `multiple` is set; pressing
- * the pressed item again empties the value, so a group that must always hold
- * one should ignore an empty change. Give it an `aria-label`.
+ * Pressing the pressed item again empties the value, so a group that must always hold one should
+ * ignore an empty change.
  */
 export function ToggleGroup<Value extends string>({
   className,
@@ -30,7 +27,6 @@ export interface ToggleGroupItemProps<Value extends string> extends Omit<
   className?: string;
 }
 
-/** One button in a `ToggleGroup`. Its icon is its only content, so it needs an `aria-label`. */
 export function ToggleGroupItem<Value extends string>({
   className,
   ...props

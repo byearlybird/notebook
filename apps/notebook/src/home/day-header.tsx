@@ -4,11 +4,6 @@ import { SectionHeader } from "../app/section-header";
 
 type DayLabel = { primary: string; secondary: string | null };
 
-/**
- * Today, yesterday, and tomorrow get human labels; other days lead with the
- * date and retain the weekday as useful context. The compact label leaves out
- * the month, which the narrow layout's top bar already shows.
- */
 function formatDayHeader(date: Date): { full: DayLabel; compact: DayLabel } {
   const now = new Date();
   const formattedDate = formatCalendarDate(date, { month: "long", now });

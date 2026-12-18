@@ -6,10 +6,6 @@ import { isMealIconKey } from "./meal-icons";
 import type { MealIconKey } from "./meal-icons";
 import type { Meal } from "./meal-schema";
 
-/**
- * The icon an earlier meal of this name got, so a food eaten again needs no
- * request and gets its icon offline. Names differing only in case are one food.
- */
 function iconEatenBefore(meals: readonly Meal[], name: string): MealIconKey | undefined {
   const key = name.toLowerCase();
   for (const meal of meals) {
@@ -19,11 +15,7 @@ function iconEatenBefore(meals: readonly Meal[], name: string): MealIconKey | un
   return undefined;
 }
 
-/**
- * The `icon` to save with a meal named `name`, last saved as `savedName` (none
- * for a new meal): nothing for an unchanged name, which keeps its icon; else
- * the icon the name got before, or null to have one picked.
- */
+/** Undefined leaves the meal's icon as it is; null has one picked. */
 function iconOnSave(
   meals: readonly Meal[],
   name: string,
@@ -33,7 +25,6 @@ function iconOnSave(
   return iconEatenBefore(meals, name) ?? null;
 }
 
-/** The icon in the ai Worker's reply `{ icon }`, if it is one this version can show. */
 function parseIconReply(body: string): Result<MealIconKey, string> {
   const json = parseJSON(body, "icon response");
   if (!json.ok || !isRecord(json.value)) return Err("The ai service's reply wasn't an icon");
@@ -45,19 +36,15 @@ function parseIconReply(body: string): Result<MealIconKey, string> {
 }
 
 /**
- * A pick takes about half a second. Names are asked about one at a time, so
- * this keeps one stuck request from holding up the rest.
+ * A pick takes about half a second. Names are asked about one at a time, so a stuck request would
+ * hold up the rest.
  */
 const ICON_REQUEST_TIMEOUT_MS = 15_000;
 
-/**
- * The ai Worker refuses a longer name (`MAX_MEAL_NAME_CHARS` in
- * apps/ai/src/meal-icon.ts), and the sheet doesn't limit one. The start of a
- * name says enough about the dish.
- */
+/** The ai Worker refuses a longer name (`MAX_MEAL_NAME_CHARS` in apps/ai/src/meal-icon.ts). */
 const MAX_NAME_CHARS_SENT = 200;
 
-/** Asks the ai Worker which icon suits a meal's name. Only the name leaves the device. */
+/** Only the name leaves the device. */
 async function requestMealIcon(name: string): Promise<Result<MealIconKey, string>> {
   const signal = AbortSignal.timeout(ICON_REQUEST_TIMEOUT_MS);
   const reply = await postToAi("icon", { text: name.slice(0, MAX_NAME_CHARS_SENT) }, signal);
@@ -66,10 +53,6 @@ async function requestMealIcon(name: string): Promise<Result<MealIconKey, string
   return parseIconReply(reply.value.body);
 }
 
-/**
- * The names of meals with no icon yet, each once: names differing only in case
- * are one food, given as first spelled in `meals`.
- */
 function namesWithoutIcons(meals: readonly Meal[]): string[] {
   const names = new Map<string, string>();
   for (const meal of meals) {
@@ -79,14 +62,6 @@ function namesWithoutIcons(meals: readonly Meal[]): string[] {
   return [...names.values()];
 }
 
-/**
- * Picks an icon for each of `names` and writes it to the meals of that name
- * still without one, as the database then holds them, so one renamed or deleted
- * while the request was out is left alone: the icon the name got before, else the ai Worker's pick.
- * One name at a time, so a long history doesn't send hundreds of requests at
- * once. A name with no answer keeps its fork and knife, and the reason is
- * logged. Rejects only if a local write fails.
- */
 async function pickMealIcons(
   db: PlatesDb,
   meals: readonly Meal[],

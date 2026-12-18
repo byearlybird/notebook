@@ -1,18 +1,20 @@
 import { CaretRightIcon, RowsIcon, SparkleIcon } from "@phosphor-icons/react";
-import { Button, Card, EmptyState, ScrollArea, ScrollAreaViewport, Working } from "@studio/ui";
+import { Button, Card, EmptyState, Working } from "@studio/ui";
 import { addDays, dateRange, localDayFromKey, localDayKey, startOfWeek } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ScrollPane } from "../app/scroll-pane";
 import type { EntryDay, EntryNode } from "../entries/entry-model";
 import { useHomeEntries } from "../entries/use-home-entries";
 import { useNotebookQuery } from "../entries/use-notebook";
 import { HabitIcon } from "../habits/habit-icon";
-import { habitWeeks, laneCount } from "../habits/habit-lanes";
+import { habitWeeks } from "../habits/habit-lanes";
 import type { HabitLane } from "../habits/habit-lanes";
 import { useDayHabits } from "../habits/use-habits";
 import { useWeekRecaps } from "../recaps/recap-queries";
 import type { Recap } from "../recaps/recap-schema";
 import { RecapFailure } from "../recaps/recap-slot";
+import { RecapMark, RecapSummary } from "../recaps/recap-text";
 import { canRecap, formatWeek } from "../recaps/recap-week";
 import { useRecapRequest } from "../recaps/recapping";
 
@@ -20,7 +22,7 @@ const WEEKS_PER_PAGE = 8;
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** Whole weeks from one Monday back to a later one; rounding absorbs a daylight-saving hour. */
+// Rounding absorbs a daylight-saving hour.
 function weeksBetween(earlierMonday: Date, laterMonday: Date): number {
   return Math.round((laterMonday.getTime() - earlierMonday.getTime()) / WEEK_MS);
 }
@@ -39,7 +41,6 @@ const weekGapRuleVariants = cva("h-8 border-l-2 border-dotted", {
 
 type TaskCounts = { done: number; open: number };
 
-/** Tasks done and still open across a week's trees, nested ones included. */
 function countTasks(days: readonly EntryDay[]): TaskCounts {
   const counts = { done: 0, open: 0 };
   const visit = (entry: EntryNode) => {
@@ -51,17 +52,6 @@ function countTasks(days: readonly EntryDay[]): TaskCounts {
   return counts;
 }
 
-/**
- * Home folded to one card per week written in, newest first: the week's
- * recap, its task counts and its habits, to skim without scrolling past every
- * day. Opening a week returns to the days at its Monday.
- *
- * The selected date's week is outlined, or, with nothing written in it, the
- * gap it falls in is. Each new `scrollRequest` scrolls there, reading further
- * back first when the week is older than the cards so far. A week with neither
- * a card nor a gap of its own lands on the next older card, or nowhere when
- * none has been read.
- */
 export function WeeksView({
   today,
   selectedDate,
@@ -102,25 +92,17 @@ export function WeeksView({
     earliestDay != null && firstRead !== undefined && earliestDay < localDayKey(firstRead);
   const byDay = useDayHabits(dates);
   const recapsByWeek = useWeekRecaps(dates);
-  const lanesByWeek = useMemo(
-    () => byDay && habitWeeks(byDay, weekStarts, today),
-    [byDay, weekStarts, today],
-  );
+  const lanesByWeek = useMemo(() => byDay && habitWeeks(byDay, weekStarts), [byDay, weekStarts]);
 
-  // Only weeks with entries get a card, each knowing how many weeks back it is.
   const writtenWeeks = weekStarts
     .map((weekStart, back) => {
-      // dates runs oldest first, so the week `back` weeks ago starts this far in.
       const offset = 7 * (weekCount - 1 - back);
       return { weekStart, back, days: days.slice(offset, offset + 7) };
     })
     .filter((week) => week.days.some((day) => day.entries.length > 0));
 
-  // The selected week's card, or the older card past the gap it falls in.
   const landingBack = writtenWeeks.find((week) => week.back >= selectedBack)?.back;
 
-  // Scrolls once the landing has been read and drawn, before paint, so the
-  // list never shows from the top first.
   useLayoutEffect(() => {
     if (!scrollPending) return;
     const target = viewportRef.current?.querySelector("[data-scroll-target]");
@@ -130,71 +112,60 @@ export function WeeksView({
   }, [scrollPending, scrollRequest, landingBack]);
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg max-lg:order-last lg:h-full">
-      {/* The same band as the days', so the first card lands level with the sidebar. */}
-      <div className="h-4 shrink-0 max-lg:hidden" aria-hidden="true" />
-      <ScrollArea className="flex-1">
-        <ScrollAreaViewport
-          ref={viewportRef}
-          className="overscroll-contain max-md:pb-(--tab-bar-clearance)"
-        >
-          <div className="flex w-full flex-col gap-3 px-4 pt-2 pb-10 lg:px-6">
-            {writtenWeeks.map((week, index) => {
-              // A run of empty weeks between two cards is one gap; those before
-              // the newest card or after the oldest aren't between anything.
-              const newer = writtenWeeks[index - 1];
-              const skipped = newer ? week.back - newer.back - 1 : 0;
-              const gapHoldsSelected =
-                newer !== undefined && selectedBack > newer.back && selectedBack < week.back;
-              const landsHere = scrollPending && week.back === landingBack;
-              return (
-                <Fragment key={week.weekStart.getTime()}>
-                  {skipped > 0 ? (
-                    <WeekGap
-                      weeks={skipped}
-                      nothingWrittenIn={gapHoldsSelected ? selectedWeek : undefined}
-                      today={today}
-                      scrollTarget={scrollPending && gapHoldsSelected}
-                    />
-                  ) : null}
-                  <WeekCard
-                    selected={week.back === selectedBack}
-                    scrollTarget={landsHere && !gapHoldsSelected}
-                    weekStart={week.weekStart}
-                    days={week.days}
-                    recap={recapsByWeek.get(localDayKey(week.weekStart))}
-                    lanes={lanesByWeek?.[week.back]?.lanes ?? []}
-                    today={today}
-                    onOpen={() => onOpenWeek(week.weekStart)}
-                  />
-                </Fragment>
-              );
-            })}
-            {hasEarlier ? (
-              <Button
-                intent="ghost"
-                size="sm"
-                className="self-center"
-                onClick={() => {
-                  // Reading further back for itself, not for a pick still waiting to land.
-                  setScrolledRequest(scrollRequest);
-                  setWeekCount((count) => count + WEEKS_PER_PAGE);
-                }}
-              >
-                Earlier weeks
-              </Button>
-            ) : null}
-            {earliestDay === null ? (
-              <EmptyState
-                icon={RowsIcon}
-                title="No weeks yet"
-                detail="Each week you write in gets a card here."
+    <ScrollPane ref={viewportRef}>
+      <div className="flex w-full flex-col gap-3 px-4 pt-2 pb-10 lg:px-6">
+        {writtenWeeks.map((week, index) => {
+          const newer = writtenWeeks[index - 1];
+          const skipped = newer ? week.back - newer.back - 1 : 0;
+          const gapHoldsSelected =
+            newer !== undefined && selectedBack > newer.back && selectedBack < week.back;
+          const landsHere = scrollPending && week.back === landingBack;
+          return (
+            <Fragment key={week.weekStart.getTime()}>
+              {skipped > 0 ? (
+                <WeekGap
+                  weeks={skipped}
+                  nothingWrittenIn={gapHoldsSelected ? selectedWeek : undefined}
+                  today={today}
+                  scrollTarget={scrollPending && gapHoldsSelected}
+                />
+              ) : null}
+              <WeekCard
+                selected={week.back === selectedBack}
+                scrollTarget={landsHere && !gapHoldsSelected}
+                weekStart={week.weekStart}
+                days={week.days}
+                recap={recapsByWeek.get(localDayKey(week.weekStart))}
+                lanes={lanesByWeek?.[week.back]?.lanes ?? []}
+                today={today}
+                onOpen={() => onOpenWeek(week.weekStart)}
               />
-            ) : null}
-          </div>
-        </ScrollAreaViewport>
-      </ScrollArea>
-    </div>
+            </Fragment>
+          );
+        })}
+        {hasEarlier ? (
+          <Button
+            intent="ghost"
+            size="sm"
+            className="self-center"
+            onClick={() => {
+              // Reading further back for itself, not for a pick still waiting to land.
+              setScrolledRequest(scrollRequest);
+              setWeekCount((count) => count + WEEKS_PER_PAGE);
+            }}
+          >
+            Earlier weeks
+          </Button>
+        ) : null}
+        {earliestDay === null ? (
+          <EmptyState
+            icon={RowsIcon}
+            title="No weeks yet"
+            detail="Each week you write in gets a card here."
+          />
+        ) : null}
+      </div>
+    </ScrollPane>
   );
 }
 
@@ -232,9 +203,7 @@ function WeekCard({
     >
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="flex flex-1 items-center gap-1.5 text-subhead font-semibold">
-          {recap ? (
-            <SparkleIcon aria-hidden="true" weight="fill" className="size-3.5 text-accent" />
-          ) : null}
+          {recap ? <RecapMark /> : null}
           {week}
         </h2>
         <p className="flex gap-3 text-caption text-text-muted tabular-nums">
@@ -242,13 +211,13 @@ function WeekCard({
           {tasks.open > 0 ? <span>{tasks.open} open</span> : null}
         </p>
       </header>
-      <div className="mt-2">
-        {recap ? (
-          <p className="whitespace-pre-line pointer-fine:select-text">{recap.summary}</p>
-        ) : (
+      {recap ? (
+        <RecapSummary summary={recap.summary} />
+      ) : (
+        <div className="mt-2">
           <RecapRequest weekStart={weekStart} days={days} lanes={lanes} today={today} />
-        )}
-      </div>
+        </div>
+      )}
       <footer className="mt-3 flex items-center gap-4">
         <ul className="flex flex-1 flex-wrap gap-x-4 gap-y-1">
           {lanes.map((lane) => (
@@ -258,7 +227,7 @@ function WeekCard({
             >
               <HabitIcon icon={lane.habit.icon} />
               <span className="sr-only">{lane.habit.name}</span>
-              {laneCount(lane)}
+              {lane.doneCount}
             </li>
           ))}
         </ul>
@@ -271,10 +240,6 @@ function WeekCard({
   );
 }
 
-/**
- * A dotted rule standing in for weeks with nothing written between two cards,
- * naming the selected week when it is one of them.
- */
 function WeekGap({
   weeks,
   nothingWrittenIn,
@@ -305,7 +270,6 @@ function WeekGap({
   );
 }
 
-/** Where a week without a recap offers one, as its slot between the days does. */
 function RecapRequest({
   weekStart,
   days,

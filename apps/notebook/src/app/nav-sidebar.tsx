@@ -8,7 +8,6 @@ import { openSearch, SEARCH_SHORTCUT } from "../search/search-state";
 import { openSettings } from "../settings/settings-state";
 import { SettingsIcon } from "../settings/settings-icon";
 
-// Per device, like the pinned list's collapse: the room it takes is about this screen.
 const WIDTH_KEY = "notebook.nav-sidebar-width";
 const DEFAULT_WIDTH_PX = 240;
 const MIN_WIDTH_PX = 200;
@@ -20,10 +19,6 @@ function readWidthPx(): number {
   return Math.min(MAX_WIDTH_PX, Math.max(MIN_WIDTH_PX, stored));
 }
 
-/**
- * Navigation from a tablet's width up, in place of the phone's tab bar.
- * Between `md` and `lg` the tabs beside it keep their phone layout.
- */
 export function NavSidebar() {
   const { markedTab, tabButton } = useTabNav();
   const [widthPx, setWidthPx] = useState(readWidthPx);
@@ -42,7 +37,6 @@ export function NavSidebar() {
       <div className="h-7 shrink-0" />
       <SidebarNav className="min-h-0 flex-1 px-3 pt-2 pb-6">
         <div className="flex flex-col gap-1">
-          {/* Not a destination, so never current: the fill stays on the tab behind the palette. */}
           <SidebarNavItem render={<button type="button" />} onClick={openSearch}>
             <MagnifyingGlassIcon />
             Search
@@ -61,7 +55,6 @@ export function NavSidebar() {
           <NavPinned />
         </div>
         <div className="border-t border-border pt-3">
-          {/* Opens the settings sheet over the tab, so, like Search, it is not current. */}
           <SidebarNavItem
             render={<button type="button" />}
             aria-haspopup="dialog"

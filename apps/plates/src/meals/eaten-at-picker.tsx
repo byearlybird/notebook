@@ -9,18 +9,14 @@ function formatDay(day: Date, now: Date) {
   return formatRelativeDay(day, now) ?? formatCalendarDate(day, { weekday: true, now });
 }
 
-/** The `datetime-local` input's own format: local time to the minute, `2026-11-09T19:42` */
 function toInputValue(date: Date) {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${localDayKey(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 /**
- * A quiet label at the end of the sheet's title line, "Today, now" until a time is picked,
- * with a native date-and-time input laid invisibly over it, so a tap opens the
- * phone's own picker. iOS ignores the input's `max`
- * (https://bugs.webkit.org/show_bug.cgi?id=223128), so a time still to come
- * is flagged here, and the sheet's Save refuses it.
+ * iOS ignores the input's `max` (https://bugs.webkit.org/show_bug.cgi?id=223128), so a time still
+ * to come is flagged here, and the sheet's Save refuses it.
  */
 export function EatenAtPicker({
   value,
@@ -29,13 +25,10 @@ export function EatenAtPicker({
   changed,
   onReset,
 }: {
-  /** Undefined until picked, meaning now */
   value: Date | undefined;
   onChange: (value: Date) => void;
   now: Date;
-  /** Marks the label once it differs from what the sheet opened with */
   changed: boolean;
-  /** Shown as "Use now" when given */
   onReset?: () => void;
 }) {
   const at = value ?? now;
@@ -52,7 +45,6 @@ export function EatenAtPicker({
           <ClockIcon aria-hidden="true" className="size-3.5 shrink-0" />
           {formatDay(at, now)}, {value ? timeFormat.format(value) : "now"}
           <CaretDownIcon aria-hidden="true" className="size-2.5 shrink-0 opacity-70" />
-          {/* 16px text keeps iOS from zooming in on focus */}
           <input
             type="datetime-local"
             aria-label="When eaten"

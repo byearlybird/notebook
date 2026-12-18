@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import Sortable from "sortablejs";
 import type { MoveTarget } from "../entries/entry-actions";
-import { KIND_LABEL, tickedStatus, toggledStatus, treeHeight } from "../entries/entry-model";
+import { KIND_LABEL, tickedStatus, treeHeight } from "../entries/entry-model";
 import type { Content, EntryNode } from "../entries/entry-model";
 import { parseEntryID } from "../entries/entry-schema";
 import type { Entry, EntryID } from "../entries/entry-schema";
@@ -28,31 +28,25 @@ import {
   MAX_NESTING_DEPTH,
 } from "./visible-rows";
 
-/** Long enough to tell a hold from a tap, short enough not to feel stuck. */
 const HOLD_TO_DRAG_MS = 300;
 
-/** How far a press may travel during the hold and still lift the row, rather than scroll or select. */
 const HOLD_SLOP_PX = 4;
 
-/** Every list, at every level of every day, shares one group, so entries drag between any of them. */
 const DRAG_GROUP = "entries";
 
 type Dispatch = (command: EntryCommand) => boolean;
 
 type DragPreview = {
   entryId: EntryID;
-  /** Levels the dragged entry and its descendants span, 1 for an entry with no children. */
   treeHeight: number;
   indicator: HTMLDivElement;
   originalIds: EntryID[];
   sourceList: HTMLElement;
   targetIds: EntryID[];
   targetList: HTMLElement;
-  /** The lists offered the current pointer move, innermost first. */
   offered: Sortable.MoveEvent[];
 };
 
-/** How deep a list sits: 0 for a day's top level. */
 function listDepth(list: HTMLElement): number {
   return Number(list.dataset.depth ?? 0);
 }
@@ -61,9 +55,7 @@ function sameOrder(left: EntryID[], right: EntryID[]): boolean {
   return left.length === right.length && left.every((id, index) => id === right[index]);
 }
 
-/** Points the preview at the spot event hovers, or back at the start if the entry can't land there. */
 function aimAt(preview: DragPreview, event: Sortable.MoveEvent) {
-  // Landing inside its own subtree, or nesting past the limit, leaves the entry where it was.
   if (
     event.dragged.contains(event.to) ||
     listDepth(event.to) + preview.treeHeight > MAX_NESTING_DEPTH
@@ -91,7 +83,6 @@ function aimAt(preview: DragPreview, event: Sortable.MoveEvent) {
   preview.targetList = event.to;
 
   const listRect = event.to.getBoundingClientRect();
-  // Hovering the list itself rather than a row puts the line at its top.
   let lineY: number;
   if (event.related === event.to) {
     lineY = listRect.top;
@@ -101,7 +92,6 @@ function aimAt(preview: DragPreview, event: Sortable.MoveEvent) {
   preview.indicator.style.cssText = `left: ${listRect.left}px; top: ${lineY - 1}px; width: ${listRect.width}px;`;
 }
 
-/** Wires a list up once and keeps its drop behavior current. */
 function useSortableList(
   listRef: RefObject<HTMLUListElement | null>,
   onDrop: (entryId: EntryID, targetList: HTMLElement, orderedIds: EntryID[]) => void,
@@ -129,13 +119,11 @@ function useSortableList(
       // press on the row's grip drags at once; see `notePress`.
       delay: HOLD_TO_DRAG_MS,
       touchStartThreshold: HOLD_SLOP_PX,
-      // Styles the row the moment it lifts, before it has moved.
       chosenClass: "drag-chosen",
       forceFallback: true,
       // A nested list's ghost would otherwise be appended inside the row it is dragged out of.
       fallbackOnBody: true,
       group: DRAG_GROUP,
-      // The text and toolbar of the entry being edited keep their own presses.
       filter: "textarea, [role=toolbar]",
       preventOnFilter: false,
       onChoose: () => {
@@ -208,7 +196,6 @@ function useSortableList(
     // only lifts its own list's direct children, so that list ignores it.
     function notePress(event: PointerEvent) {
       heldPress = false;
-      // The grip is a deliberate grab, so it lifts at once; anywhere else must be held.
       const onHandle =
         event.target instanceof Element && event.target.closest("[data-drag-handle]") !== null;
       sortable.option("delay", onHandle ? 0 : HOLD_TO_DRAG_MS);
@@ -225,10 +212,7 @@ function useSortableList(
   }, [listRef]);
 }
 
-/**
- * Where a list files what lands in it -- read off the list itself, since a
- * drop can land in one a different entry area owns.
- */
+/** Read off the list itself, since a drop can land in one a different entry area owns. */
 function dropTarget(list: HTMLElement): MoveTarget | null {
   const { parentId, dayKey } = list.dataset;
   if (parentId !== undefined) {
@@ -239,7 +223,6 @@ function dropTarget(list: HTMLElement): MoveTarget | null {
   return day.ok ? { kind: "day", date: localDayFromKey(day.value) } : null;
 }
 
-/** Only direct children are siblings; descendants belong to their own lists. */
 function entryIds(list: HTMLElement): EntryID[] {
   return [...list.children].flatMap((item) => {
     if (!(item instanceof HTMLElement)) return [];
@@ -248,10 +231,6 @@ function entryIds(list: HTMLElement): EntryID[] {
   });
 }
 
-/**
- * The mark a row leads with. A task's is its checkbox, which wears a ring while
- * folded; any other row with children is a fold toggle.
- */
 function glyphFor(
   node: EntryNode,
   content: Content,
@@ -280,7 +259,6 @@ function glyphFor(
   return <NoteBullet />;
 }
 
-/** One entry: its row, and under it the list of its children. Only this re-renders as its row is typed in. */
 function EntryItem({
   node,
   previousSibling,
@@ -297,10 +275,8 @@ function EntryItem({
   const editing = useEditingOf(editor, node.id);
   const selected = useSelectedOf(editor, node.id);
   const { dispatch } = editor;
-  // The row's kind and status stay as stored, so a change made elsewhere shows while it's open.
   const current: Content = editing ? { ...node, text: editing.text } : node;
   const caret = editing ? editing.caret : null;
-  // The row as the editor's rules read it, so the toolbar's buttons and the keys agree.
   const row = {
     depth,
     treeHeight: treeHeight(node),
@@ -321,10 +297,6 @@ function EntryItem({
       ? () => dispatch({ kind: "setPinned", id, pinned: !node.pinned })
       : undefined,
     onDelete: canDelete(row) ? () => dispatch({ kind: "delete", id }) : undefined,
-    onToggleStatus: (status) => {
-      if (current.kind !== "task") return;
-      dispatch({ kind: "setStatus", id, status: toggledStatus(current.status, status) });
-    },
   };
 
   return (
@@ -363,10 +335,6 @@ function EntryItem({
   );
 }
 
-/**
- * Owns a complete interactive entry tree: its rows, keyboard nesting, and
- * every sortable list.
- */
 export function EntryArea({
   dayKey,
   nodes,
@@ -375,14 +343,11 @@ export function EntryArea({
   editor,
   onPickDate,
 }: {
-  /** The day a day's top level files what's dropped in it under. */
   dayKey?: DayKey;
   nodes: EntryNode[];
-  /** The nesting props default to the root level; only the recursive call sets them. */
   parentId?: EntryID | null;
   depth?: number;
   editor: EntryEditor;
-  /** Opens the view's date picker for a top-level entry. */
   onPickDate: (entry: Entry) => void;
 }) {
   const listRef = useRef<HTMLUListElement>(null);
@@ -430,14 +395,12 @@ export function EntryArea({
 }
 
 /**
- * An empty day's first row, before it exists: tapping it adds a note there.
- * Without `data-id` it is neither dragged nor counted among the list's
- * entries, so a drop onto an empty day still lands in the list.
+ * Without `data-id` it is neither dragged nor counted among the list's entries, so a drop onto an
+ * empty day still lands in the list.
  */
 function NotePlaceholder({ onStart }: { onStart: () => void }) {
   return (
     <li className="-mx-2">
-      {/* Lines up with `EntryRow`'s glyph and text, so the note opens in place. */}
       <button
         type="button"
         aria-label="Add note"

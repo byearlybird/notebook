@@ -29,25 +29,16 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   target: MealTarget;
-  /** Increments with each opening, so each starts a fresh form */
   session: number;
-  /** When this opening happened, which "now" means until a time is picked */
   openedAt: Date;
-  /** For suggesting names already eaten */
   meals: readonly Meal[];
 };
 
-/**
- * Logs a meal or a snack, or edits or deletes one from the timeline: a name and
- * the ratings, fullness for a meal only, and when it was eaten if not now.
- */
 export function MealSheet({ open, onOpenChange, target, session, openedAt, meals }: Props) {
   const editing = target.kind === "edit" ? target.meal : undefined;
   const loggedAt = editing ? new Date(editing.eatenAt) : undefined;
-  // Held here rather than in the form, as the time sits on the title's line. Like the
-  // form, it starts afresh with each opening. `now` is what a picked time is checked
-  // against: taken afresh with each pick, so a time from after the sheet opened isn't
-  // mistaken for one still to come.
+  // `now` is taken afresh with each pick, so a time from after the sheet opened isn't mistaken for
+  // one still to come.
   const fresh = { session, eatenAt: loggedAt, now: openedAt };
   const [when, setWhen] = useState(fresh);
   if (when.session !== session) setWhen(fresh);
@@ -90,9 +81,7 @@ function MealForm({
   onDone,
 }: {
   editing: Meal | undefined;
-  /** The picked time, when it differs from what the sheet opened with */
   movedTo: Date | undefined;
-  /** Whether `movedTo` is still to come, which Save refuses */
   movedToFuture: boolean;
   meals: readonly Meal[];
   onDone: () => void;
@@ -100,7 +89,6 @@ function MealForm({
   const db = usePlates();
   const [kind, setKind] = useState<Meal["kind"]>(editing?.kind ?? "meal");
   const [name, setName] = useState(editing?.name ?? "");
-  // Kept while Snack is picked, so switching back finds it where it was
   const [fullness, setFullness] = useState<number>(
     editing?.kind === "meal" ? editing.fullness : FULLNESS.start,
   );
@@ -243,7 +231,6 @@ function Rating({
       <span id={labelId} className="text-body font-semibold">
         {label}
       </span>
-      {/* The slider reads its value and wording out itself */}
       <div aria-hidden="true" className="flex min-h-10 items-center gap-3">
         <span className="w-[2ch] shrink-0 text-title font-bold tabular-nums">{value}</span>
         <span className="flex flex-col text-label">

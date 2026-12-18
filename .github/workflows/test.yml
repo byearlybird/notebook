@@ -1,6 +1,5 @@
 name: Test
 
-# Runs on every pull request, and deploy.yml calls it before a release, so both run the same checks
 on:
   pull_request:
   workflow_call:
@@ -8,7 +7,6 @@ on:
 permissions:
   contents: read
 
-# A newer push to a pull request replaces the run of an older one. A release's run is never cancelled.
 concurrency:
   group: test-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

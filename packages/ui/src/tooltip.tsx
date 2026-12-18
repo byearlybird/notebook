@@ -1,21 +1,15 @@
 import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
 import type { ReactElement } from "react";
 
-/**
- * Wraps a group of tooltips, such as a toolbar's, so that once one has opened
- * the next opens at once as the pointer moves along the group.
- */
 export const TooltipProvider = BaseTooltip.Provider;
 
 export interface TooltipProps {
-  /** The trigger. It keeps its own `aria-label`; the tooltip is for sighted pointer users. */
   children: ReactElement;
   label: string;
-  /** A keyboard shortcut for the same action, written as the platform writes it, e.g. "⌘J". */
   shortcut?: string;
 }
 
-/** A short label shown on hover or focus. Touch doesn't open it, so nothing may rely on it. */
+/** Touch doesn't open it, so nothing may rely on it. */
 export function Tooltip({ children, label, shortcut }: TooltipProps) {
   return (
     <BaseTooltip.Root>

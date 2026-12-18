@@ -1,38 +1,36 @@
-# ui
+# UI gallery
 
-A gallery of the `@studio/ui` components, for seeing every variant while
-building them.
+A gallery of the early bird design system: every `@studio/ui` component and
+its variants on one site, for seeing them while building them.
 
-```bash
-pnpm dev:ui
-```
+**Status:** beta. Live at [ui.byearlybird.com](https://ui.byearlybird.com).
 
-It serves on port 1421 and hot-reloads as the components or their previews
-change.
+![The gallery showing Button: its intents, sizes and icon variants](docs/screenshot.png)
 
-## Deploying
+## Try it
 
-`pnpm exec vp run --filter ui build` outputs a static `dist/`. It deploys as a
-Cloudflare Workers static-assets site (`wrangler.jsonc`), served from
-`ui.byearlybird.com`:
+Open [ui.byearlybird.com](https://ui.byearlybird.com), or from the repo root:
 
 ```sh
-pnpm exec vp run --filter ui release # build, then wrangler deploy
+pnpm install
+pnpm dev:ui   # prints Local: http://localhost:1421/
 ```
 
-A pull request that changes this app or `packages/ui` gets a Preview of its
-own, to try a component on a phone before merging
-(`.github/workflows/preview.yml`). The workflow posts its URL on the pull
-request and deletes the Preview when the pull request closes.
+The sidebar lists every component; the first, Badge, is open.
+
+## Features
+
+- **One page per component,** with each state side by side rather than behind
+  controls.
+- **No registration.** A new preview file shows up in the sidebar by its name.
+- **Hot reload** as components or their previews change.
+- **A Preview per pull request,** to try a component on a phone before merging.
 
 ## Writing a preview
 
-Each component has one file in `packages/ui/previews`, named after the
-component's source file: `segmented-control.tsx` is previewed by
-`segmented-control.preview.tsx`. The app finds them by that suffix, so a new
-file shows up in the sidebar with no registration.
-
-Every exported function is one story, rendered in the order it is written:
+Each component has one file in `packages/ui/previews`, named after its source
+file: `segmented-control.tsx` is previewed by `segmented-control.preview.tsx`.
+Every exported function is one story, rendered in the order written:
 
 ```tsx
 import { Button } from "@studio/ui";
@@ -49,7 +47,28 @@ export function Intents() {
 
 - Name stories in PascalCase; `WithIcons` is titled "With icons".
 - Import from `@studio/ui`, as an app would, not from the package's `src`.
-- Show states side by side rather than behind controls -- a story is a
-  fixed arrangement, so put the disabled and invalid cases on the page.
-- Previews sit outside the package's `src`, so apps scanning `@studio/ui` with
-  `@source` don't build their utilities into their own CSS.
+- Put the disabled and invalid cases on the page: a story is a fixed
+  arrangement.
+
+## Develop locally
+
+Needs Node 24 and pnpm. Run everything from the repo root:
+
+```sh
+pnpm dev:ui
+pnpm exec vp run --filter ui build   # type-check and build to dist/
+```
+
+Merging to `main` deploys it. It has no tests: the gallery is where the
+components are checked, by eye.
+
+## How it fits in this repo
+
+- [`@studio/ui`](../../packages/ui/README.md): the components it shows, and
+  the previews themselves. Previews sit outside the package's `src`, so apps
+  scanning `@studio/ui` don't build the previews' utilities into their CSS.
+
+## Links
+
+- Engineering standards: [CLAUDE.md](../../CLAUDE.md)
+- License: [MPL 2.0](../../LICENSE)

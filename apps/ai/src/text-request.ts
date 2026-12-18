@@ -2,9 +2,7 @@ import { Err, isRecord, Ok, parseString } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 
 /**
- * The text a route works on, trimmed, from a request body `{ text }`: refused
- * when blank or over `maxChars`, each route's cap on what one anonymous request
- * can cost, since nothing identifies a caller to meter.
+ * `maxChars` caps what one anonymous request can cost, since nothing identifies a caller to meter.
  */
 export function parseTextRequest(body: unknown, maxChars: number): Result<string, ParseError> {
   if (!isRecord(body)) return Err({ kind: "invalid", label: "request body" });

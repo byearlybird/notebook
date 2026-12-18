@@ -2,7 +2,7 @@ import type { Branded } from "./brand";
 import { absurd, Err, Ok } from "./result";
 import type { Result } from "./result";
 
-/** Why a value from outside failed to parse. `label` names the value, in lower case. */
+/** `label` names the value, in lower case. */
 export type ParseError =
   | { readonly kind: "invalid"; readonly label: string }
   | { readonly kind: "too-small"; readonly label: string; readonly min: number }
@@ -21,7 +21,6 @@ export type ParseError =
 
 const capitalized = (label: string): string => label.charAt(0).toUpperCase() + label.slice(1);
 
-/** A parse error as a sentence, for a response body or an exception. */
 export function describeParseError(error: ParseError): string {
   switch (error.kind) {
     case "invalid":
@@ -38,19 +37,17 @@ export function describeParseError(error: ParseError): string {
 }
 
 /**
- * The value of an Ok. For an Err, throws a TypeError that starts with `what`,
- * for input no caller can handle, such as a malformed response from a server.
+ * Throws a TypeError that starts with `what`, for input no caller can handle, such as a malformed
+ * response from a server.
  */
 export function orThrow<T>(result: Result<T, ParseError>, what: string): T {
   if (!result.ok) throw new TypeError(`${what}: ${describeParseError(result.error)}`);
   return result.value;
 }
 
-/** Whether a value is an object that is not an array: the shape of a JSON object, before its fields are checked. */
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 
-/** The value JSON `text` encodes, before its shape is checked; `label` names the text, such as "backup file". */
 export function parseJSON(text: string, label: string): Result<unknown, ParseError> {
   try {
     return Ok(JSON.parse(text));
@@ -73,7 +70,6 @@ export function parseNullable<T>(
 const isID = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= 128;
 
-/** An ID string, branded as `ID`. Each brand's parser is the one caller for its brand. */
 export function parseID<ID extends Branded<string, string>>(
   value: unknown,
   label: string,
@@ -84,12 +80,10 @@ export function parseID<ID extends Branded<string, string>>(
 export const isCount = (value: unknown, min = 0): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= min;
 
-/** A safe integer of at least `min`. */
 export function parseCount(value: unknown, label: string, min = 0): Result<number, ParseError> {
   return isCount(value, min) ? Ok(value) : Err({ kind: "too-small", label, min });
 }
 
-/** One of `values`, such as a member of a string union kept as an `as const` array. */
 export function parseOneOf<const T extends readonly unknown[]>(
   values: T,
   value: unknown,
@@ -98,7 +92,6 @@ export function parseOneOf<const T extends readonly unknown[]>(
   return values.includes(value) ? Ok(value as T[number]) : Err({ kind: "invalid", label });
 }
 
-/** An array whose every item parses, or the first item's error. */
 export function parseArray<T>(
   value: unknown,
   parseItem: (item: unknown) => Result<T, ParseError>,

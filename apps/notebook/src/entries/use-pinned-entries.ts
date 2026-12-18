@@ -4,11 +4,7 @@ import { compareRoots } from "./entry-queries";
 import type { Entry } from "./entry-schema";
 import { useNotebookQuery } from "./use-notebook";
 
-/**
- * Every pinned entry as stored, oldest day first; undefined until first read.
- * Its own read, apart from Home's: it only lists the stored rows, so it never
- * confirms Home's unsaved ones away (see `useHomeEntries`).
- */
+/** Never confirms unsaved entries away; see `useHomeEntries`. */
 export function usePinnedEntries(): Entry[] | undefined {
   const read = useNotebookQuery("pinnedEntries", []);
   const pinned = useLastRead(read);

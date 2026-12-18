@@ -9,53 +9,54 @@ import {
   DialogTitle,
   Message,
 } from "@studio/ui";
-import { describeParseError, localDayKey, parseJSON, plural } from "@studio/utils";
+import { describeParseError, localDayKey, parseJSON } from "@studio/utils";
 import { useRef, useState } from "react";
 import { usePlates } from "../plates";
-import { exportPlates, parsePlatesBackup } from "./backup";
+import { backUpPlates, parsePlatesBackup } from "./backup";
+import type { PlatesBackup } from "./backup";
 
 type BackupStatus =
   | { readonly kind: "idle" }
   | { readonly kind: "confirming-delete" }
+  | { readonly kind: "confirming-restore"; readonly backup: PlatesBackup; readonly from: string }
   | { readonly kind: "busy" }
   | { readonly kind: "done"; readonly message: string }
   | { readonly kind: "failed"; readonly message: string };
 
-/** Settings' export of every meal to a JSON file, import of one back, and deleting them all. */
 export function BackupPanel() {
   const db = usePlates();
   const fileInput = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<BackupStatus>({ kind: "idle" });
   const busy = status.kind === "busy";
 
-  async function exportFile() {
+  async function backUp() {
     setStatus({ kind: "busy" });
     try {
-      const { backup, skipped } = exportPlates(await db.query.meals());
+      const { backup, skipped } = backUpPlates(await db.query.meals());
       downloadJSON(`plates-${localDayKey(new Date())}.json`, JSON.stringify(backup, null, 2));
       if (skipped.length === 0) {
         setStatus({ kind: "idle" });
         return;
       }
-      console.error("Left meals out of the export", skipped);
+      console.error("Left meals out of the backup", skipped);
       setStatus({ kind: "done", message: describeSkipped(skipped.length) });
     } catch (error) {
-      console.error("Failed to export meals", error);
-      setStatus({ kind: "failed", message: "Couldn't export your meals." });
+      console.error("Failed to back up meals", error);
+      setStatus({ kind: "failed", message: "Couldn't back up your meals." });
     }
   }
 
-  async function importFile(file: File) {
+  async function readBackup(file: File) {
     setStatus({ kind: "busy" });
     let text: string;
     try {
       text = await file.text();
     } catch (error) {
-      console.error("Failed to read the file to import", error);
+      console.error("Failed to read the backup file", error);
       setStatus({ kind: "failed", message: `Couldn't read ${file.name}.` });
       return;
     }
-    const json = parseJSON(text, "export file");
+    const json = parseJSON(text, "backup file");
     if (!json.ok) {
       setStatus({ kind: "failed", message: `${file.name} isn't a JSON file.` });
       return;
@@ -64,16 +65,21 @@ export function BackupPanel() {
     if (!backup.ok) {
       setStatus({
         kind: "failed",
-        message: `Couldn't import ${file.name}: ${describeParseError(backup.error)}.`,
+        message: `Couldn't restore ${file.name}: ${describeParseError(backup.error)}.`,
       });
       return;
     }
+    setStatus({ kind: "confirming-restore", backup: backup.value, from: file.name });
+  }
+
+  async function restore({ backup, from }: { backup: PlatesBackup; from: string }) {
+    setStatus({ kind: "busy" });
     try {
-      const added = await db.mutate.importMeals(backup.value.meals);
-      setStatus({ kind: "done", message: describeImport(added) });
+      await db.mutate.restoreMeals(backup.meals);
+      setStatus({ kind: "done", message: `Restored ${from}.` });
     } catch (error) {
-      console.error("Failed to import meals", error);
-      setStatus({ kind: "failed", message: `Couldn't import ${file.name}.` });
+      console.error("Failed to restore meals", error);
+      setStatus({ kind: "failed", message: `Couldn't restore ${from}.` });
     }
   }
 
@@ -94,13 +100,13 @@ export function BackupPanel() {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-caption text-text-muted">
-        Export saves every meal and snack to a JSON file. Importing one adds the meals that aren't
-        here already.
+        A backup saves every meal and snack to a JSON file. Restoring one replaces the meals here
+        with the file's.
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button intent="secondary" size="sm" disabled={busy} onClick={() => void exportFile()}>
+        <Button intent="secondary" size="sm" disabled={busy} onClick={() => void backUp()}>
           <DownloadSimpleIcon aria-hidden="true" />
-          Export
+          Back up
         </Button>
         <Button
           intent="secondary"
@@ -109,7 +115,7 @@ export function BackupPanel() {
           onClick={() => fileInput.current?.click()}
         >
           <UploadSimpleIcon aria-hidden="true" />
-          Import
+          Restore backup
         </Button>
         <Button
           intent="outline-danger"
@@ -129,7 +135,7 @@ export function BackupPanel() {
             const file = event.target.files?.[0];
             // Cleared so choosing the same file again still fires a change.
             event.target.value = "";
-            if (file) void importFile(file);
+            if (file) void readBackup(file);
           }}
         />
       </div>
@@ -145,12 +151,37 @@ export function BackupPanel() {
           <DialogTitle>Delete all data?</DialogTitle>
           <DialogDescription>
             Every meal and snack will be deleted on this device and, if you sync, on your other
-            devices. This can't be undone. Export first to keep a copy.
+            devices. This can't be undone. Back up first to keep a copy.
           </DialogDescription>
           <DialogActions>
             <DialogCancel />
             <Button intent="danger" onClick={() => void deleteEverything()}>
               Delete everything
+            </Button>
+          </DialogActions>
+        </DialogPopup>
+      </Dialog>
+      <Dialog
+        open={status.kind === "confirming-restore"}
+        onOpenChange={(open) => {
+          if (!open) setStatus({ kind: "idle" });
+        }}
+      >
+        <DialogPopup>
+          <DialogTitle>Restore this backup?</DialogTitle>
+          <DialogDescription>
+            Every meal and snack here will be replaced by those in the backup, on this device and,
+            if you sync, on your other devices. This can't be undone.
+          </DialogDescription>
+          <DialogActions>
+            <DialogCancel />
+            <Button
+              intent="danger"
+              onClick={() => {
+                if (status.kind === "confirming-restore") void restore(status);
+              }}
+            >
+              Restore backup
             </Button>
           </DialogActions>
         </DialogPopup>
@@ -161,13 +192,8 @@ export function BackupPanel() {
 
 function describeSkipped(count: number): string {
   return count === 1
-    ? "Exported, but 1 meal was damaged and left out."
-    : `Exported, but ${count} meals were damaged and left out.`;
-}
-
-function describeImport(added: number): string {
-  if (added === 0) return "Nothing to add: it's all here already.";
-  return `Added ${plural(added, "meal")}.`;
+    ? "Backed up, but 1 meal was damaged and left out."
+    : `Backed up, but ${count} meals were damaged and left out.`;
 }
 
 function downloadJSON(name: string, text: string): void {

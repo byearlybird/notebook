@@ -4,7 +4,6 @@ import type { ReactElement } from "react";
 import { SHORTCUTS, shortcutLabel } from "./entry-keys";
 import type { ToolName } from "./entry-keys";
 
-/** A toolbar control's tooltip, with the shortcut that does the same. */
 export function ToolTooltip({
   tool,
   label,
@@ -21,10 +20,6 @@ export function ToolTooltip({
   );
 }
 
-/**
- * An icon button on the entry toolbar. Its label names it and titles its
- * tooltip; without `onClick` it is disabled, as the row doesn't offer it.
- */
 export function ToolButton({
   tool,
   label,

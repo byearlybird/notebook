@@ -1,79 +1,65 @@
-import {
-  CalendarBlankIcon,
-  CheckCircleIcon,
-  XCircleIcon,
-  ListChecksIcon,
-  TrashIcon,
-} from "@phosphor-icons/react";
+import { CalendarBlankIcon, ListChecksIcon, TrashIcon } from "@phosphor-icons/react";
 import { save, useToday } from "@studio/app";
 import {
+  Button,
   Card,
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
   EmptyState,
   Menu,
   MenuItem,
   MenuPopup,
   MenuSeparator,
   MenuTrigger,
+  TextButton,
 } from "@studio/ui";
-import { formatCalendarDate, formatRelativeDay, isSameDay, localDayFromKey } from "@studio/utils";
+import { formatCalendarDate, plural } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useState } from "react";
-import type { ContentEdit } from "../entries/entry-model";
-import type { EntryID, TaskStatus } from "../entries/entry-schema";
+import type { ReactNode } from "react";
+import type { EntryID } from "../entries/entry-schema";
 import { useEntryActions } from "../entries/use-notebook";
 import { TaskCheckbox } from "../editor/entry-glyph";
 import { MoveToDatePicker } from "../editor/move-to-date-picker";
 import type { DatePick } from "../editor/use-date-pick";
+import { QuietButton } from "../app/quiet-button";
 import { openHomeAt } from "../app/router";
 import { SectionHeader } from "../app/section-header";
 import { TabPage } from "../app/tab-page";
-import { taskSections } from "./task-queries";
+import { canMove, filedLabel, taskSections } from "./task-queries";
+import { startReview } from "./task-review";
+import type { TaskReview } from "./task-review";
+import { TaskReviewSheet } from "./task-review-sheet";
 import { useListedTasks } from "./use-listed-tasks";
 import type { ListedTask, TaskEntry } from "./task-queries";
 
-/** The task's text is the button that opens its actions, and stays lit while they're open. */
-const taskText = cva(
-  "min-w-0 flex-1 rounded-detail px-1 py-1 text-start wrap-anywhere text-body transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-popup-open:bg-surface-hover motion-reduce:transition-none",
-  {
-    variants: {
-      status: {
-        complete: "text-text-muted",
-        cancelled: "text-text-muted line-through",
-        incomplete: "",
-      },
+const taskText = cva("min-w-0 flex-1 wrap-anywhere text-body", {
+  variants: {
+    status: {
+      complete: "text-text-muted",
+      incomplete: "",
     },
   },
-);
+});
 
-/**
- * When a task is filed, said relative to today, to head its filing's tasks;
- * nothing for a task filed today, which its section already says.
- */
-function filedLabel(task: TaskEntry, today: Date): string | null {
-  const date = localDayFromKey(task.date);
-  if (isSameDay(date, today)) return null;
-  const relative = formatRelativeDay(date, today);
-  if (relative) return relative;
-  const weekday = date.toLocaleDateString(undefined, { weekday: "short" });
-  return `${weekday}, ${formatCalendarDate(date, { now: today })}`;
-}
-
-/**
- * Every open task in one list: today's, then those left behind, then those
- * ahead. Ticking one off here keeps it in place, checked, until the view
- * closes. Tapping a task opens its actions; its text is edited in Home, which
- * a task's date opens at that day.
- */
 export function TasksView() {
   const today = useToday();
   const { deleteEntry, moveEntryToDay, updateEntry } = useEntryActions();
   const [keptIds, setKeptIds] = useState<readonly EntryID[]>([]);
   const [movingTask, setMovingTask] = useState<TaskEntry | null>(null);
+  const [pastOpen, setPastOpen] = useState(false);
+  const [review, setReview] = useState<TaskReview | null>(null);
   const tasks = useListedTasks(keptIds);
 
-  const toggle = (task: TaskEntry, edit: ContentEdit) => {
+  const toggle = (task: TaskEntry) => {
     if (!keptIds.includes(task.id)) setKeptIds([...keptIds, task.id]);
-    save(updateEntry(task.id, [edit]));
+    save(updateEntry(task.id, [{ kind: "tick" }]));
+  };
+  const actions: TaskActions = {
+    onToggle: toggle,
+    onMoveToDate: setMovingTask,
+    onDelete: (task) => save(deleteEntry(task.id)),
   };
 
   const datePick: DatePick | null = movingTask && {
@@ -87,49 +73,69 @@ export function TasksView() {
 
   if (!tasks) return <TabPage title="Tasks" />;
 
-  const sections = taskSections(tasks, today);
-  const pastOpen = sections.past.filter(({ task }) => task.status === "incomplete").length;
-  const shown: Section[] = [
-    {
-      title: "Today",
-      detail: formatCalendarDate(today, { month: "long", weekday: true, now: today }),
-      tasks: sections.today,
-    },
-    { title: "Past", detail: pastOpen > 0 ? `${pastOpen} still open` : null, tasks: sections.past },
-    { title: "Upcoming", detail: null, tasks: sections.upcoming },
-  ].filter((section) => section.tasks.length > 0);
+  const { today: todays, past, upcoming } = taskSections(tasks, today);
+  const pastStillOpen = past.filter(({ task }) => task.status === "incomplete").length;
+  const empty = todays.length === 0 && past.length === 0 && upcoming.length === 0;
 
   return (
     <TabPage title="Tasks" className="gap-6">
-      {shown.length === 0 ? (
+      {empty ? (
         <EmptyState
           icon={ListChecksIcon}
           title="No open tasks"
           detail="Tasks you add to a day show up here until they're done."
         />
       ) : null}
-      {shown.map((section) => (
+      {todays.length > 0 ? (
         <TaskSection
-          key={section.title}
-          section={section}
-          today={today}
-          onToggle={toggle}
-          onMoveToDate={setMovingTask}
-          onDelete={(task) => save(deleteEntry(task.id))}
-        />
-      ))}
+          title="Today"
+          detail={formatCalendarDate(today, { month: "long", weekday: true, now: today })}
+        >
+          <FiledTasks tasks={todays} today={today} actions={actions} />
+        </TaskSection>
+      ) : null}
+      {past.length > 0 ? (
+        <TaskSection
+          title="Past"
+          detail={pastStillOpen > 0 ? `${pastStillOpen} still open` : undefined}
+          action={
+            pastStillOpen > 0 ? (
+              <Button intent="secondary" size="xs" onClick={() => setReview(startReview(past))}>
+                Review
+              </Button>
+            ) : null
+          }
+        >
+          {/* Folded each time Tasks opens, so old tasks don't crowd out today's. */}
+          <Collapsible open={pastOpen} onOpenChange={setPastOpen}>
+            <CollapsibleTrigger className="px-4 py-3">
+              {pastOpen ? "Hide" : `Show ${plural(past.length, "task")}`}
+            </CollapsibleTrigger>
+            <CollapsiblePanel className="border-t border-border">
+              <FiledTasks tasks={past} today={today} actions={actions} />
+            </CollapsiblePanel>
+          </Collapsible>
+        </TaskSection>
+      ) : null}
+      {upcoming.length > 0 ? (
+        <TaskSection title="Upcoming">
+          <FiledTasks tasks={upcoming} today={today} actions={actions} />
+        </TaskSection>
+      ) : null}
       <MoveToDatePicker datePick={datePick} today={today} />
+      <TaskReviewSheet
+        review={review}
+        today={today}
+        onChange={setReview}
+        onClose={() => setReview(null)}
+      />
     </TabPage>
   );
 }
 
-/** Tasks filed on the same day, named by the first of them. */
 type Filing = { filed: TaskEntry; tasks: ListedTask[] };
 
-/**
- * Runs of tasks filed on the same day. Sections arrive sorted by day, so each
- * run is a whole day and gets one date heading.
- */
+// Relies on tasks arriving sorted by day.
 function groupByFiling(tasks: ListedTask[]): Filing[] {
   const filings: Filing[] = [];
   for (const listed of tasks) {
@@ -143,95 +149,86 @@ function groupByFiling(tasks: ListedTask[]): Filing[] {
   return filings;
 }
 
-type Section = { title: string; detail: string | null; tasks: ListedTask[] };
-
 type TaskActions = {
-  onToggle: (task: TaskEntry, edit: ContentEdit) => void;
+  onToggle: (task: TaskEntry) => void;
   onMoveToDate: (task: TaskEntry) => void;
   onDelete: (task: TaskEntry) => void;
 };
 
 function TaskSection({
-  section: { title, detail, tasks },
-  today,
-  onToggle,
-  onMoveToDate,
-  onDelete,
-}: TaskActions & {
-  section: Section;
-  today: Date;
+  title,
+  detail,
+  action,
+  children,
+}: {
+  title: string;
+  detail?: string;
+  action?: ReactNode;
+  children: ReactNode;
 }) {
   return (
     <section aria-label={title}>
-      <SectionHeader title={title} detail={detail} />
-      <Card className="divide-y divide-border">
-        {groupByFiling(tasks).map(({ filed, tasks: filedTasks }) => {
-          const label = filedLabel(filed, today);
-          return (
-            <div key={filed.date} className="px-4 py-3">
-              {label ? (
-                <h3 className="mb-1">
-                  <button
-                    type="button"
-                    className="rounded-detail text-caption font-medium text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none"
-                    aria-label={`${label}: open in Home`}
-                    onClick={() => openHomeAt(filed.date)}
-                  >
-                    {label}
-                  </button>
-                </h3>
-              ) : null}
-              <ul className="flex flex-col gap-1">
-                {filedTasks.map((listed) => (
-                  <TaskRow
-                    key={listed.task.id}
-                    listed={listed}
-                    onToggle={onToggle}
-                    onMoveToDate={onMoveToDate}
-                    onDelete={onDelete}
-                  />
-                ))}
-              </ul>
-            </div>
-          );
-        })}
-      </Card>
+      <SectionHeader title={title} detail={detail} action={action} />
+      <Card>{children}</Card>
     </section>
   );
 }
 
-/**
- * A task's checkbox, for the quick tick, and its text, which opens the rest of
- * its actions. Moving a nested task is left to its root, which it's filed
- * with, and deleting one with entries under it is refused, as in Home.
- */
+function FiledTasks({
+  tasks,
+  today,
+  actions,
+}: {
+  tasks: ListedTask[];
+  today: Date;
+  actions: TaskActions;
+}) {
+  return (
+    <div className="divide-y divide-border">
+      {groupByFiling(tasks).map(({ filed, tasks: filedTasks }) => {
+        const label = filedLabel(filed, today);
+        return (
+          <div key={filed.date} className="px-4 py-3">
+            {label ? (
+              <h3 className="mb-1">
+                <TextButton
+                  tone="muted"
+                  className="text-caption font-medium"
+                  aria-label={`${label}: open in Home`}
+                  onClick={() => openHomeAt(filed.date)}
+                >
+                  {label}
+                </TextButton>
+              </h3>
+            ) : null}
+            <ul className="flex flex-col gap-1">
+              {filedTasks.map((listed) => (
+                <TaskRow key={listed.task.id} listed={listed} {...actions} />
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function TaskRow({
   listed: { task, parentText, hasChildren },
   onToggle,
   onMoveToDate,
   onDelete,
 }: TaskActions & { listed: ListedTask }) {
-  const setStatus = (status: TaskStatus) => onToggle(task, { kind: "toggleStatus", status });
-
   return (
-    <li className="flex items-start gap-2">
-      <TaskCheckbox status={task.status} onToggle={() => onToggle(task, { kind: "tick" })} />
+    <li className="flex items-start gap-1">
+      <TaskCheckbox status={task.status} onToggle={() => onToggle(task)} />
       <Menu>
-        <MenuTrigger className={taskText({ status: task.status })}>
+        <MenuTrigger render={<QuietButton className={taskText({ status: task.status })} />}>
           {parentText ? <span className="text-text-muted">{parentText} › </span> : null}
           {task.text}
         </MenuTrigger>
-        {/* The trigger spans the row for its hit area; the menu needn't match its width. */}
         <MenuPopup className="min-w-45!">
-          <MenuItem onClick={() => setStatus("complete")}>
-            <CheckCircleIcon />
-            {task.status === "complete" ? "Reopen task" : "Complete task"}
-          </MenuItem>
-          <MenuItem onClick={() => setStatus("cancelled")}>
-            <XCircleIcon />
-            {task.status === "cancelled" ? "Reopen task" : "Cancel task"}
-          </MenuItem>
-          <MenuItem disabled={task.parentId !== null} onClick={() => onMoveToDate(task)}>
+          <MenuItem disabled={!canMove(task)} onClick={() => onMoveToDate(task)}>
             <CalendarBlankIcon />
             Move to date…
           </MenuItem>

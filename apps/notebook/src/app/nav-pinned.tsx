@@ -6,14 +6,8 @@ import type { Entry } from "../entries/entry-schema";
 import { usePinnedEntries } from "../entries/use-pinned-entries";
 import { openHomeAt } from "./router";
 
-// Per device, like the window itself: collapsing the list is about this screen's room, not the account.
 const COLLAPSED_KEY = "notebook.nav-pinned-collapsed";
 
-/**
- * The nav sidebar's pinned entries, under a heading that collapses them, each a button that
- * opens its day on Home, where it is edited; nothing while none are pinned. A phone's search
- * lists them instead.
- */
 export function NavPinned() {
   const pinned = usePinnedEntries();
   const [open, setOpen] = useState(() => localStorage.getItem(COLLAPSED_KEY) !== "true");
@@ -51,7 +45,6 @@ export function NavPinned() {
   );
 }
 
-/** The entry's own mark, a bullet or its task's status, in the column the tabs' icons take. */
 function EntryMark({ entry }: { entry: Entry }) {
   return (
     <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center">

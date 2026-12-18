@@ -2,7 +2,6 @@ import { env, exports } from "cloudflare:workers";
 import { expect, test, vi } from "vite-plus/test";
 import type { User } from "@byearlybird/starling-protocol/account";
 
-/** Requests to the Worker as a user signed in with an emailed code. */
 async function signedIn(email: string) {
   const sent: string[] = [];
   const log = vi.spyOn(console, "log").mockImplementation((text: string) => {
@@ -45,7 +44,6 @@ async function signedIn(email: string) {
   }
 }
 
-/** How a space's database answers the first request of a sync: 200 while it lives, 410 once deleted. */
 async function databaseStatus(spaceID: string) {
   const answer = await env.DATABASES.getByName(spaceID).fetch("http://localhost/", {
     method: "POST",
@@ -75,7 +73,6 @@ test("an account saves one key bundle, which only it can read", async () => {
   expect(await (await ada.readKey()).json()).toEqual({ bundle: bundle("k1") });
   expect(await (await grace.readKey()).json()).toEqual({ bundle: null });
 
-  // A second device setting up at the same time loses, and unlocks instead.
   expect((await ada.saveKey({ bundle: bundle("k2"), replaces: null })).status).toBe(409);
   expect((await ada.saveKey({ bundle: bundle("k2"), replaces: "stale" })).status).toBe(409);
   expect(await (await ada.readKey()).json()).toEqual({ bundle: bundle("k1") });
@@ -90,17 +87,14 @@ test("a new key moves the account to a new space and deletes the old one's data,
   expect(setUp.spaceID).not.toBe(first);
   expect((await ada.me()).spaceID).toBe(setUp.spaceID);
 
-  // Changing the passphrase re-wraps the same key.
   const { account: changed } = await (
     await ada.saveKey({ bundle: bundle("k1", "bmV3"), replaces: "k1" })
   ).json<{ account: User }>();
   expect(changed.spaceID).toBe(setUp.spaceID);
   expect(await (await ada.readKey()).json()).toEqual({ bundle: bundle("k1", "bmV3") });
 
-  // Changing the passphrase keeps the space's database.
   expect(await databaseStatus(setUp.spaceID)).toBe(200);
 
-  // Resetting encryption starts a new space and deletes the old one's database.
   const { account: reset } = await (
     await ada.saveKey({ bundle: bundle("k2"), replaces: "k1" })
   ).json<{ account: User }>();

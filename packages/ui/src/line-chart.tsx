@@ -1,33 +1,20 @@
 export interface LineChartProps {
-  /** One point per step along the x axis, oldest first; `null` leaves a gap in the line */
+  /** `null` leaves a gap in the line */
   values: readonly (number | null)[];
   min: number;
   max: number;
-  /** Where the y axis draws a rule and a number */
   ticks: readonly number[];
-  /** A band to shade, such as a target range */
   band?: readonly [number, number];
-  /** Labels under the first and last points, such as their dates */
   startLabel: string;
   endLabel: string;
-  /** What the chart shows, since its marks can't be read aloud */
   "aria-label": string;
 }
 
-// The drawing's own units; the SVG scales to its container's width.
 const WIDTH = 340;
 const HEIGHT = 150;
 const PAD = { left: 22, right: 8, top: 8, bottom: 20 };
-// Past this many points, dots on each crowd into the line itself
 const MAX_DOTTED_POINTS = 31;
 
-/**
- * A line over evenly spaced steps, such as a daily average, with an optional
- * band behind it. A missing value breaks the line rather than bridging it, and
- * the latest point is marked in the accent. It draws only what a small trend
- * needs: no hover, legend or second series. Reach for a charting library when
- * one of those is wanted.
- */
 export function LineChart({
   values,
   min,
@@ -69,7 +56,6 @@ export function LineChart({
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       role="img"
       aria-label={ariaLabel}
-      // Text is in the drawing's units, so it scales with the chart
       className="block h-auto w-full overflow-visible text-[10px]"
     >
       {band && (

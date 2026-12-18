@@ -3,7 +3,6 @@ import type { ParseError, Result } from "@studio/utils";
 import { parseSpaceID } from "./ids";
 import type { SpaceID } from "./ids";
 
-/** A signed-in user, as the server reports them, with the ID of the personal space they sync. */
 export type User = { userID: string; email: string; spaceID: SpaceID };
 
 const isString = (value: unknown): value is string => typeof value === "string" && value.length > 0;

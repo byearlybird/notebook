@@ -2,14 +2,10 @@ import { useRef } from "react";
 import type { DragEvent, MouseEvent, PointerEvent, TouchEvent } from "react";
 import type { SelectorFill } from "./use-selector-fill";
 
-/** What the drag needs of a fill: moving it, not the refs it renders with. */
 type FillControls = Pick<SelectorFill, "moveTo" | "hold" | "release">;
 
-/** How far a press travels before the fill leaves its item to follow it. */
 const DRAG_THRESHOLD_PX = 8;
 
-// While a pointer is down the container owns it: "pressed" holds the fill on
-// the pressed item, "dragging" has it following the pointer.
 type Drag =
   | { kind: "idle" }
   | { kind: "pressed"; pointerId: number; startXPx: number }
@@ -19,20 +15,10 @@ type Drag =
   | { kind: "released" };
 
 export interface FillDragOptions {
-  /** The `data-slot` of the items the fill moves between. */
   itemSlot: string;
-  /** Whether `item` is already the chosen one, so releasing on it clicks nothing. */
   isCurrent: (item: HTMLElement) => boolean;
 }
 
-/**
- * Lets a press pick up a container's selector fill and slide it along a row
- * of items: the fill jumps to the pressed item and, once the pointer moves
- * sideways, follows it. On release it settles on the nearest item and clicks
- * it, so a link navigates and a radio checks as they would on a tap. Spread
- * the returned handlers onto the container, which is marked `data-held` while
- * a press is down; the item under the held fill is marked `data-targeted`.
- */
 export function useFillDrag(fill: FillControls, { itemSlot, isCurrent }: FillDragOptions) {
   const drag = useRef<Drag>({ kind: "idle" });
   // Disabled items are passed over, so the fill can't come to rest on one
@@ -53,7 +39,6 @@ export function useFillDrag(fill: FillControls, { itemSlot, isCurrent }: FillDra
   return {
     onPointerDown(event: PointerEvent<HTMLElement>) {
       if (!event.isPrimary || event.button !== 0) return;
-      // A modified click (open in a new tab, say) stays the browser's own.
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const container = event.currentTarget;
       const items = itemsOf(container);
@@ -72,8 +57,6 @@ export function useFillDrag(fill: FillControls, { itemSlot, isCurrent }: FillDra
       const container = event.currentTarget;
       if (!isHeld(state) || event.pointerId !== state.pointerId) return;
       if (state.kind === "pressed") {
-        // Below the threshold the fill stays put on its item, so a tap that
-        // wobbles doesn't nudge it off-centre.
         if (Math.abs(event.clientX - state.startXPx) < DRAG_THRESHOLD_PX) return;
         drag.current = { kind: "dragging", pointerId: event.pointerId };
       }
@@ -138,14 +121,12 @@ export function useFillDrag(fill: FillControls, { itemSlot, isCurrent }: FillDra
       if (drag.current.kind === "released") drag.current = { kind: "idle" };
     },
 
-    // Stops a mouse drag from dragging a link out of the page.
     onDragStart(event: DragEvent<HTMLElement>) {
       event.preventDefault();
     },
   };
 }
 
-/** The item under `xPx` (from the container's padding edge), or the closest end. */
 function nearestItem(items: HTMLElement[], xPx: number): HTMLElement {
   const fallback = items.at(-1);
   if (!fallback) throw new Error("useFillDrag found no items to pick from");
@@ -156,12 +137,11 @@ function isHeld(drag: Drag): drag is Extract<Drag, { kind: "pressed" | "dragging
   return drag.kind === "pressed" || drag.kind === "dragging";
 }
 
-/** The pointer's x from the container's padding edge, where items' `offsetLeft` counts from. */
+/** From the padding edge, where items' `offsetLeft` counts from. */
 function pointerXPx(container: HTMLElement, event: PointerEvent<HTMLElement>): number {
   return event.clientX - container.getBoundingClientRect().left - container.clientLeft;
 }
 
-/** Marks the item the held fill is over, or none. */
 function markTarget(items: HTMLElement[], target: HTMLElement | null) {
   for (const item of items) item.toggleAttribute("data-targeted", item === target);
 }

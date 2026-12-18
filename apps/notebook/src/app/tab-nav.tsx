@@ -5,11 +5,6 @@ import { useTabNav, VIEW_TABS } from "./tabs";
 import { $keyboardInsetPx } from "../editor/keyboard-inset";
 import { openSearch } from "../search/search-state";
 
-/**
- * The phone's tabs, with search beside them so it's a tap away from every tab;
- * a wide screen has the sidebar's nav instead. Hidden while a keyboard is up,
- * since the entry toolbar takes that edge.
- */
 export function TabNav() {
   const { markedTab, tabButton } = useTabNav();
   const keyboardInsetPx = useStore($keyboardInsetPx);
@@ -17,7 +12,6 @@ export function TabNav() {
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 px-4 pb-(--tab-bar-bottom) md:hidden">
-      {/* Takes the width search leaves, so the tabs share it */}
       <div className="pointer-events-auto min-w-0 flex-1">
         <TabBar>
           {VIEW_TABS.map((item) => (

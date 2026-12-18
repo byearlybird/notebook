@@ -49,7 +49,6 @@ test("what a device wrote signed out joins the account on signing in, and syncs 
   await data.start(await importSecret(generateSecret()), spaceID("ada"));
 
   const account = client.open("notebook", data.target!);
-  // As they were written, IDs too: the device's own records, not a file from elsewhere.
   expect(await account.query.homeRows(span)).toEqual(written);
   expect(await account.query.habits()).toMatchObject([{ name: "Read" }]);
   expect(await client.open("notebook", LOCAL).query.isEmpty()).toBe(true);

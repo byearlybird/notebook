@@ -14,7 +14,6 @@ import { absurd, addDays, formatDateRange, isSameDay, plural } from "@studio/uti
 import type { ReactNode } from "react";
 import type { Attendee, AttendeeStatus, CalendarOccurrence, EventDetails } from "./calendar-event";
 
-/** An event's run time, calendar, place, link and attendees, for a drawer. */
 export function EventFacts({
   occurrence,
   calendarName,
@@ -130,7 +129,6 @@ function StatusIcon({ status }: { status: AttendeeStatus }) {
   }
 }
 
-/** The link's host, which says more at a glance than its whole address, such as `zoom.us`. */
 function linkLabel(link: string): string {
   try {
     return new URL(link).host || link;
@@ -142,10 +140,6 @@ function linkLabel(link: string): string {
 const TIME: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
 const DAY_AND_TIME: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", ...TIME };
 
-/**
- * When it runs: `All day` or the days an all-day event covers, the times of
- * one within a day, and the days and times of one that crosses midnight.
- */
 function runTime({ allDay, startMs, endMs }: CalendarOccurrence): string {
   const start = new Date(startMs);
   if (allDay) {
@@ -157,7 +151,6 @@ function runTime({ allDay, startMs, endMs }: CalendarOccurrence): string {
   return new Intl.DateTimeFormat(undefined, sameDay ? TIME : DAY_AND_TIME).formatRange(start, end);
 }
 
-/** How long it runs: `45 min`, `1 hr 30 min`, or whole days for an all-day event. */
 function duration({ allDay, startMs, endMs }: CalendarOccurrence): string {
   if (allDay) {
     // Counted in calendar days, so a daylight saving change doesn't make one 23 hours.

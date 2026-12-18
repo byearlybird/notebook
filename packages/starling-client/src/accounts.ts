@@ -4,22 +4,16 @@ import type { User } from "@byearlybird/starling-protocol/account";
 import { getJSON, postJSON, send } from "./http";
 import type { Fetch } from "./http";
 
-/** The server's sign-in routes. Every method rejects with a ServerError carrying the server's message when it refuses a request. */
+/** Every method rejects with a ServerError when the server refuses a request. */
 export interface AccountClient {
-  /** The user of the current session, with the space their data syncs with, or null when signed out. Rejects when the server cannot be reached. */
+  /** Null when signed out. Rejects when the server cannot be reached. */
   current(): Promise<User | null>;
   requestCode(email: string): Promise<void>;
   verifyCode(email: string, code: string): Promise<User>;
   signOut(): Promise<void>;
-  /** Deletes the current session's account and everything it synced, in every app. */
   deleteAccount(): Promise<void>;
 }
 
-/**
- * The `auth/*` routes `createServer` in `@byearlybird/starling-server` serves, and the
- * server's `me` for the current session, below `base`. Signing in sets the session
- * cookie, which the browser keeps and scripts cannot read.
- */
 export function httpAccountClient(base: URL, request: Fetch): AccountClient {
   return {
     async current() {
@@ -45,10 +39,6 @@ export function httpAccountClient(base: URL, request: Fetch): AccountClient {
   };
 }
 
-/**
- * The last session this device saw, so it can keep working as that account,
- * and syncing its space, while the server is unreachable.
- */
 export type SavedSession = { account: User };
 
 export interface SessionCache {
@@ -69,7 +59,6 @@ export function localSessionCache(storage: Storage, key: string): SessionCache {
         console.warn("Ignored an unreadable saved session", error);
         return null;
       }
-      // Sessions saved before they carried the space fail here, and the next confirmed session replaces them.
       const account = parseUser(isRecord(value) ? value.account : undefined);
       if (!account.ok) {
         console.warn("Ignored an unreadable saved session", describeParseError(account.error));
@@ -84,7 +73,6 @@ export function localSessionCache(storage: Storage, key: string): SessionCache {
   };
 }
 
-/** A session cache in memory, starting from `initial`, for tests. */
 export function memorySessionCache(initial: SavedSession | null = null): SessionCache {
   let saved = initial;
   return {

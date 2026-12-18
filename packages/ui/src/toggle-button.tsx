@@ -12,7 +12,6 @@ const toggleButtonVariants = cva(
           "border-border-strong data-pressed:border-action data-pressed:bg-action data-pressed:text-on-fill",
         accent:
           "border-border-strong data-pressed:border-accent-fill data-pressed:bg-accent-fill data-pressed:text-on-fill",
-        // Borderless until pressed, for a toggle among ghost buttons.
         ghost: "border-transparent data-pressed:border-border-strong data-pressed:bg-surface-hover",
       },
     },
@@ -27,11 +26,6 @@ export interface ToggleButtonProps
   className?: string;
 }
 
-/**
- * A circular icon button that stays pressed -- favourite, pin, mute. The icon
- * is its only content, so it needs an `aria-label`; the pressed state is
- * announced from `aria-pressed`, so the label names the thing, not the state.
- */
 export function ToggleButton({ className, intent, ...props }: ToggleButtonProps) {
   return <BaseToggle {...props} className={toggleButtonVariants({ intent, className })} />;
 }

@@ -6,7 +6,6 @@ type TimelineDay = {
   key: DayKey;
   date: Date;
   meals: Meal[];
-  /** Null on a day of only snacks */
   fullnessAverage: number | null;
   healthAverage: number;
 };
@@ -18,14 +17,12 @@ function average(values: readonly number[]): number | null {
   return sum / values.length;
 }
 
-/** The fullness ratings among them: meals have one, snacks don't */
 function fullnessRatings(meals: readonly Meal[]): number[] {
   const ratings: number[] = [];
   for (const meal of meals) if (meal.kind === "meal") ratings.push(meal.fullness);
   return ratings;
 }
 
-/** Runs of meals eaten on the same local day, in the order given (newest first on the timeline) */
 function groupByDay(meals: readonly Meal[]): TimelineDay[] {
   const days: { key: DayKey; date: Date; meals: Meal[] }[] = [];
   for (const meal of meals) {
@@ -45,11 +42,6 @@ function groupByDay(meals: readonly Meal[]): TimelineDay[] {
 
 const MAX_SUGGESTIONS = 4;
 
-/**
- * Names to log again with a tap: the most often eaten first, narrowed to those
- * containing what's typed. A name typed out in full is no longer suggested.
- * Names differing only in case are one food, shown as first spelled in `meals`.
- */
 function suggestNames(meals: readonly Meal[], typed: string): string[] {
   const query = typed.trim().toLowerCase();
   const foods = new Map<string, { name: string; count: number }>();

@@ -34,7 +34,6 @@ function ComponentLinks({ current, onNavigate }: ComponentLinksProps) {
 }
 
 export function App() {
-  // The hash is the route, so a reload or a shared link lands on the same component.
   const slug = useSyncExternalStore(subscribeToHash, readHash);
   const current = previews.find((preview) => preview.slug === slug) ?? previews[0];
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -49,7 +48,6 @@ export function App() {
         <ComponentLinks current={current} />
       </nav>
 
-      {/* Below md the sidebar gives way to a bar with the component's name and a picker. */}
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-surface py-2 ps-4 pe-2 md:hidden">
         <p aria-hidden className="truncate text-heading text-text">
           {current?.title}
@@ -67,14 +65,12 @@ export function App() {
         </Drawer>
       </header>
 
-      {/* Keyed by route so each component opens scrolled to its top. */}
       <main
         key={current?.slug}
         className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-6 md:px-10 md:py-10"
       >
         {current ? (
           <div className="mx-auto max-w-3xl">
-            {/* The bar already shows the name on small screens. */}
             <h1 className="page-title text-text max-md:sr-only">{current.title}</h1>
             {current.stories.map(({ Component, name, title }) => (
               <section
@@ -88,7 +84,6 @@ export function App() {
                 >
                   {title}
                 </h2>
-                {/* A story wider than the screen scrolls inside its frame, not the page. */}
                 <div className="mt-3 overflow-x-auto rounded-content border border-border p-4 md:p-8">
                   <Component />
                 </div>

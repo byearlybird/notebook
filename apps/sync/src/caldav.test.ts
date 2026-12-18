@@ -7,7 +7,6 @@ const SIGNED_IN: User = { userID: "user", email: "a@example.com", spaceID: space
 
 type Sent = { url: string; method: string; headers: Headers; body: string };
 
-/** The provider, answering each request with the next of `answers`, and what it was sent. */
 function provider(...answers: Response[]) {
   const sent: Sent[] = [];
   const fetch: typeof globalThis.fetch = async (input, init) => {

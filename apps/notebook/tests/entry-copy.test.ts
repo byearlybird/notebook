@@ -45,13 +45,10 @@ test("a multi-line entry in a list stays one item", () => {
 });
 
 test("a task in a list copies with its checkbox, by status", () => {
-  const children = [
-    { kind: "task", text: "Book", status: "complete", children: [] },
-    { kind: "task", text: "Rent a car", status: "cancelled", children: [] },
-  ] as const;
+  const children = [{ kind: "task", text: "Book", status: "complete", children: [] }] as const;
 
   expect(copiedText({ kind: "task", text: "Trip", status: "incomplete" }, children)).toBe(
-    ["- [ ] Trip", "  - [x] Book", "  - [-] Rent a car"].join("\n"),
+    ["- [ ] Trip", "  - [x] Book"].join("\n"),
   );
 });
 

@@ -1,7 +1,6 @@
 @import "@studio/ui/theme.css";
 
-/* Tailwind only scans this app's `src` on its own. The components and their
-   previews live in @studio/ui, so both directories are declared -- anything
-   missed here is dropped from the build without an error. */
+/* Tailwind scans only this app's `src` by itself. Classes in a directory not declared here are
+   dropped silently. */
 @source "../../../packages/ui/src";
 @source "../../../packages/ui/previews";

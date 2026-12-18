@@ -4,11 +4,9 @@ import { descendants, descendantText, parseXml } from "./xml";
 import type { XmlElement } from "./xml";
 
 /**
- * Reading an iCloud or Fastmail account over CalDAV, through earlybird-sync's
- * `/api/caldav` (apps/sync/src/caldav.ts), the only way a browser can reach
- * either. Discovery is three PROPFINDs, done once when the account is linked;
- * events are one REPORT per calendar. Both are written by hand: it's a few
- * requests, and a library would bring far more than they need.
+ * CalDAV goes through earlybird-sync's `/api/caldav` (apps/sync/src/caldav.ts), the only way a
+ * browser can reach either provider. The requests are written by hand: there are few, and a library
+ * would bring far more than they need.
  */
 
 export const CALENDAR_PROVIDERS = ["icloud", "fastmail"] as const;
@@ -19,7 +17,6 @@ export const PROVIDER_NAMES: Record<CalendarProvider, string> = {
   fastmail: "Fastmail",
 };
 
-/** Where discovery starts for each provider. iCloud sends each account on to a host of its own. */
 const START_URL: Record<CalendarProvider, string> = {
   icloud: "https://caldav.icloud.com/",
   fastmail: "https://caldav.fastmail.com/dav/",
@@ -32,18 +29,14 @@ export type CalDAVRequest = {
   readonly body: string;
 };
 
-/** The provider's answer, and the URL it came from after redirects, which its hrefs resolve against. */
+/** `url` is where the reply came from after redirects, which its hrefs resolve against. */
 export type CalDAVReply = { readonly status: number; readonly url: string; readonly text: string };
 
 export type CalDAVError =
-  /** The provider refused the username and app password. */
   | { readonly kind: "wrong-password" }
-  /** earlybird-sync refused the request, such as for a session that ended. */
   | { readonly kind: "refused"; readonly error: string }
-  /** The request didn't get through, or the provider answered something unreadable. */
   | { readonly kind: "failed"; readonly detail: string };
 
-/** A sentence for Settings. A failure's detail goes to the console, where it can be read. */
 export function describeError(error: CalDAVError, provider: CalendarProvider): string {
   const name = PROVIDER_NAMES[provider];
   switch (error.kind) {
@@ -63,10 +56,6 @@ export type SendCalDAV = (request: CalDAVRequest) => Promise<Result<CalDAVReply,
 
 type Credentials = { readonly username: string; readonly appPassword: string };
 
-/**
- * Sends each request through earlybird-sync with the account's app password.
- * `server` is the notebook's: its `fetch` names the app, as the route requires.
- */
 export function sendThroughServer(
   { username, appPassword }: Credentials,
   server: { url: string; fetch: typeof fetch },
@@ -89,14 +78,12 @@ export function sendThroughServer(
     const repliedFrom = answer.headers.get("caldav-url");
     if (repliedFrom !== null) return Ok({ status: answer.status, url: repliedFrom, text });
     const refusal = refusalText(text);
-    // Anything else, such as a proxy's error page, never reached earlybird-sync
     return refusal === null
       ? Err({ kind: "failed", detail: `earlybird-sync answered ${answer.status}: ${text}` })
       : Err({ kind: "refused", error: refusal });
   };
 }
 
-/** earlybird-sync's `{ error }`, or null when the text isn't that. */
 function refusalText(text: string): string | null {
   const body = parseJSON(text, "refusal");
   return body.ok && isRecord(body.value) && typeof body.value.error === "string"
@@ -115,13 +102,11 @@ export type DiscoveredCalendar = { readonly url: string; readonly title: string 
 
 export type Discovery = {
   readonly calendars: readonly DiscoveredCalendar[];
-  /** The account's own addresses, such as `mailto:a@example.com`, to tell which attendee is the user. */
   readonly addresses: readonly string[];
 };
 
 const DAV = `xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"`;
 
-/** The account's event calendars: principal, then its calendar home, then what the home holds. */
 export async function discoverCalendars(
   send: SendCalDAV,
   provider: CalendarProvider,
@@ -160,11 +145,6 @@ export async function discoverCalendars(
   return Ok({ calendars, addresses });
 }
 
-/**
- * A calendar's events that have an occurrence in `[fromMs, toMs)`, each the
- * iCalendar text of one event with its moved and cancelled occurrences. The
- * server finds them; expanding repeats is ical.js's, in `calendar-feed.ts`.
- */
 export async function readCalendarObjects(
   send: SendCalDAV,
   calendarURL: string,
@@ -189,10 +169,6 @@ export async function readCalendarObjects(
   );
 }
 
-/**
- * One `<response>` of a multistatus: its absolute URL, and a `<prop>` holding
- * every prop the server found for it, across its 200 propstats.
- */
 type Found = { readonly url: string; readonly prop: XmlElement };
 
 function propfind(
@@ -236,7 +212,6 @@ async function multistatus(
   return Ok(responses);
 }
 
-/** The URL in the first response's `<name><href>`, or null. */
 function hrefIn(responses: readonly Found[], name: string): string | null {
   for (const { url, prop } of responses) {
     for (const holder of descendants(prop, name)) {
@@ -247,7 +222,6 @@ function hrefIn(responses: readonly Found[], name: string): string | null {
   return null;
 }
 
-/** Whether a calendar holds events, as opposed to only tasks or reminders. Unsaid means it may. */
 function holdsEvents(prop: XmlElement): boolean {
   const [supported] = descendants(prop, "supported-calendar-component-set");
   if (supported === undefined) return true;
@@ -258,7 +232,6 @@ function unreadable(detail: string): Result<never, CalDAVError> {
   return Err({ kind: "failed", detail });
 }
 
-/** `20261208T000000Z`, as CalDAV's time ranges are written. */
 function utcStamp(ms: number): string {
   return new Date(ms)
     .toISOString()

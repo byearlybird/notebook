@@ -8,11 +8,6 @@ import type { User } from "@byearlybird/starling-protocol/account";
 import { parseKeyID } from "@byearlybird/starling-protocol/ids";
 import type { KeyID } from "@byearlybird/starling-protocol/ids";
 
-// The account's encryption key (docs/decisions/encryption.md): the server keeps it only
-// wrapped with the user's passphrase, and each device that unlocks it keeps it
-// as a CryptoKey that cannot be read back out.
-
-/** Another device saved a key since this one last read it. */
 export class KeyConflictError extends Error {
   constructor(message: string) {
     super(message);
@@ -20,19 +15,16 @@ export class KeyConflictError extends Error {
   }
 }
 
-/** The server's copy of the account's key. Every method rejects with the server's message when a request fails. */
 export interface KeyClient {
-  /** The account's key bundle, or null before it has one. */
   read(): Promise<KeyBundle | null>;
   /**
-   * Saves a bundle in place of the key `replaces`, or as the account's first
-   * when null, and resolves with the account as saved: a new key moves it to a
-   * new space. Rejects with KeyConflictError when the account's key is no longer `replaces`.
+   * `replaces` is null for the account's first key. Resolves with the account as saved, since a new
+   * key moves it to a new space. Rejects with KeyConflictError when the account's key is no longer
+   * `replaces`.
    */
   save(bundle: KeyBundle, replaces: KeyID | null): Promise<User>;
 }
 
-/** The server's `keys` route, below `base`. `request` is the app's `fetch`. */
 export function httpKeyClient(base: URL, request: Fetch): KeyClient {
   const route = new URL("keys", base);
   return {
@@ -54,10 +46,8 @@ export function httpKeyClient(base: URL, request: Fetch): KeyClient {
   };
 }
 
-/** The key this device unlocked, and whose account it belongs to. */
 export type DeviceKey = { userID: string; key: AccountKey };
 
-/** Where this device keeps the key it unlocked: at most one, for the account it syncs as. */
 export interface DeviceKeys {
   read(): Promise<DeviceKey | null>;
   write(key: DeviceKey): Promise<void>;
@@ -80,10 +70,7 @@ function request<T>(
   });
 }
 
-/**
- * Keeps the key in its own IndexedDB database, which can hold a CryptoKey as
- * is, so the key stays non-extractable. Deleting the database removes it.
- */
+/** IndexedDB can hold a CryptoKey as is, so the key stays non-extractable. */
 export function indexedDBDeviceKeys(name: string): DeviceKeys {
   let opening: Promise<IDBDatabase> | undefined;
   const open = () =>
@@ -110,7 +97,7 @@ export function indexedDBDeviceKeys(name: string): DeviceKeys {
         !isRecord(value) ||
         typeof value.userID !== "string" ||
         !isRecord(value.key) ||
-        // A key an earlier build kept holds no secret: the device unlocks again to keep one.
+        // A key without a secret can't sync: the device unlocks again to keep one.
         !(value.key.secret instanceof CryptoKey)
       )
         return null;
@@ -124,7 +111,6 @@ export function indexedDBDeviceKeys(name: string): DeviceKeys {
   };
 }
 
-/** Keeps the key in memory, for tests. */
 export function memoryDeviceKeys(initial: DeviceKey | null = null): DeviceKeys {
   let saved = initial;
   return {

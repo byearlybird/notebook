@@ -8,14 +8,12 @@ import {
 } from "@byearlybird/starling-protocol/ids";
 import type { KeyID } from "@byearlybird/starling-protocol/ids";
 
-// The account's key (docs/decisions/encryption.md). Each account has one secret, which seals
-// everything an app syncs before it leaves the device. The server stores it only wrapped by a
-// key derived from the user's passphrase, in a key bundle it cannot open.
-// Everything here is WebCrypto, so it runs the same in browsers and Node.
+// The server stores the account's secret only wrapped by a key derived from the user's passphrase
+// (docs/adr/0003-end-to-end-encryption-unlocked-by-a-passphrase.md).
 
-/** The shortest passphrase that can wrap an account key. Anyone with the key bundle can guess offline, so length is the defense. */
+/** Anyone with the key bundle can guess offline, so length is the defense. */
 const MIN_PASSPHRASE_LENGTH = 12;
-/** PBKDF2-HMAC-SHA256 iterations for new bundles, OWASP's recommendation. Bundles record theirs, so it can rise later. */
+/** OWASP's recommendation for PBKDF2-HMAC-SHA256. Bundles record theirs, so it can rise later. */
 export const PBKDF2_ITERATIONS = 600_000;
 const MAX_ITERATIONS = 10_000_000;
 const IV_BYTES = 12;
@@ -23,19 +21,14 @@ const SALT_BYTES = 16;
 const KEY_BYTES = 32;
 
 /**
- * An unlocked account key. `secret` is an HKDF key that can only derive keys, never be read
- * out, so it can be stored on a device. It is what StarlingDB takes as its `secret`
- * (docs/decisions/plates-starlingdb.md), and it derives its own keys under its own `info`.
+ * `secret` is an HKDF key that can only derive keys, never be read out, so it can be stored on a
+ * device. StarlingDB takes it as its `secret` (docs/adr/0005-app-records-in-starlingdb.md).
  */
 export type AccountKey = {
   keyID: KeyID;
   secret: CryptoKey;
 };
 
-/**
- * An account key wrapped with a key derived from a passphrase, which the server
- * stores and sends back. It reveals nothing without the passphrase.
- */
 export type KeyBundle = {
   version: 1;
   keyID: KeyID;
@@ -44,7 +37,6 @@ export type KeyBundle = {
   wrappedKey: string;
 };
 
-/** The passphrase does not unwrap the bundle. */
 export class WrongPassphraseError extends Error {
   constructor() {
     super("That passphrase is wrong");
@@ -56,10 +48,7 @@ const utf8 = new TextEncoder();
 
 const randomBytes = (length: number) => crypto.getRandomValues(new Uint8Array(length));
 
-/**
- * Why a passphrase can't wrap an account key, as a sentence to show, or null
- * when it can. Counts code points, so a character outside the BMP counts once.
- */
+/** Counts code points, so a character outside the BMP counts once. */
 export function passphraseProblem(passphrase: string): string | null {
   // oxlint-disable-next-line typescript/no-misused-spread
   if (typeof passphrase !== "string" || [...passphrase].length < MIN_PASSPHRASE_LENGTH) {
@@ -130,7 +119,6 @@ async function wrap(
   };
 }
 
-/** The raw account key, briefly, for re-wrapping it. Rejects with WrongPassphraseError. */
 async function unwrapRaw(
   bundle: KeyBundle,
   passphrase: string,
@@ -153,11 +141,6 @@ async function unwrapRaw(
   }
 }
 
-/**
- * Makes a new account key and wraps it with `passphrase` for `userID`. Returns
- * the unlocked key for this device and the bundle for the server. Throws a
- * RangeError for a passphrase shorter than MIN_PASSPHRASE_LENGTH.
- */
 export async function createAccountKey(
   passphrase: string,
   userID: string,
@@ -174,7 +157,6 @@ export async function createAccountKey(
   }
 }
 
-/** Unwraps the account key in `bundle` as a non-extractable key. Rejects with WrongPassphraseError. */
 export async function unlockAccountKey(
   bundle: KeyBundle,
   passphrase: string,
@@ -188,10 +170,6 @@ export async function unlockAccountKey(
   }
 }
 
-/**
- * Wraps the same account key with a new passphrase, so nothing it encrypted
- * changes. Rejects with WrongPassphraseError when `currentPassphrase` is wrong.
- */
 export async function changePassphrase(
   bundle: KeyBundle,
   {

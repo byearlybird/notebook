@@ -11,7 +11,6 @@ type SignInFormProps = {
   onSignedIn: () => void;
 };
 
-/** Signs in with a code sent to an email address, in two steps. */
 export function SignInForm({ app, actions, onSignedIn }: SignInFormProps) {
   const [email, setEmail] = useState<string | null>(null);
 

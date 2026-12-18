@@ -1,15 +1,12 @@
 @import "@fontsource-variable/karla";
 @import "tailwindcss";
 
-/* The current page among links (`aria-current="page"`), e.g. a selected list item */
 @custom-variant aria-current (&[aria-current="page"]);
 
 @theme {
   /* The product palette is intentionally closed: use semantic tokens only. */
   --color-*: initial;
   --color-bg: #0b0a09;
-  /* What overlays dim the page with. Kept apart from `bg` so the backdrop
-     stays darker than the page. */
   --color-scrim: #000000;
   --color-surface: #181715;
   --color-surface-hover: #23211f;
@@ -25,9 +22,7 @@
   --color-accent: #f6c16b;
   --color-accent-hover: #ffd390;
   --color-accent-border: #543e1a;
-  /* Accent as a fill, carrying `on-fill`, and for marks such as a done
-     habit's icon. It is `accent` in the dark palette; in light, accent text
-     has to be dark to read on the page, so the fill is a brighter tone. */
+  /* In light, accent text has to be dark to read on the page, so the fill is a brighter tone. */
   --color-accent-fill: var(--color-accent);
 
   --color-info: #69b5e5;
@@ -46,10 +41,8 @@
   --color-focus-ring: var(--color-accent);
   --color-fill-disabled: #181715;
 
-  /* The stationery layers. Content sits on paper (`bg`), headers included;
-     anything the content passes under or that floats over it is vellum,
-     translucent and blurred. Everything else is flat, and only what sits
-     above the page casts a shadow. */
+  /* Content sits on paper (`bg`), headers included; anything the content passes under or that
+     floats over it is vellum. Only what sits above the page casts a shadow. */
   --color-vellum: color-mix(in oklab, var(--color-surface-hover) 72%, transparent);
   --color-vellum-edge: rgb(255 255 255 / 0.1);
   /* Vellum's tone where a scrim already hides the page (drawers, sheets), made
@@ -60,15 +53,11 @@
      passes beneath it. */
   --color-vellum-flush: color-mix(in oklab, var(--color-bg) 85%, transparent);
   --color-lift-shade: rgb(0 0 0 / 0.6);
-  /* The two heights above the page: `float` for what rests over the content,
-     `lifted` for something held. */
   --shadow-float: 0 10px 30px -12px var(--color-lift-shade);
   --shadow-lifted:
     0 2px 6px -2px var(--color-lift-shade), 0 22px 44px -12px var(--color-lift-shade);
 
   --font-sans: "Karla Variable", ui-sans-serif, system-ui, sans-serif;
-  /* The font of a screen's large title and the welcome wordmark. An app may
-     set its own in its `@theme`, as Plates does. */
   --font-title: var(--font-sans);
 
   --text-display: 2rem;
@@ -103,10 +92,8 @@
   --text-control: 0.875rem;
   --text-control--font-weight: 500;
 
-  /* Overshoots a little and settles, for the press and focus swell (`pop`, `pop-field`). */
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  /* iOS's sheet curve: leaves fast and coasts to a stop, so a drawer let go
-     mid-swipe carries on at the finger's speed instead of restarting from rest. */
+  /* iOS's sheet curve */
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Surfaces (cards, menus) take `content`; what sits inside one (checkboxes,
@@ -118,9 +105,6 @@
   --radius-detail: 6px;
   --radius-control: 999px;
 
-  /* `Thinking` and `Working`: lay the line down, rest a beat, then lift it from
-     the tail in the same direction so the eye keeps moving forward. The coil is
-     longer and more deliberate than the scribble, so it runs slower. */
   --animate-thinking: draw-lift 2.8s cubic-bezier(0.45, 0.05, 0.35, 1) infinite;
   --animate-working: draw-lift 1.9s cubic-bezier(0.3, 0.1, 0.5, 1) infinite;
 
@@ -202,11 +186,8 @@
     }
   }
 
-  /* Each app other than Notebook carries its own hue, chosen by `data-app` on
-     `<html>`, so two apps on one home screen don't read as the same app.
-     Only the accent moves to the hue; the neutrals are the same in every app, so
-     the accent is the one place an app's colour shows. Notebook keeps the
-     default yellow and Plates is a soft green. */
+  /* Only the accent moves to an app's hue, chosen by `data-app` on `<html>`; the neutrals are
+     the same in every app. */
 
   :root[data-app="plates"] {
     --color-accent: #7fd1a8;
@@ -240,11 +221,9 @@
     background: var(--color-bg);
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
-    /* An app's chrome isn't a document: a long press or drag shouldn't
-       select labels. Text meant to be copied opts back in with `select-text`. */
+    /* Text meant to be copied opts back in with `select-text`. */
     -webkit-user-select: none;
     user-select: none;
-    /* iOS's grey tap box gives away a web page; tappables show their own pressed states. */
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -269,7 +248,6 @@
   }
 }
 
-/* Vellum keeps its tint but drops the see-through when someone asks for less transparency. */
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --color-vellum: var(--color-surface);
@@ -277,9 +255,6 @@
   }
 }
 
-/* Vellum as a material: its tint and blur together, so the blur is decided
-   once and turned off once for reduced transparency. `vellum` floats over the
-   content; `vellum-flush` is the paper's own tone, for a sticky bar. */
 @utility vellum {
   background-color: var(--color-vellum);
   -webkit-backdrop-filter: blur(16px);
@@ -302,10 +277,7 @@
   }
 }
 
-/* A sticky bar's bottom edge, drawn once content has scrolled under it and
-   absent while nothing has: the depth shows only when there is something to
-   sit above. It follows the nearest scroller; without scroll-driven
-   animations the edge stays absent. */
+/* It follows the nearest scroller; without scroll-driven animations the edge stays absent. */
 @utility edge-on-scroll {
   border-bottom: 1px solid transparent;
 
@@ -322,10 +294,7 @@
   }
 }
 
-/* A sticky footer's vellum and top edge, shown while content scrolls under
-   it and gone at the end of the scroll or with nothing to scroll, so a footer
-   at rest sits on the bare panel. Without scroll-driven animations it keeps
-   them, as content may be under it. */
+/* Without scroll-driven animations it stays, as content may be under it. */
 @utility vellum-until-end {
   @apply vellum;
   border-top: 1px solid var(--color-vellum-edge);
@@ -346,18 +315,14 @@
   }
 }
 
-/* A screen's large title: the title scale in the app's title font. Kept apart
-   from `text-title`, which also sets figures that stay in Karla. */
+/* Kept apart from `text-title`, which also sets figures that stay in Karla. */
 @utility page-title {
   @apply font-title text-title;
 }
 
-/* Shows an element only once the page has scrolled past its first couple of
-   lines, such as a title echoed in a bar after the large one has scrolled
-   under it. It follows the nearest scroll container, with no script, or the
-   timeline named in `--scroll-timeline` for an element outside it. Where
-   scroll-driven animations aren't supported it stays hidden, which leaves the
-   large title as the only one: the page still reads, it just doesn't echo. */
+/* It follows the nearest scroll container, or the timeline named in `--scroll-timeline` for an
+   element outside it. Without scroll-driven animations it stays hidden, which leaves the large
+   title as the only one. */
 @utility appear-on-scroll {
   opacity: 0;
 
@@ -389,10 +354,8 @@
   }
 }
 
-/* A bottom sheet's opening slide, over its own height (`BottomSheetScroller`
-   in drawer.tsx). The height is rewritten at every frame while the sheet
-   resizes, and only its scroller reads it: inherited, each write would
-   restyle everything in the sheet. */
+/* Rewritten at every frame while a sheet resizes, and read only by its scroller: inherited, each
+   write would restyle everything in the sheet. */
 @property --drawer-sheet-height {
   syntax: "<length>";
   inherits: false;
@@ -405,11 +368,8 @@
   }
 }
 
-/* A control swells under the finger while it's pressed and springs back on
-   release: `pop` for buttons, `pop-field` for select triggers. The trigger
-   grows less because it's wider, so the same swell reads larger. Text fields
-   don't swell: pressing one to place the caret shouldn't move it. Each carries the
-   colour transitions its control used to declare on its own. */
+/* `pop-field` grows less because a select trigger is wider, so the same swell reads larger. Text
+   fields don't swell: pressing one to place the caret shouldn't move it. */
 @utility pop {
   transition:
     scale 220ms var(--ease-spring),
@@ -437,8 +397,6 @@
     border-color 150ms ease-out,
     color 150ms ease-out;
 
-  /* `SelectTrigger` never matches `:active`, so it marks its own press as
-     `data-held`. */
   &[data-held]:not(:disabled, [data-disabled]) {
     scale: 1.02;
   }

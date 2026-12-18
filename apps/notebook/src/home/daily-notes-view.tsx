@@ -25,17 +25,14 @@ const DAYS_PER_PAGE = 7 * 3;
 
 const NO_DAY_HABITS = new Map<DayKey, DayHabit[]>();
 
-// Weeks mode reads its own weeks, so the days' queries read none meanwhile.
 const NO_DATES: Date[] = [];
 
 type DateWindow = { start: Date; days: number };
 
-/** The previous, current, and following weeks around `date`, Monday first. */
 function windowAround(date: Date): DateWindow {
   return { start: addDays(startOfWeek(date), -7), days: DAYS_PER_PAGE };
 }
 
-/** The days, scrolled to initialDate when the view opens, or to today without one. */
 export function DailyNotesView({ initialDate }: { initialDate?: Date }) {
   const today = useToday();
   const [selectedDate, setSelectedDate] = useState(initialDate ?? today);
@@ -59,12 +56,10 @@ export function DailyNotesView({ initialDate }: { initialDate?: Date }) {
   const recapsByWeek = useWeekRecaps(dates);
   const lanesByWeek = useMemo(() => {
     const mondays = dates.filter((date) => date.getDay() === 1);
-    const weeks = habitWeeks(habitsByDay, mondays, today);
+    const weeks = habitWeeks(habitsByDay, mondays);
     return new Map<DayKey, HabitLane[]>(weeks.map((week) => [localDayKey(week.start), week.lanes]));
-  }, [dates, habitsByDay, today]);
+  }, [dates, habitsByDay]);
 
-  // Stable, like the editor and the date picker's opener, so a day re-renders
-  // only when its own entries or habits change.
   const toggleHabit = useCallback(
     (id: HabitID, dayKey: DayKey) => save(habitActions.toggleHabit(id, dayKey)),
     [habitActions],
@@ -74,13 +69,11 @@ export function DailyNotesView({ initialDate }: { initialDate?: Date }) {
     dispatch({ kind: "commit" });
     setSelectedDate(date);
     setScrollTargetDate(date);
-    // A jump to a distant month starts over rather than filling in every day
-    // between here and there.
     setDateWindow(windowAround(date));
     setScrollRequest((request) => request + 1);
   };
 
-  // Pressing the Home tab while here; `listen` skips the current count, so opening Home doesn't.
+  // `listen` skips the current count, so opening Home doesn't trigger this.
   const returnToToday = useEffectEvent(() => selectDate(today));
   useEffect(() => $homeTodayRequest.listen(() => returnToToday()), []);
 
@@ -144,6 +137,7 @@ export function DailyNotesView({ initialDate }: { initialDate?: Date }) {
         onModeChange={changeMode}
         today={today}
         onSelectDate={selectDate}
+        onAddEventNote={(date, title) => dispatch({ kind: "addEventNote", date, title })}
       />
       <MoveToDatePicker datePick={datePick} today={today} />
     </>

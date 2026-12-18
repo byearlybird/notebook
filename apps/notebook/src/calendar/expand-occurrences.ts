@@ -3,16 +3,11 @@ import type { Result } from "@studio/utils";
 import type { CalendarOccurrence } from "./calendar-event";
 import type { ExpandRequest } from "./calendar-worker";
 
-/** Long enough for years of weekly events; a rule that never ends expanding must not spin forever. */
+/** A rule that never ends expanding must not spin forever. */
 const EXPAND_TIMEOUT_MS = 10_000;
 
 const EXPAND_FAILED = "Couldn't read the calendars' events.";
 
-/**
- * The occurrences of the calendars' events in the request's range, expanded
- * in a worker of its own (`calendar-worker.ts`). A worker that fails to load,
- * throws or takes too long fails the read rather than leaving it loading.
- */
 export function expandOccurrences(
   request: ExpandRequest,
 ): Promise<Result<CalendarOccurrence[], string>> {

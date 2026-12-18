@@ -10,31 +10,22 @@ import { optionVariants } from "./popup";
 export interface SearchPaletteProps<Item> {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Called once the palette has finished opening or closing, its transition over */
   onOpenChangeComplete?: (open: boolean) => void;
-  /** Names the dialog and its input, and is the input's placeholder */
   label: string;
   search: string;
   onSearchChange: (search: string) => void;
-  /** What the search found, already filtered and in order; the palette filters nothing */
+  /** Already filtered and in order */
   items: readonly Item[];
-  /** Tells items apart; stable across renders */
   itemKey: (item: Item) => string;
   renderItem: (item: Item) => ReactNode;
-  /** Called with the item clicked, or highlighted when Enter is pressed; closing is the caller's */
   onChoose: (item: Item) => void;
-  /** Names what the list holds, above it, when that isn't plainly what was searched for */
   heading?: ReactNode;
-  /** Shown under the list, whatever it holds: an empty state, a count, a hint */
   children?: ReactNode;
 }
 
 /**
- * A search that opens over the app, near the top of the screen so a touch
- * keyboard leaves its results in view: an input, and under it what the search
- * found, walked with the arrow keys and chosen with Enter. The caller does the
- * searching and hands in the results. Keep it mounted and set `open`: one
- * mounted already open, or unmounted to close, has no transition to play.
+ * Keep it mounted and set `open`: one mounted already open, or unmounted to close, has no
+ * transition to play.
  */
 export function SearchPalette<Item>({
   open,
@@ -79,7 +70,6 @@ export function SearchPalette<Item>({
           initialFocus={inputRef}
           className="fixed top-[max(calc(var(--safe-top,0px)+0.75rem),12dvh)] left-1/2 max-md:top-[max(calc(var(--safe-top,0px)+0.75rem),7dvh)] z-60 flex max-h-[min(32rem,calc(100dvh-var(--safe-top,0px)-1.5rem))] w-[min(40rem,calc(100vw-1.5rem))] -translate-x-1/2 flex-col overflow-hidden rounded-3xl border border-vellum-edge bg-vellum-opaque text-text shadow-float outline-none transition-[opacity,translate] duration-250 ease-drawer data-ending-style:-translate-y-1 data-ending-style:opacity-0 data-ending-style:duration-150 data-ending-style:ease-in data-starting-style:-translate-y-3 data-starting-style:opacity-0 motion-reduce:transition-none"
         >
-          {/* inline and open: the list is part of the dialog, not a popup of its own. */}
           <Autocomplete.Root
             inline
             open

@@ -1,6 +1,6 @@
 name: Preview cleanup
 
-# No path filter: a PR's diff can stop touching the gallery after its Preview was created, and the
+# No path filter: a PR's diff can stop touching an app after its Preview was created, and the
 # Preview still needs deleting
 on:
   pull_request:
@@ -32,20 +32,22 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      # A PR that never touched the gallery answers "Preview not found"; any other error fails the job
-      - name: Delete Preview
+      # The apps preview.yml previews. One a PR never touched answers "Preview not found"; any
+      # other error fails the job
+      - name: Delete Previews
         id: delete
-        working-directory: apps/ui
         run: |
-          if out=$(pnpm exec wrangler preview delete --name "$PREVIEW_NAME" --skip-confirmation 2>&1); then
-            echo "Deleted the Preview"
-            echo "deleted=true" >> "$GITHUB_OUTPUT"
-          elif grep -q "Preview not found" <<<"$out"; then
-            echo "No Preview to delete"
-          else
-            echo "$out"
-            exit 1
-          fi
+          for app in ui notebook; do
+            if out=$(cd "apps/$app" && pnpm exec wrangler preview delete --name "$PREVIEW_NAME" --skip-confirmation 2>&1); then
+              echo "Deleted the $app Preview"
+              echo "deleted=true" >> "$GITHUB_OUTPUT"
+            elif grep -q "Preview not found" <<<"$out"; then
+              echo "No $app Preview to delete"
+            else
+              echo "$out"
+              exit 1
+            fi
+          done
 
       - name: Mark PR comment as stale
         if: steps.delete.outputs.deleted == 'true'

@@ -63,7 +63,7 @@ graph LR
 | [`apps/ui`](apps/ui/README.md)                                                                                                 | A gallery of the shared components                                                          |
 | [`packages/starling-*`](packages/starling-client/README.md)                                                                    | Starling: the session, the server, and what the two share                                   |
 | [`packages/app`](packages/app/README.md), [`packages/ui`](packages/ui/README.md), [`packages/utils`](packages/utils/README.md) | What the apps share: account screens and saving, the design system, and small helpers       |
-| [`docs/decisions`](docs/decisions/README.md)                                                                                   | Why it's built this way, and what was turned down                                           |
+| [`docs/adr`](docs/adr/README.md)                                                                                               | Why it's built this way, and what was turned down                                           |
 
 ## Stack
 
@@ -93,8 +93,8 @@ Each app's README covers its own commands and releasing.
 
 ## How it's made
 
-Decisions are written down in [`docs/decisions`](docs/decisions/README.md), one
-short record per topic, kept current as they change. The code is written with
+Decisions are written down as ADRs in [`docs/adr`](docs/adr/README.md), and in
+an app's own `docs/adr` when they are local to it. The code is written with
 an AI-assisted workflow; the engineering standards it follows are in
 [`CLAUDE.md`](CLAUDE.md).
 

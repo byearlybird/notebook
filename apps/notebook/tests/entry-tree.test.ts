@@ -19,7 +19,6 @@ function entry(id: string, parentId: string | null, date = dayKey("2026-09-01"))
   };
 }
 
-/** Each node's id and its children's, for comparing shapes. */
 function shape(nodes: EntryNode[]): unknown[] {
   return nodes.map((node) =>
     node.children.length ? { [node.id]: shape(node.children) } : node.id,
@@ -61,7 +60,6 @@ test("a child left on its root's old date shows at the top level of that date", 
 });
 
 test("a child under a root the view doesn't show stays hidden", () => {
-  // A view's rows can include roots it doesn't show; their children aren't orphans.
   const entries = [entry("done", null), entry("child", "done")];
 
   expect(topLevelEntries(entries).map((row) => row.id)).toEqual(["done"]);

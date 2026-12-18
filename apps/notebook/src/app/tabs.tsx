@@ -8,17 +8,13 @@ import type { TabName } from "./router";
 
 type TabItem = { tab: TabName; label: string; icon: ReactNode };
 
-/** The tabs for the notebook's own views: the tab bar on a phone, the sidebar's nav on a wide screen. */
 export const VIEW_TABS: readonly TabItem[] = [
   { tab: "home", label: "Home", icon: <HouseIcon /> },
   { tab: "tasks", label: "Tasks", icon: <ListChecksIcon /> },
   { tab: "habits", label: "Habits", icon: <CalendarCheckIcon /> },
 ];
 
-/**
- * The nav marks a tab the moment it's tapped, since `openTab` may read before the page opens,
- * and takes the route's tab again whenever that changes.
- */
+/** Marks a tab the moment it's tapped, since `openTab` may read before the page opens. */
 export function useTabNav(): {
   markedTab: TabName;
   tabButton: (tab: TabName) => ReactElement;
@@ -26,7 +22,6 @@ export function useTabNav(): {
   const db = useNotebook();
   const routeTab = useStore($tab);
   const [marked, setMarked] = useState({ routeTab, tab: routeTab });
-  // Set during render, so a route change shows its tab without a frame's delay.
   if (marked.routeTab !== routeTab) setMarked({ routeTab, tab: routeTab });
 
   const tabButton = (tab: TabName) => (

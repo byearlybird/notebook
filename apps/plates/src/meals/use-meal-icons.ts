@@ -13,18 +13,12 @@ function subscribeToOnline(onChange: () => void): () => void {
   };
 }
 
-/**
- * Has an icon picked for every meal without one, in the background: one just
- * logged or renamed, those logged offline once the device is back online, and
- * those logged before icons, or on a device that hasn't them yet.
- */
 export function useMealIcons(meals: readonly Meal[] | undefined): void {
   const db = usePlates();
   const online = useSyncExternalStore(subscribeToOnline, () => navigator.onLine);
-  // Lowercased names asked about since the device was last offline. Each write of an icon
-  // changes `meals` and runs the effect again, so without this a name still waiting, or one
-  // that got no answer, would be asked about over and over. Going offline empties it, so
-  // coming back asks again.
+  // Lowercased. Each write of an icon changes `meals` and runs the effect again, so without this a
+  // name still waiting, or one that got no answer, would be asked about over and over. Going
+  // offline empties it, so coming back asks again.
   const askedNames = useRef(new Set<string>());
 
   useEffect(() => {

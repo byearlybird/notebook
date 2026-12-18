@@ -29,15 +29,6 @@ export interface CardProps
   className?: string;
 }
 
-/**
- * A bounded group of related content. `raised` is for a card that floats over
- * other content or is meant to be picked up -- most cards are `flat`.
- *
- * A card that opens something is `pressable` and is the link or button itself:
- * hand it to `render` (`render={<a href="/posts/1" … />}`). It darkens
- * while pressed and stays highlighted while its link is the current page
- * (`aria-current="page"`, which the caller sets on the link).
- */
 export function Card({ className, elevation, interaction, ref, render, ...props }: CardProps) {
   return useRender({
     defaultTagName: "div",
@@ -49,7 +40,6 @@ export function Card({ className, elevation, interaction, ref, render, ...props 
 
 export type CardImageProps = ComponentPropsWithRef<"div">;
 
-/** A media frame at the top of the card; an `img` inside fills and crops to it. */
 export function CardImage({ className, ...props }: CardImageProps) {
   return (
     <div

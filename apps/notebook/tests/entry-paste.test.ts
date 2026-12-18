@@ -1,16 +1,14 @@
 import { expect, test } from "vite-plus/test";
 import { planPaste } from "../src/editor/entry-paste";
 
-/** A row's text with its caret written in as `|`. */
+/** `|` marks the caret. */
 function row(marked: string) {
   const at = marked.indexOf("|");
   return { text: marked.replace("|", ""), start: at, end: at };
 }
 
-/** A pasted line that is no task and nests under nothing. */
 const flat = (text: string) => ({ text, task: null, depth: 0 });
 
-/** Room for two levels under the row, as a day's top level has. */
 const ROOM = 2;
 
 test("a paste without a line break is left to the textarea", () => {
@@ -64,19 +62,16 @@ test("a Markdown list keeps its nesting and its checkboxes, as a copied tree is 
     "- [ ] Plan the trip",
     "  - [x] Book flights",
     "    - Window seat",
-    "  - [-] Rent a car",
     "- Pack",
   ].join("\n");
 
   expect(planPaste(row("|"), copied, ROOM)).toEqual({
     kind: "split",
     keepText: "Plan the trip",
-    // The row had no text of its own, so it takes the first line's checkbox.
     keepTask: "incomplete",
     rows: [
       { text: "Book flights", task: "complete", depth: 1 },
       { text: "Window seat", task: null, depth: 2 },
-      { text: "Rent a car", task: "cancelled", depth: 1 },
       { text: "Pack", task: null, depth: 0 },
     ],
     caretOffset: 4,

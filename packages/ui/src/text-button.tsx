@@ -24,11 +24,6 @@ export interface TextButtonProps
   className?: string;
 }
 
-/**
- * A button that reads as a link, for an action set in a line of text or beside
- * one, where a `Button` would be too heavy. It takes the size of the text
- * around it.
- */
 export function TextButton({ className, tone, type = "button", ...props }: TextButtonProps) {
   return <button {...props} type={type} className={textButtonVariants({ tone, className })} />;
 }

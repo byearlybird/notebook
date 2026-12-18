@@ -28,22 +28,16 @@ import type { CalendarProvider } from "./caldav";
 import type { CalendarAccount } from "./calendar-account";
 import { useCalendarErrors } from "./calendar-store";
 
-/** Where each provider explains making an app password. */
 const APP_PASSWORD_HELP: Record<CalendarProvider, string> = {
   icloud: "https://support.apple.com/en-us/102654",
   fastmail: "https://www.fastmail.help/hc/en-us/articles/360058752854-App-passwords",
 };
 
-/**
- * Settings' calendars: the linked iCloud and Fastmail accounts, a switch for
- * each of their calendars, and a form to link another. An account syncs, so
- * it's linked once for every device, which needs one signed in.
- */
 export function CalendarPanel() {
   const target = useNotebookTarget();
   if (target.kind === "local") {
     return (
-      <p className="text-label text-text-muted">
+      <p className="text-caption text-text-muted">
         Set up sync to show the events from an iCloud or Fastmail calendar beside your days.
       </p>
     );
@@ -58,9 +52,9 @@ function LinkedAccounts() {
   if (accounts === undefined) return null;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex w-full flex-col gap-5">
       {accounts.length === 0 && (
-        <p className="text-label text-text-muted">
+        <p className="text-caption text-text-muted">
           Show the events from your iCloud or Fastmail calendars beside your days. They're read
           through Notebook's server, which keeps none of them.
         </p>
@@ -96,7 +90,7 @@ function AccountCalendars({ account, error }: { account: CalendarAccount; error?
           so an alert would interrupt each time Settings opens. */}
       {error !== undefined && <p className="text-caption text-danger">{error}</p>}
       {calendars.length === 0 ? (
-        <p className="text-label text-text-muted">This account has no calendars with events.</p>
+        <p className="text-caption text-text-muted">This account has no calendars with events.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {calendars.map((calendar) => (
@@ -142,7 +136,6 @@ function AddAccount({
     const sameAccount = (account: CalendarAccount) =>
       account.provider === provider &&
       account.username.toLowerCase() === credentials.username.toLowerCase();
-    // Each copy would read every event, showing it twice
     if (linked.some(sameAccount)) {
       setLinking({ kind: "failed", error: `This ${name} account is already linked.` });
       return;
@@ -153,7 +146,6 @@ function AddAccount({
       provider,
     );
     if (!discovery.ok) {
-      // describeError's advice for a wrong password is for an account already linked
       const error =
         discovery.error.kind === "wrong-password"
           ? `${name} didn't accept this email and app password.`

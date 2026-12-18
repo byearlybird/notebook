@@ -1,78 +1,81 @@
-# ai
+# ai API
 
-The Worker for the apps' work that has to leave the device, each feature on
-its own path. It is a separate Worker, on its own origin, so that it can keep
-nothing and know nothing about who asked.
+The API for the few early bird features that need a language model: a weekly
+recap for the notebook and an icon for a meal in Plates. It is built so it
+can't tell who asked and keeps nothing.
 
-- `POST /recap`, behind the recap slot between weeks in the notebook. It takes
-  a week of notes, with how often each habit was done, as an outline and returns `{ summary }`: a short paragraph,
-  under 70 words, on what the week held, written with Workers AI (Gemma 4 26B).
-- `POST /icon`, behind the thumbnail on Plates' timeline. It takes a meal's
-  name and returns `{ icon }`: the one of about thirty food icons that suits it
-  best, picked by Workers AI's Clef Flash, a decision model that can only
-  answer with one of the icons. Plates asks, while online, for each name it
-  has no icon for yet.
+Pick an icon for a meal, against a local server:
 
-```bash
-pnpm dev:ai
+```sh
+curl -X POST http://localhost:8787/icon \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"Greek salad"}'
 ```
 
-Serves on port 8787. The AI binding always runs on Cloudflare, even in
-development, so `wrangler login` is needed first and each request spends
-neurons from the account's daily allowance. In development the notebook's
-recaps and Plates' icons come here.
-
-```bash
-pnpm exec vp run --filter ai test   # the request parser
-pnpm exec vp run --filter ai types  # regenerate worker-configuration.d.ts after editing wrangler.jsonc
-pnpm exec vp run --filter ai release
+```json
+{ "icon": "leaf" }
 ```
 
-It deploys to `ai.byearlybird.com` on every merge. The apps' pages call
-production, or `pnpm dev:ai` in development.
+## Base URL
 
-## What it promises
+`https://ai.byearlybird.com`, on its own origin, apart from the apps and their
+accounts. To host your own, it is a single Cloudflare Worker whose only
+binding is Workers AI.
 
-We never store what you send or anything that identifies you. Our AI provider
-doesn't keep it either, and never trains on it.
+## Credentials
 
-- **It can't tell who you are.** There is no sign-in and no account database.
-  The apps send their requests with `credentials: "omit"`, so the browser
-  attaches no cookies and no auth header. The body is `{ text }` and nothing
-  else.
-- **It keeps nothing.** Its only binding is Workers AI: no KV, D1, R2 or
-  Durable Object to write to. Workers Logs, which are on by default for a new
-  Worker and retain request metadata for days, are off
-  (`observability.enabled: false`), and the handler never logs the text.
-- **The model keeps nothing.** Cloudflare's
-  [Workers AI data-usage terms](https://developers.cloudflare.com/workers-ai/platform/data-usage/)
-  commit to zero data retention and no training for standard inference, which
-  is all this uses. Only operational metadata (token counts, timing, request
-  source) is retained.
-- **The replies are saved by the apps.** A recap goes back to the notebook,
-  which saves it as the week's recap record through its normal path, encrypted
-  and synced like typed data. Plates saves an icon the same way.
+None, on purpose: there is no sign-in, no API key and no cookie, so a request
+can't be tied to a person. A browser request must come from an allowed origin
+(the apps' pages and their dev servers, in `src/origin.ts`); any other origin
+gets a 403. That only stops other sites' pages, since a non-browser client can
+leave the `Origin` header out.
 
-## What it doesn't
+## Reference
 
-- Cloudflare's edge sees the client's IP address on every request, as it does
-  for the notebook itself. Hiding that would need an oblivious relay.
-- Nothing meters an anonymous caller. Caps bound what one request can cost (690,000
-  characters to recap, a 200-character meal name), and
-  the origin allowlist (the notebook's and Plates' pages, and their dev
-  servers on localhost)
-  refuses other sites' pages with a 403, since CORS alone only hides the reply.
-  Anything that isn't a browser can leave out the Origin and send what it likes. Rate limiting that doesn't identify users is a follow-up.
-- The model will sometimes be wrong. Nothing is reviewed before saving; a
-  recap or an icon is replaced like any other.
+There is no OpenAPI spec; the API is two routes, each taking `{ "text": "…" }`:
 
-## Where things live
+- `POST /recap`: a week of notes in, `{ "summary": "…" }` out, under 70 words.
+- `POST /icon`: a meal's name in, `{ "icon": "…" }` out, one of about thirty
+  keys.
 
-- `src/index.ts`: the handler. Routing, CORS, the request's parse, the model calls, the reply.
-- `src/origin.ts`: the CORS origin allowlist, shared by every feature.
-- `src/text-request.ts`: the `{ text }` request parser, shared by every feature.
-- `src/recap.ts`: recap's pure parts: its cap, the prompt, and the reply's
-  JSON Schema.
-- `src/meal-icon.ts`: the icons a meal can get and what food each stands for,
-  and the question Clef Flash answers.
-- `tests/`: the request parser.
+Pointers:
+
+- **Errors:** JSON, `{ "error": "Origin not allowed" }`. 400 for a malformed
+  body, 403 for the origin, 404 for anything else, and 502 with a `detail`
+  when the model fails.
+- **Rate limits:** none. Each request is capped instead: 690,000 characters to
+  recap, 200 for a meal's name.
+- **Pagination:** none.
+- **Privacy:** [what it promises, and what it doesn't hide](https://github.com/byearlybird/studio/blob/main/apps/ai/docs/privacy.md).
+
+## Versioning
+
+The API is unversioned and has no deprecation policy. Its only clients are the
+studio's apps, which live in the same repo and deploy on the same merge, so a
+breaking change ships with the client change that needs it. Replies are parsed
+by the apps before use, so a reply of the wrong shape is refused, not shown.
+
+## Run it locally
+
+Needs Node 24, pnpm and a Cloudflare account. From the repo root:
+
+```sh
+pnpm install
+pnpm --filter ai exec wrangler login
+pnpm dev:ai   # serves on http://localhost:8787
+```
+
+There is no database and nothing to migrate. The AI binding always runs on
+Cloudflare, even in development, so each request spends neurons from the
+account's daily allowance.
+
+```sh
+pnpm exec vp run --filter ai test    # the request parser
+pnpm exec vp run --filter ai types   # after editing wrangler.jsonc
+```
+
+## Links
+
+- Decision: [why a separate, anonymous Worker](https://github.com/byearlybird/studio/blob/main/docs/adr/0007-anonymous-stateless-ai-worker.md)
+- [Workers AI data-usage terms](https://developers.cloudflare.com/workers-ai/platform/data-usage/)
+- License: [MPL 2.0](https://github.com/byearlybird/studio/blob/main/LICENSE)

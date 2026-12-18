@@ -11,18 +11,12 @@ const messageVariants = cva("text-caption", {
 });
 
 export interface MessageProps {
-  /** `danger` for what went wrong, read out at once; `muted` for how something went, read out in turn. */
   tone: "danger" | "muted";
   className?: string;
   children: ReactNode;
 }
 
-/**
- * A line that appears to report on something the user did: an error under a
- * form, the outcome of an import. The tone sets its role, so it's read out
- * when it appears. Text that is always on screen is a plain `<p>`, and an
- * error inside a `Field` is a `FieldError`.
- */
+/** Read out when it appears, so text that is always on screen is a plain `<p>` instead. */
 export function Message({ tone, className, children }: MessageProps) {
   return (
     <p

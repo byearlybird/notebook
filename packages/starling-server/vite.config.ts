@@ -1,11 +1,9 @@
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig, lazyPlugins } from "vite-plus";
 
-// Absolute, so they hold whichever directory Vitest runs this file from.
 const path = (relative: string) => new URL(relative, import.meta.url).pathname;
 
 export default defineConfig({
-  // Tests named *.worker.test.ts run inside workerd, with the test Worker's bindings and the accounts schema applied.
   plugins: lazyPlugins(() => [
     cloudflareTest(async () => ({
       wrangler: { configPath: path("wrangler.jsonc") },

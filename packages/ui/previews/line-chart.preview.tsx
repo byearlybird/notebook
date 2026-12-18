@@ -17,7 +17,6 @@ export function WithBand() {
   );
 }
 
-/** Too many points to dot each, so only the ones with no line to sit on are drawn */
 export function Sparse() {
   const values = Array.from({ length: 90 }, (_, day) => {
     if (day > 60 && day < 70) return 7 - (day % 3);

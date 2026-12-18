@@ -12,10 +12,6 @@ import { localDayFromKey } from "@studio/utils";
 import { MonthCalendar } from "../home/month-calendar";
 import type { DatePick } from "./use-date-pick";
 
-/**
- * The month calendar, for choosing the day an entry moves to: a dialog on a
- * wide screen, a bottom sheet on a narrow one, as Home's own calendar is.
- */
 export function MoveToDatePicker({ datePick, today }: { datePick: DatePick | null; today: Date }) {
   const isDesktop = useIsDesktop();
   // Kept after the pick ends, so the calendar doesn't empty out as the picker animates closed.

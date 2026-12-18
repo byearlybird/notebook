@@ -3,7 +3,7 @@ import type { AppRouteContext } from "@byearlybird/starling-server";
 /**
  * `POST /api/caldav`, the notebook's own route: passes one CalDAV request to iCloud or Fastmail for a
  * signed-in notebook user. A browser can't send it itself, since neither host
- * answers CORS (docs/decisions/calendars.md). Nothing is stored or logged.
+ * answers CORS (docs/adr/0008-calendars-over-caldav.md). Nothing is stored or logged.
  *
  * The request names its target in headers, and its body is the XML to send:
  * - `caldav-method`: `PROPFIND` or `REPORT`
@@ -64,7 +64,6 @@ export async function serveCalDAV(
 
 const MAX_REDIRECTS = 3;
 
-/** iCloud's and Fastmail's CalDAV hosts. iCloud sends each account on to a host of its own. */
 function isAllowedHost(hostname: string): boolean {
   return (
     hostname === "caldav.fastmail.com" ||
@@ -73,7 +72,6 @@ function isAllowedHost(hostname: string): boolean {
   );
 }
 
-/** `text` read as a URL, against `base` when given, or null unless it is on an allowed host. */
 function allowedURL(text: string | null, base?: string): URL | null {
   if (text === null || !URL.canParse(text, base)) return null;
   const url = new URL(text, base);

@@ -13,7 +13,6 @@ import type { AccountKey } from "./account-key";
 const passphrase = "correct horse battery staple";
 const fast = { iterations: 1000 };
 
-/** Encrypts and decrypts with a key derived from the account's secret, as StarlingDB derives its own. */
 async function derived(key: AccountKey): Promise<CryptoKey> {
   return crypto.subtle.deriveKey(
     { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: new Uint8Array() },
@@ -26,7 +25,6 @@ async function derived(key: AccountKey): Promise<CryptoKey> {
 const iv = new Uint8Array(12);
 const sealed = async (key: AccountKey) =>
   crypto.subtle.encrypt({ name: "AES-GCM", iv }, await derived(key), new Uint8Array([1, 2, 3]));
-/** Whether `key` is the secret that `sealedBy` sealed with. */
 const opens = async (key: AccountKey, sealedBy: AccountKey): Promise<boolean> =>
   crypto.subtle.decrypt({ name: "AES-GCM", iv }, await derived(key), await sealed(sealedBy)).then(
     () => true,
@@ -44,7 +42,6 @@ describe("account keys", () => {
     expect(parseKeyBundle(JSON.parse(JSON.stringify(bundle)))).toEqual({ ok: true, value: bundle });
     const unlocked = await unlockAccountKey(bundle, passphrase, "user-1");
     expect(unlocked.keyID).toBe(key.keyID);
-    // Both copies are the same secret: one opens what the other seals.
     expect(await opens(unlocked, key)).toBe(true);
     const other = await createAccountKey(passphrase, "user-1", fast);
     expect(await opens(other.key, key)).toBe(false);

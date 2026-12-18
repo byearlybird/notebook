@@ -5,10 +5,6 @@ export interface SwitchProps extends Omit<BaseSwitch.Root.Props, "className"> {
   className?: string;
 }
 
-/**
- * An on/off setting that applies immediately. The on state is the accent --
- * the one place it fills a control -- so a row of switches scans at a glance.
- */
 export function Switch({ className, ...props }: SwitchProps) {
   return (
     <BaseSwitch.Root

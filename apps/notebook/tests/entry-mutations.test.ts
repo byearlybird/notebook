@@ -1,6 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { toggleStatus, toggleTaskStatus, withContent } from "../src/entries/entry-model";
-import type { Content } from "../src/entries/entry-model";
+import { toggleStatus, withContent } from "../src/entries/entry-model";
 import type { Entry } from "../src/entries/entry-schema";
 import { dayKey, entryID } from "./testing";
 
@@ -41,18 +40,7 @@ test("switching a task to a note clears its status", () => {
   expect(note.status).toBe(null);
 });
 
-const cancel = (content: Content) => toggleTaskStatus(content, "cancelled");
-const complete = (content: Content) => toggleTaskStatus(content, "complete");
-
-test("the checkbox completes an open task and reopens a completed or cancelled one", () => {
+test("the checkbox completes an open task and reopens a completed one", () => {
   expect(toggleStatus(task).status).toBe("complete");
-  expect(toggleStatus(complete(task)).status).toBe("incomplete");
-  expect(toggleStatus(cancel(task)).status).toBe("incomplete");
-});
-
-test("complete and cancel each set their status from any other, and reopen from their own", () => {
-  expect(cancel(complete(task)).status).toBe("cancelled");
-  expect(complete(cancel(task)).status).toBe("complete");
-  expect(cancel(cancel(task)).status).toBe("incomplete");
-  expect(complete(complete(task)).status).toBe("incomplete");
+  expect(toggleStatus(toggleStatus(task)).status).toBe("incomplete");
 });

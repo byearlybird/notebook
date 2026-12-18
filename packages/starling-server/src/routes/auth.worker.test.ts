@@ -2,7 +2,6 @@ import { env, exports } from "cloudflare:workers";
 import { expect, test, vi } from "vite-plus/test";
 import type { User } from "@byearlybird/starling-protocol/account";
 
-/** Requests to the Worker, and the sign-in emails development prints. */
 function testWorker() {
   const sent: string[] = [];
   const log = vi.spyOn(console, "log").mockImplementation((text: string) => {
@@ -29,7 +28,6 @@ function testWorker() {
       cookie?: string;
     } = {},
   ) => request(path, { ...init, method: "POST", body: JSON.stringify(body) });
-  /** Signs in over HTTP and returns the account with its session cookie. */
   async function signIn(
     email: string,
   ): Promise<{ account: User; cookie: string; setCookie: string }> {
@@ -55,7 +53,6 @@ function testWorker() {
   };
 }
 
-/** The first request of a StarlingDB sync, which a space's database answers. */
 const SYNC = { v: 1 };
 
 test("signing in with an emailed code opens the account's own space and nothing else", async () => {
@@ -105,7 +102,6 @@ test("deleting an account ends its session and removes what it synced", async ()
     expect(await (await request("/api/me", { cookie: ada.cookie })).json()).toEqual({ me: null });
     expect((await sync(ada.account.spaceID, ada.cookie)).status).toBe(401);
 
-    // The same email starts over: a new account, and the old space's database is gone.
     const again = await signIn("ada-deleted@example.com");
     expect(again.account.userID).not.toBe(ada.account.userID);
     expect(again.account.spaceID).not.toBe(ada.account.spaceID);
@@ -127,7 +123,6 @@ test("me extends a session in use and its cookie, and leaves a fresh one alone",
     const fresh = await request("/api/me", { cookie });
     expect(fresh.headers.get("set-cookie")).toBeNull();
 
-    // As if the session were signed in two days ago.
     await env.ACCOUNTS.prepare("UPDATE sessions SET expires_at_ms = expires_at_ms - ?")
       .bind(2 * 24 * 60 * 60_000)
       .run();

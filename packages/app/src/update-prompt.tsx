@@ -12,9 +12,8 @@ import type { AppIdentity } from "./app-identity";
 import { $pendingUpdate } from "./pending-update";
 
 /**
- * Offers to reload when a new version is waiting; mount once at the app root.
- * Its own dialog, apart from any the app shares between callers, so it never
- * cancels, or is cancelled by, a question the app is asking.
+ * Its own dialog, apart from any the app shares between callers, so it never cancels, or is
+ * cancelled by, a question the app is asking.
  */
 export function UpdatePrompt({ app }: { app: AppIdentity }) {
   const update = useStore($pendingUpdate);

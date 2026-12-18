@@ -20,13 +20,12 @@ import { planPaste } from "./entry-paste";
 
 /**
  * Shared by the input and the display so the text keeps its metrics -- and a
- * completed row keeps its strikethrough -- the moment you click into a row.
+ * completed row keeps its muted colour -- the moment you click into a row.
  */
 const entryText = cva("min-w-0 flex-1 py-1 text-body", {
   variants: {
     status: {
       complete: "text-text-muted",
-      cancelled: "text-text-muted line-through",
       incomplete: "",
     },
   },
@@ -53,11 +52,6 @@ function asPressed(event: KeyPress): KeyPress {
   };
 }
 
-/**
- * One row: plain text until it is opened, and a textarea while it is. Its keys
- * and edits become commands for the editor (`commandFor`), which knows the rows
- * around this one; the row itself knows only its own text and where its caret is.
- */
 export function EntryRow({
   entry,
   text,
@@ -72,29 +66,17 @@ export function EntryRow({
   toolbar,
   children,
 }: {
-  /** The entry as stored: its kind and status show a change made elsewhere while the row is open. */
   entry: Entry;
-  /** What the row shows: the edit in progress while it is open, else the stored text. */
   text: string;
-  /** Levels this row's tree spans, collapsed rows included, for dragging to check against the nesting cap. */
   treeHeight: number;
-  /** Where the caret goes as the row opens for editing; null when it isn't being edited. */
   caret: Caret | null;
-  /** Whether the row is among those selected whole. */
   selected: boolean;
-  /** How many levels the nesting limit leaves under this row, for a pasted list to nest in. */
   nestRoom: number;
-  /** Runs a command and says whether it changed anything, so a key that did nothing is left to the textarea. */
   dispatch: (command: EntryCommand) => boolean;
-  /** Puts the row on the clipboard, failing on its own terms; absent when there's nothing to copy. */
   onCopy?: () => unknown;
-  /** Opens the date picker; absent on a row that can't be filed elsewhere. */
   onMoveToDate?: () => void;
-  /** The mark that leads the row: a task's checkbox or a note's bullet. */
   glyph: ReactNode;
-  /** The row's `EntryToolbar`, built by the area while the row is edited. */
   toolbar?: ReactNode;
-  /** This entry's own nested list, if it has children. */
   children?: ReactNode;
 }) {
   const { id, kind } = entry;
@@ -121,7 +103,6 @@ export function EntryRow({
     return action !== undefined;
   }
 
-  /** Reports whether the press was taken, so the textarea keeps any that wasn't. */
   function run(result: KeyResult, textarea: HTMLTextAreaElement): boolean {
     switch (result.kind) {
       case "native":
@@ -149,7 +130,6 @@ export function EntryRow({
     const key = keyForEdit(event.inputType);
     const keyPressed = nativeKeyRef.current;
     nativeKeyRef.current = null;
-    // A key press already had its say over this edit.
     if (!key || keyPressed === key) return;
     const textarea = event.currentTarget;
     if (!(textarea instanceof HTMLTextAreaElement)) return;
@@ -209,8 +189,6 @@ export function EntryRow({
       textarea.setSelectionRange(caret.start, caret.end);
       return;
     }
-    // A caret arriving from another row lands where it was across the screen,
-    // which only this row's own laid-out text can say.
     const offset = offsetAtColumn(textarea, caret.line, caret.leftPx);
     textarea.setSelectionRange(offset, offset);
   }, [caret]);
@@ -221,7 +199,6 @@ export function EntryRow({
         data-selected={selected ? "" : undefined}
         className="group relative flex items-start gap-2 rounded-detail pl-2 transition-colors motion-reduce:transition-none data-selected:bg-accent/15 [.drag-chosen>&]:bg-surface-hover"
       >
-        {/* A mouse's shortcut past the hold to drag, sitting in the gutter so the glyph lines up with the day's heading; touch has no hover to reveal it. */}
         <span
           aria-hidden
           data-drag-handle
@@ -281,9 +258,7 @@ export function EntryRow({
                 className:
                   "cursor-text whitespace-pre-wrap wrap-anywhere pointer-fine:select-text pointer-coarse:[-webkit-touch-callout:none]",
               })}
-              // The input sets the text exactly as this does, so the row
-              // opens with what a drag across it selected still selected, or
-              // with the caret where the click landed; off the text, at the end.
+              // The input sets the text exactly as this does, so offsets in one hold in the other.
               onClick={(event) => {
                 const dragged = selectedOffsets(event.currentTarget);
                 const offset =

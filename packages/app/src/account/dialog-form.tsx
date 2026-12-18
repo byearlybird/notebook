@@ -17,20 +17,13 @@ type DialogFormProps = {
   title: string;
   description: ReactNode;
   submitLabel: string;
-  /** The submit button's look: `danger` for a submit that deletes data. */
   intent?: "primary" | "danger";
-  /** Runs with the form's values; a returned message shows as the form's error. */
+  /** A returned message shows as the form's error. */
   onSubmit: (form: FormData) => Promise<string | void>;
-  /** Shown beside the submit button, such as a way out of this step. */
   secondaryAction?: ReactNode;
-  /** The fields, each a `DialogFormField`. */
   children: ReactNode;
 };
 
-/**
- * A dialog's body: a form whose submit runs `onSubmit`, showing the problem it
- * returns or the error it rejects with. Render it inside an open `Dialog`.
- */
 export function DialogForm({
   title,
   description,
@@ -82,7 +75,6 @@ type DialogFormFieldProps = Omit<InputProps, "name" | "required"> & {
   label: string;
 };
 
-/** A labelled, required input of a `DialogForm`, read back by its `name`. */
 export function DialogFormField({ label, ...props }: DialogFormFieldProps) {
   return (
     <Field>

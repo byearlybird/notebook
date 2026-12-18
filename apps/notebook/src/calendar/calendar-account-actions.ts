@@ -6,7 +6,6 @@ import { newCalendarAccountID } from "./calendar-account";
 import type { AccountCalendar, CalendarAccountID } from "./calendar-account";
 
 export const calendarAccountMutators = {
-  /** Links an account whose calendars were just discovered, every calendar shown. */
   addCalendarAccount: (
     tx: NotebookTx,
     account: { provider: CalendarProvider; username: string; appPassword: string },
@@ -24,13 +23,8 @@ export const calendarAccountMutators = {
     tx.delete("calendarAccounts", id);
   },
 
-  /**
-   * Takes the account's calendars as discovery found them again, keeping each
-   * one's switch; a calendar new since then shows.
-   */
   updateAccountCalendars: (tx: NotebookTx, id: CalendarAccountID, discovery: Discovery) => {
     const stored = tx.get("calendarAccounts", id);
-    // Removed on another device meanwhile, and not to be brought back.
     if (stored === undefined) return;
     const shown = new Map(stored.calendars.map(({ url, shown }) => [url, shown]));
     const calendars: AccountCalendar[] = discovery.calendars.map(({ url, title }) => ({

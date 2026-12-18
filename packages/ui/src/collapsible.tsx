@@ -8,11 +8,7 @@ export interface CollapsibleTriggerProps extends Omit<BaseCollapsible.Trigger.Pr
   className?: string;
 }
 
-/**
- * A section's heading that shows and hides its panel, a caret after the label
- * turning down while open. It fills its row, so the whole row is the target. Sized as a caption, for a list's heading; it is a
- * button, so it carries no heading level of its own -- wrap it in one.
- */
+/** A button, with no heading level of its own: wrap it in one. */
 export function CollapsibleTrigger({ className, children, ...props }: CollapsibleTriggerProps) {
   return (
     <BaseCollapsible.Trigger
@@ -36,7 +32,6 @@ export interface CollapsiblePanelProps extends Omit<BaseCollapsible.Panel.Props,
   className?: string;
 }
 
-/** The content a `CollapsibleTrigger` shows and hides, its height animating between. */
 export function CollapsiblePanel({ className, ...props }: CollapsiblePanelProps) {
   return (
     <BaseCollapsible.Panel

@@ -1,8 +1,5 @@
 import type { ComponentType } from "react";
 
-// A preview file is `packages/ui/previews/<component>.preview.tsx`, and every
-// function it exports is one story: a named arrangement of the component.
-
 const modules = import.meta.glob<Record<string, ComponentType>>(
   "../../../packages/ui/previews/*.preview.tsx",
   { eager: true },

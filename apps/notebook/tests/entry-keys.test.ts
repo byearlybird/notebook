@@ -25,7 +25,7 @@ function press(key: string, modifiers: Partial<KeyPress> = {}): KeyPress {
 
 const SINGLE_LINE: CaretLine = { first: true, last: true };
 
-/** A caret written into its text as `|`, on a single-line row unless line says otherwise. */
+/** `|` marks the caret. */
 function caret(marked: string, line = SINGLE_LINE): CaretInText {
   const at = marked.indexOf("|");
   const text = marked.replace("|", "");
@@ -37,13 +37,11 @@ const note: KeyedEntry = { id, kind: "note", pinned: false };
 const task: KeyedEntry = { id, kind: "task", status: "incomplete", pinned: false };
 const NATIVE = { kind: "native" };
 
-/** A command the textarea gets the press back from if it changes nothing. */
 const command = (entryCommand: EntryCommand) => ({
   kind: "command",
   command: entryCommand,
   swallow: false,
 });
-/** A command whose press is taken whatever comes of it. */
 const taken = (entryCommand: EntryCommand) => ({ ...command(entryCommand), swallow: true });
 
 test("⌥⌘ and a number sets the kind, read from the digit key since ⌥ changes what it types", () => {
@@ -63,14 +61,10 @@ test("⌘C with nothing selected copies the entry; over a selection it copies as
   expect(commandFor(copy, { ...caret("|abc"), end: 2 }, note)).toEqual(NATIVE);
 });
 
-test("⌘↵ and ⇧⌘↵ complete and cancel a task or reopen it, and do nothing to another kind", () => {
+test("⌘↵ completes a task or reopens it, and does nothing to another kind", () => {
   const complete = press("Enter", { metaKey: true });
-  const cancel = press("Enter", { metaKey: true, shiftKey: true });
   expect(commandFor(complete, caret("call|"), task)).toEqual(
     taken({ kind: "setStatus", id, status: "complete" }),
-  );
-  expect(commandFor(cancel, caret("call|"), task)).toEqual(
-    taken({ kind: "setStatus", id, status: "cancelled" }),
   );
   expect(commandFor(complete, caret("call|"), { ...task, status: "complete" })).toEqual(
     taken({ kind: "setStatus", id, status: "incomplete" }),
@@ -80,7 +74,6 @@ test("⌘↵ and ⇧⌘↵ complete and cancel a task or reopen it, and do nothi
 
 test("⌘↑ folds and ⌘↓ unfolds, wherever the caret is, and ⇧⌘P pins or unpins", () => {
   const middle = caret("ab|c", { first: false, last: false });
-  // Left to the textarea on a row with nothing to fold, where ⌘↑ moves the caret.
   expect(commandFor(press("ArrowUp", { metaKey: true }), middle, note)).toEqual(
     command({ kind: "setCollapsed", id, collapsed: true }),
   );
@@ -101,7 +94,7 @@ test("⇧⌘⌫ deletes; ⌘⌫ is left to the textarea", () => {
 });
 
 test("a shortcut's hint is written as the Mac's menus write it", () => {
-  expect(shortcutLabel(SHORTCUTS.cancel)).toBe("⇧⌘↩");
+  expect(shortcutLabel(SHORTCUTS.delete)).toBe("⇧⌘⌫");
   expect(shortcutLabel(SHORTCUTS.note)).toBe("⌥⌘1");
 });
 
@@ -111,7 +104,6 @@ test("Backspace at the very start of a task clears its kind, and of a note joins
   expect(commandFor(press("Backspace"), caret("|call"), task)).toEqual(toNote);
   expect(commandFor(press("Backspace"), caret("|and eggs"), note)).toEqual(join);
   expect(commandFor(press("Backspace"), caret("|"), note)).toEqual(join);
-  // An iPhone's keyboard holds Shift at a row's start, ready for a capital.
   const shifted = press("Backspace", { shiftKey: true });
   expect(commandFor(shifted, caret("|and eggs"), note)).toEqual(join);
   expect(commandFor(shifted, caret("|call"), task)).toEqual(toNote);
@@ -136,8 +128,6 @@ test("Enter in a blank row steps out of the list: a task loses its checkbox, a n
   expect(commandFor(press("Enter"), caret("  |"), task)).toEqual(
     taken({ kind: "setKind", id, entryKind: "note" }),
   );
-  // At the top level there is nothing to lift out of, and the press is still
-  // taken, so blank rows never pile up.
   expect(commandFor(press("Enter"), caret("|"), note)).toEqual(taken({ kind: "outdent", id }));
 });
 
@@ -176,7 +166,6 @@ test("← at the start and → at the end step to the next row, as across a line
     command({ kind: "stepOver", id, direction: 1 }),
   );
   expect(commandFor(press("ArrowLeft"), caret("mi|lk"), note)).toEqual(NATIVE);
-  // Over a selection the arrow only collapses it, as in any text field.
   const selection = { ...caret("|milk"), end: 4 };
   expect(commandFor(press("ArrowRight"), selection, note)).toEqual(NATIVE);
 });
@@ -224,7 +213,6 @@ test("with rows selected, the keys act on the rows as they would on selected tex
   expect(selectionCommandFor(press("Tab", { shiftKey: true }))).toEqual(
     selection({ kind: "nestSelected", direction: "out" }),
   );
-  // Typing with rows selected is not an edit of them, and other shortcuts are the app's.
   expect(selectionCommandFor(press("a"))).toEqual(NATIVE);
   expect(selectionCommandFor(press("k", { metaKey: true }))).toEqual(NATIVE);
 });
@@ -261,7 +249,6 @@ test("an arrow inside a wrapped row moves a line, as the textarea does", () => {
 });
 
 test("a key press an input method is composing with is left to it, so confirming a candidate never splits or leaves the row", () => {
-  // Chrome and Firefox flag the press; Safari ends the composition first, leaving only keyCode 229.
   for (const composing of [{ isComposing: true, keyCode: 229 }, { keyCode: 229 }]) {
     expect(commandFor(press("Enter", composing), caret("買う|"), note)).toEqual(NATIVE);
     expect(commandFor(press("Enter", composing), caret("買|う"), note)).toEqual(NATIVE);

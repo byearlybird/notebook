@@ -3,6 +3,13 @@ import type { DayKey } from "@studio/utils";
 import type { Entry, EntryID } from "../src/entries/entry-schema";
 import { readListedTasks, taskSections } from "../src/tasks/task-queries";
 import type { ListedTask, TaskEntry } from "../src/tasks/task-queries";
+import {
+  currentTask,
+  moveTheRest,
+  recordOutcome,
+  startReview,
+  tallyReview,
+} from "../src/tasks/task-review";
 import { dayKey, entryID, insertAll, nextEntryID, openTestNotebook } from "./testing";
 import type { TestNotebook } from "./testing";
 
@@ -123,4 +130,41 @@ test("a task whose parent was deleted on another device is still listed", async 
   ]);
 
   expect(await listedTexts()).toEqual(["orphan"]);
+});
+
+test("a review steps through Past's open tasks in its order, then ends", () => {
+  const kept = { ...listed("done already", dayKey("2026-10-21")) };
+  kept.task = { ...kept.task, status: "complete" };
+  let review = startReview([
+    listed("yesterday", dayKey("2026-10-21")),
+    kept,
+    listed("last week", dayKey("2026-10-11")),
+  ]);
+
+  expect(currentTask(review)?.task.text).toBe("yesterday");
+  review = recordOutcome(review, "moved");
+  expect(currentTask(review)?.task.text).toBe("last week");
+  review = recordOutcome(review, "skipped");
+  expect(currentTask(review)).toBeNull();
+  expect(recordOutcome(review, "closed")).toBe(review);
+  expect(tallyReview(review)).toEqual({ moved: 1, closed: 0, skipped: 1 });
+});
+
+test("moving the rest leaves tasks under another entry where they are", () => {
+  const under = listed("under a note", dayKey("2026-10-20"));
+  under.task = { ...under.task, parentId: nextEntryID() };
+  const review = recordOutcome(
+    startReview([
+      listed("handled", dayKey("2026-10-21")),
+      under,
+      listed("loose", dayKey("2026-10-19")),
+    ]),
+    "closed",
+  );
+
+  const { review: ended, moving } = moveTheRest(review);
+
+  expect(moving.map((task) => task.text)).toEqual(["loose"]);
+  expect(currentTask(ended)).toBeNull();
+  expect(tallyReview(ended)).toEqual({ moved: 1, closed: 1, skipped: 1 });
 });

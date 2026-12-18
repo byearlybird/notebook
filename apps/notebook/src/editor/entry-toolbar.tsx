@@ -3,7 +3,6 @@ import {
   CalendarBlankIcon,
   CheckIcon,
   CheckCircleIcon,
-  XCircleIcon,
   CopyIcon,
   ArrowsInLineVerticalIcon,
   TextOutdentIcon,
@@ -19,51 +18,31 @@ import { cva } from "class-variance-authority";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import type { Content } from "../entries/entry-model";
-import type { EntryKind, TaskStatus } from "../entries/entry-schema";
+import type { EntryKind } from "../entries/entry-schema";
 import { ToolButton, ToolTooltip } from "./tool-button";
 import { $keyboardInsetPx } from "./keyboard-inset";
 
-/**
- * What the toolbar's buttons do. An action is absent where the row doesn't
- * offer it, which disables its button; the row's keys ask the editor instead,
- * which holds the same rules (`applyCommand`).
- */
 export type EntryTools = {
   onSetKind: (kind: EntryKind) => void;
   onIndent?: () => void;
   onOutdent?: () => void;
-  /** Absent on a row with no children to fold. */
   onSetCollapsed?: (collapsed: boolean) => void;
-  /** Absent on a nested row, since only a top-level entry is pinned. */
   onTogglePinned?: () => void;
-  /** Opens the date picker. Absent on a nested row, which is filed with its root. */
   onMoveToDate?: () => void;
-  /**
-   * Builds the text when pressed, since a row's tree can be large. Resolves to
-   * whether it reached the clipboard. Absent when there's nothing to copy.
-   */
   onCopy?: () => Promise<boolean>;
   onDelete?: () => void;
-  onToggleStatus: (status: TaskStatus) => void;
 };
 
-/** How far in from a clipped edge the scrolling actions fade, hinting there's more. */
 const SCROLL_FADE_PX = 40;
 
-/** How long the copy button shows its check before going back to the copy icon. */
 const COPIED_FEEDBACK_MS = 1500;
 
 /**
- * A touch keyboard can't send the row's shortcuts and covers the bottom of the
- * screen, so there the toolbar docks on it: a strip the window's width, vellum
- * with a sheet's rounded top corners. The vellum carries on below the strip
- * (`after:`), under the see-through bar Safari puts on the keyboard in a
- * browser tab, where the page would otherwise show through. Elsewhere
- * the toolbar floats at the bottom of the window, as wide as its buttons, above
- * the tab bar on a narrow window and centred under the days on a wide one,
- * anchored to `--notes-column` (`WeekView`). Where anchoring isn't supported it
- * centres in the window instead. Docked, a task's eight buttons only fit a
- * 375px phone with tighter gaps.
+ * A touch keyboard covers the bottom of the screen, so there the toolbar docks on it. The vellum
+ * carries on below the strip (`after:`), under the see-through bar Safari puts on the keyboard in a
+ * browser tab, where the page would otherwise show through. Docked, tighter gaps show more of its
+ * buttons on a 375px phone. Elsewhere it is anchored to `--notes-column` (`WeekView`), or
+ * centred in the window where anchoring isn't supported.
  */
 const toolbar = cva("z-40 flex items-center border-vellum-edge vellum shadow-float", {
   variants: {
@@ -95,11 +74,6 @@ function Divider() {
   );
 }
 
-/**
- * The row's actions as buttons, each with a tooltip naming its shortcut
- * (`SHORTCUTS`). The kinds lead and the kind's own tools end the bar, and
- * neither moves; the general actions between them scroll when they don't fit.
- */
 export function EntryToolbar({
   content,
   collapsed,
@@ -112,15 +86,7 @@ export function EntryToolbar({
   tools: EntryTools;
 }) {
   const keyboardInsetPx = useStore($keyboardInsetPx);
-  const {
-    onSetKind,
-    onIndent,
-    onOutdent,
-    onSetCollapsed,
-    onTogglePinned,
-    onDelete,
-    onToggleStatus,
-  } = tools;
+  const { onSetKind, onIndent, onOutdent, onSetCollapsed, onTogglePinned, onDelete } = tools;
 
   const docked = isCoarsePointer();
   return (
@@ -136,7 +102,6 @@ export function EntryToolbar({
           aria-label="Entry type"
           value={[content.kind]}
           onValueChange={([nextKind]) => {
-            // Pressing the pressed kind again empties the group; a row always has a kind.
             if (nextKind) onSetKind(nextKind);
           }}
         >
@@ -159,7 +124,6 @@ export function EntryToolbar({
           <ToolButton tool="indent" label="Indent" onClick={onIndent}>
             <TextIndentIcon />
           </ToolButton>
-          {/* The label says what a press does, as the shortcut in its tooltip does. */}
           <ToolButton
             tool={collapsed ? "unfold" : "fold"}
             label={collapsed ? "Unfold children" : "Fold children"}
@@ -183,37 +147,11 @@ export function EntryToolbar({
             <TrashIcon />
           </ToolButton>
         </ScrollingActions>
-        {content.kind === "task" ? (
-          <>
-            <Divider />
-            <ToolButton
-              tool="complete"
-              label="Complete task"
-              aria-pressed={content.status === "complete"}
-              onClick={() => onToggleStatus("complete")}
-            >
-              <CheckCircleIcon weight={content.status === "complete" ? "fill" : "regular"} />
-            </ToolButton>
-            <ToolButton
-              tool="cancel"
-              label="Cancel task"
-              aria-pressed={content.status === "cancelled"}
-              onClick={() => onToggleStatus("cancelled")}
-            >
-              <XCircleIcon weight={content.status === "cancelled" ? "fill" : "regular"} />
-            </ToolButton>
-          </>
-        ) : null}
       </div>
     </TooltipProvider>
   );
 }
 
-/**
- * Scrolls sideways when its actions don't fit, fading whichever edge has more
- * behind it -- a phone's width can otherwise cut exactly between two buttons,
- * leaving nothing to say the row scrolls.
- */
 function ScrollingActions({ children }: { children: ReactNode }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [clipped, setClipped] = useState({ start: false, end: false });

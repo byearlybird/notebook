@@ -10,7 +10,6 @@ const CONTEXT = {
   addresses: ["mailto:me@example.com"],
 };
 
-/** The iCalendar text of the given VEVENT bodies, plus any other components. */
 function ics(events: string[], extra: string[] = []): string {
   const lines = [
     "BEGIN:VCALENDAR",
@@ -25,12 +24,10 @@ function ics(events: string[], extra: string[] = []): string {
   return lines.join("\r\n");
 }
 
-/** A calendar of the given VEVENT bodies, as one text. */
 function feed(events: string[], extra: string[] = []): ParsedCalendar {
   return parseCalendar([ics(events, extra)], CONTEXT);
 }
 
-/** The events on the local day `day` falls on, as the sidebar reads them. */
 function on(calendar: ParsedCalendar, day: Date): CalendarEvent[] {
   const dayStart = new Date(day.getFullYear(), day.getMonth(), day.getDate());
   const occurrences = occurrencesBetween(
@@ -41,11 +38,9 @@ function on(calendar: ParsedCalendar, day: Date): CalendarEvent[] {
   return eventsOnDay(occurrences, day).map(({ event }) => event);
 }
 
-/** Titles on a day, in order. */
 const titlesOn = (calendar: ParsedCalendar, day: Date) =>
   on(calendar, day).map((event) => event.title);
 
-/** The local day an instant falls on, so expectations hold in any time zone the tests run in. */
 const dayOf = (ms: number) => new Date(ms);
 
 test("an all-day event shows on each day it covers, its end date exclusive", () => {
@@ -145,7 +140,6 @@ DTEND:20261026T153000Z
   ]);
   expect(titlesOn(calendar, dayOf(weekly + 3 * week))).toEqual([]);
   expect(titlesOn(calendar, dayOf(weekly + 5 * week))).toEqual(["Weekly planning"]);
-  // COUNT=6 ends it after the sixth week.
   expect(titlesOn(calendar, dayOf(weekly + 6 * week))).toEqual([]);
 });
 

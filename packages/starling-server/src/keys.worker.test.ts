@@ -13,7 +13,6 @@ const bundle = (keyID: string) => ({
   wrappedKey: "a2V5",
 });
 
-/** An account of its own, so each test starts with no bundle, and its space in each of `appIDs`. */
 async function account(email: string, appIDs: string[] = ["notes"]) {
   const userID = crypto.randomUUID();
   const spaceIDs = new Map(appIDs.map((appID) => [appID, newSpaceID()]));
@@ -35,7 +34,6 @@ async function account(email: string, appIDs: string[] = ["notes"]) {
   return { spaceIn, spaceIDs: [...spaceIDs.values()] };
 }
 
-/** The account's space in an app, if it has one. */
 const spaceOf = (userID: string, appID: string) =>
   env.ACCOUNTS.prepare("SELECT space_id FROM spaces WHERE user_id = ? AND app_id = ?")
     .bind(userID, appID)
@@ -59,7 +57,6 @@ test("a new key is saved even when deleting the old space fails", async () => {
     error.mockRestore();
   }
 
-  // The save committed: the bundle is readable and the account has moved on.
   expect(await keys.bundleFor(ada.userID)).toEqual(bundle("k1"));
   expect((await spaceOf(ada.userID, "notes"))!.space_id).not.toBe(ada.spaceID);
 });
@@ -79,7 +76,6 @@ test("a new key deletes the account's space in every app, and only the saving ap
   );
   expect(await spaceOf(saved.value.account.userID, "meals")).toBeNull();
 
-  // A save that loses changes no space.
   deleteSpace.mockClear();
   const lost = await keys.saveBundle(saved.value.account, bundle("k2"), "stale" as KeyID);
   expect(lost).toEqual({ ok: true, value: { kind: "conflict" } });

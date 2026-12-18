@@ -13,10 +13,9 @@ function measureKeyboardInsetPx(): number {
 }
 
 /**
- * How far an on-screen keyboard reaches up from the bottom of the window, in
- * CSS pixels. `position: fixed; bottom: 0` is laid out against the layout
- * viewport, which iOS Safari (and Chrome, by default) leaves full height while
- * the keyboard covers its lower part -- only the visual viewport shrinks.
+ * `position: fixed; bottom: 0` is laid out against the layout viewport, which iOS Safari (and
+ * Chrome, by default) leaves full height while the keyboard covers its lower part; only the visual
+ * viewport shrinks.
  */
 export const $keyboardInsetPx = atom(0);
 
@@ -35,11 +34,6 @@ onMount($keyboardInsetPx, () => {
   };
 });
 
-/**
- * Keeps the field being typed in above the keyboard: the app ends at the
- * keyboard's top, via `--keyboard-inset`, and the focused field scrolls into
- * what's left. Its `scroll-margin-bottom` keeps it clear of the entry toolbar.
- */
 export function useKeyboardAvoidance(): void {
   useEffect(() => {
     let frame = 0;

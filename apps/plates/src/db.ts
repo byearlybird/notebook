@@ -2,7 +2,7 @@ import type { Found } from "@starlingdb/core";
 import { defineDatabase } from "@starlingdb/worker";
 import type { Handle } from "@starlingdb/worker";
 import { orThrow } from "@studio/utils";
-import { addMeals } from "./backup/backup";
+import { restoreMeals } from "./backup/backup";
 import type { MealIconKey } from "./meals/meal-icons";
 import { parseMealID } from "./meals/meal-schema";
 import type { Meal, MealID, MealRatings, PlatesSchema, StoredMeal } from "./meals/meal-schema";
@@ -13,13 +13,11 @@ const toMeal = ({ id, values }: Found<StoredMeal>): Meal => ({
 });
 
 /**
- * Plates' one database. This file is the page's and the worker's (`db.worker.ts`), so it imports
- * nothing of React or the page. Queries and mutators run in the worker, each mutator as one
- * transaction.
+ * Both the page and the database's worker (`db.worker.ts`) load this file, so it imports nothing of
+ * React or the page.
  */
 const Plates = defineDatabase<PlatesSchema>()({
   queries: {
-    /** Every meal, newest first. A year of three meals a day is about a thousand small records. */
     meals: (tx) => tx.query("meals", { orderBy: { eatenAt: "desc" } }).map(toMeal),
   },
   mutators: {
@@ -28,11 +26,10 @@ const Plates = defineDatabase<PlatesSchema>()({
         ...meal,
         eatenAt: meal.eatenAt ?? new Date().toISOString(),
       }),
-    // An update writes only what's given. A meal turned into a snack keeps its old fullness in
-    // storage, as an update can't clear a field; nothing reads it, since a snack's type has none.
+    // An update can't clear a field, so a meal turned into a snack keeps its old fullness in
+    // storage. Nothing reads it.
     edit: (tx, id: MealID, meal: MealRatings) => tx.update("meals", id, meal),
     remove: (tx, id: MealID) => tx.delete("meals", id),
-    /** Gives `icon` to every meal of this name that has none, whatever the name's case. */
     setIcon: (tx, name: string, icon: MealIconKey) => {
       const key = name.toLowerCase();
       for (const { id, values } of tx.query("meals")) {
@@ -40,8 +37,12 @@ const Plates = defineDatabase<PlatesSchema>()({
         tx.update("meals", id, { icon });
       }
     },
-    /** Adds the meals not here already, and returns how many it added (`backup/backup.ts`). */
-    importMeals: addMeals,
+    restoreMeals,
+    addMissing: (tx, meals: readonly Meal[]) => {
+      for (const { id, ...meal } of meals) {
+        if (tx.state("meals", id).kind === "absent") tx.insert("meals", id, meal);
+      }
+    },
     removeAll: (tx) => {
       for (const { id } of tx.query("meals")) tx.delete("meals", id);
     },
@@ -50,7 +51,6 @@ const Plates = defineDatabase<PlatesSchema>()({
 
 const databases = { plates: Plates };
 
-/** The database as the page calls it: `client.ts` opens it, and tests open one in memory. */
 type PlatesDb = Pick<Handle<typeof Plates>, "query" | "mutate">;
 
 export { databases };

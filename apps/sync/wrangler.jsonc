@@ -1,7 +1,5 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Starling's server for every app: accounts, key bundles and each space's database. Each app's Worker
-  // forwards its page's /api/ here over a service binding (see src/index.ts).
   "name": "earlybird-sync",
   "main": "./src/index.ts",
   "upload_source_maps": true,
@@ -9,19 +7,15 @@
   "routes": [{ "pattern": "sync.byearlybird.com", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
-  // One StarlingDB database per space, each in its own SQLite-backed Durable Object
   "durable_objects": {
     "bindings": [{ "name": "DATABASES", "class_name": "DatabaseObject" }],
   },
-  // v3 deleted every space's records from before the apps kept theirs in StarlingDB
-  // (docs/decisions/notebook-starlingdb.md)
+  // Cloudflare has recorded these as applied, so a deploy has to keep matching them.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["SpaceObject"] },
     { "tag": "v2", "new_sqlite_classes": ["DatabaseObject"] },
     { "tag": "v3", "deleted_classes": ["SpaceObject"] },
   ],
-  // Accounts, sessions, sign-in codes, key bundles and each account's space in each app; the schema
-  // is @byearlybird/starling-server's. Releases apply its migrations.
   "d1_databases": [
     {
       "binding": "ACCOUNTS",
@@ -30,12 +24,10 @@
       "migrations_dir": "node_modules/@byearlybird/starling-server/migrations",
     },
   ],
-  // Sign-in codes go out through Cloudflare Email Service, from each app's address on
-  // byearlybird.com, onboarded with `wrangler email sending enable byearlybird.com`
+  // The sending domain has to be onboarded: `wrangler email sending enable byearlybird.com`
   "send_email": [{ "name": "EMAIL" }],
   "vars": { "SIGN_IN_EMAIL": "email-service" },
   "env": {
-    // `pnpm dev:sync` serves it on port 8788, where the apps reach it in development. Never deployed.
     "development": {
       "name": "earlybird-sync-development",
       // Keeps it from inheriting the custom domain if it is ever deployed
@@ -51,8 +43,6 @@
         },
       ],
       "send_email": [{ "name": "EMAIL" }],
-      // Prints sign-in codes in its output instead of sending them, and lifts the
-      // limit on how many codes can be requested
       "vars": { "SIGN_IN_EMAIL": "console", "CODE_REQUEST_LIMITS": "off" },
     },
   },

@@ -3,14 +3,6 @@ import type { ComponentPropsWithRef } from "react";
 
 export type WorkingProps = ComponentPropsWithRef<"span">;
 
-/**
- * Shows that something is being done -- searching, reading, writing: a pen
- * scribble that draws itself, rests, and lifts from its tail. For working out
- * an answer, use `Thinking`. Pass what is being done as children ("Reading your
- * notes"); without children, screen readers hear "Working".
- *
- * The mark is one line of text tall, so it matches whatever text sits beside it.
- */
 export function Working({ children, className, ...props }: WorkingProps) {
   return (
     <span

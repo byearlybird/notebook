@@ -1,8 +1,5 @@
 import { isRecord } from "@studio/utils";
 
-// Requests to the server's routes, shared by sign-in and keys.
-
-/** The server's answer to a request it refused. */
 export class ServerError extends Error {
   readonly status: number;
 
@@ -13,11 +10,9 @@ export class ServerError extends Error {
   }
 }
 
-/** Whether the server refused a request for want of a session, which may have ended. */
 export const isSessionRefused = (error: unknown): boolean =>
   error instanceof ServerError && error.status === 401;
 
-/** Rejects with the server's refusal, carrying its message when it sent one. */
 async function refusal(response: Response): Promise<never> {
   const result: unknown = await response.json().catch(() => undefined);
   throw new ServerError(
@@ -28,14 +23,9 @@ async function refusal(response: Response): Promise<never> {
   );
 }
 
-/**
- * How requests reach the server: the app's `fetch`, which names the app to a server that serves
- * several. The server is on the page's own origin, so the browser sends the session cookie
- * (docs/decisions/web-apps.md).
- */
+/** The app's `fetch`, which names the app to a server that serves several. */
 export type Fetch = typeof fetch;
 
-/** GETs a JSON object, uncached; see `send`. */
 export function getJSON(
   request: Fetch,
   url: URL,
@@ -44,7 +34,6 @@ export function getJSON(
   return send(request, url, { cache: "no-store", ...init });
 }
 
-/** POSTs `body` as JSON, uncached; see `send`. */
 export function postJSON(
   request: Fetch,
   url: URL,
@@ -60,10 +49,6 @@ export function postJSON(
   });
 }
 
-/**
- * Sends a request with `request`, which carries the session, and returns its JSON object,
- * rejecting with a ServerError when the server refuses it.
- */
 export async function send(
   request: Fetch,
   url: URL,

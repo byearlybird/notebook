@@ -1,13 +1,9 @@
-/** The longest name `parseTextRequest` accepts for an icon: a dish, not a recipe. */
 export const MAX_MEAL_NAME_CHARS = 200;
 
 /**
- * The icons Plates can show for a meal, each with the food it stands for. The
- * keys are Phosphor's icon names; Plates maps them to the components
- * (apps/plates/src/meals/meal-icons.ts) and shows its fork and knife for a key it
- * doesn't know, so an icon added here first is safe, though an older Plates
- * asks about that name again each time it opens. Phosphor has no chicken,
- * sandwich or burrito, so the nearest icon stands in for each.
+ * The keys are Phosphor's icon names. An icon can be added here before Plates knows it, since
+ * Plates shows its fork and knife for an unknown key. Phosphor has no chicken, sandwich or burrito,
+ * so the nearest icon stands in for each.
  */
 const MEAL_ICONS = {
   fish: "fish: salmon, tuna, cod, fish and chips, fish tacos",
@@ -45,11 +41,6 @@ const MEAL_ICONS = {
   "fork-knife": "anything that fits none of the others",
 } as const;
 
-/**
- * The question Clef Flash answers for a meal's name: a choice among the keys,
- * each described by the food it stands for. The model can only answer with a
- * key, so the reply needs no schema; Plates parses it again anyway.
- */
 export const MEAL_ICON_QUESTION = {
   type: "choice",
   instructions:

@@ -1,6 +1,6 @@
 import { absurd, addDays, startOfDay } from "@studio/utils";
 
-/** One occurrence of an event, at the instants it starts and ends. An all-day one runs between local midnights. */
+/** An all-day one runs between local midnights. */
 export type Occurrence = {
   readonly title: string;
   readonly allDay: boolean;
@@ -8,10 +8,7 @@ export type Occurrence = {
   readonly endMs: number;
 };
 
-/**
- * An event as it falls on one day. One that began on an earlier day is
- * `ending`; one that covers the whole day, timed or not, is `all-day`.
- */
+/** `ending` began on an earlier day; `all-day` covers the whole day, timed or not. */
 export type CalendarEvent =
   | { readonly kind: "all-day"; readonly title: string }
   | { readonly kind: "ending"; readonly title: string; readonly endMs: number }
@@ -22,25 +19,16 @@ export type CalendarEvent =
       readonly endMs: number;
     };
 
-/**
- * Whether an occurrence falls in `[fromMs, toMs)`. One with no length, such as
- * a reminder, counts where it starts.
- */
 export function overlaps(occurrence: Occurrence, fromMs: number, toMs: number): boolean {
   const { startMs, endMs } = occurrence;
   return startMs < toMs && (endMs > fromMs || startMs >= fromMs);
 }
 
-/** An event as it falls on a day, with the occurrence it came from. */
 export type DayEvent<O extends Occurrence> = {
   readonly event: CalendarEvent;
   readonly occurrence: O;
 };
 
-/**
- * The events on `day` in local time, from occurrences that cover it: all-day
- * ones first, then those ending, then the rest by start.
- */
 export function eventsOnDay<O extends Occurrence>(
   occurrences: readonly O[],
   day: Date,

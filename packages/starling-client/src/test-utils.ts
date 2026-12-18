@@ -1,4 +1,3 @@
-// Fakes of the server and of an app's data, and fixtures, for tests of sessions.
 import { vi } from "vite-plus/test";
 import { createAccountKey } from "./account-key";
 import type { AccountKey, KeyBundle } from "./account-key";
@@ -26,9 +25,7 @@ export const grace: User = {
   spaceID: spaceID("space-grace"),
 };
 const initialSpaceIDs = { [ada.userID]: ada.spaceID, [grace.userID]: grace.spaceID };
-/** Each account's space, which a new key replaces; `resetSpaces` restores them before each test. */
 const spaceIDs: Record<string, string> = { ...initialSpaceIDs };
-/** `account` as the server answers for it now, in its current space. */
 const withSpace = (account: User): User => ({
   ...account,
   spaceID: spaceID(spaceIDs[account.userID]!),
@@ -40,7 +37,6 @@ export const passphrases: Record<string, string> = {
   [ada.userID]: "ada's long passphrase",
   [grace.userID]: "grace's long passphrase",
 };
-// Few iterations, so unlocking in tests is quick; keys the session makes itself use the real count.
 export const accountKeys = Object.fromEntries(
   await Promise.all(
     [ada, grace].map(
@@ -52,11 +48,10 @@ export const accountKeys = Object.fromEntries(
     ),
   ),
 );
-/** A device that unlocked `account`'s key. */
 export const unlockedFor = (account: User) =>
   memoryDeviceKeys({ userID: account.userID, key: accountKeys[account.userID]!.key });
 
-/** The server's key bundles, by user, for whoever `who` says is signed in; `undefined` stands for an unreachable server. */
+/** `undefined` stands for an unreachable server. */
 export function fakeKeys(
   who: () => User | null | undefined,
   bundles: Record<string, KeyBundle> = Object.fromEntries(
@@ -76,7 +71,6 @@ export function fakeKeys(
       const { userID } = account;
       if ((bundles[userID]?.keyID ?? null) !== replaces)
         throw new KeyConflictError("Your key changed on another device");
-      // A new key moves the account to a new space.
       if (bundle.keyID !== replaces) spaceIDs[userID] = `${spaceIDs[userID]}+${bundle.keyID}`;
       bundles[userID] = bundle;
       return withSpace(account);
@@ -85,7 +79,7 @@ export function fakeKeys(
   return { ...client, bundles };
 }
 
-/** A server whose session the test sets; `undefined` stands for an unreachable one. Code 123456 signs in as `account`. */
+/** `undefined` stands for an unreachable server. Code 123456 signs in as `account`. */
 export function fakeAccounts(session: User | null | undefined, account = ada) {
   const client = {
     current: vi.fn(async () => {
@@ -111,18 +105,14 @@ export function fakeAccounts(session: User | null | undefined, account = ada) {
 }
 
 /**
- * An app's data, as a session drives it. It syncs with one space once started, as a database
- * file does, and refuses any other; `boundTo` is a space it synced with before, and `pending`
- * whether it holds changes the server has not received. `refuse` is the server refusing a sync
- * because the session ended.
+ * Syncs with one space once started, as a database file does, and refuses any other; `boundTo` is a
+ * space it synced with before.
  */
 export function fakeData(initial: { boundTo?: SpaceID; pending?: boolean } = {}) {
   const state = {
     boundTo: initial.boundTo ?? null,
     pending: initial.pending ?? false,
-    /** The space it last started syncing with. */
     syncing: null as SpaceID | null,
-    /** Every space it started syncing with. */
     synced: new Set<string>(),
   };
   const refused = new Set<(error: unknown) => void>();
@@ -147,7 +137,6 @@ export function fakeData(initial: { boundTo?: SpaceID; pending?: boolean } = {})
   return { data, state, refuse };
 }
 
-/** A device whose deletions only record that they were asked for. */
 export function fakeDevice() {
   return {
     clearData: vi.fn(async () => {}),
@@ -157,22 +146,17 @@ export function fakeDevice() {
 
 export type TestOptions = {
   accounts: ReturnType<typeof fakeAccounts>;
-  /** The server's key bundles; by default every account has its test key. */
   keys?: KeyClient;
-  /** This device's key; by default, Ada's. */
   deviceKeys?: DeviceKeys;
-  /** The app's data; by default, data that never synced and holds no changes. */
   data?: SessionData;
   saved?: SessionCache;
 };
 
-/** A server no test reaches, since fakes stand in for each of its clients. */
 const unreachableServer = {
   url: "https://server.test/api/",
   fetch: () => Promise.reject(new Error("This test's server is its fakes")),
 };
 
-/** Opens a session on fakes; close it with `session.close()`. */
 export function openTestSession(options: TestOptions) {
   const device = fakeDevice();
   const saved = options.saved ?? memorySessionCache();
@@ -189,7 +173,6 @@ export function openTestSession(options: TestOptions) {
   return { session, device, saved };
 }
 
-/** Waits on the real clock until `condition` holds, long enough for deriving a key from a passphrase. */
 export async function waitFor(condition: () => boolean, timeoutMs = 10_000) {
   const deadline = Date.now() + timeoutMs;
   while (!condition()) {
@@ -208,7 +191,6 @@ export async function waitForSession<Kind extends Session["kind"]>(
 
 type SignedIn = Extract<Session, { kind: "signed-in" }>;
 
-/** Waits until the session is signed in with its encryption in state `kind`, and returns it. */
 export async function waitForEncryption<Kind extends PassphraseState["kind"]>(
   opened: Pick<OpenedSession, "session">,
   kind: Kind,
@@ -219,6 +201,5 @@ export async function waitForEncryption<Kind extends PassphraseState["kind"]>(
   return opened.session as SignedIn & { encryption: Extract<PassphraseState, { kind: Kind }> };
 }
 
-/** Waits until the session syncs: signed in, with its encryption ready. */
 export const waitForSyncing = (opened: Pick<OpenedSession, "session">) =>
   waitForEncryption(opened, "ready");

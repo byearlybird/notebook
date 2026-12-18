@@ -1,6 +1,4 @@
-/** Callbacks for a change, as `subscribe` methods hand them out. */
 type Listeners = {
-  /** Adds a listener; the returned function removes it. */
   readonly subscribe: (listener: () => void) => () => void;
   /** Calls every listener subscribed when the call starts, so one that unsubscribes another mid-call skips none. */
   readonly notify: () => void;

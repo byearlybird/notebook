@@ -4,7 +4,6 @@ import { cx } from "class-variance-authority";
 
 import { optionVariants, popupVariants } from "./popup";
 
-// Unstyled, as with `DialogTrigger`: `<MenuTrigger render={<Button />}>`.
 export const Menu = BaseMenu.Root;
 export const MenuTrigger = BaseMenu.Trigger;
 
@@ -14,7 +13,6 @@ export interface MenuPopupProps extends Omit<BaseMenu.Popup.Props, "className"> 
   side?: BaseMenu.Positioner.Props["side"];
 }
 
-/** The floating list, with the portal and positioner that anchor it to the trigger. */
 export function MenuPopup({
   align = "start",
   className,
@@ -35,10 +33,6 @@ export interface MenuItemProps
   className?: string;
 }
 
-/**
- * One action. A leading icon goes in as a child `svg`; `intent="danger"` is
- * for the destructive item, which belongs last, after a separator.
- */
 export function MenuItem({ className, intent, ...props }: MenuItemProps) {
   return (
     <BaseMenu.Item

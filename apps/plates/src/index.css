@@ -1,13 +1,11 @@
 @import "@studio/ui/theme.css";
 @import "@fontsource-variable/fraunces";
 
-/* This app's `src` is scanned automatically, but @studio/ui's and @studio/app's
-   are not: Tailwind roots detection at this entry file, so anything shipped from
-   a package needs declaring or its classes are dropped silently. */
+/* Tailwind scans only this app's `src` by itself. Classes in a package not declared here are
+   dropped silently. */
 @source "../../../packages/ui/src";
 @source "../../../packages/app/src";
 
-/* Plates sets its large titles and wordmark in Fraunces; the shared theme leaves them in Karla. */
 @theme {
   --font-title: "Fraunces Variable", ui-serif, Georgia, serif;
 }
@@ -17,7 +15,6 @@
   --safe-right: max(env(safe-area-inset-right, 0px), 8px);
   --safe-left: max(env(safe-area-inset-left, 0px), 8px);
 
-  /* The tab bar (60px, as tall as the + beside it) and the safe area under it, which Page clears */
   --bottom-bar-height: calc(var(--safe-bottom) + 3.75rem);
 }
 

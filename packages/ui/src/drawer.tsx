@@ -8,9 +8,6 @@ import { Button } from "./button";
 
 type DrawerSide = "left" | "right" | "bottom";
 
-// The side is chosen once, on the root, but the popup is what has to slide
-// from it -- context carries it down so the two can't disagree. The actions
-// let a bottom sheet close the drawer once it has been scrolled away.
 interface DrawerContextValue {
   side: DrawerSide;
   actionsRef: RefObject<BaseDrawer.Root.Actions | null>;
@@ -25,7 +22,6 @@ function useDrawerContext(): DrawerContextValue {
 }
 
 export interface DrawerProps extends Omit<BaseDrawer.Root.Props, "swipeDirection" | "actionsRef"> {
-  /** The edge the drawer is attached to. It swipes back toward that edge to close. */
   side?: DrawerSide;
 }
 
@@ -44,19 +40,14 @@ export function Drawer({ side = "right", ...props }: DrawerProps) {
   );
 }
 
-// Unstyled, as with `DialogTrigger`: `<DrawerTrigger render={<Button />}>`.
 export const DrawerTrigger = BaseDrawer.Trigger;
 
-// A bottom sheet stays put when the software keyboard opens; its scrolling
-// area ends at the keyboard's top instead, so a `DrawerFooter` sits on the
-// keyboard and the content scrolls under it. Base UI's `VirtualKeyboardProvider`
-// measures the keyboard (`--drawer-keyboard-inset`) and scrolls the focused
-// field into view. Moving the viewport up to the keyboard's top instead made
-// the whole sheet jump as the keyboard opened.
+// A bottom sheet stays put when the software keyboard opens: moving its viewport up to the
+// keyboard's top would make the whole sheet jump. Its scrolling area ends at the keyboard's top
+// instead (`--drawer-keyboard-inset`, measured by Base UI's `VirtualKeyboardProvider`).
 //
-// A bottom sheet's viewport is only as large as the sheet, inside the scroller
-// that moves it. The provider looks for something to scroll from the focused
-// field up to the viewport, and must not find that scroller.
+// The provider looks for something to scroll from the focused field up to the viewport, and must
+// not find the scroller that moves the sheet, so the viewport sits inside that scroller.
 const drawerViewportVariants = cva("", {
   variants: {
     side: {
@@ -67,39 +58,24 @@ const drawerViewportVariants = cva("", {
   },
 });
 
-// `--drawer-padding` is the side inset, a phone page's, kept on a side drawer
-// too, where a wider one crowds a narrow panel; a sticky row that bleeds to
-// the edge inside a drawer pulls back by the same amount.
-// `--drawer-padding-bottom` (2rem unless a caller such as `Sheet` sets it) is the space below the
-// content, inside the scrolling area so content scrolls to the screen's edge
-// rather than being cut off above it. A `DrawerFooter` reaches over it. It is
-// the content's padding, not the scrolling area's: WebKit keeps a sticky
-// `DrawerFooter` inside its scroller's padding, which would lift it by as much.
+// `--drawer-padding-bottom` is the content's padding, not the scrolling area's: WebKit keeps a
+// sticky `DrawerFooter` inside its scroller's padding, which would lift it by as much.
 //
-// A side drawer's motion follows Base UI's drawer demos. While swiping, Base
-// UI moves the popup with an inline `transform` and `transition: none`, so the
-// position must be written as `transform` too: the inline one then replaces
-// it, where Tailwind's `translate-*` (the separate `translate` property) would
-// add to it and move the panel twice as far as the finger. On release the
-// close runs for `--drawer-swipe-strength` × 400ms, so a hard flick leaves
-// quickly and a slow drag eases out. Dragging past fully open rubber-bands a
-// little; the panel-coloured shadow offset toward the attached edge fills the
-// gap that would otherwise open between the panel and the screen edge.
+// While swiping, Base UI moves the popup with an inline `transform` and `transition: none`, so the
+// position must be written as `transform` too: Tailwind's `translate-*` (the separate `translate`
+// property) would add to it and move the panel twice as far as the finger. The panel-coloured
+// shadow fills the gap that rubber-banding past fully open would leave at the screen edge.
 //
-// A bottom sheet is moved by its scroller instead (`BottomSheetScroller`),
-// slides included: a transform on the popup would lengthen the scroll. Base UI
-// waits only for the popup's own animations before it unmounts it, so while
-// the scroller slides away the popup runs a transition of the same length
-// (both `duration-450`) that changes nothing to the eye. A sheet dragged off
-// the screen has no slide left to show, and `data-closed-by` drops the wait.
+// A bottom sheet is moved by its scroller instead (`BottomSheetScroller`), slides included: a
+// transform on the popup would lengthen the scroll. Base UI waits only for the popup's own
+// animations before it unmounts it, so while the scroller slides away the popup runs a transition
+// of the same length (both `duration-450`) that changes nothing to the eye. A sheet dragged off the
+// screen has no slide left to show, and `data-closed-by` drops the wait.
 // https://github.com/mui/base-ui/blob/v1.7.0/packages/react/src/internals/useAnimationsFinished.ts
 //
-// A bottom sheet also eases its height when its content grows or shrinks.
-// `height: auto` can't be transitioned (even `interpolate-size` only animates
-// between `auto` and a length, not auto to auto), so `observeContentHeight`
-// measures the height the sheet would take and sets it as a length. Until the
-// first measurement the variable is unset and the height falls back to
-// `auto`, so opening only slides.
+// `height: auto` can't be transitioned (even `interpolate-size` only animates between `auto` and a
+// length, not auto to auto), so `observeContentHeight` measures the height the sheet would take and
+// sets it as a length.
 const drawerPopupVariants = cva(
   "relative flex flex-col overflow-hidden bg-vellum-opaque [--drawer-padding:1rem] text-text [timeline-scope:--drawer-content-scroll] outline-none duration-450 ease-drawer motion-reduce:transition-none",
   {
@@ -111,7 +87,6 @@ const drawerPopupVariants = cva(
         bottom:
           "w-full snap-end pt-(--drawer-bar-top) [--drawer-bar-top:1.5rem] [--drawer-content-top:0.5rem] rounded-t-overlay border-t border-vellum-edge shadow-float transition-[height,opacity] data-ending-style:opacity-[0.999] data-[closed-by=swipe]:duration-0",
       },
-      // How much of the screen it takes: a side drawer's width, a bottom sheet's height.
       size: {
         default: "",
         large: "",
@@ -135,7 +110,6 @@ const drawerPopupVariants = cva(
         className:
           "h-(--drawer-natural-height) max-h-[min(85dvh,calc(100dvh-var(--safe-top,0px)-0.5rem))]",
       },
-      // As tall as the screen allows, short of the status bar, whatever it holds.
       { side: "bottom", size: "large", className: "h-[calc(100dvh-var(--safe-top,0px)-0.5rem)]" },
     ],
     defaultVariants: { size: "default" },
@@ -146,53 +120,35 @@ export type DrawerSize = "default" | "large";
 
 export interface DrawerPopupProps extends Omit<BaseDrawer.Popup.Props, "className"> {
   className?: string;
-  /** `large` for a page's worth of content: a wide side drawer, or a full-height bottom sheet. */
   size?: DrawerSize;
-  /** Above the content, such as the title. */
   header?: ReactNode;
-  /** A bar across the top, holding the title and a control that stays put. */
   bar?: DrawerBarProps;
 }
 
-/**
- * Where the bar's title sits. `large`: in the `header`, which names the drawer,
- * and echoed in the bar once it has scrolled away. `inline`: in the bar from
- * the start, as on a screen opened from another, and without a `header` title.
- */
 export type DrawerTitleDisplay = "large" | "inline";
 
 interface DrawerBarProps {
   title: ReactNode;
   titleDisplay: DrawerTitleDisplay;
-  /** Pinned at the bar's start, such as a back button. */
   leading?: ReactNode;
 }
 
 /**
- * As on a page, a bar echoes a large title once it has scrolled under it, or
- * holds an inline one, and it holds a control that stays put while the
- * content scrolls. Its vellum and bottom edge appear once there is content
- * under them; outside the scrolling area, it follows that area's scroll by
- * name. Only its controls catch taps; the rest of it passes them to what's
- * under it, such as a header's title accessory. `--drawer-bar-top` places its row, below a bottom
- * sheet's handle, its controls as near the edges as a `DrawerCloseButton`.
+ * Outside the scrolling area, so it follows that area's scroll by name. Only its controls catch
+ * taps; the rest of it passes them to what's under it.
  */
 function DrawerBar({ title, titleDisplay, leading }: DrawerBarProps) {
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 z-10 px-4 pt-(--drawer-bar-top) [--scroll-timeline:--drawer-content-scroll]">
-      {/* Fades in with the title, without its rise. */}
       <div
         aria-hidden="true"
         className="absolute inset-0 vellum-flush border-b border-vellum-edge opacity-0 [animation-fill-mode:both] [animation-name:fade-in] [animation-range:1rem_3rem] [animation-timeline:var(--scroll-timeline)] [animation-timing-function:linear]"
       />
-      {/* The sides share the width equally, so the title stays centred, and
-          clear of a `DrawerCloseButton` on the end. */}
       <div className="relative flex h-10 items-center gap-2">
         <div className="flex min-w-8 flex-1 justify-start *:pointer-events-auto">{leading}</div>
         {titleDisplay === "inline" ? (
           <BaseDrawer.Title className="truncate text-subhead text-text">{title}</BaseDrawer.Title>
         ) : (
-          // The header's title names the drawer for assistive tech; this is its echo.
           <p aria-hidden="true" className="truncate text-subhead appear-on-scroll">
             {title}
           </p>
@@ -203,11 +159,6 @@ function DrawerBar({ title, titleDisplay, leading }: DrawerBarProps) {
   );
 }
 
-/**
- * The sliding panel with its portal, backdrop, and viewport. The backdrop
- * fades with the drag, so dragging the drawer away reveals the page underneath
- * as it goes.
- */
 export function DrawerPopup({
   children,
   className,
@@ -218,7 +169,6 @@ export function DrawerPopup({
 }: DrawerPopupProps) {
   const { side } = useDrawerContext();
   const barHasRow = bar !== undefined && (bar.leading != null || bar.titleDisplay === "inline");
-  // Only a default bottom sheet sizes itself to its content.
   const fitsContent = side === "bottom" && size === "default";
 
   const backdrop = (
@@ -309,16 +259,14 @@ export function DrawerPopup({
   );
 }
 
-// A bottom sheet is dragged by scrolling rather than by script: it sits at the
-// end of a scroller that snaps to two places, the sheet fully shown and the
-// sheet scrolled out below the screen. The browser moves it, with its own
-// momentum and off the main thread, where Base UI's swipe ran script at every
-// touch move and dragged less smoothly than a native sheet. Reflect's
-// open-source app moves its drawers the same way:
+// A bottom sheet is dragged by scrolling rather than by script: it sits at the end of a scroller
+// that snaps to two places, the sheet fully shown and the sheet scrolled out below the screen. The
+// browser moves it off the main thread, where Base UI's swipe runs script at every touch move.
+// Reflect's open-source app moves its drawers the same way:
 // https://github.com/team-reflect/reflect-open (apps/web/src/mobile/scroll-drawer.tsx).
 //
-// It is its own component so that it mounts with the portal: the scroller is
-// set up once, as it appears, and not again when the content re-renders.
+// Its own component so that it mounts with the portal: the scroller is set up once, as it appears,
+// and not again when the content re-renders.
 function BottomSheetScroller({ children }: { children: ReactNode }) {
   const { actionsRef } = useDrawerContext();
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -353,9 +301,6 @@ function BottomSheetScroller({ children }: { children: ReactNode }) {
   );
 }
 
-// Starts the scroller at the open snap point before the first paint, keeps it
-// there as the sheet resizes, and closes the drawer once the sheet has been
-// scrolled off the screen.
 function setUpBottomSheetScroller(scroller: HTMLDivElement, close: () => void) {
   const popup = scroller.querySelector<HTMLElement>("[role=dialog]");
   if (!popup) return;
@@ -392,10 +337,8 @@ function setUpBottomSheetScroller(scroller: HTMLDivElement, close: () => void) {
   };
 }
 
-// Sets `--drawer-natural-height` on the popup: the height it would take at
-// `height: auto`: the content's, bottom padding included, with the space above
-// it and the popup's border. The space above is read rather than assumed,
-// since it depends on the side and on the bar.
+// The space above the content is read rather than assumed, since it depends on the side and on the
+// bar.
 function observeContentHeight(content: HTMLDivElement) {
   const scroller = content.parentElement;
   const popup = scroller?.parentElement;
@@ -418,15 +361,11 @@ function observeContentHeight(content: HTMLDivElement) {
 }
 
 /**
- * A drawer's actions, such as a form's Save: at the foot of a full-height
- * drawer, and above the keyboard while it's up. Content that scrolls under it
- * shows through vellum. It must come last, in the drawer or in a form that
- * fills it (`grow`), as it sticks within its parent.
+ * It must come last, in the drawer or in a form that fills it (`grow`), as it sticks within its
+ * parent.
  */
 export function DrawerFooter({ children }: { children: ReactNode }) {
   return (
-    // Bleeds to the drawer's edges and over the content's bottom padding, its
-    // own padding pulled back by the margins so its buttons stay in place.
     <div className="sticky bottom-0 -mx-(--drawer-padding) mt-auto -mb-(--drawer-padding-bottom,2rem) flex flex-col gap-2 px-(--drawer-padding) pt-3 pb-(--drawer-padding-bottom,2rem) vellum-until-end">
       {children}
     </div>
@@ -438,15 +377,7 @@ export interface DrawerTitleProps extends Omit<BaseDrawer.Title.Props, "classNam
 }
 
 export function DrawerTitle({ className, ...props }: DrawerTitleProps) {
-  return (
-    <BaseDrawer.Title
-      {...props}
-      className={
-        // The end padding keeps a long title clear of `DrawerCloseButton`.
-        cx("pe-10 text-heading text-text", className)
-      }
-    />
-  );
+  return <BaseDrawer.Title {...props} className={cx("pe-10 text-heading text-text", className)} />;
 }
 
 export interface DrawerDescriptionProps extends Omit<BaseDrawer.Description.Props, "className"> {
@@ -464,7 +395,6 @@ export type DrawerCloseButtonProps = Omit<
   "children" | "className" | "render"
 >;
 
-/** The corner × that dismisses the drawer. */
 export function DrawerCloseButton(props: DrawerCloseButtonProps) {
   return (
     <BaseDrawer.Close

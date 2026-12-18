@@ -36,7 +36,6 @@ test("a signed-in device holding the account's key syncs its personal space with
     });
     await waitFor(() => state.synced.has("space-ada"));
     expect(saved.read()).toEqual({ account: ada });
-    // Asking the server who is signed in also names the space to sync.
     expect(accounts.current).toHaveBeenCalledTimes(1);
     expect(data.startSync).toHaveBeenCalledWith(accountKeys[ada.userID]!.key, ada.spaceID);
   } finally {
@@ -82,7 +81,6 @@ test("an account without a key sets one up with a passphrase, and syncs the new 
     );
     expect(keys.save).not.toHaveBeenCalled();
 
-    // The save names the account's new space, so it syncs there even if asking the server again fails.
     accounts.current.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     await session.encryption.setUpPassphrase("a long new passphrase");
     const [bundle, replaces] = keys.save.mock.calls[0]!;
@@ -170,7 +168,6 @@ test("after a reset on another device, a key the server could not be asked about
     iterations: 1000,
   });
   await keys.save(bundle, keys.bundles[ada.userID]!.keyID);
-  // The server confirms the session, then cannot be reached for the key.
   keys.read.mockRejectedValueOnce(new TypeError("Failed to fetch"));
   const { session, device } = openTestSession({
     accounts,
@@ -182,7 +179,6 @@ test("after a reset on another device, a key the server could not be asked about
   try {
     await waitFor(() => keys.read.mock.calls.length > 0);
     await new Promise((resolve) => setTimeout(resolve, 50));
-    // The old key never syncs the new space, so nothing is taken for a reset before the server says so.
     expect(data.startSync.mock.calls.every(([, spaceID]) => spaceID === ada.spaceID)).toBe(true);
     expect(device.clearData).not.toHaveBeenCalled();
     globalThis.dispatchEvent(new Event("online"));
@@ -214,14 +210,12 @@ test("after a reset on another device, a saved session asks for the new passphra
     keys,
     data,
     deviceKeys: unlockedFor(ada),
-    // Saved before the reset, so it names the old space.
     saved: memorySessionCache({ account: ada }),
   });
   try {
     expect(await waitForEncryption(session, "locked")).toMatchObject({
       encryption: { resetElsewhere: true },
     });
-    // Until the server answered, the device synced its old space; the old key never syncs the new one.
     expect(state.synced).toEqual(new Set([ada.spaceID]));
     expect(device.clearData).not.toHaveBeenCalled();
     await session.encryption.unlock("the reset passphrase");
@@ -298,7 +292,6 @@ test("data bound to another space leaves before anything syncs, even when this d
     deviceKeys: unlockedFor(grace),
   });
   try {
-    // As after a reset elsewhere: the data goes, and the session and key stay.
     await waitFor(() => device.clearData.mock.calls.length === 1);
     expect(state.synced.size).toBe(0);
   } finally {
@@ -442,7 +435,6 @@ test("a session that ends while the app is open is noticed when the server refus
   try {
     await waitForSyncing(session);
     await waitFor(() => state.syncing === ada.spaceID);
-    // The server ends the session, as by expiry, which the device finds at its next sync.
     await accounts.signOut();
     refuse();
     await waitFor(() => device.resetLocalData.mock.calls.length > 0);
@@ -614,7 +606,6 @@ test("a device that never synced starts syncing its saved session's space before
     const starts = data.startSync.mock.calls.length;
     reachable = true;
     await waitFor(() => session.session.kind === "signed-in" && session.session.confirmed);
-    // The confirmed session names the same space, so sync carries on rather than starting again.
     expect(data.startSync.mock.calls.length).toBe(starts);
   } finally {
     session.close();

@@ -18,40 +18,29 @@ export { DatabaseObject } from "./database";
 export { signInEmail } from "./email";
 
 export type ServerOptions<Env> = {
-  /** The Durable Object binding holding each space's StarlingDB database, one `DatabaseObject` each. */
   databases: (env: Env) => DurableObjectNamespace<DatabaseObject>;
-  /** The D1 database for accounts, sessions and key bundles, with this package's `migrations/` applied. */
+  /** Needs this package's `migrations/` applied. */
   accounts: (env: Env) => D1Database;
-  /** How sign-in codes are delivered, such as `signInEmail(env, { from })`. */
   email: (env: Env) => EmailSender;
   /**
-   * The app this server signs in to. Apps that share `accounts` share
-   * accounts and keys, and each account gets a space of its own in each app,
-   * named by `id`, which must never change. `name` names the app in sign-in emails.
+   * Each account gets a space of its own in each app, named by `id`, which must never change.
+   * `name` is for sign-in emails.
    */
   app: { id: string; name: string };
   /**
-   * Whether code requests are limited per email and per IP; "enforced" unless
-   * given. Only development, where codes are printed rather than sent and
-   * every request shares one IP, should ever answer "off".
+   * Only development, where codes are printed rather than sent and every request shares one IP,
+   * should ever answer "off".
    */
   codeRequestLimits?: (env: Env) => CodeRequestLimits;
   /**
-   * The app's own routes under /api/, by name, served as Starling's are: an
-   * unknown method is refused, and so is a cross-site request that changes data.
-   * Starling's own routes win a clash of names.
+   * Served as Starling's own are, refusing cross-site requests that change data. Starling's routes
+   * win a clash of names.
    */
   routes?: Record<string, Route<AppRouteContext>>;
 };
 
-/** What an app's own route gets: the request, and who sent it, looked up on the first call. */
 export type AppRouteContext = { request: Request; user: () => Promise<User | null> };
 
-/**
- * Everything a Starling server's Worker serves, under /api/: sign-in with emailed codes and account deletion (`auth/*`), who is signed in
- * (`me`), the account's key bundle (`keys`), and the sync of the account's StarlingDB database (`database/sync`).
- * Unknown paths, there or elsewhere, are refused with a 404.
- */
 export function createServer<Env>({
   databases,
   accounts,
@@ -76,7 +65,6 @@ export function createServer<Env>({
         deleteSpace,
         codeRequestLimits: codeRequestLimits?.(env),
       });
-      // Looked up on the first call, so sign-in, which never reads the session, skips the lookup.
       let user: Promise<User | null> | undefined;
       const context = async (): Promise<AccountContext> => ({
         request,

@@ -3,11 +3,7 @@ import type { SyncContext } from "./context";
 import { failure, invalid } from "./serve";
 import type { Route } from "./serve";
 
-/**
- * Sync of the account's StarlingDB database in this app: each POST is one request of a
- * StarlingDB sync, which the space's `DatabaseObject` answers. The space is named in the query,
- * as the body is StarlingDB's own. It serves only the signed-in account's own space.
- */
+/** The space is named in the query, as the body is StarlingDB's own. */
 export const databaseRoutes: Record<string, Route<SyncContext>> = {
   "database/sync": {
     async POST(context) {

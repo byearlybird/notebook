@@ -1,18 +1,9 @@
-/** A debounced call plus the two escape hatches its caller needs. */
 export type Debounced<A extends unknown[]> = {
-  /** Schedules `fn`, replacing whatever call was already pending. */
   call: (...args: A) => void;
-  /** Runs the pending call now, if there is one. */
   flush: () => void;
-  /** Drops the pending call without running it. */
   cancel: () => void;
 };
 
-/**
- * Coalesces bursts of calls into one, `ms` after the last of them, with the most recent arguments.
- * `flush` exists because a debounce that only fires on a timer loses its last call whenever the
- * thing it was tracking ends first: a field blurred mid-burst, a component that unmounts.
- */
 export function debounce<A extends unknown[]>(fn: (...args: A) => void, ms: number): Debounced<A> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pending: A | undefined;

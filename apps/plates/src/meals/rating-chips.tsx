@@ -3,7 +3,6 @@ import { Chip } from "@studio/ui";
 import type { Meal } from "./meal-schema";
 import { fullnessTone, healthTone } from "./scales";
 
-/** Its ratings, each toned by whether it's on target: fullness for a meal, then health */
 export function RatingChips({ meal }: { meal: Meal }) {
   return (
     <span className="flex shrink-0 gap-1.5">

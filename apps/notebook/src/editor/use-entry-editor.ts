@@ -18,16 +18,13 @@ import type { VisibleRow } from "./visible-rows";
 
 const SAVE_DELAY_MS = 300;
 
-/**
- * The days' editor. It is the same object for the life of
- * the view that made it, so passing it down re-renders nothing: a component
- * reads the part of its state it shows, with `useEditingOf`.
- */
 export type EntryEditor = {
-  /** Runs a command and says whether it changed anything, so a key that did nothing can be left to the browser. */
+  /**
+   * Returns whether the command changed anything, so a key that did nothing can be left to the
+   * browser.
+   */
   dispatch: (command: EntryCommand) => boolean;
   state: WritableAtom<EditorState>;
-  /** The rows selected whole; the same empty set while none are, so nothing re-renders for it as you type. */
   selected: ReadableAtom<ReadonlySet<EntryID>>;
 };
 
@@ -73,10 +70,6 @@ function perform(
   }
 }
 
-/**
- * The editor over the trees its lists show: it holds the state `applyCommand`
- * steps, and carries out the effects each step asks for.
- */
 export function useEntryEditor(nodes: EntryNode[]): EntryEditor {
   const actions = useEntryActions();
   // Held outside React's state so that typing re-renders the row typed in and
@@ -89,9 +82,7 @@ export function useEntryEditor(nodes: EntryNode[]): EntryEditor {
     SAVE_DELAY_MS,
   );
   const entries = useMemo(() => entriesById(nodes), [nodes]);
-  // Read when a command arrives, so new rows don't make a new `dispatch`.
   const latestEntries = useRef(entries);
-  // The rows as the page shows them, which the rules read "the row below" from. An atom, as the selection is read from it too.
   const [rows] = useState(() => atom<VisibleRow[]>([]));
   useLayoutEffect(() => {
     latestEntries.current = entries;
@@ -124,13 +115,11 @@ export function useEntryEditor(nodes: EntryNode[]): EntryEditor {
   return useMemo(() => ({ dispatch, state, selected }), [dispatch, state, selected]);
 }
 
-/** Whether id's row is among the rows selected whole; only a change to that re-renders the caller. */
 export function useSelectedOf(editor: EntryEditor, id: EntryID): boolean {
   const $selected = useMemo(() => computed(editor.selected, (ids) => ids.has(id)), [editor, id]);
   return useStore($selected);
 }
 
-/** How id's row is being edited, or null while it isn't; only a change to that re-renders the caller. */
 export function useEditingOf(editor: EntryEditor, id: EntryID): Editing | null {
   const $editing = useMemo(
     () =>

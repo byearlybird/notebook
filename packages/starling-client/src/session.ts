@@ -13,29 +13,24 @@ import type { DeviceKeys, KeyClient } from "./keys";
 import { openPassphrase } from "./passphrase";
 import type { OpenedPassphrase, PassphraseActions, PassphraseState } from "./passphrase";
 
-// Who one device works as (docs/decisions/starling-packages.md): the account signed in, and
-// whether the device holds its key, unlocked with the user's passphrase
-// (docs/decisions/encryption.md). The session knows no database. It tells the app's data, a
-// `SessionData`, when to sync and with what, and removes it when it is not the account's:
-// local data only ever belongs to the account signed in, or to no account.
+// The session knows no database: it drives the app's data through `SessionData`. Local data only
+// ever belongs to the account signed in, or to no account (docs/adr/0004-one-account-and-sync-server-across-apps.md).
 
-/** Who this device works as, and whether it can sync. */
 export type Session =
-  /** Finding out: the server has not confirmed a session, or the device is still checking its key. `account` is the one this device last saw, if any. */
+  /**
+   * The server has not confirmed a session, or the device is still checking its key. `account` is
+   * the one this device last saw, if any.
+   */
   | { readonly kind: "starting"; readonly account: User | null }
-  /** No session: everything works on this device, and nothing syncs until the user signs in. */
   | { readonly kind: "signed-out" }
   /**
-   * The server ended this device's session, such as by expiry, before some
-   * changes synced. The device keeps working as `account`, without syncing,
-   * until the user signs in again (as anyone else, the data goes) or removes the data.
+   * The server ended the session before some changes synced. The device keeps working as `account`,
+   * without syncing, until the user signs in again or removes the data.
    */
   | { readonly kind: "ended"; readonly account: User }
   /**
-   * The device works as `account`. Its data syncs once `encryption` is
-   * `ready`; its other kinds say what the key needs first, such as a
-   * passphrase. `confirmed` is false while the server has not confirmed the
-   * session, such as offline.
+   * Data syncs once `encryption` is `ready`. `confirmed` is false while the server has not
+   * confirmed the session, such as offline.
    */
   | {
       readonly kind: "signed-in";
@@ -45,25 +40,20 @@ export type Session =
     };
 
 export type ClientActions = {
-  /** Emails a sign-in code. */
   requestCode: (email: string) => Promise<void>;
-  /** Signs in with the emailed code. What this device made before signing in joins the account. */
+  /** What this device made before signing in joins the account. */
   verifyCode: (email: string, code: string) => Promise<void>;
-  /** Whether this device holds changes the server has not received, which signing out or removing local data loses. */
   hasUnsyncedChanges: () => Promise<boolean>;
-  /** Ends the session, then deletes this device's data and reloads; what synced stays in the account. */
+  /** Deletes this device's data and reloads; what synced stays in the account. */
   signOut: () => Promise<void>;
   /**
-   * Deletes the account on the server, with everything it synced in every app and its sessions on
-   * every device, then deletes this device's data and reloads. Rejects, changing nothing here,
-   * when the server refuses or cannot be reached.
+   * Deletes this device's data and reloads. Rejects, changing nothing here, when the server refuses
+   * or cannot be reached.
    */
   deleteAccount: () => Promise<void>;
-  /** Deletes this device's data and reloads, such as what an `ended` session left. */
   removeLocalData: () => Promise<void>;
 };
 
-/** This device's data already syncs with another space, so it never syncs with this one. */
 export class SpaceMismatchError extends Error {
   readonly boundSpaceID: SpaceID;
   readonly spaceID: SpaceID;
@@ -76,39 +66,31 @@ export class SpaceMismatchError extends Error {
   }
 }
 
-/**
- * The app's data, as the session drives it: the apps give their StarlingDB file
- * (`accountData` in `@studio/app`).
- */
 export type SessionData = {
   /**
-   * Syncs in the background as the account, in its space `spaceID`, with everything encrypted
-   * with `key`, and resolves once it has started. Rejects with a `SpaceMismatchError` if this
-   * device's data synced with another space, which then never syncs here.
+   * Resolves once sync has started. Rejects with a `SpaceMismatchError` if this device's data
+   * synced with another space.
    */
   startSync(key: AccountKey, spaceID: SpaceID): Promise<void>;
-  /** Whether this device holds changes the server has not received, which removing its data would lose. */
   hasPendingChanges(): Promise<boolean>;
   /**
-   * Calls back with the error each time the server refuses a sync because the session ended,
-   * which is how a device that stays open learns of it. Returns a function that stops it.
+   * Called each time the server refuses a sync because the session ended, which is how a device
+   * that stays open learns of it.
    */
   onSessionRefused(listener: (error: unknown) => void): () => void;
-  /** Deletes this device's records, such as on signing out. The session then reloads the page. */
   delete(): Promise<void>;
 };
 
 export type SessionOptions = {
-  /** Names what the app keeps on the device besides its records, as `<name>:keys` and `<name>:session`. */
+  /**
+   * Prefixes what the app keeps on the device besides its records: `<name>:keys` and
+   * `<name>:session`.
+   */
   name: string;
   data: SessionData;
-  /** Other names for what the app keeps on the device, such as names an app used before. */
   names?: Partial<StorageNames>;
-  /**
-   * The server: where its routes are, and the app's `fetch` to reach them; see `Fetch`.
-   */
   server: { url: string | URL; fetch: Fetch };
-  // Each part below defaults to the webview's, named after `name`, or to the server's routes. Tests replace them.
+  // The parts below default to the webview's and the server's. Tests replace them.
   accounts?: AccountClient;
   session?: SessionCache;
   device?: Device;
@@ -116,32 +98,25 @@ export type SessionOptions = {
   deviceKeys?: DeviceKeys;
 };
 
-/** A session as `openSession` gives it. */
 export type OpenedSession = {
   readonly session: Session;
-  /** Calls back whenever `session` changes. */
   subscribe: (listener: () => void) => () => void;
   readonly actions: ClientActions;
-  /** The passphrase's actions, such as `unlock`. */
   readonly encryption: PassphraseActions;
-  /** Stops driving the data and asking the server. The data is the caller's to close. */
+  /** The data is the caller's to close. */
   close(): void;
 };
 
 type AccountState =
-  /** The server has not confirmed a session yet, or cannot be reached: the device works as the session it last saved, if any. */
   | { readonly kind: "unconfirmed"; readonly saved: SavedSession | null }
   | { readonly kind: "signed-out" }
-  /** The server ended the session this device saved; `unsynced` once it is known to have left changes that have not synced. */
   | { readonly kind: "ended"; readonly saved: SavedSession; readonly unsynced: boolean }
   | { readonly kind: "signed-in"; readonly account: User };
 
 type SyncTarget = { readonly spaceID: SpaceID; readonly key: AccountKey };
 
-/** How long to wait before asking an unreachable server again to confirm the session. */
 const CONFIRM_RETRY = { baseMs: 5_000, maxMs: 60_000 };
 
-/** Asking the server to confirm the session again once `timer` fires, after `failures` failures in a row, or not. */
 type Confirming =
   | { readonly kind: "idle" }
   | {
@@ -150,7 +125,6 @@ type Confirming =
       readonly failures: number;
     };
 
-/** The account once the server says who is signed in: `current`, or else the session this device saved ended, or there was none. */
 function answeredAccount(
   current: User | null,
   saved: SavedSession | null,
@@ -183,7 +157,6 @@ function derive(
     case "signed-out":
       return { kind: "signed-out" };
     case "ended":
-      // Until the device knows whether changes are unsynced; without any, its data goes as on signing out.
       return account.unsynced
         ? { kind: "ended", account: account.saved.account }
         : { kind: "starting", account: account.saved.account };
@@ -210,10 +183,6 @@ const sameSession = (a: Session, b: Session) => JSON.stringify(a) === JSON.strin
 const sameTarget = (a: SyncTarget | null, b: SyncTarget | null) =>
   a === b || (a !== null && b !== null && a.spaceID === b.spaceID && a.key.keyID === b.key.keyID);
 
-/**
- * Starts the session of the app whose data is `options.data`: asks the server who is signed
- * in, checks this device's key for the account, and syncs the data once it holds it.
- */
 export function openSession(options: SessionOptions): OpenedSession {
   const { name, data, server } = options;
   const routes = new URL(server.url);
@@ -230,9 +199,7 @@ export function openSession(options: SessionOptions): OpenedSession {
   let closed = false;
   const sessionListeners = listeners();
 
-  // What each reaction last saw, so it runs only when its inputs change.
   let syncingWith: SyncTarget | null = null;
-  // This device's data synced with another space than the target's; found by starting sync, kept until the target changes.
   let spaceMismatch = false;
   let otherAccountsData = false;
   let removingResetData = false;
@@ -248,7 +215,6 @@ export function openSession(options: SessionOptions): OpenedSession {
 
   let session = derive(account, encryption);
 
-  /** Reacts to the latest state, then tells listeners if the session changed. */
   function update() {
     if (closed) return;
     const current = accountOf(account);
@@ -265,9 +231,8 @@ export function openSession(options: SessionOptions): OpenedSession {
   }
 
   /**
-   * Starts syncing the account's data with the account's key, once the device holds the
-   * key. Nothing here stops it: the server refuses an ended session and a key that was
-   * reset, and the data leaves the device on signing out.
+   * Nothing here stops sync: the server refuses an ended session and a key that was reset, and the
+   * data leaves the device on signing out.
    */
   function syncOnChange(current: User | null) {
     const { key } = encryption;
@@ -329,11 +294,6 @@ export function openSession(options: SessionOptions): OpenedSession {
     removingResetData = elsewhere;
   }
 
-  /**
-   * Asks the server for the signed-in account again, since a new key moves it
-   * to a new space, and a session can end while the app is open. Keeps the
-   * account it has when the server cannot be reached.
-   */
   async function reconfirm() {
     let current: User | null;
     try {
@@ -346,7 +306,6 @@ export function openSession(options: SessionOptions): OpenedSession {
     else sessionEnded();
   }
 
-  /** The server no longer knows the session this device was confirmed with: it ended, as one found ended at the start. */
   function sessionEnded() {
     if (closed || account.kind !== "signed-in") return;
     account = { kind: "ended", saved: { account: account.account }, unsynced: false };
@@ -363,14 +322,12 @@ export function openSession(options: SessionOptions): OpenedSession {
     void reconfirm();
   });
 
-  /** Takes the server's word for the signed-in account, unless the session has moved on. */
   function signedInIfCurrent(current: User) {
     if (closed || account.kind !== "signed-in") return;
     if (current.userID !== account.account.userID) return;
     signedIn(current);
   }
 
-  /** A session the server ended leaves its data as signing out does, unless that would lose unsynced changes. */
   async function checkEnded() {
     const unsynced = await data.hasPendingChanges().catch((error: unknown) => {
       console.error("Could not check for unsynced changes", error);
@@ -425,13 +382,11 @@ export function openSession(options: SessionOptions): OpenedSession {
     removeLocalData: () => device.resetLocalData(),
   };
 
-  // Unreachable: keep working as the saved account, whose space keeps retrying its sync, and ask again.
   let confirming: Confirming = { kind: "idle" };
   function confirm(asking: Promise<User | null>, failures: number) {
     confirming = { kind: "idle" };
     asking.then(
       (current) => {
-        // Signing in meanwhile already settled the account.
         if (closed || account.kind !== "unconfirmed") return;
         const saved = sessionCache.read();
         const next = answeredAccount(current, saved);

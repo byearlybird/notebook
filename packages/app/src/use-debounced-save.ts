@@ -3,11 +3,8 @@ import type { Debounced } from "@studio/utils";
 import { useEffect, useState } from "react";
 
 /**
- * A write that saves as you type, `delayMs` after the last change, and flushes
- * when the component goes away or the app goes to the background: an app can
- * be closed while hidden, so the last pause in typing can't wait. `write` is
- * taken once, on mount, so it must only close over values that last the
- * component's life, such as the space and the record's ID.
+ * Flushes when the app is hidden, since it can be closed from there. `write` is taken once, on
+ * mount, so it must only close over values that last the component's life.
  */
 export function useDebouncedSave<A extends unknown[]>(
   write: (...args: A) => void,

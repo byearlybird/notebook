@@ -15,7 +15,6 @@ interface Spring {
   velocityPxPerS: number;
 }
 
-/** The fill's position as a spring per axis, and the frame stepping them. */
 interface FillMotion {
   x: Spring;
   y: Spring;
@@ -24,24 +23,14 @@ interface FillMotion {
 }
 
 export interface SelectorFill {
-  /** For the positioned element the items sit in; offsets count from it. */
+  /** Must be positioned: offsets count from it. */
   containerRef: RefObject<HTMLElement | null>;
-  /** For the `SelectorFillMark` rendered inside the container. */
   fillRef: RefObject<HTMLSpanElement | null>;
-  /** Springs the fill onto `item`, sized to it, but at `xPx` across the container. */
   moveTo(item: HTMLElement, xPx: number): void;
-  /** Stops renders and resizes from settling the fill while the caller places it. */
   hold(): void;
-  /** Lets them settle it again, and settles it on the current item now. */
   release(): void;
 }
 
-/**
- * A selector fill that slides between a container's items: it sits on the
- * item matching `currentSelector` and springs to it whenever that changes.
- * The current item is read from the DOM, so items stay plain links or radios,
- * and a route change or a checked radio is all it takes.
- */
 export function useSelectorFill(currentSelector = '[aria-current="page"]'): SelectorFill {
   const containerRef = useRef<HTMLElement>(null);
   const fillRef = useRef<HTMLSpanElement>(null);
@@ -103,9 +92,8 @@ export function useSelectorFill(currentSelector = '[aria-current="page"]'): Sele
 }
 
 /**
- * Moves the fill onto the current item, or hides it when no item is current.
- * It jumps instead of sliding when it wasn't showing yet, so it doesn't fly
- * in from the container's corner on mount.
+ * It jumps instead of sliding when it wasn't showing yet, so it doesn't fly in from the container's
+ * corner on mount.
  */
 function settleOnCurrent(
   container: HTMLElement | null,
@@ -159,7 +147,6 @@ function stepFill(fill: HTMLElement, motion: FillMotion, nowMs: number) {
   motion.frameId = atRest ? null : requestAnimationFrame((next) => stepFill(fill, motion, next));
 }
 
-/** Advances `spring` by `elapsedS`, landing it on its target once it's close and slow. */
 function stepSpring(spring: Spring, elapsedS: number) {
   const offsetPx = spring.valuePx - spring.targetPx;
   const accelerationPxPerS2 =

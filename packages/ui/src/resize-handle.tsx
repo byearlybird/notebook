@@ -5,23 +5,16 @@ import type { KeyboardEvent, PointerEvent } from "react";
 const KEY_STEP_PX = 16;
 
 export interface ResizeHandleProps {
-  /** Names what it resizes, as "Resize sidebar". */
   label: string;
   widthPx: number;
   minWidthPx: number;
   maxWidthPx: number;
-  /** Where a double-click puts it back. */
   defaultWidthPx: number;
   onWidthChange: (widthPx: number) => void;
   className?: string;
 }
 
-/**
- * The edge a panel is dragged wider or narrower by, laid over the right edge of
- * its parent, which must be positioned. The parent holds the width; this only
- * reports it. A line shows on hover, drag and focus; the arrow keys step it,
- * Home and End take it to its bounds, and a double-click resets it.
- */
+/** Laid over the right edge of its parent, which must be positioned. */
 export function ResizeHandle({
   label,
   widthPx,
@@ -31,13 +24,11 @@ export function ResizeHandle({
   onWidthChange,
   className,
 }: ResizeHandleProps) {
-  // Where the drag started, so the width follows the pointer without drifting.
   const dragStart = useRef<{ pointerX: number; widthPx: number } | null>(null);
   const clamp = (next: number) => Math.round(Math.min(maxWidthPx, Math.max(minWidthPx, next)));
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
-    // Keeps the drag from selecting text along the way.
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     event.currentTarget.focus();

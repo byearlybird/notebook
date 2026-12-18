@@ -14,7 +14,6 @@ type PassphraseStepProps = {
   onDone: () => void;
 };
 
-/** Sets up the account's passphrase or unlocks it on this device, as the session needs. */
 export function PassphraseStep({
   app,
   session,
@@ -24,7 +23,6 @@ export function PassphraseStep({
 }: PassphraseStepProps) {
   switch (session.kind) {
     case "starting":
-      // Right after sign-in, while Starling checks whether the account has a passphrase yet.
       return (
         <DialogPopup>
           <DialogTitle>Signing in…</DialogTitle>
@@ -76,14 +74,12 @@ export function PassphraseStep({
     case "ended":
     case "unavailable":
     case "syncing":
-      // The account panel closes the step once the session needs no passphrase.
       return null;
     default:
       return absurd(session);
   }
 }
 
-/** A new passphrase and its repeat, named `passphrase` and `confirmation`, for `newPassphraseProblem`. */
 export function NewPassphraseFields({ label = "Passphrase" }: { label?: string }) {
   return (
     <>

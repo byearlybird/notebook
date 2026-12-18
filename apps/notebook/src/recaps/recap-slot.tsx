@@ -25,15 +25,10 @@ import type { EntryDay } from "../entries/entry-model";
 import type { HabitLane } from "../habits/habit-lanes";
 import { useRecapActions } from "../entries/use-notebook";
 import type { Recap } from "./recap-schema";
+import { RecapMark, RecapSummary } from "./recap-text";
 import { formatWeek } from "./recap-week";
 import { useRecapRequest } from "./recapping";
 
-/**
- * The space between a week's Sunday and the Monday after it: a quiet button
- * that asks for the week's recap, and the recap once there is one. The week's
- * days are the ones on screen, so the outline sent is exactly what the reader
- * sees, unsaved rows included, with the week's habits.
- */
 export function RecapSlot({
   weekStart,
   days,
@@ -56,7 +51,7 @@ export function RecapSlot({
   if (recapping?.kind === "working") {
     return (
       <SlotRule>
-        <Working className="text-label font-medium">Recapping {week}…</Working>
+        <Working className="text-label">Recapping {week}…</Working>
       </SlotRule>
     );
   }
@@ -91,7 +86,6 @@ export function RecapSlot({
   const generatedAt = new Date(recap.generatedAt);
   return (
     <Card render={<article aria-label={`Weekly recap, ${week}`} />} className="px-5 py-4">
-      {/* The whole header folds the card: a bigger target than the caret alone. */}
       <h3>
         <button
           type="button"
@@ -100,8 +94,7 @@ export function RecapSlot({
           className="group flex w-full items-center gap-1.5 rounded-detail text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
           onClick={() => save(setRecapCollapsed(recap.id, !recap.collapsed))}
         >
-          <SparkleIcon aria-hidden="true" weight="fill" className="size-3.5 shrink-0 text-accent" />
-          {/* Laid out as a day header is: the name, then its date, muted, on one baseline. */}
+          <RecapMark />
           <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
             <span className="text-subhead font-semibold">Weekly recap</span>
             <span className="text-caption font-medium text-text-muted">{week}</span>
@@ -113,7 +106,7 @@ export function RecapSlot({
         </button>
       </h3>
       <div id={summaryId} hidden={recap.collapsed}>
-        <p className="mt-2 whitespace-pre-line pointer-fine:select-text">{recap.summary}</p>
+        <RecapSummary summary={recap.summary} />
         <footer className="mt-3 flex items-center justify-between gap-3 text-micro text-text-muted">
           <span>
             Generated {formatCalendarDate(generatedAt, { now: today })},{" "}
@@ -126,7 +119,6 @@ export function RecapSlot({
                   intent="ghost"
                   size="icon-sm"
                   aria-label={`Recap of ${week}`}
-                  // Pulled into the padding so the footer stays one line of small text tall.
                   className="-my-2 -mr-2"
                 />
               }
@@ -170,7 +162,6 @@ export function RecapFailure({ message }: { message: string }) {
   );
 }
 
-/** What sits on the slot's hairline, centred between the weeks. */
 function SlotRule({ children }: { children: ReactNode }) {
   return (
     <div className="flex items-center gap-3">

@@ -1,4 +1,10 @@
-import { localDayKey } from "@studio/utils";
+import {
+  formatCalendarDate,
+  formatRelativeDay,
+  isSameDay,
+  localDayFromKey,
+  localDayKey,
+} from "@studio/utils";
 import { rows } from "../records";
 import type { NotebookRead } from "../records";
 import {
@@ -13,15 +19,25 @@ import type { Entry, EntryID } from "../entries/entry-schema";
 
 export type TaskEntry = Extract<Entry, { kind: "task" }>;
 
-/**
- * A task, with the text of the entry it sits under, if any, to say what it
- * belongs to, and whether any entries sit under it.
- */
 export type ListedTask = { task: TaskEntry; parentText: string | null; hasChildren: boolean };
+
+/** A task under another entry moves only with it, so it can't be moved by itself. */
+export function canMove(task: TaskEntry): boolean {
+  return task.parentId === null;
+}
+
+/** The day the task is filed on, or null for today, which the Today section already says. */
+export function filedLabel(task: TaskEntry, today: Date): string | null {
+  const date = localDayFromKey(task.date);
+  if (isSameDay(date, today)) return null;
+  const relative = formatRelativeDay(date, today);
+  if (relative) return relative;
+  const weekday = date.toLocaleDateString(undefined, { weekday: "short" });
+  return `${weekday}, ${formatCalendarDate(date, { now: today })}`;
+}
 
 type TaskSections = { today: ListedTask[]; past: ListedTask[]; upcoming: ListedTask[] };
 
-/** The tasks in the trees with one of listedIds, depth first, so they read in the notebook's order. */
 function collectTasks(nodes: EntryNode[], listedIds: ReadonlySet<EntryID>): ListedTask[] {
   const tasks: ListedTask[] = [];
   const visit = (node: EntryNode, parentText: string | null) => {
@@ -34,11 +50,6 @@ function collectTasks(nodes: EntryNode[], listedIds: ReadonlySet<EntryID>): List
   return tasks;
 }
 
-/**
- * Splits tasks by their day relative to today. Past runs newest first, so the
- * most recent slips are on top; upcoming runs soonest first. Tasks filed on
- * the same day keep the order they came in.
- */
 export function taskSections(tasks: ListedTask[], today: Date): TaskSections {
   const todayKey = localDayKey(today);
   const todays: ListedTask[] = [];
@@ -46,12 +57,10 @@ export function taskSections(tasks: ListedTask[], today: Date): TaskSections {
   const upcoming: ListedTask[] = [];
   for (const listed of tasks) {
     const { date } = listed.task;
-    // ISO calendar dates have the same lexical and chronological order.
     if (date < todayKey) past.push(listed);
     else if (date > todayKey) upcoming.push(listed);
     else todays.push(listed);
   }
-  // toSorted is stable, so ties keep their incoming order.
   const byDate = (left: ListedTask, right: ListedTask) =>
     compareStrings(left.task.date, right.task.date);
   return {
@@ -61,13 +70,7 @@ export function taskSections(tasks: ListedTask[], today: Date): TaskSections {
   };
 }
 
-/**
- * Every incomplete task in the notebook, in the order its day shows it. Tasks
- * in keptIds are listed even once complete.
- */
 export function readListedTasks(tx: NotebookRead, keptIds: readonly EntryID[]): ListedTask[] {
-  // A task's place needs the rest of its day, which a filter on kind and status
-  // would leave out, so this reads every entry once and picks from them here.
   const entries = rows(tx, "entries");
   const kept = new Set(keptIds);
   const tasks: TaskEntry[] = [];

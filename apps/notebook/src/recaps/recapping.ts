@@ -10,20 +10,14 @@ import type { RecapActions } from "./recap-actions";
 import { weekOutline } from "./recap-week";
 import { parseRecapResponse } from "./recap-response";
 
-/** A recap under way or failed, for the week it was asked of; settled ones are dropped. */
 export type Recapping =
   | { readonly kind: "working" }
   | { readonly kind: "failed"; readonly message: string };
 
-// Module state rather than component state: the week's slot can scroll out of the
-// window and unmount while the request is out, and the recap still lands.
-// A key for each week, so a change to one re-renders only that week's slot.
+// Module state, since the week's slot can scroll out of the window and unmount while the request is
+// out, and the recap still lands.
 const $recappings = map<Partial<Record<DayKey, Recapping>>>({});
 
-/**
- * A week's recap request: whether one is out or failed, and how to send one,
- * with the week as given, so what is sent is what the reader sees.
- */
 export function useRecapRequest(
   weekStart: Date,
   days: readonly EntryDay[],
@@ -38,11 +32,7 @@ export function useRecapRequest(
   };
 }
 
-/**
- * Sends a week's outline to the ai service and saves the summary as the
- * week's recap. Only the outline leaves the device, and only on request. A
- * second request for the same week while one is under way is ignored.
- */
+/** Only the outline leaves the device, and only on request. */
 async function recapWeek(
   weekStart: DayKey,
   outline: string,
@@ -65,7 +55,6 @@ async function recapWeek(
     $recappings.setKey(weekStart, undefined);
   } catch (failure) {
     console.error("Failed to recap the week", failure);
-    // A reply of the wrong shape, or a failed write, is a bug; the user can still try again.
     $recappings.setKey(weekStart, {
       kind: "failed",
       message: "Couldn't recap that week. Try again.",
@@ -73,11 +62,6 @@ async function recapWeek(
   }
 }
 
-/**
- * Asks the ai Worker to summarise an outline. The error is a sentence to show:
- * the Worker refuses text it can't take with a 400. A reply that isn't the
- * expected shape is a bug in the service, not bad input, so it throws.
- */
 async function requestSummary(outline: string): Promise<Result<string, string>> {
   const reply = await postToAi("recap", { text: outline });
   if (!reply.ok) return reply;

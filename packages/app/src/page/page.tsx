@@ -2,18 +2,8 @@ import { cx } from "class-variance-authority";
 import type { ReactNode } from "react";
 
 /**
- * A screen, or on desktop one column of it. The document never scrolls (see
- * @studio/ui's theme), so each page owns its scrolling: the outer element
- * scrolls, keeping its scrollbar at the edge. The content fills the width and
- * starts at the same left edge on every page; `className` styles it, and a page
- * of long lines or form fields caps its own width there.
- *
- * On phones the content clears `--bottom-bar-height`, which each app declares
- * as its tallest bottom bar plus the safe area, so no page has to pad for its
- * own bar. On desktop there's no bottom bar to clear.
- *
- * A top-level screen passes a `PageCover` as `cover`, its header with a large
- * title.
+ * The document never scrolls (see @studio/ui's theme), so each page owns its scrolling. Each app
+ * declares `--bottom-bar-height` as its tallest bottom bar plus the safe area.
  */
 export function Page({
   className,
@@ -41,16 +31,22 @@ export function Page({
   );
 }
 
-/**
- * The header of a top-level screen: a sticky bar of actions and a large title,
- * on the page itself. As the title scrolls under the bar, the bar draws its
- * edge and echoes the title.
- */
-export function PageCover({ title, actions }: { title: string; actions?: ReactNode }) {
+export function PageCover({
+  title,
+  actions,
+  titleAccessory,
+  className,
+}: {
+  title: string;
+  actions?: ReactNode;
+  /** A control at the end of the title's row; unlike `actions`, it scrolls away with the title */
+  titleAccessory?: ReactNode;
+  /** Styles the title's row: pass the content's width here too, so a `titleAccessory` ends where the content does */
+  className?: string;
+}) {
   return (
     <>
       <div className="sticky top-0 z-20 flex h-[calc(var(--safe-top)+3rem)] shrink-0 items-end justify-end gap-1 vellum-flush px-4 pt-(--safe-top) edge-on-scroll lg:px-6">
-        {/* The h1 below names the page for assistive tech; this is its echo */}
         <p
           aria-hidden
           className="mr-auto h-10 min-w-0 flex-1 truncate text-subhead leading-10 appear-on-scroll"
@@ -59,8 +55,9 @@ export function PageCover({ title, actions }: { title: string; actions?: ReactNo
         </p>
         {actions}
       </div>
-      <div className="px-4 pt-1 pb-4 lg:px-6">
+      <div className={cx("flex w-full items-center gap-6 px-4 pt-1 pb-4 lg:px-6", className)}>
         <h1 className="page-title">{title}</h1>
+        {titleAccessory && <div className="ms-auto">{titleAccessory}</div>}
       </div>
     </>
   );

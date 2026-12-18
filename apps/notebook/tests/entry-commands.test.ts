@@ -20,7 +20,6 @@ import {
 
 let made = 0;
 
-/** A top-level note on 1 September, ranked after those made before it. */
 function note(id: string, text: string): Entry {
   made += 1;
   return {
@@ -41,7 +40,6 @@ function task(id: string, text: string, status: "incomplete" | "complete"): Entr
   return { ...note(id, text), kind: "task", status };
 }
 
-/** entry with children nested under it, each filed under it. */
 function tree(entry: Entry, children: EntryNode[] = []): EntryNode {
   return {
     ...entry,
@@ -52,10 +50,8 @@ function tree(entry: Entry, children: EntryNode[] = []): EntryNode {
 const milk = note("milk", "buy milk");
 const eggs = note("eggs", "eggs");
 const call = task("call", "call the vet", "incomplete");
-// The next day's rows, which the caret and a selection step on into.
 const walk = { ...note("walk", "walk"), date: dayKey("2026-09-02") };
 
-/** An editor showing nodes, whose new entries get the ids "new-1", "new-2", in the order made. */
 function editorOver(nodes: EntryNode[]): EditorContext {
   let created = 0;
   const entries = new Map<Entry["id"], Entry>();
@@ -74,10 +70,8 @@ function editorOver(nodes: EntryNode[]): EditorContext {
   };
 }
 
-/** One day's editor showing milk, eggs and call, with walk on the day after. */
 const dayEditor = () => editorOver([milk, eggs, call, walk].map((entry) => tree(entry)));
 
-/** Runs commands in order from a closed editor, returning the last step. */
 function after(commands: EntryCommand[], context = dayEditor()) {
   let state: EditorState = IDLE;
   let effects: Effect[] = [];
@@ -165,6 +159,32 @@ test("adding a row closes the open one first, then stores and opens the new one"
   });
 });
 
+test("adding an event files its title at the end of the day and opens a note nested under it", async () => {
+  const space = await openTestNotebook();
+  const actions = notebookActions(space);
+  await insertAll(space, [milk]);
+  const context = { ...dayEditor(), newId: nextEntryID };
+
+  const { state, effects } = applyCommand(
+    { mode: "editing", id: milk.id, text: "buy oat milk", caret: at(0) },
+    { kind: "addEventNote", date: day, title: "Design review" },
+    context,
+  );
+  await Promise.all(
+    effects.flatMap((effect) => (effect.kind === "write" ? [runWrite(actions, effect.write)] : [])),
+  );
+
+  const stored = await space.query("entries");
+  const event = stored.find((entry) => entry.text === "Design review");
+  const blank = stored.find((entry) => entry.text === "");
+  expect(event).toMatchObject({ kind: "note", parentId: null, date: milk.date });
+  expect(event!.sortKey > milk.sortKey).toBe(true);
+  expect(blank).toMatchObject({ kind: "note", parentId: event!.id, date: milk.date });
+  expect(stored.find((entry) => entry.id === milk.id)?.text).toBe("buy oat milk");
+  expect(state).toEqual({ mode: "editing", id: blank!.id, text: "", caret: at(0) });
+  await space.close();
+});
+
 test("a row added beside another takes its kind and list: below it, or above it after the sibling before", () => {
   const child = note("child", "child");
   const context = () => editorOver([tree(milk, [tree(child)]), tree(call)]);
@@ -183,7 +203,6 @@ test("a row added beside another takes its kind and list: below it, or above it 
   expect(created([{ kind: "addBeside", id: call.id, side: "above" }])).toMatchObject({
     position: { kind: "after", entryId: milk.id },
   });
-  // The first of its list has no sibling to go after.
   expect(created([{ kind: "addBeside", id: child.id, side: "above" }])).toMatchObject({
     content: { kind: "note" },
     parentId: milk.id,
@@ -273,7 +292,6 @@ test("a pasted list nests its rows: under the row split, and under the rows it m
         { id: under, parentId: afterId },
       ],
     },
-    // Each shows where its write will file it: first under its parent, or after the row before it.
     shown: [
       { id: milk.id, content: { kind: "task", text: "shop", status: "incomplete" } },
       { id: dairy, filing: { parentId: milk.id, position: { kind: "start" } } },
@@ -341,12 +359,9 @@ test("rows join only within a day, and a row with rows under it is never joined 
     expect(step).toEqual({ state: opened.state, effects: [] });
   };
 
-  // The day's heading stands between walk and the day before.
   nothing([openWalk, { kind: "mergePrevious", id: walk.id }]);
-  // eggs has a child, which joining would strand, from above or below.
   nothing([openEggs, { kind: "mergePrevious", id: eggs.id }]);
   nothing([openMilk, { kind: "mergeNext", id: milk.id }]);
-  // The last row of a day has none below to join.
   nothing([
     { kind: "open", id: child.id, caret: at(0) },
     { kind: "mergeNext", id: child.id },
@@ -362,14 +377,12 @@ test("an arrow off a row's edge opens the next row down the page, the caret keep
     caret: { kind: "column", leftPx: 120, line: "first" },
   });
 
-  // From the day's last row it carries on into the next day, and back up onto a last line.
   const openCall: EntryCommand = { kind: "open", id: call.id, caret: at(0) };
   const across = after([openCall, { kind: "step", id: call.id, direction: 1, leftPx: 0 }]);
   expect(across.state).toMatchObject({ id: walk.id });
   const back = after([openEggs, { kind: "step", id: eggs.id, direction: -1, leftPx: 40 }]);
   expect(back.state).toMatchObject({ id: milk.id, caret: { line: "last" } });
 
-  // At the top of the page there is nowhere to go, and the press is the textarea's.
   const top = after([openMilk]);
   const stuck = applyCommand(
     top.state,
@@ -480,18 +493,14 @@ test("a row does only what its place allows: no delete or fold without the rows 
     return applyCommand(before.state, commands.at(-1)!, context()).effects.length > 0;
   };
 
-  // There's no undo, so a row with rows under it can't be deleted in one press.
   expect(does([openMilk, { kind: "delete", id: milk.id }])).toBe(false);
-  // Only a row with rows under it folds, and only to a state it isn't in.
   expect(does([{ kind: "setCollapsed", id: eggs.id, collapsed: true }])).toBe(false);
   expect(does([{ kind: "setCollapsed", id: milk.id, collapsed: false }])).toBe(false);
   expect(does([{ kind: "setCollapsed", id: milk.id, collapsed: true }])).toBe(true);
-  // The first of a list has no row to nest under, and the third level is the last.
   expect(does([{ kind: "indent", id: milk.id }])).toBe(false);
   expect(does([{ kind: "indent", id: eggs.id }])).toBe(true);
   expect(does([{ kind: "outdent", id: eggs.id }])).toBe(false);
   expect(does([{ kind: "outdent", id: grandchild.id }])).toBe(true);
-  // Only a top-level entry is pinned.
   expect(does([{ kind: "setPinned", id: child.id, pinned: true }])).toBe(false);
   expect(does([{ kind: "setPinned", id: milk.id, pinned: true }])).toBe(true);
 });
@@ -554,7 +563,6 @@ test("selecting past a row's text takes the row beyond it, but never a row left 
   const down = after([openMilk, { kind: "selectFrom", id: milk.id, toward: 1 }]);
   expect(down.state).toEqual({ mode: "selecting", anchorId: milk.id, headId: eggs.id });
 
-  // A blank row is deleted as it closes, so only the row beyond it is selected.
   const fromBlank = after([
     openEggs,
     { kind: "type", text: "" },
@@ -577,13 +585,11 @@ test("the arrows move a selection's far end, across days, and Shift takes the ro
     anchorId: eggs.id,
     headId: walk.id,
   });
-  // Back past the anchor, the selection turns over and grows the other way.
   expect(moves([select, extend(1), extend(-1), extend(-1)])).toEqual({
     mode: "selecting",
     anchorId: eggs.id,
     headId: milk.id,
   });
-  // Without Shift the selection is the one row moved to.
   expect(
     moves([select, extend(1), { kind: "moveSelection", direction: 1, extend: false }]),
   ).toEqual({
@@ -659,16 +665,12 @@ test("Tab and Shift+Tab move the selected rows together, or none of them if any 
     );
   };
 
-  // eggs and call nest under milk, in order; a child goes with its selected parent.
   expect(writes(eggs, 1, "in")).toEqual([
     { kind: "indent", id: eggs.id },
     { kind: "indent", id: call.id },
   ]);
-  // walk is first in its day, with no row to nest under, so call stays too.
   expect(writes(call, 1, "in")).toEqual([]);
-  // milk is first in its list; its child is selected with it and isn't moved apart.
   expect(writes(milk, 1, "in")).toEqual([]);
-  // Lifting out goes last row first, since each lands right after its parent.
   expect(writes(child, 0, "out")).toEqual([{ kind: "outdent", id: child.id }]);
   expect(writes(child, 1, "out")).toEqual([]);
 });
@@ -694,11 +696,11 @@ test("an update changes what is stored at the time, so a status set elsewhere is
     kind: "update",
     id: stored.id,
     text: "call",
-    change: { kind: "setStatus", status: "cancelled" },
+    change: { kind: "setStatus", status: "incomplete" },
   });
   expect(await space.get("entries", stored.id)).toMatchObject({
     text: "call",
-    status: "cancelled",
+    status: "incomplete",
   });
   await space.close();
 });

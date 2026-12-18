@@ -5,7 +5,6 @@ export type Calendar = {
   readonly title: string;
 };
 
-/** An occurrence with all a drawer shows of it, so opening one reads nothing more. */
 export type CalendarOccurrence = Occurrence & {
   readonly calendarId: string;
   readonly details: EventDetails;
@@ -14,17 +13,13 @@ export type CalendarOccurrence = Occurrence & {
 export type AttendeeStatus = "accepted" | "declined" | "tentative" | "pending" | "unknown";
 
 export type Attendee = {
-  /** Their name, or their address when the event has no name for them. */
   readonly name: string;
   readonly status: AttendeeStatus;
   readonly isCurrentUser: boolean;
 };
 
-/** What a row doesn't show of an event. */
 export type EventDetails = {
-  /** Where it is, unless that's only its link. */
   readonly location: string | null;
-  /** Its URL, or else the first web address in its location or notes, such as a video call's. */
   readonly link: string | null;
   readonly attendees: readonly Attendee[];
 };
@@ -32,8 +27,7 @@ export type EventDetails = {
 const WEB_ADDRESS = /https?:\/\/[^\s<>"]+/g;
 
 /**
- * Hosts of video-call services. Invitations also carry links to agendas, docs
- * and tools (Linear, Lattice, ...), which aren't what the link should open.
+ * Invitations also carry links to agendas, docs and tools, which aren't what the link should open.
  */
 const MEETING_HOSTS = [
   "zoom.us",
@@ -62,11 +56,7 @@ function isMeetingLink(address: string): boolean {
   );
 }
 
-/**
- * The event's video-call link: its URL when that's one, or else the first one
- * in its location or notes, where invitations put them. A trailing full stop,
- * comma or closing bracket is the sentence's, not the address's.
- */
+/** A trailing full stop, comma or closing bracket is the sentence's, not the address's. */
 export function eventLink(
   url: string | null,
   location: string | null,

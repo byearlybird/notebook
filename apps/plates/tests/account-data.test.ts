@@ -16,7 +16,6 @@ function memoryStorage(initial: Record<string, string> = {}) {
   };
 }
 
-/** A device: its files in memory, sealed as the app seals them, with no server to sync with. */
 function device(storage = memoryStorage()) {
   const client = createClientInMemory(databases, {
     device: crypto.randomUUID(),
@@ -32,7 +31,7 @@ function device(storage = memoryStorage()) {
     name: "plates",
     open: (target) => client.open("plates", target),
     isEmpty: async (db) => (await db.query.meals()).length === 0,
-    copy: async (from, to) => void (await to.mutate.importMeals(await from.query.meals())),
+    copy: async (from, to) => to.mutate.addMissing(await from.query.meals()),
     storage,
     reload,
     onSessionRefused: () => () => {},
@@ -78,11 +77,9 @@ test("a device waits for the session before showing an account's file", async ()
   await syncing.data.start(key, space("ada"));
   expect(syncing.data.target).toMatchObject({ kind: "account-syncing", secret: key });
 
-  // A session that starts no sync, such as one the server ended, shows the file as it was left.
   const ended = device(first.storage);
   ended.data.settle();
   expect(ended.data.target).toEqual({ kind: "account-unsynced", spaceID: "ada" });
-  // Sync can only start on a file opened to sync.
   await ended.data.start(key, space("ada"));
   expect(ended.reload).toHaveBeenCalledOnce();
 });

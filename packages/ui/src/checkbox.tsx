@@ -6,10 +6,6 @@ export interface CheckboxProps extends Omit<BaseCheckbox.Root.Props, "className"
   className?: string;
 }
 
-/**
- * The box alone. Label it by wrapping both in a `<label>`, or by placing it in
- * a `Field` beside a `FieldLabel`.
- */
 export function Checkbox({ className, ...props }: CheckboxProps) {
   return (
     <BaseCheckbox.Root

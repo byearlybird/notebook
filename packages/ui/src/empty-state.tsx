@@ -7,11 +7,6 @@ export interface EmptyStateProps {
   detail: ReactNode;
 }
 
-/**
- * What a list or screen shows when it has nothing in it: a muted icon over a
- * line of text, never a card. It grows to fill a flex column and centers in it,
- * so as the direct child of a full-height page it sits mid-screen.
- */
 export function EmptyState({ icon: IconComponent, title, detail }: EmptyStateProps) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-1 py-12 text-center">

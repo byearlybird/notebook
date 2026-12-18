@@ -4,15 +4,10 @@ import { parseSpaceID } from "@byearlybird/starling-protocol/ids";
 import type { SpaceID } from "@byearlybird/starling-protocol/ids";
 import { listeners } from "@studio/utils";
 
-// Which file holds an app's StarlingDB records, and when it syncs: the Starling session's side
-// of such a database (docs/decisions/plates-starlingdb.md). Signed out, the records are in one
-// local file. Each account space has a file of its own, so what a device holds is only ever the
-// signed-in account's: a file is named for the one space it syncs with.
+// Each account space has a file of its own, so what a device holds is only ever the signed-in
+// account's (docs/adr/0005-app-records-in-starlingdb.md).
 
-/**
- * The file the app reads and writes. An account's file syncs once the device holds the
- * account's secret; without it the file opens as it was left, and syncs nothing.
- */
+/** Without the account's secret, its file opens as it was left and syncs nothing. */
 export type DataTarget =
   | { readonly kind: "local" }
   | { readonly kind: "account-unsynced"; readonly spaceID: SpaceID }
@@ -20,12 +15,10 @@ export type DataTarget =
 
 export const LOCAL: DataTarget = { kind: "local" };
 
-/** The file of the app called `name` that holds the target, in the page's OPFS. */
 export function dataFile(name: string, target: DataTarget): string {
   return target.kind === "local" ? `${name}.starling` : `${name}-${target.spaceID}.starling`;
 }
 
-/** What this needs of an open database: a `Handle` of `@starlingdb/worker` has it. */
 type DataHandle = {
   sync(): Promise<void>;
   close(): Promise<void>;
@@ -33,36 +26,25 @@ type DataHandle = {
 };
 
 export type AccountDataOptions<Db extends DataHandle> = {
-  /** The app, as in `<name>:space`, where the space this device syncs with is remembered. */
   name: string;
-  /** Opens a target's database, as `client.open` does. */
   open: (target: DataTarget) => Db;
-  /** Whether the database holds no records. */
   isEmpty: (db: Db) => Promise<boolean>;
-  /**
-   * Adds every record of `from` that `to` lacks, leaving what `to` holds as it is, so that doing
-   * it twice adds nothing.
-   */
+  /** Has to leave what `to` holds as it is, so that doing it twice adds nothing. */
   copy: (from: Db, to: Db) => Promise<void>;
-  /** Where the space is remembered: `localStorage`. */
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
-  /** Loads the page again, so the database opens afresh. */
   reload: () => void;
-  /** Calls back with the error when the server answers a sync 401; returns a function that stops it. */
   onSessionRefused: SessionData["onSessionRefused"];
 };
 
 export type AccountData = {
-  /** The file to show, or undefined while the session has yet to say whether an account's file syncs. */
+  /** Undefined while the session has yet to say whether an account's file syncs. */
   readonly target: DataTarget | undefined;
-  /** Calls back whenever `target` changes. */
   subscribe: (listener: () => void) => () => void;
   /**
    * Shows the account's file without syncing, if the session has not started sync by now: call
    * it once the session knows who the device works as.
    */
   settle(): void;
-  /** Syncs the file of `spaceID`, sealed with `secret`; see `SessionData.startSync`. */
   start(secret: CryptoKey, spaceID: SpaceID): Promise<void>;
   readonly session: SessionData;
 };
@@ -92,18 +74,12 @@ export function accountData<Db extends DataHandle>({
     changes.notify();
   }
 
-  /** The file the device holds, whatever the session has said so far. */
   function held(): DataTarget {
     if (target) return target;
     const spaceID = boundSpace();
     return spaceID === undefined ? LOCAL : { kind: "account-unsynced", spaceID };
   }
 
-  /**
-   * Moves what the device made signed out into the account's file, where it syncs. A copy adds
-   * only what the account lacks, so doing this twice, after a failure between the two steps,
-   * adds nothing.
-   */
   async function joinAccount(account: DataTarget): Promise<void> {
     const local = open(LOCAL);
     if (!(await isEmpty(local))) {

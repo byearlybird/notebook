@@ -5,11 +5,6 @@ export interface FieldProps extends Omit<BaseField.Root.Props, "className"> {
   className?: string;
 }
 
-/**
- * Associates a control with its label, description, and error. Base UI wires
- * the ids and `aria-*` links, and carries validity down to the control as
- * `data-invalid`.
- */
 export function Field({ className, ...props }: FieldProps) {
   return <BaseField.Root {...props} className={cx("flex min-w-0 flex-col gap-2", className)} />;
 }

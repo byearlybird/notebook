@@ -7,21 +7,13 @@ export interface SliderProps extends Omit<
 > {
   min: number;
   max: number;
-  /** The whole steps to aim for, shaded on the track, such as `[6, 7]` */
   target?: readonly [number, number];
-  /** Names the thumb for assistive tech; give this or `aria-labelledby` */
   "aria-label"?: string;
   "aria-labelledby"?: string;
-  /** What assistive tech reads for a value, such as its wording on a scale */
   getAriaValueText?: (value: number) => string;
   className?: string;
 }
 
-/**
- * A rating on a short scale of whole steps, such as 1 to 10, with every step
- * numbered under the track and an optional target shaded behind it. It is for
- * picking one of a few levels by feel; a precise or long range wants a field.
- */
 export function Slider({
   min,
   max,
@@ -43,7 +35,6 @@ export function Slider({
       min={min}
       max={max}
       step={1}
-      // Half a thumb each side, so the thumb at either end stays on screen
       className={cx("flex flex-col gap-1 px-3", className)}
     >
       <BaseSlider.Control className="relative flex h-9 touch-none items-center select-none">
@@ -51,7 +42,6 @@ export function Slider({
           <span
             aria-hidden="true"
             className="absolute inset-y-2.5 rounded-detail bg-accent-border"
-            // Reaches half a thumb past each end step, so both thumbs sit inside it
             style={{
               left: `calc(${percent(target[0])}% - 0.75rem)`,
               width: `calc(${percent(target[1]) - percent(target[0])}% + 1.5rem)`,

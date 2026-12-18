@@ -4,14 +4,12 @@ import { serveCalDAV } from "./caldav";
 
 export { DatabaseObject } from "@byearlybird/starling-server";
 
-// One Starling server for every app, so an account signs in to all of them with one email and one
-// passphrase, and each app syncs a space of its own. Each request names its app in this header,
-// which the app's own Worker sets as it forwards `/api/` (apps/<app>/worker/index.ts). Trusting the
+// Each app's own Worker sets this as it forwards `/api/` (apps/<app>/worker/index.ts). Trusting the
 // caller is safe, since the app only chooses which of the session's own spaces a request reaches,
 // and which address a sign-in code comes from.
 const APP_HEADER = "earlybird-app";
 
-// By the ID each request names. An ID names the app's spaces, so it never changes.
+// An ID names the app's spaces, so it never changes.
 const APPS: Record<
   string,
   { name: string; emailFrom: string; routes?: ServerOptions<Env>["routes"] }
@@ -33,7 +31,6 @@ const servers = new Map(
       email: (env) => signInEmail(env, { from: emailFrom }),
       app: { id, name },
       routes,
-      // Development lifts the limits, since its codes only print to the console (see wrangler.jsonc)
       codeRequestLimits: (env) => (env.CODE_REQUEST_LIMITS === "off" ? "off" : "enforced"),
     }),
   ]),

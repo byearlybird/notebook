@@ -69,7 +69,6 @@ test("an unsaved row placed first comes before every stored sibling", () => {
 });
 
 test("text typed into a stored row keeps the kind and status stored for it", () => {
-  // The task was ticked elsewhere while its row was open here.
   const task: Entry = { ...stored("task", "a0"), kind: "task", status: "complete" };
   const [row] = withUnsaved([task], [{ kind: "text", id: entryID("task"), text: "typed" }]);
 
@@ -98,7 +97,6 @@ test("a row lifted out shows right after its old parent, before the parent's nex
   const lifted = { ...stored("lifted", "a0"), parentId: parent.id };
 
   const rows = withUnsaved(
-    // "a0V" shares the parent's prefix, the case where a naive suffix would sort past it.
     [parent, lifted, stored("next", "a0V")],
     [],
     [{ id: lifted.id, parentId: null, position: { kind: "after", entryId: parent.id } }],
@@ -169,7 +167,6 @@ test("a committed move outlasts reads without its row, and no read with it", asy
   confirmUnsaved([stored("other", "a0")]);
   expect($unsavedMoves.get()).toContain(move);
 
-  // Stored under another parent, as when another device moved it since.
   confirmUnsaved([stored("committed", "a1")]);
   expect($unsavedMoves.get()).not.toContain(move);
 });

@@ -55,19 +55,14 @@ test("a row's height counts what is folded under it, and a day's first row has n
 
 test("a row nests only under a row above it, and only if its deepest row still fits", () => {
   expect(canNest(row("pack"))).toBe(true);
-  // First in its list.
   expect(canNest(row("book"))).toBe(false);
-  // Already at the third level.
   expect(canNest({ depth: 2, treeHeight: 1, hasSiblingAbove: true })).toBe(false);
-  // Its folded child would land on a fourth.
   expect(canNest({ ...row("folded"), depth: 1 })).toBe(false);
 });
 
 test("only a top-level row with something to keep it is filed on another day, and only a row with something in it copies", () => {
   expect(canMoveToDay(row("call"), "call")).toBe(true);
-  // A child is filed with its root.
   expect(canMoveToDay(row("pack"), "pack")).toBe(false);
-  // A blank row would be deleted as the picker commits it, unless rows under it keep it.
   expect(canMoveToDay(row("call"), "  ")).toBe(false);
   expect(canMoveToDay(row("folded"), "")).toBe(true);
 

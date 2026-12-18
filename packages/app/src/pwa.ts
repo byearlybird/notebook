@@ -4,10 +4,7 @@ import { $pendingUpdate } from "./pending-update";
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 
 /**
- * Registers the service worker, which keeps the page for offline use; call once from main.tsx.
- * `UpdatePrompt` asks before switching to a new version.
- *
- * Its own entry, `@studio/app/pwa`, because `virtual:pwa-register` exists only in an app's Vite
+ * Exported only from `@studio/app/pwa`, because `virtual:pwa-register` exists only in an app's Vite
  * build: tests that import the package's index run without it.
  */
 export function registerServiceWorker(): void {

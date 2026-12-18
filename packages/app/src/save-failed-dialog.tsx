@@ -10,7 +10,6 @@ import {
 } from "@studio/ui";
 import { $saveFailed } from "./save";
 
-/** Says a local write failed, offering to start the page over; mount once at the app root. */
 export function SaveFailedDialog() {
   const failed = useStore($saveFailed);
 

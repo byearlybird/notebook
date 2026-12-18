@@ -2,7 +2,7 @@ import { useToday } from "@studio/app";
 import { SpinnerIcon } from "@phosphor-icons/react";
 import { Card, LineChart, SegmentedControl, SegmentedControlItem, Stat } from "@studio/ui";
 import { formatCalendarDate, plural } from "@studio/utils";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { ReactNode } from "react";
 import type { Meal } from "../meals/meal-schema";
 import { FULLNESS, HEALTH } from "../meals/scales";
@@ -15,7 +15,6 @@ const formatAverage = (value: number | null) => (value === null ? "–" : value.
 const formatShare = (value: number | null) =>
   value === null ? "–" : `${Math.round(value * 100)}%`;
 
-/** The change in a share since the period before, in percentage points */
 function ShareChange({
   current,
   previous,
@@ -38,9 +37,37 @@ function ShareChange({
   );
 }
 
-/** How often meals and snacks hit the targets, how that's moving, and month by month */
-export function TrendsView({ meals }: { meals: Meal[] | undefined }) {
-  const [rangeDays, setRangeDays] = useState<RangeDays>(30);
+export function RangeControl({
+  value,
+  onValueChange,
+}: {
+  value: RangeDays;
+  onValueChange: (rangeDays: RangeDays) => void;
+}) {
+  return (
+    <SegmentedControl
+      aria-label="Range"
+      intent="secondary"
+      className="lg:w-sm"
+      value={value}
+      onValueChange={(next) => onValueChange(RANGES.find((days) => days === next) ?? 30)}
+    >
+      {RANGES.map((days) => (
+        <SegmentedControlItem key={days} value={days} className="flex-1">
+          {days} days
+        </SegmentedControlItem>
+      ))}
+    </SegmentedControl>
+  );
+}
+
+export function TrendsView({
+  meals,
+  rangeDays,
+}: {
+  meals: Meal[] | undefined;
+  rangeDays: RangeDays;
+}) {
   const today = useToday();
   const range = useMemo(
     () => summarizeRange(meals ?? [], rangeDays, today),
@@ -54,20 +81,7 @@ export function TrendsView({ meals }: { meals: Meal[] | undefined }) {
 
   return (
     <>
-      <SegmentedControl
-        aria-label="Range"
-        intent="secondary"
-        value={rangeDays}
-        onValueChange={(value) => setRangeDays(RANGES.find((days) => days === value) ?? 30)}
-      >
-        {RANGES.map((days) => (
-          <SegmentedControlItem key={days} value={days} className="flex-1">
-            {days} days
-          </SegmentedControlItem>
-        ))}
-      </SegmentedControl>
-
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
         <Stat
           label="In range for fullness"
           value={formatShare(current.fullnessOnTarget)}
@@ -108,34 +122,36 @@ export function TrendsView({ meals }: { meals: Meal[] | undefined }) {
         <Stat label="Days logged" value={current.dayCount} detail={`of ${rangeDays}`} />
       </div>
 
-      <ChartSection title="Fullness after meals" detail="Daily average. Shaded band is in range.">
-        <LineChart
-          aria-label="Daily average fullness"
-          values={days.map((day) => day.fullness)}
-          min={FULLNESS.min}
-          max={FULLNESS.max}
-          ticks={[1, 4, 7, 10]}
-          band={FULLNESS.target}
-          startLabel={formatCalendarDate(start)}
-          endLabel={formatCalendarDate(today)}
-        />
-      </ChartSection>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <ChartSection title="Fullness after meals" detail="Daily average. Shaded band is in range.">
+          <LineChart
+            aria-label="Daily average fullness"
+            values={days.map((day) => day.fullness)}
+            min={FULLNESS.min}
+            max={FULLNESS.max}
+            ticks={[1, 4, 7, 10]}
+            band={FULLNESS.target}
+            startLabel={formatCalendarDate(start)}
+            endLabel={formatCalendarDate(today)}
+          />
+        </ChartSection>
 
-      <ChartSection
-        title="Health rating"
-        detail="Daily average of meals and snacks. Shaded band is in range."
-      >
-        <LineChart
-          aria-label="Daily average health"
-          values={days.map((day) => day.health)}
-          min={HEALTH.min}
-          max={HEALTH.max}
-          ticks={[1, 2, 3, 4, 5]}
-          band={HEALTH.target}
-          startLabel={formatCalendarDate(start)}
-          endLabel={formatCalendarDate(today)}
-        />
-      </ChartSection>
+        <ChartSection
+          title="Health rating"
+          detail="Daily average of meals and snacks. Shaded band is in range."
+        >
+          <LineChart
+            aria-label="Daily average health"
+            values={days.map((day) => day.health)}
+            min={HEALTH.min}
+            max={HEALTH.max}
+            ticks={[1, 2, 3, 4, 5]}
+            band={HEALTH.target}
+            startLabel={formatCalendarDate(start)}
+            endLabel={formatCalendarDate(today)}
+          />
+        </ChartSection>
+      </div>
 
       {months.length > 0 && (
         <ChartSection

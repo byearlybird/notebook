@@ -46,7 +46,6 @@ describe("groupByDay with snacks", () => {
 
     expect(days[0]?.fullnessAverage).toBe(7);
     expect(days[0]?.healthAverage).toBe(3);
-    // A day of only snacks has no fullness to average
     expect(days[1]?.fullnessAverage).toBeNull();
     expect(days[1]?.healthAverage).toBe(5);
   });

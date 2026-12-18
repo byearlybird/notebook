@@ -8,7 +8,6 @@ import { memorySessionCache } from "./accounts";
 
 const routes = new URL("https://sync.example/api/");
 
-/** A shell's `fetch` that answers each request with `respond`, recording what was asked. */
 function serve(respond: (url: URL, init: RequestInit) => Response) {
   const calls: { url: string; method: string; body?: unknown }[] = [];
   const fetch = async (input: RequestInfo | URL, init: RequestInit = {}) => {

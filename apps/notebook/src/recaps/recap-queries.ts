@@ -8,11 +8,9 @@ import type { Recap } from "./recap-schema";
 
 const NO_RECAPS = new Map<DayKey, Recap>();
 
-/** The recap of each week that begins among dates, keyed by its `weekStart`. */
 export function useWeekRecaps(dates: Date[]): Map<DayKey, Recap> {
   const span = daySpan(dates);
   const latest = useNotebookQuery("weekRecaps", span ? [span] : null);
-  // As with entries, the last recaps stay on screen while a wider window reads.
   const stored = useLastRead(latest);
   return useMemo(() => (stored ? newestByWeek(stored) : NO_RECAPS), [stored]);
 }

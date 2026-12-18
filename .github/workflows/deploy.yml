@@ -20,13 +20,9 @@ jobs:
       group: deploy-${{ matrix.app }}
       cancel-in-progress: false
     strategy:
-      # One app failing to deploy shouldn't hold back the others
       fail-fast: false
-      # Every merge deploys every app, so a failed deploy is repaired by the next merge rather than
-      # waiting for one that touches that app. Unchanged assets aren't re-uploaded. `sync` is
-      # earlybird-sync, which the apps' pages reach through their own Workers. `notebook` and
-      # `plates` are those pages, which have to ship with sync: a page left on an older build
-      # calls routes the server no longer has.
+      # Every app deploys on every merge, so a failed deploy is repaired by the next one. The pages
+      # have to ship with sync: one left on an older build calls routes the server no longer has.
       matrix:
         include:
           - { app: sync, script: release }

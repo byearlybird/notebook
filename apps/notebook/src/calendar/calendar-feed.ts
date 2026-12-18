@@ -4,10 +4,8 @@ import type { Attendee, AttendeeStatus, CalendarOccurrence, EventDetails } from 
 import { eventLink } from "./calendar-event";
 
 /**
- * A calendar's events, read from the iCalendar text of each. Events that
- * happen once are read whole; recurring ones are expanded on request, since
- * the cost of expanding one grows with how long it has run. Each recurring
- * event carries its occurrences that were moved or cancelled.
+ * Recurring events are expanded on request, since the cost of expanding one grows with how long it
+ * has run.
  */
 export type ParsedCalendar = {
   readonly once: readonly CalendarOccurrence[];
@@ -15,20 +13,12 @@ export type ParsedCalendar = {
   readonly context: ReadContext;
 };
 
-/** What an occurrence is read with: its calendar, and the user's own addresses, to find them among attendees. */
 export type ReadContext = {
   readonly calendarId: string;
-  /** As CalDAV lists them, such as `mailto:a@example.com`. */
   readonly addresses: readonly string[];
 };
 
-/**
- * A calendar's events from the iCalendar texts a CalDAV server returned, one
- * event and its exceptions each. A text that isn't iCalendar is left out, as
- * is an event whose dates can't be read or that was cancelled, rather than
- * refusing the calendar. A moved or cancelled occurrence whose recurring event
- * isn't there stands on its own.
- */
+/** A moved occurrence whose recurring event isn't there stands on its own. */
 export function parseCalendar(texts: readonly string[], context: ReadContext): ParsedCalendar {
   const once: ICAL.Event[] = [];
   const recurringByUid = new Map<string, ICAL.Event>();
@@ -65,7 +55,7 @@ export function parseCalendar(texts: readonly string[], context: ReadContext): P
   };
 }
 
-/** The event, with its dates read now so a malformed one can't fail later, or null. */
+/** Dates are read now so a malformed one can't fail later. */
 function readableEvent(component: ICAL.Component): ICAL.Event | null {
   if (!component.hasProperty("dtstart")) return null;
   try {
@@ -81,7 +71,6 @@ function readableEvent(component: ICAL.Component): ICAL.Event | null {
   }
 }
 
-/** An occurrence of `item` between the times given, or null if it was cancelled. */
 function occurrenceOf(
   item: ICAL.Event,
   start: ICAL.Time,
@@ -144,15 +133,13 @@ function attendeeStatus(partstat: unknown): AttendeeStatus {
   }
 }
 
-/** Trimmed text, or null when absent, blank or not text. */
 function text(value: unknown): string | null {
   return typeof value === "string" ? value.trim() || null : null;
 }
 
 /**
- * Every occurrence in `[fromMs, toMs)`, recurring events expanded. Each one
- * is stepped through from its first occurrence, at some tens of microseconds
- * a step, so call it off the main thread.
+ * Steps through each recurring event from its first occurrence, at some tens of microseconds a
+ * step, so call it off the main thread.
  */
 export function occurrencesBetween(
   calendar: ParsedCalendar,
@@ -179,7 +166,6 @@ export function occurrencesBetween(
   return between;
 }
 
-/** When the latest of a recurring event's moved occurrences was due, or -Infinity if none moved. */
 function latestMovedDueMs(event: ICAL.Event): number {
   // ical.js types `exceptions` as an array, but it is an object keyed by
   // RECURRENCE-ID, so it is read with Object.values, which suits either.

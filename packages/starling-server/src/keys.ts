@@ -4,32 +4,21 @@ import { newSpaceID, parseKeyID } from "@byearlybird/starling-protocol/ids";
 import type { KeyID, SpaceID } from "@byearlybird/starling-protocol/ids";
 import type { User } from "@byearlybird/starling-protocol/account";
 
-// Each account's key bundle: its encryption key, wrapped by the client with a
-// key derived from the user's passphrase, so the server stores what it cannot
-// open. One key serves the account in every app. A new key also gives the
-// account a new, empty space in this app, and deletes its spaces in every app:
-// what the earlier key encrypted can never be read again, such as after a
-// forgotten passphrase, and devices still bound to an old space stop syncing
-// instead of mixing keys in one space. Other apps make their new space on
-// their next `me`.
+// One key serves the account in every app. A new key gives the account a new, empty space in this
+// app and deletes its spaces in every app: what the earlier key encrypted can never be read again,
+// and devices still bound to an old space stop syncing instead of mixing keys in one space. Other
+// apps make their new space on their next `me`.
 
-/** The largest bundle the server stores, in UTF-8 bytes; real ones are a few hundred. */
+/** Real ones are a few hundred bytes. */
 const MAX_BUNDLE_BYTES = 4096;
 
 type SavedKey = { readonly kind: "saved"; readonly account: User } | { readonly kind: "conflict" };
 
 export type Keys = {
-  /** The account's key bundle as the client saved it, or null before the account has one. */
   bundleFor(userID: string): Promise<unknown>;
   /**
-   * Saves a bundle if the account's current key is `replaces`, or the account
-   * has none when it is null; otherwise changes nothing and reports a conflict.
-   * A bundle with a new key ID moves the account to a new space in this app
-   * and deletes its spaces in every app; one with the same key ID, such as
-   * after a passphrase change, only replaces the bundle. A deletion that
-   * fails is logged, not retried, and still reports the save: the leftover
-   * space is unreadable regardless. Fails, changing nothing, for a malformed
-   * bundle.
+   * Reports a conflict, changing nothing, unless the account's current key is `replaces`, or it has
+   * none when that is null.
    */
   saveBundle(
     account: User,
@@ -51,9 +40,7 @@ function parseBundle(value: unknown): Result<{ keyID: KeyID; json: string }, Par
 
 type KeysOptions = {
   db: D1Database;
-  /** The app saving the key, whose new space the save makes. */
   appID: string;
-  /** Deletes a space's records, once nothing names it. */
   deleteSpace: (spaceID: SpaceID) => Promise<void>;
 };
 
@@ -85,7 +72,6 @@ export function createKeys({ db, appID, deleteSpace }: KeysOptions): Keys {
                 "UPDATE account_keys SET key_id = ?, bundle = ?, updated_at_ms = ? WHERE user_id = ? AND key_id = ?",
               )
               .bind(keyID, json, now, account.userID, replaces);
-      // The same key, such as after a passphrase change, keeps the account's space.
       if (keyID === replaces) {
         const { meta } = await save.run();
         return Ok(meta.changes === 1 ? { kind: "saved", account } : { kind: "conflict" });

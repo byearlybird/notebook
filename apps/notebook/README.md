@@ -1,432 +1,83 @@
-# notebook
+# Notebook
 
-A minimal notebook: a ruled list of entries you edit in place, grouped under
-the day each is filed under, kept in StarlingDB and synced end-to-end encrypted.
-It is a web page at `notebook.byearlybird.com`, which installs to a home screen
-and opens offline. It signs in and syncs through `earlybird-sync` (`apps/sync`).
-`docs/decisions/notebook-records.md` says why rows are records rather than one
-document.
+A minimal, private notebook by early bird: a ruled list of notes and tasks you
+edit in place, filed under the day they belong to. It works offline and signed
+out, and syncs end-to-end encrypted when you sign in.
 
-## Editing
+**Status:** beta. Live at [notebook.byearlybird.com](https://notebook.byearlybird.com).
 
-Rows behave like lines in a text editor. A key becomes a command by a pure
-function, `commandFor` in `src/editor/entry-keys.ts`, and a paste by
-`planPaste` in `src/editor/entry-paste.ts`; both are unit tested. The only DOM
-measuring left is the caret's (which visual line it is on, which offset sits
-under a column), in `caret-geometry.ts`, checked by hand in the app.
+![The notebook's Home view: today's notes and tasks, with the month calendar beside them](docs/screenshot.png)
 
-Every edit, from a key, the toolbar, a drag or a view's `+`, is an
-`EntryCommand`: plain data handed to the editor's `dispatch`, saying what is
-wanted of an entry named by id ("join the row below", "step to the row above").
-`applyCommand` in `src/editor/entry-commands.ts` is the one place that decides
-what a command does. It is given the entries the editor shows and the same
-entries as rows in the order they read down the page (`visibleRows` in
-`visible-rows.ts`), so it finds the rows a command involves itself, and no
-component reads the page to learn which row is next. It returns the editor's
-next state and the effects to carry out, each write among them as data
-(`EntryWrite`). It is pure and unit tested; `useEntryEditor` holds the state
-and runs the effects. `dispatch` says whether a command changed anything, which
-is how a key that did nothing is left to the textarea.
+## Try it
 
-The state is one of three (`EditorState`): idle, editing a row, or holding rows
-selected whole. A row opens with a `Caret`: offsets into its text, or a column
-across the screen for a caret arriving from the row above or below, which the
-row turns into an offset against its own laid-out text.
+Open [notebook.byearlybird.com](https://notebook.byearlybird.com) and choose
+**Not now** at the sign-in prompt. You land on today; click **Note** and type.
+Nothing leaves the device until you sign in.
 
-The editor's state is held outside React's and each row reads its own part of
-it (`useEditingOf`), so typing re-renders the row typed in and nothing else. A
-day is memoized, and a read keeps the day objects it didn't change
-(`keepUnchangedDays`), so a save re-renders only the day it was made in.
+To run it yourself, see [Develop locally](#develop-locally).
 
-- `+` opens a row; Enter commits it and opens the next.
-- Enter at the start of a row opens one above; in the middle, splits it. In an
-  empty row it steps out of the list: a task loses its checkbox, then a nested
-  row is lifted out a level. At the top level it does nothing.
-- Backspace at the start of a row joins it to the row above, and Delete at the
-  end joins the row below to it, within a day. A row with rows nested under it
-  is never joined onto another.
-- Shift+Enter inserts a line break. Long text wraps in the editor and the
-  settled row.
-- The arrow keys move line by line and step to the next row from a row's first
-  or last line; ← at the start of a row and → at its end step to the row
-  before or after. All four carry on from one day into the next.
-- Clicking a row puts the caret where the click landed. Dragging across its
-  text, or double-clicking a word, opens it with that text selected.
-- Pasting several lines makes a row of each. A Markdown list keeps its nesting,
-  up to the nesting limit, and its checkboxes (`[ ]`, `[x]`, `[-]` for
-  cancelled), which is how a row with rows under it is copied, so a copied tree
-  pastes back as it was. A line without a checkbox takes the kind of the row
-  pasted into.
-- A row left empty is deleted; one with rows nested under it stays, empty.
-- Tab nests a row under the one above; Shift+Tab lifts it out. Where a row
-  can't move, the key does nothing.
-- Shift+Enter and Escape have no touch equivalent; tapping away stops editing.
+## Features
 
-### Selecting rows
+- **Edits like a text editor.** Enter, Backspace, Tab and the arrow keys work
+  across rows and days; pasting a Markdown list keeps its nesting and checkboxes.
+- **Notes, tasks and habits by day.** Tasks complete in place, and
+  the Tasks tab gathers every open one, with a review that steps through those
+  left on past days. The Habits tab is where habits are added and edited, and
+  reads them back: a month of days done for each, and the days done per week
+  over the last twelve, and a tap on a habit's icon marks today done.
+- **Your calendar beside your notes.** Events from iCloud or Fastmail show
+  read-only, and one click adds an event to the day's notes.
+- **Weekly recaps.** A short summary of the week, written on request.
+- **Private by design.** Records are sealed on the device with a key only your
+  passphrase unlocks; the server holds ciphertext.
 
-Text is selected inside one row. Past its ends, rows are selected whole
-(the `selecting` mode of `EditorState`), from one row to another as the page
-reads. Its keys become commands by `selectionCommandFor` and are read from the
-page by `useRowSelectionKeys`, since no input has the keyboard then.
+## Configuration
 
-- Shift+↑ or Shift+↓ first selects to the start or end of the text, and from
-  there selects the row and the one beyond it. ⌘A selects the text, and pressed
-  again the day's rows. Escape stops typing and leaves the row selected.
-- With rows selected, ↑ and ↓ move to the next row and Shift extends, across
-  days too. Enter opens the row at the moving end; Escape or a click drops the
-  selection.
-- ⌘C copies the rows as a Markdown list and ⌘X cuts them. Backspace or Delete
-  deletes them in one transaction; a row with rows under it that aren't
-  selected stays, as there is no undo.
-- Tab and Shift+Tab nest or lift out the selected rows together, or none of
-  them if any can't move.
-- There is no touch equivalent; rows are selected with a keyboard.
+There are no settings files. In development, two optional Workers add features:
 
-Edits save as you type, debounced, and flush on blur and when the app goes to
-the background (`useDebouncedSave` in `@studio/app`). The row you are in
-renders from a local buffer rather than the cache, so the caret never waits on
-a write. Splits and merges are each one transaction (`splitEntry`,
-`mergeEntry`), so neither half of a cut is lost if the app closes between
-writes. A new row is stored the moment it opens and deleted if it is left
-empty, so every editing action works on a stored entry rather than an unsaved
-twin; the cost is one more write per new row, and an empty row another device
-may see for a moment.
+| Run beside it   | Port | Adds                                          |
+| --------------- | ---- | --------------------------------------------- |
+| `pnpm dev:sync` | 8788 | Sign-in and sync. Codes print in its terminal |
+| `pnpm dev:ai`   | 8787 | Weekly recaps. Needs `wrangler login`         |
 
-A write shows before it reads back (`src/entries/unsaved-entries.ts`): a new
-row, a committed edit, and a row nested or lifted out with Tab are laid over
-the stored rows until the live query delivers them, so a key pressed right
-after acts on the row where it now shows. A nested or lifted row is placed
-where its write will put it; if the write finds otherwise, the stored place
-shows as soon as it reads back.
+Without them the page still works, signed out.
 
-## Rows
+## Develop locally
 
-A row is a note or a task. A task's circle is a checkbox, clicked
-whenever you finish something; the type picker appears only in the row being
-edited, since classifying is a one-time act. A new row opens as whatever type
-you last picked.
-
-- **Tasks**: ⌘↵ completes, ⇧⌘↵ cancels. A cancelled task keeps its place,
-  struck through with an X; like a completed one it leaves the Tasks tab and
-  isn't carried forward. Tapping its checkbox reopens it.
-- **Folding**: click the bullet of a note with nested rows to fold them; the
-  bullet wears a ring while folded. A task folds from the toolbar, its checkbox
-  wearing the ring. Tab into a folded row unfolds it. The fold is stored on the
-  entry's `collapsed` field and syncs like any edit.
-- **Dragging**: press and hold any saved row for 300ms, with a mouse or a
-  finger. With a mouse, hovering a row shows a grip in its left gutter that
-  drags without the hold.
-
-### The toolbar
-
-The row being edited carries `EntryToolbar`. The kinds lead it and the kind's
-own tools end it (a task's complete and cancel);
-the actions between scroll sideways when they don't fit:
-
-- outdent, indent, fold
-- pin (top-level rows only)
-- move to date: opens the month calendar (a dialog, or a bottom sheet on a
-  narrow screen). The day picked takes the entry and everything nested under
-  it, last among its entries, while the view stays put. Only a top-level entry
-  moves this way; a pinned one stays pinned.
-- copy: the entry's text, or with children the whole tree as a Markdown list
-  (`src/editor/entry-copy.ts`)
-- delete, disabled on a row with children since there is no undo
-
-Every action has a shortcut while the row is edited (`SHORTCUTS` in
-`src/editor/entry-keys.ts`); with a mouse, each button's tooltip shows it.
-With a mouse the toolbar floats at the bottom of the window, centred under the
-days. Where the primary pointer is coarse it docks on the keyboard, placed by
-`$keyboardInsetPx`: a strip the screen's width with a sheet's rounded top corners, and
-larger hit areas.
-
-## Tabs
-
-Home, Tasks and Habits. From Tailwind's `md` breakpoint they switch
-from the nav sidebar on the left, with Search above them, Pinned below them and
-Settings at its foot; a phone, from a tab bar along the bottom at the left,
-with a search button at the right, that steps aside while the keyboard is up.
-Settings (`src/settings/`) opens over the tab: on a phone from the gear at the
-right of Home's top bar, as a full-height sheet; on a wide screen from the
-sidebar's Settings, as a wide drawer.
-
-Each tab is a route of a [Nano Stores router](https://github.com/nanostores/router)
-(`$router` in `src/app/router.ts`), read from the URL's path and rendered by the
-`switch` in `src/app/app.tsx`. The app's page has no address bar and always
-loads `/`, so it opens at Home, at today; a reload keeps the tab. Opening a date
-from Tasks, search or a pinned entry goes to Home's other route, `/day/<day>`.
-
-The shell, everything that knows about every tab, is `src/app/`: the routes,
-the navigation and `TabPage`, the frame a tab draws in. Each tab's screen is
-`<tab>-view.tsx` in its own folder, which imports only `router.ts` and
-`tab-page.tsx` from the shell.
-
-### Home
-
-The days. Days are separated by a sticky header:
-Yesterday, Today and Tomorrow by name, other days by date with the weekday.
-The view includes every date from last week, this week and next week, opens at
-today, and advances at local midnight. Date labels come from `@studio/utils`
-(`formatCalendarDate`).
-
-On a wide screen the right sidebar holds the Days/Weeks switch, the month
-calendar and the selected day's calendar events. Below Tailwind's `lg`
-breakpoint the columns stack into one, still a single component tree so the
-row being edited survives a rotation; `MobileTopBar` holds the switch and opens
-the month calendar, with its events, as a bottom sheet.
-
-### Calendar events
-
-The selected day's events from the linked calendars show under the month
-calendar, read-only (`src/calendar/`). The selected day follows the scroll, so
-the list shows the day at the top of the view, or the one picked in the
-calendar. All-day events come first, then any that began the day before, then
-the rest by start, merged across calendars; on today, those that have ended dim and the one under way
-has its time in blue. A row opens the event in a drawer: its run time,
-calendar, place, link (opened in the browser) and attendees. On a narrow
-screen, each day shows one event under its header instead, today's next or
-another day's first, with how many more there are; it opens a drawer with all
-of them in full. Events aren't entries: they never show in the days,
-Tasks, Pinned or recaps.
-
-- The calendars are an iCloud or Fastmail account's, linked in Settings with
-  an app password and read over CalDAV
-  (`docs/decisions/calendars.md`). The account is a synced `calendarAccounts`
-  record (`calendar-account.ts`) with a switch per calendar; linking one needs
-  a signed-in notebook.
-- `caldav.ts` discovers an account's calendars and reads their events through
-  earlybird-sync's `/api/caldav`; `xml.ts` reads the replies (a Web Worker has
-  no `DOMParser`); `calendar-feed.ts` expands repeats with `ical.js` in a
-  worker (`expand-occurrences.ts`), each occurrence carrying its place, call
-  link and attendees.
-- `useCalendarSync` (`calendar-store.ts`, mounted in the root layout) reads on
-  opening, when an account or switch changes, every five minutes and on
-  coming back to the app, from three months back to a year ahead; days
-  outside that show none. It finds each account's calendars again once a
-  launch, so a new one appears.
-
-### Pinned
-
-Every pinned entry in the notebook, oldest day first, listed in the nav
-sidebar (`NavPinned`) and in search before anything is typed, where a phone
-keeps them. Each is a link: it
-opens Home at the entry's day, where it is edited. Only a top-level entry is
-pinned; nesting an entry unpins it. Pin or unpin from the toolbar.
-
-Pins replaced entries filed under a week. A backup from before imports each
-one pinned on the day it was created (`src/backup/pin-week-entries.ts`;
-why in `docs/decisions/notebook-records.md`).
-
-Moods are gone too: a backup's moods import as notes, keeping their text and
-place.
-
-### Weekly recaps
-
-Between each Sunday and the Monday after it sits the week's recap slot
-(`src/recaps/`; why in `docs/decisions/notebook-records.md`). Once a week's
-Sunday has come, and if anything was written or a habit done that week, the
-slot offers "Recap Oct 12 - 18": the week's days, as Home shows them, and how
-many days each habit was done go to the ai service as an outline, and the summary that comes back is saved as the week's recap,
-shown as a card in the slot. Its menu regenerates, copies or deletes it. Recaps
-are their own records, not entries, so they never show in Tasks or Pinned and
-never go into a later recap of the same week.
-
-A Days / Weeks switch atop the sidebar, or the rows toggle in the top bar, folds Home to one
-card per week, newest first, eight weeks at a time while older entries remain (`src/home/weeks-view.tsx`):
-the week's recap, or the offer of one, its tasks done and open, and each
-habit's days done. Only weeks with entries get a card; a run of empty weeks
-between two is a short dotted rule. While the weeks show, the calendar picks
-weeks: each row is one button, weeks after this one can't be picked, and the
-day's events step aside. Picking a week scrolls to its card, outlined, reading
-further back first if need be; a week with nothing written lights up the gap it
-falls in. Open returns to the days at that week's Monday. The mode isn't
-remembered; Home opens on the days.
-
-### Tasks
-
-Every incomplete task in the notebook under Today, Past and Upcoming, in the
-order its day shows it (`src/tasks/`). A task ticked off there stays, checked,
-until you leave the tab. Its date opens that day in Home, where it is edited.
-
-### Search
-
-A palette over the app, not a tab: Cmd+K anywhere, Search in the
-sidebar on a wide screen, or the button beside the tab bar on a phone
-(`src/search/`, drawn by `SearchPalette` from `@studio/ui`). Before anything is
-typed it lists the pinned entries. It finds entries
-by their text as it is typed, ignoring case: newest day first, the match
-marked, a nested entry under its parent's text; the arrow keys walk the
-results and Enter opens one's day in Home, where it is edited. Every entry is
-read once while the palette is open and filtered in memory
-(`src/search/entry-search.ts`), which a notebook's worth is small
-enough for. The
-search is kept until the page reloads, selected so typing replaces it.
-
-### Habits
-
-Up to three habits are active at once: the ones being built. The tab shows a
-month (`src/habits/habit-month.tsx`), each day with a dot per habit, filled
-where it was done and grey where missed. It is only to read: days are marked
-from the habit buttons in Home's day headers. Below it, a card per active habit
-counts the days since it began toward about 66, the median time to a habit
-feeling automatic in Lally et al. (2009), with this week's days done, a trend
-and the last ten weeks (`src/habits/habit-progress.ts`). There are no streaks:
-a habit isn't meant to be done every day, and in that study missing the odd day
-didn't set people back. The trend compares the share of days done over the
-last four full weeks with the four before, once there are eight; the week
-still going is never full, even on its Sunday.
-
-Tapping a card opens the habit's drawer (`src/habits/habit-detail.tsx`): its
-progress toward 66 days, days a week lately, the trend, every week and each
-weekday as bars, and "It's a habit now". That asks first, since
-restoring a habit starts its count again, then archives the habit as built,
-setting `archivedAs` and `builtOn`, and it moves to the Built list at the foot
-of the tab, to make room for the next. A habit archived from the drawer below is
-dropped rather than built, and isn't listed. A patch can't clear a field, so
-every archive writes `archivedAs`, and restoring leaves it and `builtOn` behind.
-A version from before `archivedAs` archives without writing it, so a habit also
-counts as built only when `builtOn` is on or after its `createdOn`, which
-restoring moves on.
-
-The tab's drawer (`src/habits/habit-panel.tsx`, full height on a phone) lists
-the habits, active and archived, and opens a screen to add one or to rename,
-archive, restore or delete one. A name is one habit, compared ignoring case and
-spacing: adding an archived habit's name restores it, and an active habit's name
-is refused. Duplicates from before that, or added offline on two devices, are
-merged each time the notebook opens; an imported habit named like one here
-adds its days to that one. A habit is due from the day it last became
-active (`createdOn`), so the days it spent archived show only where it was done,
-never as missed. That hides the misses from before it was archived too: a week
-done 4 of 7 days shows 4 once the habit is restored. Keeping each active span
-would fix that, and isn't worth its cost yet.
-
-A merge keeps the duplicate, archived and hidden, with `mergedInto` naming the
-habit it became, rather than deleting it: a deleted record keeps nothing to
-find that habit by. So a day another device marks on the duplicate before the
-merge reaches it shows on the habit it became, and the next merge moves it
-there. Marking, archiving and deleting a habit take in the days of those merged
-into it, and deleting it deletes them; exports leave them out. One merged into a
-habit since deleted on another device shows again as the archived habit it is.
-
-### Settings
-
-The account panel (from `@studio/app`) covers signing in, the passphrase, and
-signing out, which removes the notes from that device. While the account waits
-on you, for a passphrase or a session that ended before everything synced,
-Settings wears a dot, in the sidebar or on the gear in Home's top bar.
-
-The Calendars section links and removes iCloud and Fastmail accounts and has a
-switch for each calendar (see Calendar events above), and says why an
-account didn't load.
-
-Settings also exports the whole notebook (entries, habits, check-ins and recaps) as
-one JSON file, and imports one back (`src/backup/`):
-
-- A file is parsed whole at the boundary and refused if any record is
-  malformed. Moods, from versions before they were dropped, read as notes.
-- Importing only adds. Records already here are left alone; the rest are added
-  under an ID derived from their own, since StarlingDB never reuses a deleted ID.
-  Importing the same file twice is a no-op, and entries deleted since the
-  export come back; one deleted after an earlier import of the file stays
-  deleted.
-- An import is one transaction: one that fails adds nothing.
-
-Delete all data deletes every record as ordinary deletes
-that sync to the account's other devices; the account and passphrase stay.
-
-## Data
-
-Entries are stored on the device in [StarlingDB](https://starlingdb.dev), the
-published `@starlingdb/*` packages, and sync, end-to-end encrypted, through the
-shared `earlybird-sync` Worker (`apps/sync`). Sign-in, the passphrase and the
-account's key are Starling's, `openSession` in `@byearlybird/starling-client`
-(`docs/decisions/notebook-starlingdb.md`). The app works the same signed
-out; signing in with an emailed code and choosing a passphrase starts sync,
-and notes written before sign-in join the account. Nobody can recover a
-forgotten passphrase: starting over deletes the synced notes.
-
-- **Collections** (`src/records.ts`): `entries`, `habits`, `habitCompletions`,
-  `recaps` and `calendarAccounts`, each keyed by id, in a file in the page's OPFS:
-  `notebook.starling` signed out, and `notebook-<space>.starling` for an
-  account, which is the one that syncs. StarlingDB keeps a record's ID beside
-  its values; `rows`, `row` and `insert` give the code records that carry it.
-- **The database** (`src/db.ts`): its named queries and its mutators, which run
-  in a worker (`src/db.worker.ts`). `src/client.ts` starts the worker and the
-  session; `src/entries/use-notebook.ts` has the hooks the views read and write
-  through.
-- **Schema** (`src/entries/entry-schema.ts`): written by hand. Notes and
-  tasks are a union on `kind`, which keeps `kind` and `status` a valid
-  pair; entry IDs are a branded `EntryID`, made only by `newEntryID` and
-  `parseEntryID` (`docs/decisions/code-conventions.md`). StarlingDB doesn't
-  validate records, so new entries are built field by field and view-only keys
-  such as a tree node's `children` never reach storage. Dates stay ISO strings, so what is stored is
-  exactly what is in memory.
-- **Writes** (`src/entries/entry-actions.ts`): each edit is a mutator, one
-  transaction, so a second keystroke never computes its placement
-  from rows the first is changing. A mutator's arguments are data, as it runs
-  in the worker: an edit to an entry's content is a list of `ContentEdit`s.
-  Updates write only the fields that change,
-  so a content edit never overwrites a move made on another device.
-  Conflicting edits to one field resolve by when each was written: later wins.
-- **Ranks**: rows carry fractional rank keys, comparable within one sibling
-  scope, so a drag or nesting change writes only the moved entry.
-- **Reads**: `useNotebookQuery` runs a view's query again after every commit, from the
-  app or sync, and owns root filtering and ordering for the days. A small tree materializer assembles the flat parent relation
-  into an arbitrary-depth tree. Edits on two devices can leave an entry whose
-  parents never reach a root (its parent deleted elsewhere, two entries
-  indented under each other, a child left on its root's old date); those show
-  at the top level rather than disappearing. The daily view pads query results
-  with empty calendar days.
-
-The notebook's data and its rules (schemas, writes, the reads behind each view,
-backups) are modules without React or browser APIs, beside the views and hooks
-that use them, so `tests/` runs them on Node with each notebook a StarlingDB
-database in memory (`tests/testing.ts`).
-
-Styling comes from `@studio/ui`. Read that package's README before adding any:
-the color palette is deliberately closed.
-
-## Running
-
-From the repo root:
+Needs Node 24 and pnpm. Run everything from the repo root:
 
 ```sh
 pnpm install
-pnpm dev:sync                             # earlybird-sync on port 8788, to sign in and sync in development
-pnpm dev:notebook                         # the page at http://localhost:1420, /api/ proxied to dev:sync
-pnpm exec vp run --filter notebook build  # the page (dist)
-pnpm exec vp run --filter notebook test   # unit tests (Vitest)
-pnpm --filter notebook release            # build and deploy it to notebook.byearlybird.com
+pnpm dev:notebook                         # the page at http://localhost:1420
+pnpm exec vp run --filter notebook test   # unit tests
+pnpm exec vp run --filter notebook build  # type-check and build to dist/
 ```
 
-- `src/client.ts` reaches `earlybird-sync` at the page's own origin, under
-  `/api/`, which the `earlybird-notebook` Worker (`worker/index.ts`) hands to it
-  over a service binding, naming the notebook in the `earlybird-app` header.
-  Being same-origin, the page's `fetch` carries the session cookie. Sync polls.
-- Records are in the browser's OPFS for that origin, which needs Safari 16.4.
-  A browser may clear them; what had synced comes back on signing in and
-  unlocking.
-- The page installs as a PWA: `vite-plugin-pwa` generates the manifest and a
-  Workbox service worker that keeps every file of the build, StarlingDB's wasm
-  included, so the installed app opens offline. `main.tsx` registers it
-  (`@studio/app/pwa`), and `UpdatePrompt` asks before reloading into a new
-  version. The dev server runs no service worker: test offline and install
-  behaviour against a build.
-- `public/_headers` holds the content security policy Cloudflare sends with
-  the page.
-- The icons in `public/` are `app-icon.png` resized, with `sips -z <px> <px>
-  app-icon.png --out public/<name>.png`: 192 and 512 for the manifest, 180 for
-  `apple-touch-icon.png`, 64 for `favicon.png`. The art fills its square, which
-  iOS rounds.
-- In development the page signs in and syncs through `pnpm dev:sync`,
-  `earlybird-sync`'s development Worker on port 8788, run beside it: the D1
-  migrations apply locally first, and sign-in codes print in its output.
-  Without it the page still works, signed out.
+`dev:notebook` prints `Local: http://localhost:1420/`. Merging to `main`
+deploys it. A pull request gets a Preview of the page, which opens
+signed out and empty.
 
-## Releasing
+- On Safari, the page needs 16.4 or later.
+- The dev server runs no service worker: test offline and install behaviour
+  against a build.
+- Records live in the browser's storage for the site, which a browser can
+  clear. Signed out, a backup from Settings is the only other copy.
 
-Every merge to `main` builds the page and deploys it with `release`
-(`.github/workflows/deploy.yml`). An open or installed page offers the new
-version the next time it looks for one: on coming back to the foreground, and
-hourly. Sign-in codes come from `notebook@byearlybird.com`, which
-`earlybird-sync` sends.
+## How it fits in this repo
+
+- [`@studio/app`](../../packages/app/README.md): the account screens, saving
+  and what joins a session to the database.
+- [`@studio/ui`](../../packages/ui/README.md): the design system. Read it
+  before adding styles; the color palette is closed.
+- [`@byearlybird/starling-client`](../../packages/starling-client/README.md):
+  sign-in, the passphrase and the account's key.
+- [`apps/sync`](../sync/README.md): the Worker it signs in and syncs through.
+- [`apps/ai`](../ai/README.md): the Worker that writes recaps.
+
+## Links
+
+- Decisions: [records](docs/adr/0001-entries-are-records-edited-one-row-at-a-time.md),
+  [StarlingDB](../../docs/adr/0005-app-records-in-starlingdb.md),
+  [calendars](../../docs/adr/0008-calendars-over-caldav.md)
+- Engineering standards: [CLAUDE.md](../../CLAUDE.md)
+- License: [MPL 2.0](../../LICENSE)

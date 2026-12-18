@@ -7,7 +7,6 @@ const listRowVariants = cva(
   "-mx-2 flex items-center gap-4 rounded-detail px-2 transition-colors duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none",
   {
     variants: {
-      // Pressed and current rows take the next surface up, so they show on either ground
       ground: {
         bg: "active:bg-surface aria-current:bg-surface",
         surface: "active:bg-surface-hover aria-current:bg-surface-hover",
@@ -22,23 +21,15 @@ export interface ListRowProps
     Omit<useRender.ComponentProps<"a">, "className" | "children" | "title">,
     VariantProps<typeof listRowVariants> {
   title: ReactNode;
-  /** A short line under the title, such as tags or a count */
   meta?: ReactNode;
-  /** Muted text under that, clipped to `detailLines` */
   detail?: ReactNode;
   detailLines?: 1 | 2;
-  /** Leads the row, outside the divider, such as an icon */
   leading?: ReactNode;
 }
 
 /**
- * One item in a list that opens it: an optional icon beside a title,
- * a meta line and a muted detail. Rows are divided by a rule under the text,
- * not a card around each. It renders an anchor; hand a link that navigates in-app to
- * `render` (`render={<a href="/recipes/1" … />}`). It darkens while
- * pressed and stays highlighted while its link is the current page
- * (`aria-current="page"`, which the caller sets on the link). In a sheet, whose ground is
- * `surface`, set `ground="surface"` so those states still show.
+ * In a sheet, whose ground is `surface`, set `ground="surface"` so the pressed and current states
+ * still show.
  */
 export function ListRow({
   title,
@@ -65,7 +56,6 @@ export function ListRow({
             <span className="line-clamp-2 text-body font-medium text-text">{title}</span>
             {meta !== undefined && <span className="min-w-0 text-label text-text">{meta}</span>}
             {detail !== undefined && (
-              // Clipped by CSS rather than cut in code, so it fills its lines at any width
               <span
                 className={cx("text-text-muted", detailLines === 1 ? "truncate" : "line-clamp-2")}
               >

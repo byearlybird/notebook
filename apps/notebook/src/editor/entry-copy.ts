@@ -1,10 +1,8 @@
 import type { Content } from "../entries/entry-model";
 import type { EntryID, TaskStatus } from "../entries/entry-schema";
 
-/** The parts of an entry tree that copying reads; an `EntryNode` is one. */
 type CopiedEntry = Content & { children: readonly CopiedEntry[] };
 
-/** A copied tree that also says which of its rows are selected and which folded. */
 type SelectableEntry = Content & {
   id: EntryID;
   collapsed: boolean;
@@ -13,18 +11,11 @@ type SelectableEntry = Content & {
 
 const INDENT = "  ";
 
-/** A task's checkbox as Markdown writes it, which `planPaste` reads back. */
 const CHECKBOX: Record<TaskStatus, string> = {
   incomplete: "[ ] ",
   complete: "[x] ",
-  cancelled: "[-] ",
 };
 
-/**
- * One entry as a Markdown list item at depth. A line break inside an entry
- * continues its item, so a multi-line entry stays one item when pasted
- * elsewhere.
- */
 function itemLines(entry: Content, depth: number): string[] {
   const indent = INDENT.repeat(depth);
   const checkbox = entry.kind === "task" ? CHECKBOX[entry.status] : "";
@@ -35,11 +26,6 @@ function itemLines(entry: Content, depth: number): string[] {
   ];
 }
 
-/**
- * What copying a row puts on the clipboard: its text alone, or, if it has
- * children, the whole tree as a Markdown list, nested by indentation, a task
- * with its checkbox.
- */
 export function copiedText(entry: Content, children: readonly CopiedEntry[]): string {
   if (children.length === 0) return entry.text;
   const lines: string[] = [];
@@ -51,12 +37,7 @@ export function copiedText(entry: Content, children: readonly CopiedEntry[]): st
   return lines.join("\n");
 }
 
-/**
- * What copying selected rows puts on the clipboard: a Markdown list of them in
- * the order they read, each indented by how far it sits below the shallowest.
- * A selected row that is folded brings the rows folded under it, which are its
- * own though they don't show. One row with nothing under it copies as its text.
- */
+/** A folded row brings the rows under it, which are its own though they don't show. */
 export function copiedRows(
   nodes: readonly SelectableEntry[],
   selected: ReadonlySet<EntryID>,
@@ -76,7 +57,6 @@ export function copiedRows(
   return rows.flatMap((row) => itemLines(row.entry, row.depth - shallowest)).join("\n");
 }
 
-/** Puts text on the clipboard and resolves to whether it got there. */
 export function copyText(text: string): Promise<boolean> {
   return navigator.clipboard.writeText(text).then(
     () => true,
@@ -87,11 +67,6 @@ export function copyText(text: string): Promise<boolean> {
   );
 }
 
-/**
- * Puts the row on the clipboard and resolves to whether it got there. A copy
- * that fails leaves the user with nothing to paste, so the button that shows a
- * check mark reads the result rather than assuming it.
- */
 export function copyEntry(entry: Content, children: readonly CopiedEntry[]): Promise<boolean> {
   return copyText(copiedText(entry, children));
 }

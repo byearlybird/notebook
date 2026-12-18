@@ -1,8 +1,9 @@
-import { Button, ScrollArea, ScrollAreaViewport } from "@studio/ui";
+import { Button } from "@studio/ui";
 import { localDayKey, parseDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { Fragment, memo, useEffect, useLayoutEffect, useRef } from "react";
 import type { MouseEvent, Ref } from "react";
+import { ScrollPane } from "../app/scroll-pane";
 import { DayEventsButton } from "../calendar/calendar-events";
 import { DayHeader } from "./day-header";
 import { EntryArea } from "../editor/entry-area";
@@ -17,10 +18,8 @@ import { RecapSlot } from "../recaps/recap-slot";
 import type { Recap } from "../recaps/recap-schema";
 import { canRecap } from "../recaps/recap-week";
 
-// A stable array for a day with no habits, so that day isn't re-rendered for it.
 const NO_HABITS: DayHabit[] = [];
 
-/** How close to an edge the reader gets before the next weeks are added. */
 const EXTEND_THRESHOLD_PX = 600;
 
 export function WeekView({
@@ -41,9 +40,7 @@ export function WeekView({
   days: EntryDay[];
   today: Date;
   habitsByDay: Map<DayKey, DayHabit[]>;
-  /** Each week's habit lanes, keyed by its Monday. */
   lanesByWeek: Map<DayKey, HabitLane[]>;
-  /** Each week's recap, keyed by its Monday. */
   recapsByWeek: Map<DayKey, Recap>;
   editor: EntryEditor;
   onPickDate: (entry: Entry) => void;
@@ -58,31 +55,23 @@ export function WeekView({
   const targetRef = useRef<HTMLElement>(null);
   const scrollFrameRef = useRef<number | null>(null);
   const anchorRef = useRef<ScrollAnchor | null>(null);
-  // Latches so one request is not repeated on every frame until it lands.
   const prependRequestedRef = useRef(false);
   const appendRequestedRef = useRef(false);
   const targetKey = localDayKey(scrollTarget);
   const firstKey = days.at(0)?.key;
   const lastKey = days.at(-1)?.key;
 
-  // Position a calendar target before paint so navigation never flashes the
-  // start of its three-week window first.
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
     const target = targetRef.current;
     if (!scroller || !target) return;
 
     scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-    // The target is what the reader asked for, so it is what stays put next.
     anchorRef.current = anchorAt(scroller);
   }, [scrollRequest, targetKey]);
 
-  // The browser's own scroll anchoring is off (Safari has none), so this keeps
-  // the day at the top of the view where it was across every render. Days
-  // render empty until their entries, habits and recaps are read, and each read
-  // lands in a render of its own, so content above the reader grows after the
-  // render that added the days: correcting only that first render, by the
-  // height it added, left later reads to push the reader weeks back.
+  // Stands in for the browser's scroll anchoring, which Safari lacks. It runs on
+  // every render because entries, habits and recaps each land in one of their own.
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
     const anchor = anchorRef.current;
@@ -115,7 +104,6 @@ export function WeekView({
       const scroller = scrollerRef.current;
       if (!scroller) return;
 
-      // The anchor is the day whose header is stuck at the top, so the calendar names that day.
       const anchor = anchorAt(scroller);
       const dayKey = parseDayKey(anchor?.dayKey, "day key");
       const visibleDate = dayKey.ok
@@ -142,55 +130,40 @@ export function WeekView({
   };
 
   return (
-    // The edited row's toolbar centres under this column (`EntryToolbar`).
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg [anchor-name:--notes-column] max-lg:order-last lg:h-full">
-      {/* The scroller starts below this band rather than at the window top, so
-          a stuck day header lands on the same line as the sidebar headings.
-          Padding on the scroller could not do it: padding-top is inside the
-          scrollport, which is what a sticky header pins to. */}
-      <div className="h-4 shrink-0 max-lg:hidden" aria-hidden="true" />
-      <ScrollArea className="flex-1">
-        <ScrollAreaViewport
-          ref={scrollerRef}
-          // The days read as one page, so the caret and a selection of rows step from one to the next.
-          data-entry-page
-          className="overscroll-contain [overflow-anchor:none] max-md:pb-(--tab-bar-clearance)"
-          onScroll={followScroll}
-        >
-          {days.map((day, index) => (
-            <Fragment key={day.key}>
-              <DayPane
-                sectionRef={day.key === targetKey ? targetRef : undefined}
-                day={day}
-                habits={habitsByDay.get(day.key) ?? NO_HABITS}
-                editor={editor}
-                onPickDate={onPickDate}
-                onToggleHabit={onToggleHabit}
-              />
-              {day.date.getDay() === 0 ? (
-                <WeekRecap
-                  // The window holds whole weeks from a Monday, so a Sunday ends seven days.
-                  days={days.slice(Math.max(0, index - 6), index + 1)}
-                  lanesByWeek={lanesByWeek}
-                  recapsByWeek={recapsByWeek}
-                  today={today}
-                />
-              ) : null}
-            </Fragment>
-          ))}
-        </ScrollAreaViewport>
-      </ScrollArea>
-    </div>
+    <ScrollPane
+      ref={scrollerRef}
+      // The days read as one page, so the caret and a selection of rows step from one to the next.
+      data-entry-page
+      className="[overflow-anchor:none]"
+      onScroll={followScroll}
+    >
+      {days.map((day, index) => (
+        <Fragment key={day.key}>
+          <DayPane
+            sectionRef={day.key === targetKey ? targetRef : undefined}
+            day={day}
+            habits={habitsByDay.get(day.key) ?? NO_HABITS}
+            editor={editor}
+            onPickDate={onPickDate}
+            onToggleHabit={onToggleHabit}
+          />
+          {day.date.getDay() === 0 ? (
+            <WeekRecap
+              // The window holds whole weeks from a Monday, so a Sunday ends seven days.
+              days={days.slice(Math.max(0, index - 6), index + 1)}
+              lanesByWeek={lanesByWeek}
+              recapsByWeek={recapsByWeek}
+              today={today}
+            />
+          ) : null}
+        </Fragment>
+      ))}
+    </ScrollPane>
   );
 }
 
-/**
- * The topmost day in view and where its top sat, retaken after each scroll and
- * render. A scroll is a frame old at most when a render corrects against it.
- */
 type ScrollAnchor = { readonly dayKey: string; readonly topPx: number };
 
-/** A pane's top edge below the scroller's, negative once it has scrolled past. */
 function paneTop(scroller: HTMLElement, pane: HTMLElement): number {
   return pane.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
 }
@@ -198,13 +171,12 @@ function paneTop(scroller: HTMLElement, pane: HTMLElement): number {
 function anchorAt(scroller: HTMLElement): ScrollAnchor | null {
   for (const pane of scroller.querySelectorAll<HTMLElement>("[data-day-pane]")) {
     const topPx = paneTop(scroller, pane);
-    if (topPx + pane.offsetHeight <= 0 || pane.dataset.dayKey === undefined) continue;
+    if (topPx + pane.offsetHeight < 1 || pane.dataset.dayKey === undefined) continue;
     return { dayKey: pane.dataset.dayKey, topPx };
   }
   return null;
 }
 
-/** The recap slot after a week's Sunday, while the week has or can have a recap. */
 function WeekRecap({
   days,
   lanesByWeek,
@@ -231,10 +203,7 @@ function WeekRecap({
   );
 }
 
-/**
- * One day. Memoized, since Home re-renders as the reader scrolls from day to
- * day and no day has changed then. Its props are stable for that reason.
- */
+// Memoized because Home re-renders as the reader scrolls; its props must stay stable.
 const DayPane = memo(function DayPane({
   sectionRef,
   day,
@@ -250,9 +219,6 @@ const DayPane = memo(function DayPane({
   onPickDate: (entry: Entry) => void;
   onToggleHabit: (id: HabitID, dayKey: DayKey) => void;
 }) {
-  // A tap on the day's blank space, below its entries, starts a note there.
-  // Only a press on the pane itself or its empty list counts, so taps on
-  // rows, the header or the placeholder do what they already do.
   const addOnBlankTap = (event: MouseEvent<HTMLElement>) => {
     const target = event.target;
     if (target !== event.currentTarget && !(target instanceof HTMLUListElement)) return;
@@ -273,9 +239,8 @@ const DayPane = memo(function DayPane({
       data-day-key={day.key}
       data-day-pane
       onClick={addOnBlankTap}
-      // Spacing sits below the entries, never above the header: a jump puts a
-      // pane's top edge at the scroller's, so anything above the header pushes
-      // it off the line the header is stuck on.
+      // Spacing sits below the entries, never above the header: a jump puts the
+      // pane's top edge at the scroller's, where the header sticks.
       className="min-h-64 w-full px-4 pb-10 last:min-h-full lg:px-6"
     >
       <DayHeader
@@ -297,7 +262,10 @@ const DayPane = memo(function DayPane({
           </span>
         }
       />
-      <DayEventsButton date={day.date} />
+      <DayEventsButton
+        date={day.date}
+        onAddToNotes={(title) => editor.dispatch({ kind: "addEventNote", date: day.date, title })}
+      />
       <EntryArea dayKey={day.key} nodes={day.entries} editor={editor} onPickDate={onPickDate} />
     </section>
   );

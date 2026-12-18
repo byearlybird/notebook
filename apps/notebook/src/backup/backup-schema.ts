@@ -12,43 +12,26 @@ import {
 import type { ParseError, Result } from "@studio/utils";
 import { ENTRY_KINDS, parseEntryID, TASK_STATUSES } from "../entries/entry-schema";
 import type { Entry } from "../entries/entry-schema";
-import { withContent } from "../entries/entry-model";
-import { pinnedWeekPlacements } from "./pin-week-entries";
-import { HABIT_ARCHIVE_REASONS, HABIT_ICONS, parseHabitID } from "../habits/habit-schema";
+import { HABIT_ICONS, parseHabitID } from "../habits/habit-schema";
 import type { Habit, HabitCompletion } from "../habits/habit-schema";
 import { parseRecapID } from "../recaps/recap-schema";
 import type { Recap } from "../recaps/recap-schema";
 
-/**
- * Everything in a notebook, as the JSON file settings exports and imports.
- * Records keep their stored shape, so a file reads back exactly as it was
- * written. Raise `version` for any change an older app couldn't read: 2 added
- * pins and dropped week entries, which a version 1 file's are read as; 3 added
- * recaps, which an older file has none of.
- */
+/** Raise `version` for any change an older app couldn't read. */
 export type NotebookBackup = {
   readonly format: "notebook";
-  readonly version: 3;
+  readonly version: 4;
   readonly entries: readonly Entry[];
   readonly habits: readonly Habit[];
   readonly habitCompletions: readonly HabitCompletion[];
   readonly recaps: readonly Recap[];
 };
 
-/** Where a version 1 file filed an entry, before pins replaced weeks. */
-const ENTRY_PERIODS = ["day", "week"] as const;
-
-/** An entry as a file holds it: a version 1 file's keeps its `period`. */
-type StoredEntry = Entry & { readonly period?: (typeof ENTRY_PERIODS)[number] };
-
-/** The kinds a file's entry can have: moods, which earlier versions kept, read as notes. */
-const FILE_ENTRY_KINDS = [...ENTRY_KINDS, "mood"] as const;
-
 function parseBoolean(value: unknown, label: string): Result<boolean, ParseError> {
   return typeof value === "boolean" ? Ok(value) : Err({ kind: "invalid", label });
 }
 
-function parseEntry(value: unknown, version: 1 | 2 | 3): Result<StoredEntry, ParseError> {
+function parseEntry(value: unknown): Result<Entry, ParseError> {
   if (!isRecord(value)) return Err({ kind: "invalid", label: "entry" });
   const id = parseEntryID(value.id);
   if (!id.ok) return id;
@@ -62,11 +45,11 @@ function parseEntry(value: unknown, version: 1 | 2 | 3): Result<StoredEntry, Par
   if (!parentId.ok) return parentId;
   const collapsed = parseBoolean(value.collapsed, "entry fold");
   if (!collapsed.ok) return collapsed;
-  const filing = parseFiling(value, version);
-  if (!filing.ok) return filing;
+  const pinned = parseBoolean(value.pinned, "entry pin");
+  if (!pinned.ok) return pinned;
   const text = parseString(value.text, "entry text");
   if (!text.ok) return text;
-  const kind = parseOneOf(FILE_ENTRY_KINDS, value.kind, "entry kind");
+  const kind = parseOneOf(ENTRY_KINDS, value.kind, "entry kind");
   if (!kind.ok) return kind;
 
   const fields = {
@@ -75,7 +58,7 @@ function parseEntry(value: unknown, version: 1 | 2 | 3): Result<StoredEntry, Par
     date: date.value,
     sortKey: sortKey.value,
     parentId: parentId.value,
-    ...filing.value,
+    pinned: pinned.value,
     collapsed: collapsed.value,
     text: text.value,
   };
@@ -86,34 +69,11 @@ function parseEntry(value: unknown, version: 1 | 2 | 3): Result<StoredEntry, Par
       return Ok({ ...fields, kind: "task", status: status.value });
     }
     case "note":
-    case "mood":
-      if (value.status !== null) return Err({ kind: "invalid", label: `${kind.value} status` });
+      if (value.status !== null) return Err({ kind: "invalid", label: "note status" });
       return Ok({ ...fields, kind: "note", status: null });
     default:
       return absurd(kind.value);
   }
-}
-
-/** An entry's pin, or a version 1 entry's period, from before pins. */
-function parseFiling(
-  value: Record<string, unknown>,
-  version: 1 | 2 | 3,
-): Result<Pick<StoredEntry, "pinned" | "period">, ParseError> {
-  if (version !== 1) {
-    const pinned = parseBoolean(value.pinned, "entry pin");
-    return pinned.ok ? Ok({ pinned: pinned.value }) : pinned;
-  }
-  const period = parseOneOf(ENTRY_PERIODS, value.period, "entry period");
-  return period.ok ? Ok({ pinned: false, period: period.value }) : period;
-}
-
-/**
- * A file's entries as they're kept now: week entries pinned, and each copied
- * field by field, which leaves `period` behind.
- */
-function withWeekEntriesPinned(rows: StoredEntry[]): Entry[] {
-  const placements = pinnedWeekPlacements(rows.filter((row) => row.period === "week"));
-  return rows.map((row) => withContent({ ...row, ...placements.get(row.id) }, row));
 }
 
 function parseHabit(value: unknown): Result<Habit, ParseError> {
@@ -126,29 +86,7 @@ function parseHabit(value: unknown): Result<Habit, ParseError> {
   if (!icon.ok) return icon;
   const createdAt = parseString(value.createdAt, "habit creation time");
   if (!createdAt.ok) return createdAt;
-  const createdOn = parseDayKey(value.createdOn, "habit start day");
-  if (!createdOn.ok) return createdOn;
-  const archived = parseBoolean(value.archived, "habit archived flag");
-  if (!archived.ok) return archived;
-  // Absent from backups made before habits could be built.
-  const builtOn =
-    value.builtOn === undefined ? undefined : parseDayKey(value.builtOn, "habit built day");
-  if (builtOn && !builtOn.ok) return builtOn;
-  const archivedAs =
-    value.archivedAs === undefined
-      ? undefined
-      : parseOneOf(HABIT_ARCHIVE_REASONS, value.archivedAs, "habit archive reason");
-  if (archivedAs && !archivedAs.ok) return archivedAs;
-  return Ok({
-    id: id.value,
-    name: name.value,
-    icon: icon.value,
-    createdAt: createdAt.value,
-    createdOn: createdOn.value,
-    archived: archived.value,
-    ...(builtOn ? { builtOn: builtOn.value } : {}),
-    ...(archivedAs ? { archivedAs: archivedAs.value } : {}),
-  });
+  return Ok({ id: id.value, name: name.value, icon: icon.value, createdAt: createdAt.value });
 }
 
 function parseHabitCompletion(value: unknown): Result<HabitCompletion, ParseError> {
@@ -162,7 +100,6 @@ function parseHabitCompletion(value: unknown): Result<HabitCompletion, ParseErro
   return Ok({ id: id.value, habitId: habitId.value, date: date.value });
 }
 
-/** A stored record an export left out, and why it didn't parse. */
 export type SkippedRecord = {
   readonly collection: "entries" | "habits" | "habitCompletions" | "recaps";
   readonly id: unknown;
@@ -184,20 +121,14 @@ function keepParsed<T>(
   return { kept, skipped };
 }
 
-/**
- * A backup of the stored rows, each parsed as an import will read it, so an
- * export never writes a file its own import refuses. A row that doesn't parse,
- * such as an entry stored without a valid kind, is left out and listed rather
- * than failing the whole export: one bad record shouldn't stop the rest being
- * saved.
- */
+/** Each row is parsed as a restore will read it, so no backup is one its own restore refuses. */
 export function backupFromStored(rows: {
   entries: readonly unknown[];
   habits: readonly unknown[];
   habitCompletions: readonly unknown[];
   recaps: readonly unknown[];
 }): { backup: NotebookBackup; skipped: SkippedRecord[] } {
-  const entries = keepParsed(rows.entries, (row) => parseEntry(row, 3), "entries");
+  const entries = keepParsed(rows.entries, parseEntry, "entries");
   const habits = keepParsed(rows.habits, parseHabit, "habits");
   const habitCompletions = keepParsed(
     rows.habitCompletions,
@@ -208,7 +139,7 @@ export function backupFromStored(rows: {
   return {
     backup: {
       format: "notebook",
-      version: 3,
+      version: 4,
       entries: entries.kept,
       habits: habits.kept,
       habitCompletions: habitCompletions.kept,
@@ -244,16 +175,12 @@ function parseRecap(value: unknown): Result<Recap, ParseError> {
   });
 }
 
-/** A file's parsed JSON as a backup. A file with any malformed record is refused whole. */
 export function parseNotebookBackup(value: unknown): Result<NotebookBackup, ParseError> {
   if (!isRecord(value) || value.format !== "notebook") {
-    return Err({ kind: "invalid", label: "notebook export" });
+    return Err({ kind: "invalid", label: "notebook backup" });
   }
-  const version = value.version;
-  if (version !== 1 && version !== 2 && version !== 3) {
-    return Err({ kind: "invalid", label: "notebook export version" });
-  }
-  const entries = parseArray(value.entries, (entry) => parseEntry(entry, version), "entries");
+  if (value.version !== 4) return Err({ kind: "invalid", label: "notebook backup version" });
+  const entries = parseArray(value.entries, parseEntry, "entries");
   if (!entries.ok) return entries;
   const habits = parseArray(value.habits, parseHabit, "habits");
   if (!habits.ok) return habits;
@@ -263,12 +190,12 @@ export function parseNotebookBackup(value: unknown): Result<NotebookBackup, Pars
     "habit completions",
   );
   if (!habitCompletions.ok) return habitCompletions;
-  const recaps = version === 3 ? parseArray(value.recaps, parseRecap, "recaps") : Ok([]);
+  const recaps = parseArray(value.recaps, parseRecap, "recaps");
   if (!recaps.ok) return recaps;
   return Ok({
     format: "notebook",
-    version: 3,
-    entries: withWeekEntriesPinned(entries.value),
+    version: 4,
+    entries: entries.value,
     habits: habits.value,
     habitCompletions: habitCompletions.value,
     recaps: recaps.value,

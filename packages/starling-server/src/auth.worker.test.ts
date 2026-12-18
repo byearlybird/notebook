@@ -8,7 +8,6 @@ import type { ParseError, Result } from "@studio/utils";
 
 const HOUR_MS = 60 * 60_000;
 
-// The database lasts for the whole file, so each test starts from empty tables.
 beforeEach(async () => {
   await env.ACCOUNTS.batch(
     [
@@ -23,7 +22,6 @@ beforeEach(async () => {
   );
 });
 
-/** The session a code check opened; fails the test when it opened none. */
 function signedIn(check: Result<CodeCheck, ParseError>) {
   if (!check.ok || check.value.kind !== "signed-in") throw new Error("Expected to sign in");
   return check.value;
@@ -51,7 +49,6 @@ function testAuth(codeRequestLimits: CodeRequestLimits = "enforced", appID = "no
     advance: (ms: number) => {
       nowMs += ms;
     },
-    /** The code in the latest email to `to`. */
     codeFor: (to: string) => sent.findLast((email) => email.to === to)!.text.match(/\b\d{6}\b/)![0],
   };
 }
@@ -226,7 +223,6 @@ test("a session in use is extended to ninety days from then, at most once a day"
   });
   expect(await auth.renewSession(sessionToken)).toEqual({ account, renewedUntilMs: undefined });
 
-  // Past the first expiry, the extended session still works; unused for ninety days, it ends for good.
   advance(89 * 24 * HOUR_MS + HOUR_MS);
   expect(await auth.accountForSession(sessionToken)).toBeDefined();
   advance(24 * HOUR_MS);
@@ -303,10 +299,8 @@ test("an account signs in to each app sharing the database with a space of its o
   expect(inMeals.account.userID).toBe(inNotes.account.userID);
   expect(inMeals.account.spaceID).not.toBe(inNotes.account.spaceID);
   expect(await meals.auth.accountForSession(inMeals.sessionToken)).toEqual(inMeals.account);
-  // Each session is the app's that signed in, but answers for the account's space in whichever app asks.
   expect(await notes.auth.accountForSession(inMeals.sessionToken)).toEqual(inNotes.account);
 
-  // A new key saved in Notes removes the account's space in Meals, which `me` then replaces.
   await env.ACCOUNTS.prepare("DELETE FROM spaces WHERE app_id = 'meals'").run();
   expect(await meals.auth.accountForSession(inMeals.sessionToken)).toBeUndefined();
   const renewed = await meals.auth.renewSession(inMeals.sessionToken);

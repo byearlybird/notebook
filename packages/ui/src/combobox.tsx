@@ -12,11 +12,6 @@ export interface ComboboxInputProps extends Omit<BaseCombobox.Input.Props, "clas
   className?: string;
 }
 
-/**
- * The text field and its disclosure chevron, assembled from `InputGroup`,
- * `Input`, and `InputAction` so it is indistinguishable from any other
- * adorned input. Props go to the input itself.
- */
 export function ComboboxInput(props: ComboboxInputProps) {
   return (
     <BaseCombobox.InputGroup render={<InputGroup />}>
@@ -32,7 +27,6 @@ export interface ComboboxPopupProps extends Omit<BaseCombobox.Popup.Props, "clas
   className?: string;
 }
 
-/** The floating panel. Put a `ComboboxEmpty` and a `ComboboxList` inside it. */
 export function ComboboxPopup({ className, ...props }: ComboboxPopupProps) {
   return (
     <BaseCombobox.Portal>
@@ -47,7 +41,6 @@ export interface ComboboxEmptyProps extends Omit<BaseCombobox.Empty.Props, "clas
   className?: string;
 }
 
-/** Shown only while the filter matches nothing; collapses to nothing otherwise. */
 export function ComboboxEmpty({ className, ...props }: ComboboxEmptyProps) {
   return (
     <BaseCombobox.Empty
@@ -61,7 +54,6 @@ export interface ComboboxItemProps extends Omit<BaseCombobox.Item.Props, "classN
   className?: string;
 }
 
-/** One option. Its children are the label; the check for the chosen one is drawn here. */
 export function ComboboxItem({ children, className, ...props }: ComboboxItemProps) {
   return (
     <BaseCombobox.Item {...props} className={optionVariants({ className })}>

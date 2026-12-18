@@ -1,6 +1,5 @@
 import type { CaretLine } from "./entry-keys";
 
-/** Everything that decides where a textarea's text wraps and how wide it sets. */
 const MIRRORED_STYLES = [
   "boxSizing",
   "width",
@@ -32,11 +31,8 @@ const MIRRORED_STYLES = [
 type CaretPoint = { topPx: number; leftPx: number };
 
 /**
- * Measures where the caret would sit in a textarea, relative to its border
- * box. A textarea exposes no caret geometry, so this lays its text out again
- * in a hidden copy and hands `measure` a function that places a marker at an
- * offset and reads it. The marker holds the rest of the text, so the copy wraps
- * exactly as the textarea does. The copy is gone once `measure` returns.
+ * A textarea exposes no caret geometry, so this lays its text out again in a hidden copy. The
+ * marker holds the rest of the text, so the copy wraps exactly as the textarea does.
  */
 function withCaretPoints<Result>(
   textarea: HTMLTextAreaElement,
@@ -67,7 +63,7 @@ function withCaretPoints<Result>(
   }
 }
 
-/** The smallest offset from `from` to `to` that passes, or `to + 1` if none does. Offsets that pass must all come after those that don't. */
+/** Offsets that pass must all come after those that don't. */
 function firstOffset(from: number, to: number, passes: (offset: number) => boolean): number {
   let low = from;
   let high = to + 1;
@@ -79,12 +75,6 @@ function firstOffset(from: number, to: number, passes: (offset: number) => boole
   return low;
 }
 
-/**
- * The offset on a textarea's first or last line closest to leftPx across the
- * screen, where a caret moving down into or up into the row lands. Found by
- * halving, as a line's offsets run left to right and a text's lines top to
- * bottom, so a long row costs a handful of measurements, not one per character.
- */
 export function offsetAtColumn(
   textarea: HTMLTextAreaElement,
   line: "first" | "last",
@@ -121,7 +111,6 @@ export function measureCaretLine(textarea: HTMLTextAreaElement): CaretLine {
   }));
 }
 
-/** The caret's horizontal position on screen, for keeping its column on another row. */
 export function caretLeftPx(textarea: HTMLTextAreaElement): number {
   const caret = withCaretPoints(textarea, (pointAt) => pointAt(textarea.selectionStart));
   return textarea.getBoundingClientRect().left + caret.leftPx;
@@ -139,16 +128,11 @@ function offsetAtPoint(xPx: number, yPx: number, textNode: Text): number | null 
   return range?.startContainer === textNode ? range.startOffset : null;
 }
 
-/** The offset in a displayed row's text under a point, where a click there would put the caret; null off its text. */
 export function offsetUnderPoint(text: HTMLElement, xPx: number, yPx: number): number | null {
   const textNode = text.firstChild;
   return textNode instanceof Text ? offsetAtPoint(xPx, yPx, textNode) : null;
 }
 
-/**
- * The part of a displayed row's text the reader has selected, as a drag across
- * it leaves; null when nothing in it is, or the selection runs outside it.
- */
 export function selectedOffsets(text: HTMLElement): { start: number; end: number } | null {
   const selection = window.getSelection();
   const textNode = text.firstChild;

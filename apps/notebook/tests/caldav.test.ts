@@ -3,7 +3,6 @@ import { Err, Ok } from "@studio/utils";
 import { discoverCalendars, readCalendarObjects, sendThroughServer } from "../src/calendar/caldav";
 import type { CalDAVReply, CalDAVRequest, SendCalDAV } from "../src/calendar/caldav";
 
-/** A provider answering each request with the next reply, and the requests it was sent. */
 function provider(...replies: CalDAVReply[]): { send: SendCalDAV; sent: CalDAVRequest[] } {
   const sent: CalDAVRequest[] = [];
   const send: SendCalDAV = async (request) => {
@@ -76,7 +75,6 @@ test("discovery follows principal, home and calendar list, keeping calendars tha
   );
   expect(sent.map(({ method, url, depth }) => [method, url, depth])).toEqual([
     ["PROPFIND", "https://caldav.icloud.com/", "0"],
-    // The principal's href resolves against the host the redirect reached, not the one asked
     ["PROPFIND", `${ICLOUD_HOST}/123/principal/`, "0"],
     ["PROPFIND", `${ICLOUD_HOST}/123/calendars/`, "1"],
   ]);

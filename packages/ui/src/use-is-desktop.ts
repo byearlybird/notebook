@@ -18,11 +18,6 @@ function getSnapshot(): boolean {
   return getDesktopQuery().matches;
 }
 
-/**
- * Whether the window is wide enough for the desktop layout: a sidebar instead
- * of the tab bar, lists beside what's open in them, and drawers from the right
- * rather than the bottom.
- */
 export function useIsDesktop(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot);
 }

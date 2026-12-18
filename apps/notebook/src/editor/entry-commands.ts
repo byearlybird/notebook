@@ -18,10 +18,8 @@ import {
 import type { VisibleRow } from "./visible-rows";
 
 /**
- * Where the caret goes as a row opens. A `range` is offsets into its text, the
- * same for a bare caret. A `column` is where a caret arriving from the row
- * above or below lands: on the row's first or last line, nearest leftPx across
- * the screen, which only the row can turn into an offset once its text is laid out.
+ * A `column` is for a caret arriving from another row: only the row can turn leftPx into an offset,
+ * once its text is laid out.
  */
 export type Caret =
   | { kind: "range"; start: number; end: number }
@@ -32,15 +30,8 @@ function caretAt(offset: number): Caret {
 }
 
 /**
- * What the editor is doing: nothing, editing one row, or holding rows selected
- * whole, as Shift and an arrow select past the ends of a row's text.
- *
- * An edited row carries its text as typed. Its kind, status and placement stay
- * with the stored row, which may still be on its way to storage, so a change
- * made to them elsewhere shows while the row is open and isn't written back over.
- *
- * A selection is the rows from anchorId to headId as the page reads
- * (`selectedIds`); headId is the end the arrows move.
+ * An edited row carries only its text. Its kind, status and placement stay with the stored row, so
+ * a change made to them elsewhere shows while the row is open and isn't written back over.
  */
 export type EditorState =
   | { mode: "idle" }
@@ -51,21 +42,16 @@ export type Editing = Extract<EditorState, { mode: "editing" }>;
 
 export const IDLE: EditorState = { mode: "idle" };
 
-/** Writes that leave the open row as it is. Each is a command too, passed straight to storage. */
 type PlacementWrite =
-  /** orderedIds is the target list as it reads after the drop, including the moving entry. */
   | { kind: "move"; entryId: EntryID; target: MoveTarget; orderedIds: EntryID[] }
   | { kind: "indent"; id: EntryID }
   | { kind: "outdent"; id: EntryID }
   | { kind: "setCollapsed"; id: EntryID; collapsed: boolean }
   | { kind: "setPinned"; id: EntryID; pinned: boolean }
-  /** Files a top-level entry, and its tree, last on date's day. */
   | { kind: "moveToDay"; id: EntryID; date: Date };
 
-/** A change to an entry's content beyond its text. */
 type ContentChange = Extract<ContentEdit, { kind: "setKind" | "setStatus" }>;
 
-/** One transaction against the stored entries, as data; `runWrite` runs it. */
 export type EntryWrite =
   | PlacementWrite
   | {
@@ -77,9 +63,8 @@ export type EntryWrite =
       position: SiblingPosition;
     }
   /**
-   * `text`, when given, replaces the stored text, and `change` then applies to
-   * the content as stored at the time, so neither overwrites a field it
-   * doesn't name.
+   * `change` applies to the content as stored at the time, so neither overwrites a field it doesn't
+   * name.
    */
   | { kind: "update"; id: EntryID; text: string | null; change: ContentChange | null }
   | { kind: "split"; id: EntryID; keep: SplitKeep; parts: SplitPart[] }
@@ -89,26 +74,15 @@ export type EntryWrite =
   | { kind: "deleteEntry"; id: EntryID }
   | { kind: "deleteEntries"; ids: EntryID[] };
 
-/**
- * An edit, from a key, the toolbar, a drag or a view's own controls. A command
- * says what is wanted of an entry, named by id, and the rules find the rows it
- * involves: "the row below" is read from the rows the editor shows, not given.
- * One whose entry the editor isn't showing, or that the row can't do, changes
- * nothing.
- */
 export type EntryCommand =
   | PlacementWrite
   | { kind: "open"; id: EntryID; caret: Caret }
   | { kind: "type"; text: string }
-  /** Sets the open row's text to one the row made of what was typed or pasted, the caret at caretOffset in it. */
   | { kind: "retype"; text: string; caretOffset: number }
-  /** Where id's caret was when its row unmounted, for the row that replaces it. */
   | { kind: "keepCaret"; id: EntryID; caretOffset: number }
-  /** Closes whichever row is open, keeping what was typed, and drops any selection. */
   | { kind: "commit" }
-  /** id's input lost focus. A blur can arrive after editing has moved on, and then closes nothing. */
+  /** A blur can arrive after editing has moved on, and then closes nothing. */
   | { kind: "blur"; id: EntryID }
-  /** A new, empty entry, opened for typing. */
   | {
       kind: "add";
       date: Date;
@@ -116,13 +90,9 @@ export type EntryCommand =
       entryKind: EntryKind;
       position: SiblingPosition;
     }
-  /** A new, empty entry of id's kind in its list, right above or below it. */
   | { kind: "addBeside"; id: EntryID; side: "above" | "below" }
-  /**
-   * Cuts the edited entry: it keeps keepText, becoming a task of status
-   * keepTask if that isn't null, and each of rows becomes an entry below it,
-   * in order. The last takes over editing, its caret at caretOffset.
-   */
+  /** Files the event's title at the end of the day, with an empty note under it to write in. */
+  | { kind: "addEventNote"; date: Date; title: string }
   | {
       kind: "split";
       id: EntryID;
@@ -131,59 +101,38 @@ export type EntryCommand =
       rows: SplitRow[];
       caretOffset: number;
     }
-  /** Joins the edited entry, id, onto the end of the row above it in its day. */
   | { kind: "mergePrevious"; id: EntryID }
-  /** Joins the row below in its day onto the end of the edited entry, id. */
   | { kind: "mergeNext"; id: EntryID }
-  /** Moves the caret from id's first or last line to the row above or below, keeping its place across the screen. */
   | { kind: "step"; id: EntryID; direction: 1 | -1; leftPx: number }
-  /** Moves the caret past an end of id's text: to the end of the row above, or the start of the row below. */
   | { kind: "stepOver"; id: EntryID; direction: 1 | -1 }
   | { kind: "setKind"; id: EntryID; entryKind: EntryKind }
   | { kind: "setStatus"; id: EntryID; status: TaskStatus }
   | { kind: "delete"; id: EntryID }
-  /**
-   * Stops editing id and selects it whole, with the row above or below it if
-   * `toward` says so. A row left blank is deleted as it closes, so it is never
-   * among the rows selected.
-   */
   | { kind: "selectFrom"; id: EntryID; toward: -1 | 0 | 1 }
-  /** Selects every row of the day the open row, or the selection's far end, is in. */
   | { kind: "selectDay" }
-  /** Moves the selection's far end a row, the rows between going with it if it extends. */
   | { kind: "moveSelection"; direction: 1 | -1; extend: boolean }
-  /** Opens the row at the selection's far end, the caret at the end of its text. */
   | { kind: "openSelected" }
   | { kind: "clearSelection" }
-  /** Deletes the selected rows; one with rows under it that aren't selected stays. */
   | { kind: "deleteSelected" }
-  /** Nests the selected rows under the row above them, or lifts them out: all of them, or none if any can't move. */
   | { kind: "nestSelected"; direction: "in" | "out" };
 
-/** What a command asks of the world outside the editor's state, in the order to do it. */
 export type Effect =
-  /** Saves text typed into id once typing pauses. */
   | { kind: "saveTextSoon"; id: EntryID; text: string }
   | { kind: "cancelPendingSave" }
   | { kind: "flushPendingSave" }
-  /** Runs write, with `shown` laid over the stored rows until it reads back. */
+  /** `shown` is laid over the stored rows until the write reads back. */
   | { kind: "write"; write: EntryWrite; shown: UnsavedEntry[] }
-  /** Nests id or lifts it out, shown in its new place until the write reads back. */
   | { kind: "move"; write: "indent" | "outdent"; shown: UnsavedMove }
-  /** Stops showing id's unsaved row, for an entry gone before it may have read back as stored. */
   | { kind: "discardUnsaved"; id: EntryID };
 
 export type EditorContext = {
   newId: () => EntryID;
-  /** The entries the editor's lists show, unsaved rows among them, by id. */
   entries: ReadonlyMap<EntryID, Entry>;
-  /** The same entries as rows, in the order they read down the page, without what is folded away. */
   rows: readonly VisibleRow[];
 };
 
 type Step = { state: EditorState; effects: Effect[] };
 
-/** The rows a selection holds, in the order they read; none while nothing is selected. */
 export function selectedIds(state: EditorState, rows: readonly VisibleRow[]): EntryID[] {
   if (state.mode !== "selecting") return [];
   return rowsBetween(rows, state.anchorId, state.headId).map((row) => row.id);
@@ -193,7 +142,6 @@ function write(entryWrite: EntryWrite, shown: UnsavedEntry[] = []): Effect {
   return { kind: "write", write: entryWrite, shown };
 }
 
-/** The sibling right above entry in its list, among the entries the editor shows. */
 function siblingAbove(entries: ReadonlyMap<EntryID, Entry>, entry: Entry): Entry | undefined {
   const siblings = [...entries.values()]
     .filter((other) => other.parentId === entry.parentId && other.date === entry.date)
@@ -201,17 +149,11 @@ function siblingAbove(entries: ReadonlyMap<EntryID, Entry>, entry: Entry): Entry
   return siblings[siblings.indexOf(entry) - 1];
 }
 
-/**
- * Where nesting entry puts it: last under the sibling above it, as
- * `indentEntry` will. Undefined when the editor shows no such sibling, and the
- * write is then left to decide.
- */
 function nestedPlace(entries: ReadonlyMap<EntryID, Entry>, entry: Entry): UnsavedMove | undefined {
   const above = siblingAbove(entries, entry);
   return above && { id: entry.id, parentId: above.id, position: { kind: "end" } };
 }
 
-/** Where lifting entry out puts it: right after its parent, as `outdentEntry` will. */
 function liftedPlace(entries: ReadonlyMap<EntryID, Entry>, entry: Entry): UnsavedMove | undefined {
   const parent = entry.parentId === null ? undefined : entries.get(entry.parentId);
   return (
@@ -223,11 +165,6 @@ function liftedPlace(entries: ReadonlyMap<EntryID, Entry>, entry: Entry): Unsave
   );
 }
 
-/**
- * Closes the open row. A row left with text keeps it, trimmed; one opened and
- * left empty is deleted again, possibly before it ever reads back as stored,
- * so the row standing in for it goes too. A selection is dropped.
- */
 function commit(state: EditorState): Step {
   if (state.mode !== "editing") return { state: IDLE, effects: [] };
   const { id } = state;
@@ -251,7 +188,6 @@ function commit(state: EditorState): Step {
   };
 }
 
-/** Closes the open row and opens entry, as stored, with the caret given. */
 function open(state: EditorState, entry: Entry, caret: Caret): Step {
   return {
     state: { mode: "editing", id: entry.id, text: entry.text, caret },
@@ -259,10 +195,6 @@ function open(state: EditorState, entry: Entry, caret: Caret): Step {
   };
 }
 
-/**
- * Stores a new, empty entry and opens it. It is written at once, like any
- * edit, and leaving it empty deletes it again.
- */
 function add(
   state: EditorState,
   context: EditorContext,
@@ -272,22 +204,45 @@ function add(
   position: SiblingPosition,
 ): Step {
   const id = context.newId();
-  const content = contentOfKind(entryKind, "");
-  const filing = { date: localDayKey(date), parentId, position };
   return {
     state: { mode: "editing", id, text: "", caret: caretAt(0) },
     effects: [
       ...commit(state).effects,
-      write({ kind: "create", id, date, content, parentId, position }, [
-        { kind: "content", id, content, filing },
-      ]),
+      create(id, date, contentOfKind(entryKind, ""), parentId, position),
+    ],
+  };
+}
+
+function create(
+  id: EntryID,
+  date: Date,
+  content: Content,
+  parentId: EntryID | null,
+  position: SiblingPosition,
+): Effect {
+  const filing = { date: localDayKey(date), parentId, position };
+  return write({ kind: "create", id, date, content, parentId, position }, [
+    { kind: "content", id, content, filing },
+  ]);
+}
+
+function addEventNote(state: EditorState, context: EditorContext, date: Date, title: string): Step {
+  const eventId = context.newId();
+  const noteId = context.newId();
+  const end: SiblingPosition = { kind: "end" };
+  return {
+    state: { mode: "editing", id: noteId, text: "", caret: caretAt(0) },
+    effects: [
+      ...commit(state).effects,
+      create(eventId, date, contentOfKind("note", title), null, end),
+      create(noteId, date, contentOfKind("note", ""), eventId, end),
     ],
   };
 }
 
 /**
- * Changes entry's content at once. The edited entry's text as typed rides
- * along, so the change can't undo what was typed since the last save.
+ * The edited entry's text as typed rides along, so the change can't undo what was typed since the
+ * last save.
  */
 function changeContent(state: EditorState, entry: Entry, change: ContentChange): Step {
   const { id } = entry;
@@ -313,7 +268,6 @@ function changeContent(state: EditorState, entry: Entry, change: ContentChange):
   };
 }
 
-/** A row's content: a task of the status its checkbox gave, or else of the kind of the entry it was cut from. */
 function rowContent(row: { text: string; task: TaskStatus | null }, entry: Entry): Content {
   return row.task === null
     ? contentOfKind(entry.kind, row.text)
@@ -338,7 +292,6 @@ function split(
   const parts: SplitPart[] = [];
   // The latest row at each depth, the entry itself standing at depth 0 until a sibling follows it.
   let lineage = [entry.id];
-  // The row each new one is shown after, by the parent they share.
   const lastUnder = new Map<EntryID | null, EntryID>([[entry.parentId, entry.id]]);
   for (const row of rows) {
     const id = context.newId();
@@ -367,10 +320,6 @@ function split(
   };
 }
 
-/**
- * The selected rows a move of the selection moves: those not under another
- * selected row, which goes with its parent.
- */
 function outermost(context: EditorContext, ids: EntryID[]): VisibleRow[] {
   const selected = new Set(ids);
   return context.rows.filter((row) => {
@@ -380,10 +329,8 @@ function outermost(context: EditorContext, ids: EntryID[]): VisibleRow[] {
 }
 
 /**
- * The editor's rules: what a command makes of the editor's state, and the
- * writes and saves it asks for. Pure, so the rules are tested without a page;
- * `useEntryEditor` holds the state and carries the effects out. A command that
- * changes nothing returns the state it was given and no effects.
+ * Pure: `useEntryEditor` holds the state and carries the effects out. A command that changes
+ * nothing returns the state it was given.
  */
 export function applyCommand(
   state: EditorState,
@@ -392,7 +339,6 @@ export function applyCommand(
 ): Step {
   const unchanged: Step = { state, effects: [] };
   const { entries, rows } = context;
-  /** The open row, if it is id's. */
   const editingOf = (id: EntryID): Editing | null =>
     state.mode === "editing" && state.id === id ? state : null;
   const rowOf = (id: EntryID) => rows.find((row) => row.id === id);
@@ -431,6 +377,8 @@ export function applyCommand(
       const { date, parentId, entryKind, position } = command;
       return add(state, context, date, parentId, entryKind, position);
     }
+    case "addEventNote":
+      return addEventNote(state, context, command.date, command.title);
     case "addBeside": {
       const entry = entries.get(command.id);
       if (!entry) return unchanged;
@@ -452,15 +400,12 @@ export function applyCommand(
       const above = neighbour(rows, command.id, -1, "day");
       const into = above && entries.get(above.id);
       const row = rowOf(command.id);
-      // Joining a row would strand the rows under it, so a parent stays as it is.
       if (!editing || !into || !row || !isLeaf(row)) return unchanged;
       const { id, text } = editing;
       const joined = into.text + text;
       return {
-        // The caret goes where the two texts meet.
         state: { mode: "editing", id: into.id, text: joined, caret: caretAt(into.text.length) },
         effects: [
-          // The merge is handed the text as typed, which a pending save would only repeat.
           { kind: "cancelPendingSave" },
           // The merged row may not read back as stored yet, so the row standing in for it goes now.
           { kind: "discardUnsaved", id },
@@ -478,10 +423,8 @@ export function applyCommand(
       const { id, text } = editing;
       const joined = text + next.text;
       return {
-        // The caret stays where the two texts meet.
         state: { ...editing, text: joined, caret: caretAt(text.length) },
         effects: [
-          // The join is handed the text as typed, which a pending save would only repeat.
           { kind: "cancelPendingSave" },
           { kind: "discardUnsaved", id: next.id },
           write({ kind: "mergeNext", id, nextId: next.id, text }, [
@@ -536,7 +479,6 @@ export function applyCommand(
         command.toward === 0 ? undefined : neighbour(rows, command.id, command.toward, "page")?.id;
       const anchorId = blank ? other : command.id;
       const headId = other ?? anchorId;
-      // Nothing is left to select: Escape still closes the row, and an arrow is the textarea's.
       if (anchorId === undefined || headId === undefined) {
         return command.toward === 0 ? commit(state) : unchanged;
       }
@@ -560,7 +502,6 @@ export function applyCommand(
     }
     case "moveSelection": {
       if (state.mode !== "selecting") return unchanged;
-      // The row the arrows move from is gone, deleted on another device perhaps.
       if (!rowOf(state.headId)) return { state: IDLE, effects: [] };
       const target = neighbour(rows, state.headId, command.direction, "page");
       if (!target) return unchanged;
@@ -637,7 +578,6 @@ export function applyCommand(
   }
 }
 
-/** Runs write as the one transaction of `actions` it names. */
 export function runWrite(actions: EntryActions, entryWrite: EntryWrite): Promise<unknown> {
   switch (entryWrite.kind) {
     case "create":

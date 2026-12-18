@@ -29,10 +29,6 @@ const withSessionCookie = (request: Request, body: object, token: string, expire
     headers: { "cache-control": "no-store", "set-cookie": sessionCookie(request, token, expires) },
   });
 
-/**
- * `me`: who the request's session belongs to, and the space they sync, or null when signed out.
- * Clients ask at each start, so this is where a session in use is extended, with its cookie.
- */
 const meRoute: Route<AccountContext> = {
   async GET({ request, auth }) {
     const token = sessionToken(request);
@@ -45,16 +41,12 @@ const meRoute: Route<AccountContext> = {
   },
 };
 
-/**
- * Sign-in with emailed one-time codes, and `me`, who a session belongs to.
- * `serveRoute` refuses cross-site POSTs, so other sites cannot trigger sign-in emails.
- */
+/** `serveRoute` refuses cross-site POSTs, so other sites cannot trigger sign-in emails. */
 export const authRoutes: Record<string, Route<AccountContext>> = {
   "auth/code": {
     async POST({ request, auth }) {
       const body = await readBody(request);
       if (!body.ok) return invalid(body.error);
-      // Cloudflare sets this to the client's address on every request it forwards to the Worker.
       const result = await auth.requestCode(
         body.value.email,
         request.headers.get("cf-connecting-ip") ?? "unknown",

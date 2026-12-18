@@ -3,24 +3,20 @@ import { HomeModeSwitch } from "./home-mode-switch";
 import type { HomeMode } from "./home-mode-switch";
 import { MonthCalendar } from "./month-calendar";
 
-/**
- * Home's sidebar on a wide screen: the month to jump around in and the
- * calendar's events on the selected day. While the weeks show, the month picks
- * weeks and the day's events step aside. A narrow screen opens the month and
- * its events from the top bar.
- */
 export function HomeSidebar({
   selectedDate,
   mode,
   onModeChange,
   today,
   onSelectDate,
+  onAddEventNote,
 }: {
   selectedDate: Date;
   mode: HomeMode;
   onModeChange: (mode: HomeMode) => void;
   today: Date;
   onSelectDate: (date: Date) => void;
+  onAddEventNote: (date: Date, title: string) => void;
 }) {
   return (
     // Reaches up through the band the app leaves above the tabs, so its border
@@ -38,7 +34,13 @@ export function HomeSidebar({
         unit={mode === "weeks" ? "week" : "day"}
         onSelectDate={onSelectDate}
       />
-      {mode === "days" ? <CalendarEvents date={selectedDate} today={today} /> : null}
+      {mode === "days" ? (
+        <CalendarEvents
+          date={selectedDate}
+          today={today}
+          onAddToNotes={(title) => onAddEventNote(selectedDate, title)}
+        />
+      ) : null}
     </aside>
   );
 }

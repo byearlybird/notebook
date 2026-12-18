@@ -5,13 +5,9 @@ import { Err, Ok } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import type { EmailSender } from "./email";
 
-// Accounts sign in with a one-time code sent to their email; there are no
-// passwords. Codes and session tokens are stored only as hashes. The schema
-// is in ../migrations/.
-//
-// D1 has no interactive transactions, so each step that must be atomic is one
-// statement or one batch, and conditions live in SQL rather than in reads
-// followed by writes.
+// Codes and session tokens are stored only as hashes. D1 has no interactive transactions, so each
+// step that must be atomic is one statement or one batch, and conditions live in SQL rather than in
+// reads followed by writes.
 
 const CODE_LIFETIME_MS = 10 * 60_000;
 const CODE_ATTEMPTS = 5;
@@ -48,54 +44,27 @@ type AccountDeletion = { readonly kind: "deleted" } | { readonly kind: "signed-o
 export type CodeRequestLimits = "enforced" | "off";
 
 export type Auth = {
-  /**
-   * Emails a new sign-in code, replacing any earlier one, unless this email or
-   * IP has asked too often. Fails, storing and sending nothing, for a malformed email.
-   */
   requestCode(email: unknown, requesterIP: string): Promise<Result<CodeRequest, ParseError>>;
-  /**
-   * Exchanges a code for a new session, creating the account on first sign-in.
-   * A code works once. Fails for a malformed email or code.
-   */
   verifyCode(email: unknown, code: unknown): Promise<Result<CodeCheck, ParseError>>;
-  /** The account a session token belongs to, or undefined for a missing, unknown or expired one. */
   accountForSession(sessionToken: string | null): Promise<User | undefined>;
-  /**
-   * The account as `accountForSession` finds it, extending its session to a full lifetime from
-   * now unless it was signed in or extended within the last day. `renewedUntilMs` is the new
-   * expiry, or undefined when the session was left as it was.
-   */
+  /** `renewedUntilMs` is undefined when the session was left as it was. */
   renewSession(
     sessionToken: string | null,
   ): Promise<{ account: User; renewedUntilMs: number | undefined } | undefined>;
-  /** Ends a session. Unknown tokens are ignored. */
   signOut(sessionToken: string | null): Promise<void>;
-  /**
-   * Deletes the account a session belongs to: its sessions on every device, its key bundle and
-   * its spaces in every app, with their records. `signed-out`, changing nothing, for a missing,
-   * unknown or expired token. A space whose records could not be deleted is logged, not retried,
-   * and the account is still deleted: nothing names the space or holds its key any more.
-   */
   deleteAccount(sessionToken: string | null): Promise<AccountDeletion>;
 };
 
 type AuthOptions = {
-  /** A D1 database with ../migrations/ applied. */
   db: D1Database;
   sendEmail: EmailSender;
-  /** The app signing in, which gives each account a space of its own. */
   appID: string;
-  /** Names the app in sign-in emails, as in "123456 is your Notes sign-in code". */
   appName: string;
-  /** Deletes a space's records, once nothing names it. */
   deleteSpace: (spaceID: SpaceID) => Promise<void>;
-  /** "off" sends a code to every well-formed request; for development only. */
   codeRequestLimits?: CodeRequestLimits;
-  /** The current time; tests pass their own clock. */
   nowMs?: () => number;
 };
 
-/** An email address, trimmed and in lower case, so each address has one account. */
 function parseEmail(value: unknown): Result<string, ParseError> {
   const email = typeof value === "string" ? value.trim().toLowerCase() : "";
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
@@ -121,13 +90,11 @@ function randomCode(): string {
   }
 }
 
-/** How many code requests an email or IP has made in the window, and when the oldest was. */
 type RequestCount = { count: number; oldest: number | null };
 
 /**
- * How long a rate-limited requester waits: until the oldest request towards
- * the limit it reached leaves the window. 0 when it has reached neither, as
- * when a request expired since the batch that refused it, freeing a slot.
+ * 0 when neither limit is reached, as when a request expired since the batch that refused it,
+ * freeing a slot.
  */
 function retryAfterMs(byEmail: RequestCount, byIP: RequestCount, nowMs: number): number {
   if (byEmail.count >= CODES_PER_EMAIL && byEmail.oldest !== null)
@@ -137,14 +104,12 @@ function retryAfterMs(byEmail: RequestCount, byIP: RequestCount, nowMs: number):
   return 0;
 }
 
-/** Statement `index`'s result in a batch. Each batch returns one per statement, so a missing one is a bug. */
 function batchResult<T>(results: D1Result<T>[], index: number, statement: string): D1Result<T> {
   const result = results[index];
   if (!result) throw new Error(`The batch returned no result for ${statement}`);
   return result;
 }
 
-/** The row a statement that always returns one returned, as statement `index` of a batch. */
 function batchRow<T>(results: D1Result<T>[], index: number, statement: string): T {
   const row = batchResult(results, index, statement).results[0];
   if (!row) throw new Error(`${statement} returned no row`);
@@ -168,7 +133,6 @@ const toAccount = (row: UserRow): User => ({
   spaceID: row.space_id,
 });
 
-/** The account store on a D1 database. */
 export function createAuth({
   db,
   sendEmail,
@@ -178,7 +142,6 @@ export function createAuth({
   codeRequestLimits = "enforced",
   nowMs = Date.now,
 }: AuthOptions): Auth {
-  /** Records a request and stores its code in one batch, unless this email or IP has reached its limit. */
   async function admitRequest(
     email: string,
     ip: string,
@@ -301,7 +264,6 @@ export function createAuth({
           "INSERT INTO users (id, email, created_at_ms) VALUES (?, ?, ?) ON CONFLICT (email) DO NOTHING",
         )
         .bind(crypto.randomUUID(), email, now),
-      // The account's space in this app, made on its first sign-in here.
       db
         .prepare(
           "INSERT INTO spaces (user_id, app_id, space_id) SELECT id, ?, ? FROM users WHERE email = ? ON CONFLICT DO NOTHING",
@@ -341,7 +303,6 @@ export function createAuth({
     const now = nowMs();
     const expiresAtMs = now + SESSION_LIFETIME_MS;
     const tokenHash = await sha256(sessionToken);
-    // One round trip: the lookup runs after the update and the space, in the same batch.
     const results = await db.batch<UserRow>([
       db
         .prepare(

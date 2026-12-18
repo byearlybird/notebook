@@ -24,11 +24,6 @@ export function Input({ className, ref, ...props }: InputProps) {
 
 export type InputGroupProps = ComponentPropsWithRef<"div">;
 
-/**
- * Wraps an `Input` together with adornments so the whole assembly reads as one
- * control: the group owns the border, radius, and focus ring, and strips the
- * same chrome off the input it contains rather than letting the two compound.
- */
 export function InputGroup({ children, className, ...props }: InputGroupProps) {
   return (
     <div
@@ -48,10 +43,6 @@ export function InputGroup({ children, className, ...props }: InputGroupProps) {
 
 export type InputIconProps = ComponentPropsWithRef<"span">;
 
-/**
- * Decoration only -- it is inert and hidden from assistive tech, so the input
- * still needs its own label. Sized in `em` to track the group's text size.
- */
 export function InputIcon({ children, className, ...props }: InputIconProps) {
   return (
     <span
@@ -91,10 +82,8 @@ export interface InputActionProps
 }
 
 /**
- * A button that sits inside an `InputGroup`, after the input: a clear, a
- * submit, a disclosure chevron. The group already draws the focus ring for
- * anything focused inside it, so the action marks focus with its fill instead
- * of a second ring the group's clipping would cut off.
+ * The group already draws the focus ring, so the action marks focus with its fill instead of a
+ * second ring the group's clipping would cut off.
  */
 export function InputAction({ className, intent, type = "button", ...props }: InputActionProps) {
   return (
@@ -112,10 +101,6 @@ export interface TextareaProps extends Omit<BaseInput.Props, "className" | "rend
   rows?: number;
 }
 
-/**
- * The multi-line counterpart to `Input`, with the same border, fill, and
- * states. It stands alone -- `InputGroup` adornments assume a single line.
- */
 export function Textarea({ className, rows = 4, ...props }: TextareaProps) {
   return (
     <BaseInput

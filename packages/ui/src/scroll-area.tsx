@@ -5,16 +5,7 @@ export interface ScrollAreaProps extends Omit<BaseScrollArea.Root.Props, "classN
   className?: string;
 }
 
-/**
- * A scrolling region with the same overlay scrollbar in every browser, in
- * place of the native one that Chrome draws as a gutter and Safari as an
- * overlay. The bar is hidden until the content scrolls and fades out again
- * once it stops, as on macOS; hovering the bar's edge brings it back so it can
- * be grabbed as it goes.
- *
- * Size the `ScrollArea` (it is the box), and put the content inside a
- * `ScrollAreaViewport`, which is the element that scrolls.
- */
+/** In place of the native scrollbar, which Chrome draws as a gutter and Safari as an overlay. */
 export function ScrollArea({ children, className, ...props }: ScrollAreaProps) {
   return (
     <BaseScrollArea.Root {...props} className={cx("min-h-0", className)}>
@@ -30,11 +21,6 @@ export interface ScrollAreaViewportProps extends Omit<BaseScrollArea.Viewport.Pr
   className?: string;
 }
 
-/**
- * The element that scrolls: `scrollTop`, `onScroll`, and sticky children all
- * belong to it. It fills the `ScrollArea`, so the content can be its children
- * directly.
- */
 export function ScrollAreaViewport({ className, ...props }: ScrollAreaViewportProps) {
   return (
     <BaseScrollArea.Viewport

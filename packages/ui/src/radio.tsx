@@ -6,7 +6,6 @@ export interface RadioGroupProps extends Omit<BaseRadioGroup.Props, "className">
   className?: string;
 }
 
-/** Stacks its radios; selection and arrow-key movement are Base UI's. */
 export function RadioGroup({ className, ...props }: RadioGroupProps) {
   return <BaseRadioGroup {...props} className={cx("flex flex-col gap-3", className)} />;
 }
@@ -15,7 +14,6 @@ export interface RadioProps extends Omit<BaseRadio.Root.Props, "className"> {
   className?: string;
 }
 
-/** The circle alone; label it the way you would a `Checkbox`. */
 export function Radio({ className, ...props }: RadioProps) {
   return (
     <BaseRadio.Root

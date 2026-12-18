@@ -1,41 +1,60 @@
 # @studio/app
 
-What every studio app shares above the design system: starting the page, the
-account screens, the StarlingDB file an account syncs, and saving. The notebook
-and Plates build on it; `@studio/ui` holds the components it draws with.
+What every early bird app shares above the design system: starting the page,
+the account screens, the synced data file, and saving.
 
-- **Starting an app.** `mountRoot` (`@studio/app/mount`) starts the page in
-  `#root`, with the icons' size and the system's menu kept to text.
-- **Offline and updates.** `registerServiceWorker` (`@studio/app/pwa`) registers
-  the service worker an app's build makes with `vite-plugin-pwa`, and looks for
-  a new version hourly and on coming back to the foreground. `UpdatePrompt`
-  asks before reloading into one.
-- **Account.** `AccountPanel` and `WelcomeDialog` sign in with an emailed code and
-  unlock the account's key with its passphrase (`src/account/`,
-  `docs/decisions/encryption.md`). They read an `Account` from `AccountProvider`:
-  the Starling session and the sync whose trouble they report, with no database.
-  `useAccountNeedsAttention` says when the account needs the user: to sign in
-  again or enter the passphrase.
-- **StarlingDB data.** `accountData` (`@studio/app/account-data`) is the session's side of it, which
-  says which file is open, a local one or the account's, and when it syncs.
-  `@studio/app/account-client` holds what the app gives StarlingDB's
-  `createClient` for that, and `openAccount`, which opens the session over it and
-  gives the account screens the session and the client's sync
-  (`docs/decisions/plates-starlingdb.md`). Plates' tests cover it.
-- **Saving.** `save` runs a write without waiting on it and shows
-  `SaveFailedDialog` if it fails;
-  `useDebouncedSave` saves typing after a pause, and what is pending when the
-  app goes to the background.
-- **Reading.** `useLastRead` keeps a read's last result on screen while the
-  next one loads.
-- **Pages.** `Page` frames each screen, `PageCover` is a top-level screen's
-  header with a large title, and `ReadFailed` is what a screen shows when its
-  data can't be read.
-- **AI.** `postToAi` (`@studio/app/ai`) calls the `ai` Worker without credentials,
-  so the request can't be tied to an account (`docs/decisions/ai-worker.md`).
-
-```bash
-pnpm exec vp run --filter @studio/app build   # type-check
+```sh
+pnpm --filter <your-app> add @studio/app --workspace
 ```
 
-It has no tests of its own.
+```tsx
+import { mountRoot } from "@studio/app/mount";
+import { registerServiceWorker } from "@studio/app/pwa";
+import { App } from "./app/app";
+
+registerServiceWorker();
+mountRoot()(<App />);
+// renders <App /> in #root, and installs the build's service worker
+```
+
+## What's in it
+
+- **Starting and updating.** `mountRoot`, `registerServiceWorker`, and
+  `UpdatePrompt`, which asks before reloading into a new version.
+- **Account screens.** `AccountPanel` and `WelcomeDialog` sign in with an
+  emailed code and unlock the account's key with its passphrase.
+- **Synced data.** `accountData` (`/account-data`) and `openAccount`
+  (`/account-client`) join a Starling session to an app's StarlingDB file.
+- **Saving and reading.** `save`, `useDebouncedSave`, `SaveFailedDialog` and
+  `useLastRead`.
+- **Pages.** `Page`, `PageCover` and `ReadFailed`.
+- **AI.** `postToAi` (`/ai`) calls the ai Worker without credentials.
+
+There are no generated API docs. Exports are listed in
+[`src/index.ts`](https://github.com/byearlybird/studio/blob/main/packages/app/src/index.ts) and the `exports` of
+[`package.json`](https://github.com/byearlybird/studio/blob/main/packages/app/package.json).
+
+## Runtimes
+
+Browsers, with React 19 as a peer dependency and an app built with Vite and
+`vite-plugin-pwa`. It ships TypeScript source with no build step. It has no
+tests of its own; Plates' tests cover the data side.
+
+## When not to use it
+
+- For something one app needs. Keep it in that app until a second app wants it.
+- For a styled component with no account or data in it. That belongs in
+  [`@studio/ui`](https://github.com/byearlybird/studio/blob/main/packages/ui/README.md).
+- For the session itself. That is
+  [`@byearlybird/starling-client`](https://github.com/byearlybird/studio/blob/main/packages/starling-client/README.md).
+
+## Stability
+
+Version 0.x and private to the [early bird studio](https://github.com/byearlybird/studio/blob/main/README.md) workspace: it
+is not published to a registry and makes no semver promise. A breaking change
+lands in the same commit as the apps it breaks.
+
+Background: [encryption](https://github.com/byearlybird/studio/blob/main/docs/adr/0003-end-to-end-encryption-unlocked-by-a-passphrase.md),
+[StarlingDB in the apps](https://github.com/byearlybird/studio/blob/main/docs/adr/0005-app-records-in-starlingdb.md) and
+[the ai Worker](https://github.com/byearlybird/studio/blob/main/docs/adr/0007-anonymous-stateless-ai-worker.md). License:
+[MPL 2.0](https://github.com/byearlybird/studio/blob/main/LICENSE).

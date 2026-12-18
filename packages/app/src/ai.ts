@@ -2,20 +2,16 @@ import { Err, Ok } from "@studio/utils";
 import type { Result } from "@studio/utils";
 
 /**
- * The ai Worker (apps/ai), on its own origin: it has no account database and
- * keeps no logs, so a request to it can't be tied to anyone
- * (docs/decisions/ai-worker.md). `pnpm dev:ai` serves it on 8787.
+ * On its own origin, with no account database and no logs, so a request to it can't be tied to
+ * anyone (docs/adr/0007-anonymous-stateless-ai-worker.md).
  */
 const AI_URL = import.meta.env.DEV ? "http://localhost:8787/" : "https://ai.byearlybird.com/";
 
-/** The Worker's answer, read in full: `ok` for a 2xx, else `body` is `{ error }` saying why. */
 type AiReply = { readonly ok: boolean; readonly status: number; readonly body: string };
 
 /**
- * Posts `body` as JSON to one of the Worker's routes. The request is
- * deliberately bare: no credentials, so the browser attaches neither cookies
- * nor auth, and no header beyond the content type. The error is a sentence to
- * show when no answer came back.
+ * Deliberately bare: no credentials, so the browser attaches neither cookies nor auth, and no
+ * header beyond the content type.
  */
 export async function postToAi(
   route: "recap" | "icon",

@@ -3,9 +3,6 @@ import { eventsOnDay } from "../src/calendar/calendar-day";
 import type { Occurrence } from "../src/calendar/calendar-day";
 import { eventLink } from "../src/calendar/calendar-event";
 
-// Dates are built in local time, so expectations hold in any time zone the tests run in.
-
-/** An all-day event, from local midnight to the midnight after its last day. */
 function allDay(title: string, first: Date, last: Date): Occurrence {
   const endMs = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1).getTime();
   return { title, allDay: true, startMs: first.getTime(), endMs };
@@ -67,7 +64,6 @@ test("an event's link is the first video-call address in its URL, location or no
   expect(eventLink("https://meet.google.com/abc", "Room 4", null)).toBe(
     "https://meet.google.com/abc",
   );
-  // A URL that isn't a call, such as an app's own or a tool's page, gives way to the notes'
   expect(
     eventLink("https://calendar.example.com/e/123", null, "Join at https://zoom.us/j/42."),
   ).toBe("https://zoom.us/j/42");
@@ -87,7 +83,6 @@ test("an event's link is the first video-call address in its URL, location or no
   expect(eventLink("https://facetime.apple.com/join#v=1&p=abc", null, null)).toBe(
     "https://facetime.apple.com/join#v=1&p=abc",
   );
-  // A look-alike host isn't the service
   expect(eventLink(null, null, "https://notzoom.us/j/1")).toBe(null);
   expect(eventLink("https://linear.app/team", "Room 4", "No call")).toBe(null);
 });

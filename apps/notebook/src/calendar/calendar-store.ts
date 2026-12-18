@@ -16,11 +16,6 @@ type VisibleCalendars = {
   readonly occurrences: readonly CalendarOccurrence[];
 };
 
-/**
- * What the last read found: the shown calendars' occurrences, and why each
- * account that failed did. Held on the page and read again on each launch:
- * the account record is what syncs, not its events.
- */
 type CalendarRead = {
   readonly occurrences: readonly CalendarOccurrence[];
   readonly errors: ReadonlyMap<CalendarAccountID, string>;
@@ -28,11 +23,9 @@ type CalendarRead = {
 
 const $calendarRead = atom<CalendarRead>({ occurrences: [], errors: new Map() });
 
-/** The calendars switched on and their occurrences, or null while no account is linked. */
 export function useVisibleCalendars(): VisibleCalendars | null {
   const accounts = useNotebookQuery("calendarAccounts", []);
   const { occurrences } = useStore($calendarRead);
-  // Kept the same between renders, so the day's events are only placed again when something changed
   return useMemo(() => {
     if (accounts === undefined || accounts.length === 0) return null;
     const calendars = accounts.flatMap((account) =>
@@ -41,27 +34,20 @@ export function useVisibleCalendars(): VisibleCalendars | null {
     const shown = new Set(calendars.map(({ id }) => id));
     return {
       calendars,
-      // A calendar switched off hides at once, before the read that leaves it out
       occurrences: occurrences.filter(({ calendarId }) => shown.has(calendarId)),
     };
   }, [accounts, occurrences]);
 }
 
-/** Why each account's last read failed, for Settings. */
 export function useCalendarErrors(): ReadonlyMap<CalendarAccountID, string> {
   return useStore($calendarRead).errors;
 }
 
-/** How long a read stands before the next is due. Providers ask clients not to poll much faster. */
+/** Providers ask clients not to poll much faster. */
 const READ_EVERY_MS = 5 * 60 * 1000;
-/** Coming back to the app reads again unless the last read is this fresh. */
 const FRESH_ON_RETURN_MS = 60 * 1000;
 
-/**
- * Keeps the calendars current: read on opening, when an account or a switch
- * changes, every few minutes, and on coming back to the app. Mounted once,
- * in the root layout. There's no push: CalDAV has none a browser can hear.
- */
+/** Polls, since CalDAV has no push a browser can hear. Mount it once. */
 export function useCalendarSync(): void {
   const accounts = useNotebookQuery("calendarAccounts", []);
   const actions = useCalendarAccountActions();
@@ -89,7 +75,6 @@ export function useCalendarSync(): void {
 type ReadRequest = {
   readonly accounts: readonly CalendarAccount[];
   readonly actions: CalendarAccountActions;
-  /** What the read depends on, so a sync that changed nothing reads nothing again. */
   readonly key: string;
 };
 
@@ -97,12 +82,6 @@ let lastRead: { key: string; atMs: number } | null = null;
 let reading = false;
 let queued: ReadRequest | null = null;
 
-/**
- * Reads unless the last read was of the same accounts and switches within
- * `maxAgeMs`. One read at a time: a request while one runs is queued, the
- * newest replacing any before it, and only a read nothing is queued after
- * shows its result.
- */
 function requestRead(
   accounts: readonly CalendarAccount[],
   actions: CalendarAccountActions,
@@ -141,19 +120,16 @@ function readKey(accounts: readonly CalendarAccount[]): string {
   );
 }
 
-/** The span read, as epoch milliseconds: from three months back to a year ahead. Days outside show none. */
 function readSpan(): { fromMs: number; toMs: number } {
   const today = startOfDay(new Date());
   return { fromMs: addDays(today, -92).getTime(), toMs: addDays(today, 366).getTime() };
 }
 
-/** Accounts whose calendars were found again since the page opened, so a new one appears. */
 const rediscovered = new Set<CalendarAccountID>();
 
 async function readAccounts({ accounts, actions }: ReadRequest): Promise<CalendarRead> {
   const { fromMs, toMs } = readSpan();
   const errors = new Map<CalendarAccountID, string>();
-  // A calendar that couldn't be read keeps what the last read found, rather than emptying
   const unread = new Set<string>();
   const read = await Promise.all(
     accounts.map(async (account) => {

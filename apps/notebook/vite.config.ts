@@ -3,13 +3,11 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, lazyPlugins } from "vite-plus";
 import { VitePWA } from "vite-plugin-pwa";
 
-// The page the `earlybird-notebook` Worker serves (wrangler.jsonc), installable to a home screen.
 export default defineConfig({
   plugins: lazyPlugins(() => [
     react(),
     tailwindcss(),
     VitePWA({
-      // A new version waits until the user accepts the in-app prompt (@studio/app's UpdatePrompt)
       registerType: "prompt",
       injectRegister: false,
       manifest: {
@@ -30,7 +28,6 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // The whole page is kept for offline use, StarlingDB's wasm included
         globPatterns: ["**/*.{js,css,html,png,woff2,wasm}"],
         navigateFallback: "/index.html",
         // The Worker answers /api/, so the service worker never serves the page there
@@ -45,7 +42,6 @@ export default defineConfig({
   server: {
     port: 1420,
     strictPort: true,
-    // As the Worker does in production (worker/index.ts): `pnpm dev:sync` answers /api/
     proxy: { "/api/": "http://localhost:8788" },
   },
 

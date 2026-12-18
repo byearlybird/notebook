@@ -63,7 +63,6 @@ const weekRowVariants = cva(
   },
 );
 
-// A day inside a week row; the row's `aria-pressed` restyles it on the fill.
 const weekDayVariants = cva("flex items-center justify-center rounded-detail", {
   variants: {
     today: {
@@ -83,14 +82,8 @@ const weekDayVariants = cva("flex items-center justify-center rounded-detail", {
   },
 });
 
-/** What a pick in the calendar chooses: a day, or the week a row holds. */
 type CalendarUnit = "day" | "week";
 
-/**
- * The month to jump around in. With `unit` "week", each row is one button that
- * picks its week, handing `onSelectDate` the Monday; weeks after this one
- * can't be picked, since nothing has been written in them yet.
- */
 export function MonthCalendar({
   selectedDate,
   today,
@@ -107,9 +100,8 @@ export function MonthCalendar({
   const [lastSelectedKey, setLastSelectedKey] = useState(selectedKey);
   const grid = useMemo(() => monthGrid(visibleMonth), [visibleMonth]);
 
-  // Scrolling or choosing a day keeps the calendar on that date's month. A
-  // picked week starts on its Monday, often in the month before, so the
-  // calendar stays put while that week is one of its rows.
+  // A picked week starts on its Monday, often in the month before, so the calendar stays put while
+  // that week is one of its rows.
   if (selectedKey !== lastSelectedKey) {
     setLastSelectedKey(selectedKey);
     const weekShown =
@@ -222,7 +214,6 @@ function DayCell({
   );
 }
 
-/** A week as one button: hovering or picking it fills the whole row. */
 function WeekRow({
   days,
   visibleMonth,

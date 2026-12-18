@@ -10,11 +10,6 @@ export interface SelectTriggerProps extends Omit<BaseSelect.Trigger.Props, "clas
   className?: string;
 }
 
-/**
- * The closed control: shaped and filled like `Input`, so a form of mixed
- * fields reads as one set. Put a `SelectValue` inside it; the chevron is drawn
- * here.
- */
 export function SelectTrigger({
   children,
   className,
@@ -74,10 +69,6 @@ export interface SelectPopupProps extends Omit<BaseSelect.Popup.Props, "classNam
   className?: string;
 }
 
-/**
- * The listbox, opened below the trigger rather than over it, so it reads the
- * same as `MenuPopup` and `ComboboxPopup`.
- */
 export function SelectPopup({ children, className, ...props }: SelectPopupProps) {
   return (
     <BaseSelect.Portal>
@@ -98,7 +89,6 @@ export interface SelectItemProps extends Omit<BaseSelect.Item.Props, "className"
   className?: string;
 }
 
-/** One option. Its children are the label; the check for the chosen one is drawn here. */
 export function SelectItem({ children, className, ...props }: SelectItemProps) {
   return (
     <BaseSelect.Item {...props} className={optionVariants({ className })}>

@@ -26,13 +26,12 @@ function snack(eatenAt: Date, health: number): Meal {
   };
 }
 
-// Local times, so the tests hold in any time zone
 const now = new Date(2026, 10, 9, 20, 0);
 
 describe("summarizeRange", () => {
   test("counts today and the days before it, and compares with the span before that", () => {
     const meals = [
-      meal(new Date(2026, 10, 9, 8, 0), 6, 4), // today
+      meal(new Date(2026, 10, 9, 8, 0), 6, 4),
       meal(new Date(2026, 10, 3, 0, 5), 9, 2), // first day of the 7, just after midnight
       meal(new Date(2026, 10, 2, 23, 55), 7, 5), // last day of the previous 7
       meal(new Date(2026, 9, 27, 12, 0), 3, 1), // first day of the previous 7
@@ -106,13 +105,12 @@ describe("snacks", () => {
       fullnessAverage: 6,
       healthAverage: 3,
     });
-    // The day with only a snack has health to chart, but no fullness
     expect(days.at(-2)).toMatchObject({ fullness: null, health: 5 });
   });
 
   test("leave a month's fullness empty, and stay out of its share on both targets", () => {
     const months = summarizeMonths([
-      meal(new Date(2026, 10, 2, 12, 0), 6, 4), // both
+      meal(new Date(2026, 10, 2, 12, 0), 6, 4),
       snack(new Date(2026, 10, 3, 12, 0), 1),
       snack(new Date(2026, 9, 3, 12, 0), 5),
     ]);
@@ -132,9 +130,9 @@ describe("snacks", () => {
 describe("summarizeMonths", () => {
   test("groups by local month, newest first, counting meals on both targets", () => {
     const meals = [
-      meal(new Date(2026, 9, 31, 23, 30), 6, 4), // both
-      meal(new Date(2026, 9, 1, 0, 30), 7, 3), // fullness only
-      meal(new Date(2026, 10, 1, 0, 30), 9, 5), // health only
+      meal(new Date(2026, 9, 31, 23, 30), 6, 4),
+      meal(new Date(2026, 9, 1, 0, 30), 7, 3),
+      meal(new Date(2026, 10, 1, 0, 30), 9, 5),
     ];
 
     const months = summarizeMonths(meals);

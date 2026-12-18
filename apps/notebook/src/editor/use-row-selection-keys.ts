@@ -6,7 +6,6 @@ import { selectionCommandFor } from "./entry-keys";
 import type { SelectionKeyResult } from "./entry-keys";
 import type { EntryEditor } from "./use-entry-editor";
 
-/** Keeps the row the arrows just moved to on screen, as a caret is kept. */
 function showSelectionHead(editor: EntryEditor): void {
   const state = editor.state.get();
   if (state.mode !== "selecting") return;
@@ -14,11 +13,6 @@ function showSelectionHead(editor: EntryEditor): void {
   head?.scrollIntoView({ block: "nearest" });
 }
 
-/**
- * The keys of rows selected whole. No row is open then, so no input has the
- * keyboard, and the presses are read from the page. What they do is the
- * editor's to decide (`selectionCommandFor`); only the clipboard is handled here.
- */
 export function useRowSelectionKeys(editor: EntryEditor, nodes: EntryNode[]): void {
   const run = useEffectEvent((result: SelectionKeyResult): boolean => {
     switch (result.kind) {
@@ -46,12 +40,10 @@ export function useRowSelectionKeys(editor: EntryEditor, nodes: EntryNode[]): vo
     function onKeyDown(event: KeyboardEvent) {
       // The press that selected the rows from inside a row was that row's, and reaches here after it.
       if (editor.state.get().mode !== "selecting" || event.defaultPrevented) return;
-      // A dialog or a field elsewhere on the page has the keyboard, and its keys are its own.
       const focused = document.activeElement;
       if (focused && focused !== document.body && !focused.closest("[data-entry-page]")) return;
       if (run(selectionCommandFor(event))) event.preventDefault();
     }
-    // A press anywhere drops the selection, as a click drops selected text; a press on a row then opens it.
     function onPointerDown() {
       editor.dispatch({ kind: "clearSelection" });
     }

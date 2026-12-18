@@ -20,7 +20,6 @@ async function allEntries(): Promise<Entry[]> {
   return await space.query("entries");
 }
 
-/** Every entry's text, in sibling order; for tests whose entries share one list. */
 async function textsInOrder(): Promise<string[]> {
   return (await allEntries()).toSorted(compareEntries).map((row) => row.text);
 }
@@ -110,7 +109,6 @@ test("splitEntry keeps the head of the text and files the parts right after it, 
   ]);
 
   expect(await textsInOrder()).toEqual(["call mom", "and dad", "pasted", "next"]);
-  // The cut keeps the entry's own status; only its text changes.
   expect(await stored(task.id)).toMatchObject({ status: "complete" });
 });
 
@@ -134,7 +132,6 @@ test("splitEntry nests parts under the entry, ahead of its children, and under o
     { id: nested, content: note("nested"), parentId: sibling },
   ]);
 
-  // The cut can make the entry a task, as a pasted checkbox does to an empty row.
   expect(await stored(parent.id)).toMatchObject({
     kind: "task",
     status: "complete",
@@ -150,7 +147,6 @@ test("splitEntry nests parts under the entry, ahead of its children, and under o
 });
 
 test("mergeNextEntry sets the text as last typed with the next entry's after it, and removes that entry", async () => {
-  // The stored text lags what was typed, which a pending save had yet to write.
   const kept = entry({ text: "buy", sortKey: "a0" });
   const next = entry({ text: "eggs", sortKey: "a1" });
   await insertAll(space, [kept, next]);
@@ -187,7 +183,6 @@ test("deleteEntries deletes a tree selected whole, and keeps an entry with a chi
 
 test("mergeEntry appends the text as last typed to another entry and removes it", async () => {
   const into = entry({ kind: "task", status: "incomplete", text: "buy milk", sortKey: "a0" });
-  // The stored text lags what was typed, which a pending save had yet to write.
   const merged = entry({ text: " and", sortKey: "a1" });
   await insertAll(space, [into, merged]);
 
@@ -209,7 +204,6 @@ test("updateEntry writes only content, leaving placement changed elsewhere intac
   const row = entry({ kind: "task", status: "incomplete" });
   await insertAll(space, [row]);
 
-  // Another device moves the row while this one still holds the old copy.
   await space.update("entries", row.id, { sortKey: "b0" });
   await entryActions.updateEntry(row.id, [{ kind: "setText", text: "buy oat milk" }]);
 
@@ -302,7 +296,6 @@ test("indenting twice in a row nests under the latest placement", async () => {
   const third = entry({ sortKey: "a2" });
   await insertAll(space, [first, second, third]);
 
-  // Fired without awaiting, as keyboard handlers do.
   await Promise.all([entryActions.indentEntry(second.id), entryActions.indentEntry(third.id)]);
 
   expect(await stored(third.id)).toMatchObject({ parentId: first.id });
@@ -401,12 +394,30 @@ test("moveEntryToDay does nothing to a child, which stays with its root, or to a
   expect(await stored(first.id)).toEqual(first);
 });
 
+test("moveEntriesToDay files each last on the day in the order given, passing over a child", async () => {
+  const older = entry({ date: dayKey("2026-09-01") });
+  const newer = entry({ date: dayKey("2026-09-02") });
+  const child = entry({ parentId: newer.id, date: dayKey("2026-09-02") });
+  const alreadyThere = entry({ date: dayKey("2026-09-04"), sortKey: "a5" });
+  await insertAll(space, [older, newer, child, alreadyThere]);
+
+  await entryActions.moveEntriesToDay([newer.id, child.id, older.id], new Date(2026, 8, 4));
+
+  const [movedNewer, movedOlder] = [await stored(newer.id), await stored(older.id)];
+  expect([movedNewer?.date, movedOlder?.date]).toEqual([
+    dayKey("2026-09-04"),
+    dayKey("2026-09-04"),
+  ]);
+  expect(alreadyThere.sortKey < (movedNewer?.sortKey ?? "")).toBe(true);
+  expect((movedNewer?.sortKey ?? "") < (movedOlder?.sortKey ?? "")).toBe(true);
+  expect(await stored(child.id)).toMatchObject({ parentId: newer.id, date: dayKey("2026-09-04") });
+});
+
 test("indentEntry and outdentEntry say whether the entry moved", async () => {
   const first = entry({ text: "first", sortKey: "a0" });
   const second = entry({ text: "second", sortKey: "a1" });
   await insertAll(space, [first, second]);
 
-  // Nothing is above the first row to nest it under, and a root has nowhere to lift out to.
   expect(await entryActions.indentEntry(first.id)).toBe(false);
   expect(await entryActions.outdentEntry(first.id)).toBe(false);
   expect(await entryActions.indentEntry(second.id)).toBe(true);

@@ -5,10 +5,6 @@ export interface BadgeProps extends Omit<useRender.ComponentProps<"span">, "clas
   className?: string;
 }
 
-/**
- * A short label that does nothing when pressed, such as a tag. It stays on one
- * line and truncates. In a list, `render` it as the item (`render={<li />}`).
- */
 export function Badge({ className, ref, render, ...props }: BadgeProps) {
   return useRender({
     defaultTagName: "span",

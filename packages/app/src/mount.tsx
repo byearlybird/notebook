@@ -3,14 +3,8 @@ import { StrictMode } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 
-/** Icons default to 24px; a container or class sizes one where it needs another size. */
 const ICONS = { size: 24 };
 
-/**
- * Starts a page in `#root` and returns what renders into it, with what every app's page has:
- * the icons' default size, and the system's menu kept to text. An app calls it from its
- * `main.tsx`.
- */
 export function mountRoot(): (children: ReactNode) => void {
   const element = document.getElementById("root");
   if (!element) throw new Error("Missing #root element");
@@ -24,11 +18,7 @@ export function mountRoot(): (children: ReactNode) => void {
     );
 }
 
-/**
- * A right-click anywhere else would open the browser's own menu, which offers
- * to reload the page. Where there is text to act on, a field or a selection,
- * the system's menu stays: it holds cut, copy, paste and spelling.
- */
+/** Away from text, the browser's own menu offers to reload the page. */
 function keepSystemMenuToText(event: MouseEvent): void {
   const onField =
     event.target instanceof Element &&

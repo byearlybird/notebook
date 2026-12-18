@@ -6,14 +6,7 @@ import type { Account } from "../account/account";
 import { dataFile } from "./account-data";
 import type { AccountData, DataTarget } from "./account-data";
 
-// What an app gives StarlingDB's `createClient` so that its database syncs as the account
-// signed in (docs/decisions/plates-starlingdb.md).
-
-/**
- * The name of this device's copy of the data, which stamps its writes and which the server
- * sees. Random, made once and kept under `<name>:device`, so the copy has the same name every
- * time.
- */
+/** Stamps this device's writes, so it has to stay the same. The server sees it. */
 export function deviceName(name: string): string {
   const key = `${name}:device`;
   const saved = localStorage.getItem(key);
@@ -23,11 +16,7 @@ export function deviceName(name: string): string {
   return device;
 }
 
-/**
- * How a target's file opens. An account's file is sealed with the account's secret and syncs
- * with its space's database on the server at `serverUrl`, polling: the server has no
- * socket for a change feed.
- */
+/** Syncs by polling: the server has no socket for a change feed. */
 export function openOptions(name: string, target: DataTarget, serverUrl: string): OpenOptions {
   const file = dataFile(name, target);
   if (target.kind !== "account-syncing") return { file };
@@ -38,11 +27,7 @@ export function openOptions(name: string, target: DataTarget, serverUrl: string)
   };
 }
 
-/**
- * `fetch` for the client's sync requests, and a `SessionData.onSessionRefused` that hears of
- * each one the server answers 401, which is how a device that stays open learns its session
- * ended.
- */
+/** A sync answered 401 is how a device that stays open learns its session ended. */
 export function syncFetch(fetch: typeof globalThis.fetch): {
   fetch: typeof globalThis.fetch;
   onSessionRefused: SessionData["onSessionRefused"];
@@ -64,7 +49,6 @@ export function syncFetch(fetch: typeof globalThis.fetch): {
   };
 }
 
-/** How many of a StarlingDB client's syncs have failed in a row, for the account views. */
 function accountSync(client: {
   onStatus(listener: (status: OverallStatus) => void): () => void;
 }): Account["sync"] {
@@ -86,10 +70,6 @@ function accountSync(client: {
   };
 }
 
-/**
- * Opens the Starling session of the app called `name` over its data, and gives the account
- * views the session and the client's sync.
- */
 export function openAccount({
   name,
   data,
@@ -104,8 +84,7 @@ export function openAccount({
   const session = openSession({
     name,
     data: data.session,
-    // Not `<name>:keys`, where builds that synced through Starling kept a key without the
-    // secret StarlingDB takes.
+    // Not `<name>:keys`, where a device may still hold a key without the secret StarlingDB takes.
     names: { keys: `${name}:account-key` },
     server,
   });

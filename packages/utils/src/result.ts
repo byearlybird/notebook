@@ -1,6 +1,3 @@
-// Failures on bad input, and exhaustive handling of unions (docs/decisions/code-conventions.md).
-
-/** The value of an operation that can fail on bad input, or why it failed. */
 export type Result<T, E> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly error: E };

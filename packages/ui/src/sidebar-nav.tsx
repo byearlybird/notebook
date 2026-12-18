@@ -6,13 +6,6 @@ import { useSelectorFill } from "./use-selector-fill";
 
 export type SidebarNavProps = ComponentPropsWithRef<"nav">;
 
-/**
- * The app's top-level navigation on a wide screen, in place of `TabBar`: a
- * column of destinations. One selector fill sits behind them and slides to
- * the current one. Items may sit in groups (a foot section, say); the fill
- * crosses between them. It is a `nav`, so give it an `aria-label` when the
- * page has more than one.
- */
 export function SidebarNav({ className, children, ref, ...props }: SidebarNavProps) {
   const { containerRef, fillRef } = useSelectorFill();
 
@@ -34,15 +27,10 @@ export function SidebarNav({ className, children, ref, ...props }: SidebarNavPro
 }
 
 export interface SidebarNavItemProps extends Omit<useRender.ComponentProps<"a">, "className"> {
-  /** The current page: marked `aria-current="page"`, where the fill sits. */
   active?: boolean;
   className?: string;
 }
 
-/**
- * One destination, its icon beside its label. It renders an anchor; hand a
- * link that navigates in-app to `render` (`render={<a href="/history" onClick={…} />}`). The icon goes in as a child `svg`.
- */
 export function SidebarNavItem({
   active = false,
   className,

@@ -1,26 +1,17 @@
 import { Err, Ok } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 
-/**
- * An XML element by its local name, its namespace prefix dropped: the
- * multistatus replies CalDAV servers send use DAV: and CalDAV names that never
- * clash, under whatever prefixes each server picks.
- */
+/** Namespace prefixes, which each server picks, are dropped: DAV: and CalDAV names never clash. */
 export type XmlElement = {
   readonly name: string;
-  /** By local name, as `name` is: `<c:comp name="VEVENT"/>` has `{ name: "VEVENT" }`. */
   readonly attributes: Readonly<Record<string, string>>;
   readonly children: readonly XmlElement[];
-  /** The text directly inside it, entities and CDATA read. */
   readonly text: string;
 };
 
 /**
- * Reads a CalDAV reply. Written here rather than with `DOMParser`, which a
- * Web Worker lacks and the tests' DOM (happy-dom) misreads, refusing CDATA.
- * It reads elements, text, CDATA and the five named and numeric entities,
- * skips comments, processing instructions and declarations such as a DOCTYPE,
- * and refuses unbalanced tags.
+ * Written here rather than with `DOMParser`, which a Web Worker lacks and the tests' DOM
+ * (happy-dom) misreads, refusing CDATA.
  */
 export function parseXml(source: string): Result<XmlElement, ParseError> {
   const invalid = Err<ParseError>({ kind: "invalid", label: "XML" });
@@ -46,7 +37,6 @@ export function parseXml(source: string): Result<XmlElement, ParseError> {
       continue;
     }
     if (source.startsWith("<!", tag) || source.startsWith("<?", tag)) {
-      // A comment, a processing instruction such as `<?xml …?>`, or a declaration such as `<!DOCTYPE …>`
       const closer = source.startsWith("<!--", tag) ? "-->" : source[tag + 1] === "?" ? "?>" : ">";
       const end = source.indexOf(closer, tag);
       if (end === -1) return invalid;
@@ -82,7 +72,6 @@ export function parseXml(source: string): Result<XmlElement, ParseError> {
   return root === undefined ? invalid : Ok(root);
 }
 
-/** Where the tag starting at `from` ends: its first `>` outside a quoted attribute value, or -1. */
 function tagEnd(source: string, from: number): number {
   let quote: string | null = null;
   for (let at = from; at < source.length; at++) {
@@ -120,7 +109,6 @@ function decodeEntities(text: string): string | null {
   return unreadable ? null : decoded;
 }
 
-/** The element's descendants named `name`, in document order. */
 export function descendants(element: XmlElement, name: string): XmlElement[] {
   const found: XmlElement[] = [];
   for (const child of element.children) {
@@ -130,7 +118,6 @@ export function descendants(element: XmlElement, name: string): XmlElement[] {
   return found;
 }
 
-/** The text of the element's first descendant named `name`, trimmed, or null. */
 export function descendantText(element: XmlElement, name: string): string | null {
   const [first] = descendants(element, name);
   return first === undefined ? null : first.text.trim();

@@ -30,7 +30,6 @@ const ICONS = {
   plant: PlantIcon,
 } as const satisfies Record<HabitIconName, Icon>;
 
-/** Filled in the accent once the habit is done, so done and not done read apart at a glance. */
 export function HabitIcon({ icon, done = false }: { icon: HabitIconName; done?: boolean }) {
   const Glyph = ICONS[icon];
   return done ? (

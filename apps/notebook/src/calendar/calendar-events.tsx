@@ -1,9 +1,10 @@
-import { CalendarBlankIcon } from "@phosphor-icons/react";
-import { DrawerCloseButton, Sheet, useIsDesktop } from "@studio/ui";
+import { CalendarBlankIcon, NotePencilIcon } from "@phosphor-icons/react";
+import { Button, DrawerCloseButton, Sheet } from "@studio/ui";
 import { useToday } from "@studio/app";
 import { absurd, formatCalendarDate, isSameDay } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useEffect, useMemo, useState } from "react";
+import { QuietButton } from "../app/quiet-button";
 import { eventsOnDay } from "./calendar-day";
 import type { CalendarEvent, DayEvent } from "./calendar-day";
 import type { CalendarOccurrence } from "./calendar-event";
@@ -12,13 +13,15 @@ import { EventFacts } from "./event-details";
 
 type ListedEvent = DayEvent<CalendarOccurrence>;
 
-/**
- * The calendars' events on the selected day, under the month
- * calendar in the desktop sidebar. The month already shows which day, so
- * there's no heading, and a day with nothing on it shows nothing. A row opens
- * the event in a drawer. A narrow screen lists them from `DayEventsButton`.
- */
-export function CalendarEvents({ date, today }: { date: Date; today: Date }) {
+export function CalendarEvents({
+  date,
+  today,
+  onAddToNotes,
+}: {
+  date: Date;
+  today: Date;
+  onAddToNotes: (title: string) => void;
+}) {
   const { events, calendarName } = useDayEvents(date);
   const isToday = isSameDay(date, today);
   const nowMs = useMinute(isToday);
@@ -28,16 +31,14 @@ export function CalendarEvents({ date, today }: { date: Date; today: Date }) {
   if (events.length === 0) return null;
 
   return (
-    // Ruled off from the month above.
     <section aria-label="Events" className="mt-5 flex flex-col gap-1 border-t border-border pt-4">
       <ul className="-mx-2 flex flex-col">
         {events.map((listed, index) => {
           const progress = isToday ? progressAt(listed.event, nowMs) : "later";
           return (
             // Occurrences of a repeating event share an ID, and the list is rebuilt whole
-            <li key={index}>
-              <button
-                type="button"
+            <li key={index} className="group flex items-start gap-1">
+              <QuietButton
                 aria-haspopup="dialog"
                 className={eventRow({ progress })}
                 onClick={() => {
@@ -47,7 +48,11 @@ export function CalendarEvents({ date, today }: { date: Date; today: Date }) {
               >
                 <span className={eventTime({ progress })}>{timeLabel(listed.event)}</span>
                 <span className="min-w-0 wrap-anywhere">{listed.event.title}</span>
-              </button>
+              </QuietButton>
+              <AddToNotesButton
+                className="-my-1.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                onClick={() => onAddToNotes(listed.event.title)}
+              />
             </li>
           );
         })}
@@ -65,18 +70,13 @@ export function CalendarEvents({ date, today }: { date: Date; today: Date }) {
   );
 }
 
-/**
- * Under a day's header on a narrow screen, one of the day's events and how
- * many more there are, opening a drawer with each in full: today's next one,
- * or another day's first. Nothing on a day without any, or on a wide screen,
- * where the sidebar lists them.
- */
-export function DayEventsButton({ date }: { date: Date }) {
-  // Checked before the day's events are placed, which a wide screen never shows.
-  return useIsDesktop() ? null : <DayEventsPreview date={date} />;
-}
-
-function DayEventsPreview({ date }: { date: Date }) {
+export function DayEventsButton({
+  date,
+  onAddToNotes,
+}: {
+  date: Date;
+  onAddToNotes: (title: string) => void;
+}) {
   const today = useToday();
   const { events, calendarName } = useDayEvents(date);
   const isToday = isSameDay(date, today);
@@ -91,10 +91,9 @@ function DayEventsPreview({ date }: { date: Date }) {
 
   return (
     <>
-      <button
-        type="button"
+      <QuietButton
         aria-haspopup="dialog"
-        className="-mx-1 mb-2 flex max-w-full items-center gap-1.5 rounded-control px-1 py-0.5 text-caption font-medium text-text-muted transition-colors hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none [&>svg]:size-3.5"
+        className="-mx-2 mb-2 flex max-w-full items-center gap-1.5 text-caption font-medium text-text-muted hover:text-text [&>svg]:size-3.5"
         onClick={() => setOpen(true)}
       >
         <CalendarBlankIcon aria-hidden="true" className="shrink-0" />
@@ -107,7 +106,7 @@ function DayEventsPreview({ date }: { date: Date }) {
           {shown.listed.event.title}
         </span>
         {events.length > 1 && <span className="shrink-0">· {events.length - 1} more</span>}
-      </button>
+      </QuietButton>
       <Sheet
         open={open}
         onOpenChange={setOpen}
@@ -115,12 +114,22 @@ function DayEventsPreview({ date }: { date: Date }) {
       >
         <ul className="flex flex-col gap-5">
           {events.map(({ event, occurrence }, index) => (
-            // Occurrences of a repeating event share an ID, and the list is rebuilt whole
             <li
               key={index}
               className="flex flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0"
             >
-              <h3 className="text-label font-semibold wrap-anywhere">{event.title}</h3>
+              <div className="flex items-start gap-2">
+                <h3 className="min-w-0 flex-1 text-label font-semibold wrap-anywhere">
+                  {event.title}
+                </h3>
+                <AddToNotesButton
+                  className="-my-1.5"
+                  onClick={() => {
+                    setOpen(false);
+                    onAddToNotes(event.title);
+                  }}
+                />
+              </div>
               <EventFacts occurrence={occurrence} calendarName={calendarName(occurrence)} />
             </li>
           ))}
@@ -130,10 +139,21 @@ function DayEventsPreview({ date }: { date: Date }) {
   );
 }
 
-/**
- * Today's event to preview: the timed one under way or next, or else an
- * all-day one, since it lasts all day; once all have ended, the first.
- */
+function AddToNotesButton({ className, onClick }: { className?: string; onClick: () => void }) {
+  return (
+    <Button
+      intent="ghost"
+      size="icon-sm"
+      aria-label="Add to notes"
+      title="Add to notes"
+      className={className}
+      onClick={onClick}
+    >
+      <NotePencilIcon aria-hidden="true" />
+    </Button>
+  );
+}
+
 function nextUp(
   events: readonly ListedEvent[],
   first: ListedEvent,
@@ -146,7 +166,6 @@ function nextUp(
   return timed ?? ahead[0] ?? { listed: first, progress: "past" };
 }
 
-/** The day's events from the calendars switched on, and a way to name an event's calendar. */
 function useDayEvents(date: Date): {
   events: ListedEvent[];
   calendarName: (occurrence: CalendarOccurrence) => string | null;
@@ -164,14 +183,11 @@ function useDayEvents(date: Date): {
 
 type Progress = "past" | "now" | "later";
 
-const eventRow = cva(
-  "flex w-full gap-2 rounded-control px-2 py-1 text-left text-label transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none",
-  {
-    variants: {
-      progress: { past: "text-text-disabled", now: "text-text", later: "text-text" },
-    },
+const eventRow = cva("flex min-w-0 flex-1 gap-2 text-label", {
+  variants: {
+    progress: { past: "text-text-disabled", now: "text-text", later: "text-text" },
   },
-);
+});
 
 const eventTime = cva("w-16 shrink-0 text-caption tabular-nums", {
   variants: {
@@ -179,7 +195,6 @@ const eventTime = cva("w-16 shrink-0 text-caption tabular-nums", {
   },
 });
 
-/** Where today's event stands at `nowMs`. An all-day event is never over until the day is. */
 function progressAt(event: CalendarEvent, nowMs: number): Progress {
   switch (event.kind) {
     case "all-day":
@@ -211,15 +226,12 @@ function formatTime(ms: number): string {
   return new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
-/**
- * The time, moving on each minute while `ticking`, so today's events dim as
- * they end. Read again when ticking starts, since it stood still until then.
- */
 function useMinute(ticking: boolean): number {
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
     if (!ticking) return;
     const tick = () => setNowMs(Date.now());
+    // Catches up after standing still while not ticking
     const first = window.setTimeout(tick, 0);
     const interval = window.setInterval(tick, 60 * 1000);
     return () => {
