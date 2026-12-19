@@ -1,6 +1,6 @@
 import { formatCalendarDate, formatRelativeDay, formatWeekday } from "@studio/utils";
 import type { ReactNode } from "react";
-import { SectionHeader } from "../app/section-header";
+import { SectionHeader } from "../shared/section-header";
 
 type DayLabel = { primary: string; secondary: string | null };
 

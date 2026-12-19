@@ -37,7 +37,6 @@ jobs:
           changed=$(git diff --name-only HEAD^1 HEAD)
           shared='pnpm-lock\.yaml|\.github/workflows/preview\.yml'
           apps=()
-          if grep -qE "^(apps/ui/|packages/ui/|$shared)" <<<"$changed"; then apps+=(ui); fi
           if grep -qE "^(apps/notebook/|packages/|$shared)" <<<"$changed"; then apps+=(notebook); fi
           echo "apps=${apps[*]}" | tee -a "$GITHUB_OUTPUT"
 
@@ -59,7 +58,7 @@ jobs:
       # One comment for every app, since each run edits the workflow's last comment
       - name: Create Previews
         run: |
-          declare -A label=([ui]="Component gallery" [notebook]="Notebook (signed out)")
+          declare -A label=([notebook]="Notebook (signed out)")
           echo "### Preview" > "$RUNNER_TEMP/comment.md"
           echo >> "$RUNNER_TEMP/comment.md"
           for app in $APPS; do

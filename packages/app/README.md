@@ -46,7 +46,7 @@ tests of its own; Plates' tests cover the data side.
 
 - For something one app needs. Keep it in that app until a second app wants it.
 - For a styled component with no account or data in it. That belongs in
-  [`@studio/ui`](https://github.com/byearlybird/studio/blob/main/packages/ui/README.md).
+  [`@byearlybird/ui`](https://github.com/byearlybird/ui).
 - For the session itself. That is
   [`@byearlybird/starling-client`](https://github.com/byearlybird/studio/blob/main/packages/starling-client/README.md).
 

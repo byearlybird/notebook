@@ -1,7 +1,7 @@
 import { CalendarEvents } from "../calendar/calendar-events";
 import { HomeModeSwitch } from "./home-mode-switch";
 import type { HomeMode } from "./home-mode-switch";
-import { MonthCalendar } from "./month-calendar";
+import { MonthCalendar } from "../shared/month-calendar";
 
 export function HomeSidebar({
   selectedDate,

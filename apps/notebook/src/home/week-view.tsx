@@ -1,9 +1,9 @@
-import { Button } from "@studio/ui";
+import { Button } from "@byearlybird/ui";
 import { localDayKey, parseDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { Fragment, memo, useEffect, useLayoutEffect, useRef } from "react";
 import type { MouseEvent, Ref } from "react";
-import { ScrollPane } from "../app/scroll-pane";
+import { ScrollPane } from "../shared/scroll-pane";
 import { DayEventsButton } from "../calendar/calendar-events";
 import { DayHeader } from "./day-header";
 import { EntryArea } from "../editor/entry-area";

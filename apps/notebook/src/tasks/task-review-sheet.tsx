@@ -1,11 +1,20 @@
 import { CaretLeftIcon } from "@phosphor-icons/react";
 import { save, useLastRead } from "@studio/app";
-import { Button, DrawerCloseButton, Sheet, TextButton, useIsDesktop } from "@studio/ui";
+import {
+  Button,
+  Sheet,
+  SheetBar,
+  SheetCloseButton,
+  SheetHeader,
+  SheetPopup,
+  TextButton,
+  useIsDesktop,
+} from "@byearlybird/ui";
 import { localDayFromKey } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useState } from "react";
-import { useEntryActions } from "../entries/use-notebook";
-import { MonthCalendar } from "../home/month-calendar";
+import { useEntryActions } from "../use-notebook";
+import { MonthCalendar } from "../shared/month-calendar";
 import { canMove, filedLabel } from "./task-queries";
 import { currentTask, moveTheRest, recordOutcome, tallyReview } from "./task-review";
 import type { ReviewOutcome, TaskReview } from "./task-review";
@@ -52,32 +61,34 @@ export function TaskReviewSheet({
         setScreen("task");
         onClose();
       }}
-      title={pickingDate ? "Move to date" : "Review past tasks"}
-      titleDisplay={pickingDate ? "inline" : "large"}
-      titleLeading={
-        pickingDate ? (
-          <Button
-            intent="ghost"
-            size="icon-sm"
-            aria-label="Back to the task"
-            onClick={() => setScreen("task")}
-          >
-            <CaretLeftIcon />
-          </Button>
-        ) : null
-      }
     >
-      {isDesktop ? <DrawerCloseButton /> : null}
-      {shown ? (
-        <ReviewBody
-          review={shown}
-          screen={screen}
-          today={today}
-          onScreen={setScreen}
-          onChange={onChange}
-          onClose={onClose}
-        />
-      ) : null}
+      <SheetPopup>
+        {pickingDate ? (
+          <SheetBar title="Move to date">
+            <Button
+              intent="ghost"
+              size="icon-sm"
+              aria-label="Back to the task"
+              onClick={() => setScreen("task")}
+            >
+              <CaretLeftIcon />
+            </Button>
+          </SheetBar>
+        ) : (
+          <SheetHeader title="Review past tasks" />
+        )}
+        {isDesktop ? <SheetCloseButton /> : null}
+        {shown ? (
+          <ReviewBody
+            review={shown}
+            screen={screen}
+            today={today}
+            onScreen={setScreen}
+            onChange={onChange}
+            onClose={onClose}
+          />
+        ) : null}
+      </SheetPopup>
     </Sheet>
   );
 }

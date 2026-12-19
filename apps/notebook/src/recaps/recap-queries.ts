@@ -2,7 +2,7 @@ import { useLastRead } from "@studio/app";
 import { daySpan } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { useMemo } from "react";
-import { useNotebookQuery } from "../entries/use-notebook";
+import { useNotebookQuery } from "../use-notebook";
 import { newestByWeek } from "./recap-week";
 import type { Recap } from "./recap-schema";
 

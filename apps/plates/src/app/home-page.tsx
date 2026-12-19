@@ -1,6 +1,6 @@
 import { GearIcon, PlusIcon } from "@phosphor-icons/react";
 import { Page, PageCover } from "@studio/app";
-import { Button, TabBar, TabBarItem, useIsDesktop } from "@studio/ui";
+import { Button, TabBar, TabBarItem, useIsDesktop } from "@byearlybird/ui";
 import { cva } from "class-variance-authority";
 import { useState } from "react";
 import type { Meal } from "../meals/meal-schema";

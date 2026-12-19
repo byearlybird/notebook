@@ -1,5 +1,5 @@
 import { GearIcon, PlusIcon } from "@phosphor-icons/react";
-import { Button, SidebarNav, SidebarNavItem } from "@studio/ui";
+import { Button, SidebarNav, SidebarNavItem } from "@byearlybird/ui";
 import { VIEWS } from "./views";
 import type { View } from "./views";
 

@@ -1,12 +1,12 @@
 import { CaretRightIcon, RowsIcon, SparkleIcon } from "@phosphor-icons/react";
-import { Button, Card, EmptyState, Working } from "@studio/ui";
+import { Button, Card, EmptyState, Working } from "@byearlybird/ui";
 import { addDays, dateRange, localDayFromKey, localDayKey, startOfWeek } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ScrollPane } from "../app/scroll-pane";
+import { ScrollPane } from "../shared/scroll-pane";
 import type { EntryDay, EntryNode } from "../entries/entry-model";
 import { useHomeEntries } from "../entries/use-home-entries";
-import { useNotebookQuery } from "../entries/use-notebook";
+import { useNotebookQuery } from "../use-notebook";
 import { HabitIcon } from "../habits/habit-icon";
 import { habitWeeks } from "../habits/habit-lanes";
 import type { HabitLane } from "../habits/habit-lanes";

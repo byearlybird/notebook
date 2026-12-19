@@ -1,6 +1,6 @@
 import { useToday } from "@studio/app";
 import { BowlFoodIcon, LeafIcon, SpinnerIcon } from "@phosphor-icons/react";
-import { Chip, EmptyState } from "@studio/ui";
+import { Chip, EmptyState } from "@byearlybird/ui";
 import { formatCalendarDate, formatRelativeDay } from "@studio/utils";
 import { useMemo } from "react";
 import type { Meal } from "./meal-schema";

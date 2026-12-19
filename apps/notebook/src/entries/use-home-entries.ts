@@ -7,7 +7,7 @@ import type { Entry } from "./entry-schema";
 import { daySpan } from "@studio/utils";
 import { useEffect, useMemo, useState } from "react";
 import { $unsavedEntries, $unsavedMoves, confirmUnsaved, withUnsaved } from "./unsaved-entries";
-import { useNotebookQuery } from "./use-notebook";
+import { useNotebookQuery } from "../use-notebook";
 
 const NO_ENTRIES: Entry[] = [];
 

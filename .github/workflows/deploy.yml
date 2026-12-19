@@ -26,7 +26,6 @@ jobs:
       matrix:
         include:
           - { app: sync, script: release }
-          - { app: ui, script: release }
           - { app: ai, script: release }
           - { app: notebook, script: release }
           - { app: plates, script: release }

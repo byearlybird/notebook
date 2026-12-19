@@ -1,13 +1,19 @@
-@import "@studio/ui/theme.css";
+@import "@fontsource-variable/karla";
+@import "@byearlybird/ui/theme.css";
 @import "@fontsource-variable/fraunces";
 
 /* Tailwind scans only this app's `src` by itself. Classes in a package not declared here are
-   dropped silently. */
-@source "../../../packages/ui/src";
+   dropped silently; `@byearlybird/ui`'s theme declares its own. */
 @source "../../../packages/app/src";
 
 @theme {
   --font-title: "Fraunces Variable", ui-serif, Georgia, serif;
+
+  /* Plates' hue, a soft green, in place of the theme's yellow accent. */
+  --color-accent: light-dark(#2f7a5c, #7fd1a8);
+  --color-accent-hover: light-dark(#26664c, #9adcba);
+  --color-accent-border: light-dark(#d6ecdf, #1d3a2c);
+  --color-accent-fill: light-dark(#3b9a74, var(--color-accent));
 }
 
 :root {

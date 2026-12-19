@@ -4,7 +4,7 @@ import { Err, localDayKey, Ok, orThrow, parseJSON } from "@studio/utils";
 import type { DayKey, Result } from "@studio/utils";
 import { map } from "nanostores";
 import type { EntryDay } from "../entries/entry-model";
-import { useRecapActions } from "../entries/use-notebook";
+import { useRecapActions } from "../use-notebook";
 import type { HabitLane } from "../habits/habit-lanes";
 import type { RecapActions } from "./recap-actions";
 import { weekOutline } from "./recap-week";

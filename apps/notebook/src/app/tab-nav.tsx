@@ -1,8 +1,8 @@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useStore } from "@nanostores/react";
-import { Button, TabBar, TabBarItem } from "@studio/ui";
+import { Button, TabBar, TabBarItem } from "@byearlybird/ui";
 import { useTabNav, VIEW_TABS } from "./tabs";
-import { $keyboardInsetPx } from "../editor/keyboard-inset";
+import { $keyboardInsetPx } from "../shared/keyboard-inset";
 import { openSearch } from "../search/search-state";
 
 export function TabNav() {

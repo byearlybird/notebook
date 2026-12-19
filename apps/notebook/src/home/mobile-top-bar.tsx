@@ -1,12 +1,12 @@
 import { CaretDownIcon, GearIcon } from "@phosphor-icons/react";
-import { Button, Drawer, DrawerPopup, DrawerTitle } from "@studio/ui";
+import { Button, Sheet, SheetPopup, SheetTitle } from "@byearlybird/ui";
 import { formatMonthYear } from "@studio/utils";
 import { useState } from "react";
-import { QuietButton } from "../app/quiet-button";
+import { QuietButton } from "../shared/quiet-button";
 import { HomeModeSwitch, HomeModeToggle } from "./home-mode-switch";
 import type { HomeMode } from "./home-mode-switch";
-import { MonthCalendar } from "./month-calendar";
-import { NotebookDrawerButton } from "../notebooks/notebook-switcher";
+import { MonthCalendar } from "../shared/month-calendar";
+import { NotebookSheetButton } from "../notebooks/notebook-switcher";
 import { openSettings } from "../settings/settings-state";
 import { SettingsIcon } from "../settings/settings-icon";
 
@@ -30,7 +30,7 @@ export function MobileTopBar({
     // whatever the buttons on either side measure. Beside the sidebar it reads left to right.
     <header className="flex h-[calc(var(--safe-top)+3.5rem)] shrink-0 items-center gap-1 border-b border-vellum-edge bg-bg px-2 pt-(--safe-top) max-md:grid max-md:grid-cols-[1fr_auto_1fr] lg:hidden">
       <div className="flex md:hidden">
-        <NotebookDrawerButton />
+        <NotebookSheetButton />
       </div>
       <div className="flex min-w-0 justify-center md:flex-1 md:justify-start">
         <h1 className="flex items-center text-heading font-semibold">
@@ -61,11 +61,11 @@ export function MobileTopBar({
         </Button>
       </div>
 
-      <Drawer side="bottom" open={calendarOpen} onOpenChange={setCalendarOpen}>
-        <DrawerPopup>
-          <DrawerTitle className="sr-only">
+      <Sheet side="bottom" open={calendarOpen} onOpenChange={setCalendarOpen}>
+        <SheetPopup>
+          <SheetTitle className="sr-only">
             {mode === "weeks" ? "Choose a week" : "Choose a date"}
-          </DrawerTitle>
+          </SheetTitle>
           <MonthCalendar
             selectedDate={selectedDate}
             today={today}
@@ -75,8 +75,8 @@ export function MobileTopBar({
               onSelectDate(date);
             }}
           />
-        </DrawerPopup>
-      </Drawer>
+        </SheetPopup>
+      </Sheet>
     </header>
   );
 }

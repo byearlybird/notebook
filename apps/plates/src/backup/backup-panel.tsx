@@ -8,7 +8,7 @@ import {
   DialogPopup,
   DialogTitle,
   Message,
-} from "@studio/ui";
+} from "@byearlybird/ui";
 import { describeParseError, localDayKey, parseJSON } from "@studio/utils";
 import { useRef, useState } from "react";
 import { usePlates } from "../plates";

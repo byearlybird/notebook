@@ -1,6 +1,6 @@
 import { useToday } from "@studio/app";
 import { SpinnerIcon } from "@phosphor-icons/react";
-import { Card, LineChart, SegmentedControl, SegmentedControlItem, Stat } from "@studio/ui";
+import { Card, LineChart, SegmentedControl, SegmentedControlItem, Stat } from "@byearlybird/ui";
 import { formatCalendarDate, plural } from "@studio/utils";
 import { useMemo } from "react";
 import type { ReactNode } from "react";

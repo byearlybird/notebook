@@ -7,17 +7,20 @@ import {
 } from "@phosphor-icons/react";
 import {
   Button,
-  Drawer,
-  DrawerPopup,
-  DrawerTitle,
+  Sheet,
+  SheetPopup,
+  SheetTitle,
   ListRow,
+  ListRowContent,
+  ListRowLeading,
+  ListRowTitle,
   Menu,
   MenuItem,
   MenuPopup,
   MenuSeparator,
   MenuTrigger,
   SidebarNavItem,
-} from "@studio/ui";
+} from "@byearlybird/ui";
 import { useState } from "react";
 import { openNotebook } from "./open-notebook";
 import { $manageNotebooksOpen, $newNotebookOpen, useNotebooks } from "./use-notebooks";
@@ -57,11 +60,11 @@ export function NotebookMenu() {
 }
 
 /** Leads the phone's top bar, where the sidebar is hidden. */
-export function NotebookDrawerButton() {
+export function NotebookSheetButton() {
   const { listed, open } = useNotebooks();
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const then = (run: () => void) => () => {
-    setDrawerOpen(false);
+    setSheetOpen(false);
     run();
   };
   return (
@@ -71,16 +74,16 @@ export function NotebookDrawerButton() {
         size="icon"
         aria-label={`Switch notebook, ${open.name}`}
         aria-haspopup="dialog"
-        onClick={() => setDrawerOpen(true)}
+        onClick={() => setSheetOpen(true)}
       >
         {/* As big as the gear beside it, which the button's own icon size would shrink. */}
         <span className="flex [&>svg]:size-5">
           <NotebookIcon />
         </span>
       </Button>
-      <Drawer side="bottom" open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <DrawerPopup>
-          <DrawerTitle>Notebooks</DrawerTitle>
+      <Sheet side="bottom" open={sheetOpen} onOpenChange={setSheetOpen}>
+        <SheetPopup>
+          <SheetTitle>Notebooks</SheetTitle>
           <ul className="flex flex-col">
             {listed.map((notebook) => (
               <li key={notebook.id}>
@@ -94,16 +97,21 @@ export function NotebookDrawerButton() {
                       onClick={then(() => openNotebook(notebook.id))}
                     />
                   }
-                  leading={<NotebookIcon className="size-5 text-text-muted" />}
-                  title={
-                    <span className="flex items-center gap-2">
-                      <span className="min-w-0 flex-1 truncate">{notebook.name}</span>
-                      {notebook.id === open.id && (
-                        <CheckIcon aria-label="Open" className="size-4 text-accent" />
-                      )}
-                    </span>
-                  }
-                />
+                >
+                  <ListRowLeading>
+                    <NotebookIcon className="size-5 text-text-muted" />
+                  </ListRowLeading>
+                  <ListRowContent>
+                    <ListRowTitle>
+                      <span className="flex items-center gap-2">
+                        <span className="min-w-0 flex-1 truncate">{notebook.name}</span>
+                        {notebook.id === open.id && (
+                          <CheckIcon aria-label="Open" className="size-4 text-accent" />
+                        )}
+                      </span>
+                    </ListRowTitle>
+                  </ListRowContent>
+                </ListRow>
               </li>
             ))}
           </ul>
@@ -116,8 +124,8 @@ export function NotebookDrawerButton() {
               Manage notebooks
             </Button>
           </div>
-        </DrawerPopup>
-      </Drawer>
+        </SheetPopup>
+      </Sheet>
     </>
   );
 }

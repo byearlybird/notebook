@@ -1,5 +1,5 @@
-import { Button, Tooltip } from "@studio/ui";
-import type { ButtonProps } from "@studio/ui";
+import { Button, Tooltip } from "@byearlybird/ui";
+import type { ButtonProps } from "@byearlybird/ui";
 import type { ReactElement } from "react";
 import { SHORTCUTS, shortcutLabel } from "./entry-keys";
 import type { ToolName } from "./entry-keys";

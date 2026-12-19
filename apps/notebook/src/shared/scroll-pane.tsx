@@ -1,5 +1,5 @@
-import { ScrollArea, ScrollAreaViewport } from "@studio/ui";
-import type { ScrollAreaViewportProps } from "@studio/ui";
+import { ScrollArea, ScrollAreaViewport } from "@byearlybird/ui";
+import type { ScrollAreaViewportProps } from "@byearlybird/ui";
 import { cx } from "class-variance-authority";
 
 export function ScrollPane({ className, ...props }: ScrollAreaViewportProps) {

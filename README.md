@@ -49,21 +49,20 @@ Start with the [client README](packages/starling-client/README.md).
 graph LR
   apps[notebook, plates] --> app["@studio/app"]
   app --> client[starling-client] --> protocol[starling-protocol]
-  app --> ui["@studio/ui"]
+  app --> ui["@byearlybird/ui, on npm"]
   sync[apps/sync Worker] --> server[starling-server] --> protocol
 ```
 
 ## Repository layout
 
-| Path                                                                                                                           | What it is                                                                                  |
-| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| [`apps/notebook`](apps/notebook/README.md), [`apps/plates`](apps/plates/README.md)                                             | The apps: React pages that install to a home screen                                         |
-| [`apps/sync`](apps/sync/README.md)                                                                                             | `earlybird-sync`, the Worker every app signs in and syncs through                           |
-| [`apps/ai`](apps/ai/README.md)                                                                                                 | A stateless Worker for the few features that need a model, built so it can't tell who asked |
-| [`apps/ui`](apps/ui/README.md)                                                                                                 | A gallery of the shared components                                                          |
-| [`packages/starling-*`](packages/starling-client/README.md)                                                                    | Starling: the session, the server, and what the two share                                   |
-| [`packages/app`](packages/app/README.md), [`packages/ui`](packages/ui/README.md), [`packages/utils`](packages/utils/README.md) | What the apps share: account screens and saving, the design system, and small helpers       |
-| [`docs/adr`](docs/adr/README.md)                                                                                               | Why it's built this way, and what was turned down                                           |
+| Path                                                                                   | What it is                                                                                                                                      |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`apps/notebook`](apps/notebook/README.md), [`apps/plates`](apps/plates/README.md)     | The apps: React pages that install to a home screen                                                                                             |
+| [`apps/sync`](apps/sync/README.md)                                                     | `earlybird-sync`, the Worker every app signs in and syncs through                                                                               |
+| [`apps/ai`](apps/ai/README.md)                                                         | A stateless Worker for the few features that need a model, built so it can't tell who asked                                                     |
+| [`packages/starling-*`](packages/starling-client/README.md)                            | Starling: the session, the server, and what the two share                                                                                       |
+| [`packages/app`](packages/app/README.md), [`packages/utils`](packages/utils/README.md) | What the apps share: account screens and saving, and small helpers. The design system is [`@byearlybird/ui`](https://github.com/byearlybird/ui) |
+| [`docs/adr`](docs/adr/README.md)                                                       | Why it's built this way, and what was turned down                                                                                               |
 
 ## Stack
 

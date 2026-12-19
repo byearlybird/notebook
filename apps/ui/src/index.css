@@ -1,6 +1,0 @@
-@import "@studio/ui/theme.css";
-
-/* Tailwind scans only this app's `src` by itself. Classes in a directory not declared here are
-   dropped silently. */
-@source "../../../packages/ui/src";
-@source "../../../packages/ui/previews";

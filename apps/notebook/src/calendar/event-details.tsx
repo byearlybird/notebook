@@ -9,7 +9,7 @@ import {
   UsersIcon,
   XCircleIcon,
 } from "@phosphor-icons/react";
-import { TextButton } from "@studio/ui";
+import { TextButton } from "@byearlybird/ui";
 import { absurd, addDays, formatDateRange, isSameDay, plural } from "@studio/utils";
 import type { ReactNode } from "react";
 import type { Attendee, AttendeeStatus, CalendarOccurrence, EventDetails } from "./calendar-event";

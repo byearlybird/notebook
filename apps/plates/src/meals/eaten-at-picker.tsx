@@ -1,5 +1,5 @@
 import { CaretDownIcon, ClockIcon } from "@phosphor-icons/react";
-import { Message, TextButton } from "@studio/ui";
+import { Message, TextButton } from "@byearlybird/ui";
 import { formatCalendarDate, formatRelativeDay, localDayKey } from "@studio/utils";
 import { cx } from "class-variance-authority";
 

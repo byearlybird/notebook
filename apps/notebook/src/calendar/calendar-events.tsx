@@ -1,10 +1,10 @@
 import { CalendarBlankIcon, NotePencilIcon } from "@phosphor-icons/react";
-import { Button, DrawerCloseButton, Sheet } from "@studio/ui";
+import { Button, Sheet, SheetCloseButton, SheetHeader, SheetPopup } from "@byearlybird/ui";
 import { useToday } from "@studio/app";
 import { absurd, formatCalendarDate, isSameDay } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useEffect, useMemo, useState } from "react";
-import { QuietButton } from "../app/quiet-button";
+import { QuietButton } from "../shared/quiet-button";
 import { eventsOnDay } from "./calendar-day";
 import type { CalendarEvent, DayEvent } from "./calendar-day";
 import type { CalendarOccurrence } from "./calendar-event";
@@ -25,7 +25,7 @@ export function CalendarEvents({
   const { events, calendarName } = useDayEvents(date);
   const isToday = isSameDay(date, today);
   const nowMs = useMinute(isToday);
-  // Kept once the drawer closes, so it doesn't empty as it slides away.
+  // Kept once the sheet closes, so it doesn't empty as it slides away.
   const [opened, setOpened] = useState<ListedEvent | null>(null);
   const [open, setOpen] = useState(false);
   if (events.length === 0) return null;
@@ -57,14 +57,17 @@ export function CalendarEvents({
           );
         })}
       </ul>
-      <Sheet open={open} onOpenChange={setOpen} title={opened?.event.title}>
-        <DrawerCloseButton />
-        {opened !== null && (
-          <EventFacts
-            occurrence={opened.occurrence}
-            calendarName={calendarName(opened.occurrence)}
-          />
-        )}
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetPopup>
+          <SheetHeader title={opened?.event.title} />
+          <SheetCloseButton />
+          {opened !== null && (
+            <EventFacts
+              occurrence={opened.occurrence}
+              calendarName={calendarName(opened.occurrence)}
+            />
+          )}
+        </SheetPopup>
       </Sheet>
     </section>
   );
@@ -107,33 +110,34 @@ export function DayEventsButton({
         </span>
         {events.length > 1 && <span className="shrink-0">· {events.length - 1} more</span>}
       </QuietButton>
-      <Sheet
-        open={open}
-        onOpenChange={setOpen}
-        title={formatCalendarDate(date, { month: "long", weekday: true, now: today })}
-      >
-        <ul className="flex flex-col gap-5">
-          {events.map(({ event, occurrence }, index) => (
-            <li
-              key={index}
-              className="flex flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0"
-            >
-              <div className="flex items-start gap-2">
-                <h3 className="min-w-0 flex-1 text-label font-semibold wrap-anywhere">
-                  {event.title}
-                </h3>
-                <AddToNotesButton
-                  className="-my-1.5"
-                  onClick={() => {
-                    setOpen(false);
-                    onAddToNotes(event.title);
-                  }}
-                />
-              </div>
-              <EventFacts occurrence={occurrence} calendarName={calendarName(occurrence)} />
-            </li>
-          ))}
-        </ul>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetPopup>
+          <SheetHeader
+            title={formatCalendarDate(date, { month: "long", weekday: true, now: today })}
+          />
+          <ul className="flex flex-col gap-5">
+            {events.map(({ event, occurrence }, index) => (
+              <li
+                key={index}
+                className="flex flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0"
+              >
+                <div className="flex items-start gap-2">
+                  <h3 className="min-w-0 flex-1 text-label font-semibold wrap-anywhere">
+                    {event.title}
+                  </h3>
+                  <AddToNotesButton
+                    className="-my-1.5"
+                    onClick={() => {
+                      setOpen(false);
+                      onAddToNotes(event.title);
+                    }}
+                  />
+                </div>
+                <EventFacts occurrence={occurrence} calendarName={calendarName(occurrence)} />
+              </li>
+            ))}
+          </ul>
+        </SheetPopup>
       </Sheet>
     </>
   );

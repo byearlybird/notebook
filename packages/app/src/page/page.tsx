@@ -2,7 +2,7 @@ import { cx } from "class-variance-authority";
 import type { ReactNode } from "react";
 
 /**
- * The document never scrolls (see @studio/ui's theme), so each page owns its scrolling. Each app
+ * The document never scrolls (see @byearlybird/ui's theme), so each page owns its scrolling. Each app
  * declares `--bottom-bar-height` as its tallest bottom bar plus the safe area.
  */
 export function Page({

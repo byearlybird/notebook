@@ -1,5 +1,5 @@
 import { RowsIcon } from "@phosphor-icons/react";
-import { SegmentedControl, SegmentedControlItem, ToggleButton } from "@studio/ui";
+import { SegmentedControl, SegmentedControlItem, ToggleButton } from "@byearlybird/ui";
 
 export type HomeMode = "days" | "weeks";
 

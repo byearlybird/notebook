@@ -82,7 +82,7 @@ Each notebook is a StarlingDB file of its own, and a home database lists them
 
 - [`@studio/app`](../../packages/app/README.md): the account screens, saving
   and what joins a session to the database.
-- [`@studio/ui`](../../packages/ui/README.md): the design system. Read it
+- [`@byearlybird/ui`](https://github.com/byearlybird/ui): the design system. Read it
   before adding styles; the color palette is closed.
 - [`@byearlybird/starling-client`](../../packages/starling-client/README.md):
   sign-in, the passphrase and the account's key.

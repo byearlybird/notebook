@@ -7,7 +7,7 @@ import {
   DialogDescription,
   DialogPopup,
   DialogTitle,
-} from "@studio/ui";
+} from "@byearlybird/ui";
 import type { AppIdentity } from "./app-identity";
 import { $pendingUpdate } from "./pending-update";
 

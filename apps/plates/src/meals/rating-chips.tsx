@@ -1,5 +1,5 @@
 import { BowlFoodIcon, LeafIcon } from "@phosphor-icons/react";
-import { Chip } from "@studio/ui";
+import { Chip } from "@byearlybird/ui";
 import type { Meal } from "./meal-schema";
 import { fullnessTone, healthTone } from "./scales";
 

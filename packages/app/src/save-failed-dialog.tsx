@@ -7,7 +7,7 @@ import {
   DialogDescription,
   DialogPopup,
   DialogTitle,
-} from "@studio/ui";
+} from "@byearlybird/ui";
 import { $saveFailed } from "./save";
 
 export function SaveFailedDialog() {

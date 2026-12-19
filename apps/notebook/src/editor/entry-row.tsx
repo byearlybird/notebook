@@ -1,5 +1,5 @@
 import { DotsSixVerticalIcon } from "@phosphor-icons/react";
-import { isCoarsePointer } from "@studio/ui";
+import { isCoarsePointer } from "@byearlybird/ui";
 import { absurd } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";

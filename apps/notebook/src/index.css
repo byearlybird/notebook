@@ -1,8 +1,8 @@
-@import "@studio/ui/theme.css";
+@import "@fontsource-variable/karla";
+@import "@byearlybird/ui/theme.css";
 
 /* Tailwind scans only this app's `src` by itself. Classes in a package not declared here are
-   dropped silently. */
-@source "../../../packages/ui/src";
+   dropped silently; `@byearlybird/ui`'s theme declares its own. */
 @source "../../../packages/app/src";
 
 :root {

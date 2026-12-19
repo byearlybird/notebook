@@ -1,5 +1,5 @@
 import { ArrowClockwiseIcon } from "@phosphor-icons/react";
-import { Button } from "@studio/ui";
+import { Button } from "@byearlybird/ui";
 import type { AppIdentity } from "../app-identity";
 import { Page } from "./page";
 

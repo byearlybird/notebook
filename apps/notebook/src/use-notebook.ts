@@ -1,12 +1,12 @@
 import type { DataTarget } from "@studio/app/account-data";
 import { createContext, use } from "react";
-import { useDatabase, useQuery } from "../client";
-import type { CalendarAccountActions } from "../calendar/calendar-account-actions";
-import type { NotebookDb } from "../db";
-import type { HabitActions } from "../habits/habit-actions";
-import type { NotebookRef } from "../notebooks/all-notebooks";
-import type { RecapActions } from "../recaps/recap-actions";
-import type { EntryActions } from "./entry-actions";
+import { useDatabase, useQuery } from "./client";
+import type { CalendarAccountActions } from "./calendar/calendar-account-actions";
+import type { NotebookDb } from "./db";
+import type { HabitActions } from "./habits/habit-actions";
+import type { NotebookRef } from "./notebooks/all-notebooks";
+import type { RecapActions } from "./recaps/recap-actions";
+import type { EntryActions } from "./entries/entry-actions";
 
 /** The open notebook, which every read and write below it goes to. */
 export const NotebookContext = createContext<NotebookRef | null>(null);

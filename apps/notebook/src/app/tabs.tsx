@@ -2,7 +2,7 @@ import { useStore } from "@nanostores/react";
 import { CalendarCheckIcon, HouseIcon, ListChecksIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
-import { useNotebook } from "../entries/use-notebook";
+import { useNotebook } from "../use-notebook";
 import { $tab, openTab } from "./router";
 import type { TabName } from "./router";
 

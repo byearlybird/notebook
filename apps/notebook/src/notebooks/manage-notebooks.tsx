@@ -9,16 +9,22 @@ import {
   DialogDescription,
   DialogPopup,
   DialogTitle,
-  DrawerCloseButton,
-  DrawerFooter,
   Field,
   FieldLabel,
   Input,
   isCoarsePointer,
   ListRow,
+  ListRowContent,
+  ListRowDetail,
+  ListRowTitle,
   Sheet,
+  SheetBar,
+  SheetCloseButton,
+  SheetFooter,
+  SheetHeader,
+  SheetPopup,
   useIsDesktop,
-} from "@studio/ui";
+} from "@byearlybird/ui";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import type { NotebookID, NotebookListing } from "./notebook-list";
@@ -85,28 +91,29 @@ export function ManageNotebooksSheet() {
 
   return (
     <Sheet
-      fullHeight
       open={open}
       onOpenChange={(next) => {
         if (!next) showList();
         $manageNotebooksOpen.set(next);
       }}
-      title={editing ? editing.name : "Notebooks"}
-      titleDisplay={editing ? "inline" : "large"}
-      titleLeading={
-        editing ? (
-          <Button intent="ghost" size="icon-sm" aria-label="Back to notebooks" onClick={showList}>
-            <CaretLeftIcon />
-          </Button>
-        ) : null
-      }
     >
-      {isDesktop ? <DrawerCloseButton /> : null}
-      {editing ? (
-        <NotebookForm key={editing.id} notebook={editing} onDone={showList} />
-      ) : (
-        <NotebookList onEdit={setEditingID} />
-      )}
+      <SheetPopup size="tall">
+        {editing ? (
+          <SheetBar title={editing.name}>
+            <Button intent="ghost" size="icon-sm" aria-label="Back to notebooks" onClick={showList}>
+              <CaretLeftIcon />
+            </Button>
+          </SheetBar>
+        ) : (
+          <SheetHeader title="Notebooks" />
+        )}
+        {isDesktop ? <SheetCloseButton /> : null}
+        {editing ? (
+          <NotebookForm key={editing.id} notebook={editing} onDone={showList} />
+        ) : (
+          <NotebookList onEdit={setEditingID} />
+        )}
+      </SheetPopup>
     </Sheet>
   );
 }
@@ -127,9 +134,12 @@ function NotebookList({ onEdit }: { onEdit: (id: NotebookID) => void }) {
                   onClick={() => onEdit(notebook.id)}
                 />
               }
-              title={notebook.name}
-              detail={notebook.id === open.id ? "Open on this device" : undefined}
-            />
+            >
+              <ListRowContent>
+                <ListRowTitle>{notebook.name}</ListRowTitle>
+                {notebook.id === open.id && <ListRowDetail>Open on this device</ListRowDetail>}
+              </ListRowContent>
+            </ListRow>
           </li>
         ))}
       </ul>
@@ -192,7 +202,7 @@ function NotebookForm({ notebook, onDone }: { notebook: NotebookListing; onDone:
         </Button>
       )}
 
-      <DrawerFooter>
+      <SheetFooter>
         <div className="flex flex-col gap-3">
           <div className="flex gap-3">
             <Button
@@ -212,7 +222,7 @@ function NotebookForm({ notebook, onDone }: { notebook: NotebookListing; onDone:
             </p>
           )}
         </div>
-      </DrawerFooter>
+      </SheetFooter>
 
       <Dialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
         <DialogPopup>

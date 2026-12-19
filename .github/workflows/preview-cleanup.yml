@@ -37,7 +37,7 @@ jobs:
       - name: Delete Previews
         id: delete
         run: |
-          for app in ui notebook; do
+          for app in notebook; do
             if out=$(cd "apps/$app" && pnpm exec wrangler preview delete --name "$PREVIEW_NAME" --skip-confirmation 2>&1); then
               echo "Deleted the $app Preview"
               echo "deleted=true" >> "$GITHUB_OUTPUT"

@@ -3,7 +3,7 @@ import { addDays, startOfDay } from "@studio/utils";
 import { atom } from "nanostores";
 import { useEffect, useMemo } from "react";
 import { notebookServer } from "../client";
-import { useCalendarAccountActions, useNotebookQuery } from "../entries/use-notebook";
+import { useCalendarAccountActions, useNotebookQuery } from "../use-notebook";
 import { describeError, discoverCalendars, readCalendarObjects, sendThroughServer } from "./caldav";
 import type { Discovery } from "./caldav";
 import type { CalendarAccount, CalendarAccountID } from "./calendar-account";

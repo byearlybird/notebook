@@ -1,4 +1,4 @@
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger, SidebarNavItem } from "@studio/ui";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger, SidebarNavItem } from "@byearlybird/ui";
 import { formatCalendarDate, localDayFromKey } from "@studio/utils";
 import { useState } from "react";
 import { TaskStatusIcon } from "../editor/entry-glyph";

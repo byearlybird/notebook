@@ -13,14 +13,14 @@ import {
   TrashIcon,
   ArrowsOutLineVerticalIcon,
 } from "@phosphor-icons/react";
-import { isCoarsePointer, ToggleGroup, ToggleGroupItem, TooltipProvider } from "@studio/ui";
+import { isCoarsePointer, ToggleGroup, ToggleGroupItem, TooltipProvider } from "@byearlybird/ui";
 import { cva } from "class-variance-authority";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import type { Content } from "../entries/entry-model";
 import type { EntryKind } from "../entries/entry-schema";
 import { ToolButton, ToolTooltip } from "./tool-button";
-import { $keyboardInsetPx } from "./keyboard-inset";
+import { $keyboardInsetPx } from "../shared/keyboard-inset";
 
 export type EntryTools = {
   onSetKind: (kind: EntryKind) => void;

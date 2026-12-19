@@ -13,20 +13,20 @@ import {
   MenuSeparator,
   MenuTrigger,
   TextButton,
-} from "@studio/ui";
+} from "@byearlybird/ui";
 import { formatCalendarDate, plural } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import type { EntryID } from "../entries/entry-schema";
-import { useEntryActions } from "../entries/use-notebook";
+import { useEntryActions } from "../use-notebook";
 import { TaskCheckbox } from "../editor/entry-glyph";
 import { MoveToDatePicker } from "../editor/move-to-date-picker";
 import type { DatePick } from "../editor/use-date-pick";
-import { QuietButton } from "../app/quiet-button";
+import { QuietButton } from "../shared/quiet-button";
 import { openHomeAt } from "../app/router";
-import { SectionHeader } from "../app/section-header";
-import { TabPage } from "../app/tab-page";
+import { SectionHeader } from "../shared/section-header";
+import { TabPage } from "../shared/tab-page";
 import { canMove, filedLabel, taskSections } from "./task-queries";
 import { startReview } from "./task-review";
 import type { TaskReview } from "./task-review";

@@ -1,6 +1,6 @@
 import type { AccountActions, AccountSession } from "./use-account";
 import { absurd } from "@studio/utils";
-import { Button, DialogCancel, DialogDescription, DialogPopup, DialogTitle } from "@studio/ui";
+import { Button, DialogCancel, DialogDescription, DialogPopup, DialogTitle } from "@byearlybird/ui";
 import type { AppIdentity } from "../app-identity";
 import { DialogForm, DialogFormField } from "./dialog-form";
 import { formText } from "./form-text";

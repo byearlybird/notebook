@@ -5,7 +5,7 @@ import {
   PencilSimpleIcon,
 } from "@phosphor-icons/react";
 import { save, useToday } from "@studio/app";
-import { Button, Card, EmptyState } from "@studio/ui";
+import { Button, Card, EmptyState } from "@byearlybird/ui";
 import {
   addDays,
   addMonths,
@@ -19,13 +19,13 @@ import {
 } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useMemo, useState } from "react";
-import { TabPage } from "../app/tab-page";
+import { TabPage } from "../shared/tab-page";
 import { doneByWeek, habitStrips } from "./habit-chart";
 import type { HabitStrip } from "./habit-chart";
 import { HabitIcon } from "./habit-icon";
-import { HabitDrawer } from "./habit-panel";
+import { HabitSheet } from "./habit-panel";
 import { useDayHabits } from "./use-habits";
-import { useHabitActions } from "../entries/use-notebook";
+import { useHabitActions } from "../use-notebook";
 import type { HabitID } from "./habit-schema";
 
 const WEEKS_SHOWN = 12;
@@ -78,7 +78,7 @@ export function HabitsView() {
   const monthStrips = habitStrips(monthByDay, monthDates);
   const monthName = formatMonthYear(month);
   const hasHabits = monthStrips.length > 0;
-  // One drawer for both states: it stays open as the first habit added replaces the empty state.
+  // One sheet for both states: it stays open as the first habit added replaces the empty state.
   return (
     <TabPage
       title="Habits"
@@ -185,7 +185,7 @@ export function HabitsView() {
           </Button>
         </div>
       )}
-      <HabitDrawer open={managing} onOpenChange={setManaging} />
+      <HabitSheet open={managing} onOpenChange={setManaging} />
     </TabPage>
   );
 }

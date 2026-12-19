@@ -1,4 +1,4 @@
-import { Card } from "@studio/ui";
+import { Card } from "@byearlybird/ui";
 import { useId } from "react";
 import type { ReactNode } from "react";
 

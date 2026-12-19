@@ -2,14 +2,14 @@ import {
   Dialog,
   DialogPopup,
   DialogTitle,
-  Drawer,
-  DrawerPopup,
-  DrawerTitle,
+  Sheet,
+  SheetPopup,
+  SheetTitle,
   useIsDesktop,
-} from "@studio/ui";
+} from "@byearlybird/ui";
 import { useLastRead } from "@studio/app";
 import { localDayFromKey } from "@studio/utils";
-import { MonthCalendar } from "../home/month-calendar";
+import { MonthCalendar } from "../shared/month-calendar";
 import type { DatePick } from "./use-date-pick";
 
 export function MoveToDatePicker({ datePick, today }: { datePick: DatePick | null; today: Date }) {
@@ -40,11 +40,11 @@ export function MoveToDatePicker({ datePick, today }: { datePick: DatePick | nul
     );
   }
   return (
-    <Drawer side="bottom" open={open} onOpenChange={onOpenChange}>
-      <DrawerPopup>
-        <DrawerTitle>Move to date</DrawerTitle>
+    <Sheet side="bottom" open={open} onOpenChange={onOpenChange}>
+      <SheetPopup>
+        <SheetTitle>Move to date</SheetTitle>
         {calendar}
-      </DrawerPopup>
-    </Drawer>
+      </SheetPopup>
+    </Sheet>
   );
 }

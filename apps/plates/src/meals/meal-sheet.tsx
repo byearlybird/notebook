@@ -7,13 +7,17 @@ import {
   DialogDescription,
   DialogPopup,
   DialogTitle,
-  DrawerFooter,
   Input,
   SegmentedControl,
   SegmentedControlItem,
   Sheet,
+  SheetFooter,
+  SheetHeader,
+  SheetPopup,
   Slider,
-} from "@studio/ui";
+  SliderBand,
+  SliderScale,
+} from "@byearlybird/ui";
 import { save } from "@studio/app";
 import { useId, useState } from "react";
 import { usePlates } from "../plates";
@@ -46,29 +50,26 @@ export function MealSheet({ open, onOpenChange, target, session, openedAt, meals
   const movedTo = eatenAt && eatenAt.getTime() !== loggedAt?.getTime() ? eatenAt : undefined;
 
   return (
-    <Sheet
-      open={open}
-      onOpenChange={onOpenChange}
-      fullHeight
-      title={target.kind === "new" ? "Log food" : "Edit food"}
-      titleAccessory={
-        <EatenAtPicker
-          value={eatenAt}
-          onChange={(value) => setWhen({ session, eatenAt: value, now: new Date() })}
-          now={now}
-          changed={movedTo !== undefined}
-          onReset={editing ? undefined : () => setWhen({ ...when, eatenAt: undefined })}
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetPopup size="tall">
+        <SheetHeader title={target.kind === "new" ? "Log food" : "Edit food"}>
+          <EatenAtPicker
+            value={eatenAt}
+            onChange={(value) => setWhen({ session, eatenAt: value, now: new Date() })}
+            now={now}
+            changed={movedTo !== undefined}
+            onReset={editing ? undefined : () => setWhen({ ...when, eatenAt: undefined })}
+          />
+        </SheetHeader>
+        <MealForm
+          key={session}
+          editing={editing}
+          movedTo={movedTo}
+          movedToFuture={movedTo !== undefined && movedTo > now}
+          meals={meals}
+          onDone={() => onOpenChange(false)}
         />
-      }
-    >
-      <MealForm
-        key={session}
-        editing={editing}
-        movedTo={movedTo}
-        movedToFuture={movedTo !== undefined && movedTo > now}
-        meals={meals}
-        onDone={() => onOpenChange(false)}
-      />
+      </SheetPopup>
     </Sheet>
   );
 }
@@ -171,7 +172,7 @@ function MealForm({
           onValueChange={setHealth}
         />
 
-        <DrawerFooter>
+        <SheetFooter>
           <div className="flex gap-3">
             {editing && (
               <Button intent="outline-danger" onClick={() => setConfirmingDelete(true)}>
@@ -182,7 +183,7 @@ function MealForm({
               Save
             </Button>
           </div>
-        </DrawerFooter>
+        </SheetFooter>
       </form>
       {editing && (
         <Dialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
@@ -242,11 +243,13 @@ function Rating({
         aria-labelledby={labelId}
         min={scale.min}
         max={scale.max}
-        target={scale.target}
         value={value}
         onValueChange={onValueChange}
         getAriaValueText={(step) => `${step}, ${levelOf(step).name}`}
-      />
+      >
+        <SliderBand from={scale.target[0]} to={scale.target[1]} />
+        <SliderScale />
+      </Slider>
     </Card>
   );
 }

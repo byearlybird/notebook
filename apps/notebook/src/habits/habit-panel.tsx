@@ -8,21 +8,27 @@ import {
   DialogDescription,
   DialogPopup,
   DialogTitle,
-  DrawerCloseButton,
-  DrawerFooter,
   Field,
   FieldLabel,
   Input,
   isCoarsePointer,
   ListRow,
+  ListRowContent,
+  ListRowLeading,
+  ListRowTitle,
   Sheet,
+  SheetBar,
+  SheetCloseButton,
+  SheetFooter,
+  SheetHeader,
+  SheetPopup,
   ToggleGroup,
   ToggleGroupItem,
   useIsDesktop,
-} from "@studio/ui";
+} from "@byearlybird/ui";
 import { absurd } from "@studio/utils";
 import { useState } from "react";
-import { useHabitActions, useNotebookQuery } from "../entries/use-notebook";
+import { useHabitActions, useNotebookQuery } from "../use-notebook";
 import { HabitIcon } from "./habit-icon";
 import { HABIT_ICON_LABEL, HABIT_ICONS } from "./habit-schema";
 import type { Habit, HabitIcon as HabitIconName, HabitID } from "./habit-schema";
@@ -39,7 +45,7 @@ type ShownScreen =
   | { readonly kind: "new" }
   | { readonly kind: "edit"; readonly habit: Habit };
 
-export function HabitDrawer({
+export function HabitSheet({
   open,
   onOpenChange,
 }: {
@@ -54,24 +60,25 @@ export function HabitDrawer({
 
   return (
     <Sheet
-      fullHeight
       open={open}
       onOpenChange={(next) => {
         if (!next) showList();
         onOpenChange(next);
       }}
-      title={screenTitle(shown)}
-      titleDisplay={shown.kind === "list" ? "large" : "inline"}
-      titleLeading={
-        shown.kind === "list" ? null : (
-          <Button intent="ghost" size="icon-sm" aria-label="Back to habits" onClick={showList}>
-            <CaretLeftIcon />
-          </Button>
-        )
-      }
     >
-      {isDesktop ? <DrawerCloseButton /> : null}
-      {habits && <Screen screen={shown} habits={habits} onOpen={setScreen} onDone={showList} />}
+      <SheetPopup size="tall">
+        {shown.kind === "list" ? (
+          <SheetHeader title={screenTitle(shown)} />
+        ) : (
+          <SheetBar title={screenTitle(shown)}>
+            <Button intent="ghost" size="icon-sm" aria-label="Back to habits" onClick={showList}>
+              <CaretLeftIcon />
+            </Button>
+          </SheetBar>
+        )}
+        {isDesktop ? <SheetCloseButton /> : null}
+        {habits && <Screen screen={shown} habits={habits} onOpen={setScreen} onDone={showList} />}
+      </SheetPopup>
     </Sheet>
   );
 }
@@ -134,13 +141,14 @@ function HabitList({ habits, onOpen }: { habits: Habit[]; onOpen: (screen: Habit
                     onClick={() => onOpen({ kind: "edit", id: habit.id })}
                   />
                 }
-                leading={
-                  <span className="flex size-10 items-center justify-center rounded-control bg-surface-hover text-text [&>svg]:size-4">
-                    <HabitIcon icon={habit.icon} />
-                  </span>
-                }
-                title={habit.name}
-              />
+              >
+                <ListRowLeading className="flex size-10 items-center justify-center rounded-control bg-surface-hover text-text [&>svg]:size-4">
+                  <HabitIcon icon={habit.icon} />
+                </ListRowLeading>
+                <ListRowContent>
+                  <ListRowTitle>{habit.name}</ListRowTitle>
+                </ListRowContent>
+              </ListRow>
             </li>
           ))}
         </ul>
@@ -194,7 +202,7 @@ function HabitForm({ habit, onDone }: { habit?: Habit; onDone: () => void }) {
 
       <IconPicker icon={icon} onChange={setIcon} />
 
-      <DrawerFooter>
+      <SheetFooter>
         {habit ? (
           <div className="flex gap-3">
             <Button intent="outline-danger" onClick={() => setConfirmingDelete(true)}>
@@ -209,7 +217,7 @@ function HabitForm({ habit, onDone }: { habit?: Habit; onDone: () => void }) {
             Add habit
           </Button>
         )}
-      </DrawerFooter>
+      </SheetFooter>
 
       {habit && (
         <Dialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>

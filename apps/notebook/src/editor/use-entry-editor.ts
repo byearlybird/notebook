@@ -10,7 +10,7 @@ import type { EntryNode } from "../entries/entry-model";
 import { newEntryID } from "../entries/entry-schema";
 import type { Entry, EntryID } from "../entries/entry-schema";
 import { discardUnsaved, showMoveUntilSaved, showUntilSaved } from "../entries/unsaved-entries";
-import { useEntryActions } from "../entries/use-notebook";
+import { useEntryActions } from "../use-notebook";
 import { applyCommand, IDLE, runWrite, selectedIds } from "./entry-commands";
 import type { Editing, EditorState, Effect, EntryCommand } from "./entry-commands";
 import { visibleRows } from "./visible-rows";

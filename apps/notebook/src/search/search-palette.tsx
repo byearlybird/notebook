@@ -1,6 +1,6 @@
 import { useStore } from "@nanostores/react";
 import { useLastRead, useToday } from "@studio/app";
-import { SearchPalette } from "@studio/ui";
+import { SearchPalette } from "@byearlybird/ui";
 import { formatCalendarDate, formatRelativeDay, localDayFromKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { findMatch, searchEntries, searchNeedle } from "./entry-search";
@@ -8,7 +8,7 @@ import type { SearchableEntry } from "./entry-search";
 import { useDeferredValue, useMemo, useState } from "react";
 import { openHomeAt } from "../app/router";
 import { $search, $searchOpen } from "./search-state";
-import { useNotebookQuery } from "../entries/use-notebook";
+import { useNotebookQuery } from "../use-notebook";
 import { usePinnedEntries } from "../entries/use-pinned-entries";
 
 const SHOWN_LIMIT = 50;

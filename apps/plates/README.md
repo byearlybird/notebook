@@ -66,7 +66,7 @@ it.
 
 - [`@studio/app`](../../packages/app/README.md): the account screens and what
   joins a session to the database.
-- [`@studio/ui`](../../packages/ui/README.md): the design system, including the
+- [`@byearlybird/ui`](https://github.com/byearlybird/ui): the design system, including the
   charts and stat cards.
 - [`@byearlybird/starling-client`](../../packages/starling-client/README.md):
   sign-in, the passphrase and the account's key.

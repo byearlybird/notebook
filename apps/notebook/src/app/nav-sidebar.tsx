@@ -1,5 +1,5 @@
 import { GearIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
-import { ResizeHandle, SidebarNav, SidebarNavItem } from "@studio/ui";
+import { ResizeHandle, SidebarNav, SidebarNavItem } from "@byearlybird/ui";
 import { useState } from "react";
 import { useTabNav, VIEW_TABS } from "./tabs";
 import { shortcutLabel } from "../editor/entry-keys";

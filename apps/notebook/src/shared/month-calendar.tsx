@@ -1,5 +1,5 @@
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
-import { Button } from "@studio/ui";
+import { Button } from "@byearlybird/ui";
 import {
   addMonths,
   formatFullDate,

@@ -14,7 +14,7 @@ import {
   MenuSeparator,
   MenuTrigger,
   Message,
-} from "@studio/ui";
+} from "@byearlybird/ui";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import type { AppIdentity } from "../app-identity";

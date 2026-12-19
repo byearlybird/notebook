@@ -17,13 +17,13 @@ import {
   MenuSeparator,
   MenuTrigger,
   Working,
-} from "@studio/ui";
+} from "@byearlybird/ui";
 import { formatCalendarDate, localDayKey } from "@studio/utils";
 import { useId } from "react";
 import type { ReactNode } from "react";
 import type { EntryDay } from "../entries/entry-model";
 import type { HabitLane } from "../habits/habit-lanes";
-import { useRecapActions } from "../entries/use-notebook";
+import { useRecapActions } from "../use-notebook";
 import type { Recap } from "./recap-schema";
 import { RecapMark, RecapSummary } from "./recap-text";
 import { formatWeek } from "./recap-week";

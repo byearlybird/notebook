@@ -2,12 +2,6 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "ui",
-      "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["run", "dev:ui"],
-      "port": 1421
-    },
-    {
       "name": "notebook",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["run", "dev:notebook"],

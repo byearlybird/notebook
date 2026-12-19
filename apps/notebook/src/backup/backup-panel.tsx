@@ -13,10 +13,10 @@ import {
   DialogPopup,
   DialogTitle,
   Message,
-} from "@studio/ui";
+} from "@byearlybird/ui";
 import { describeParseError, localDayKey, parseJSON } from "@studio/utils";
 import { useRef, useState } from "react";
-import { useNotebook } from "../entries/use-notebook";
+import { useNotebook } from "../use-notebook";
 import { useNotebooks } from "../notebooks/use-notebooks";
 import { parseNotebookBackup } from "./backup-schema";
 import { notebookMarkdown } from "./notebook-markdown";

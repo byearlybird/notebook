@@ -9,14 +9,10 @@ import {
   SegmentedControlItem,
   Switch,
   TextButton,
-} from "@studio/ui";
+} from "@byearlybird/ui";
 import { useState } from "react";
 import { notebookServer } from "../client";
-import {
-  useCalendarAccountActions,
-  useNotebookQuery,
-  useNotebookTarget,
-} from "../entries/use-notebook";
+import { useCalendarAccountActions, useNotebookQuery, useNotebookTarget } from "../use-notebook";
 import {
   CALENDAR_PROVIDERS,
   describeError,

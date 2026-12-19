@@ -9,11 +9,11 @@ import {
   UpdatePrompt,
   WelcomeDialog,
 } from "@studio/app";
-import { Button } from "@studio/ui";
+import { Button } from "@byearlybird/ui";
 import { absurd, localDayFromKey, parseDayKey } from "@studio/utils";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { account, data, useDatabase, useQuery } from "../client";
-import { NotebookContext } from "../entries/use-notebook";
+import { NotebookContext } from "../use-notebook";
 import { ManageNotebooksSheet, NewNotebookDialog } from "../notebooks/manage-notebooks";
 import { shownNotebook } from "../notebooks/notebook-list";
 import type { NotebookListing } from "../notebooks/notebook-list";
@@ -33,7 +33,7 @@ import { NotebookSearch } from "../search/search-palette";
 import { SettingsSheet } from "../settings/settings-sheet";
 import { useCalendarSync } from "../calendar/calendar-store";
 import { TasksView } from "../tasks/tasks-view";
-import { useKeyboardAvoidance } from "../editor/keyboard-inset";
+import { useKeyboardAvoidance } from "../shared/keyboard-inset";
 
 export function App() {
   const target = useSyncExternalStore(data.subscribe, () => data.target);

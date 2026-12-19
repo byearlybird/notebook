@@ -4,7 +4,7 @@ import type { DayKey } from "@studio/utils";
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { $homeTodayRequest } from "../app/router";
 import { useHomeEntries } from "../entries/use-home-entries";
-import { useHabitActions } from "../entries/use-notebook";
+import { useHabitActions } from "../use-notebook";
 import { habitWeeks } from "../habits/habit-lanes";
 import type { HabitLane } from "../habits/habit-lanes";
 import { useDayHabits } from "../habits/use-habits";

@@ -8,8 +8,8 @@ import {
   FieldLabel,
   Input,
   Message,
-} from "@studio/ui";
-import type { InputProps } from "@studio/ui";
+} from "@byearlybird/ui";
+import type { InputProps } from "@byearlybird/ui";
 import { useState } from "react";
 import type { ReactNode, SubmitEvent } from "react";
 

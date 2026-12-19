@@ -26,6 +26,7 @@ minimumReleaseAgeExclude:
   - "@starlingdb/react@0.2.0"
   - "@starlingdb/worker@0.2.0"
   - "@starlingdb/cloudflare@0.2.0"
+  - "@byearlybird/ui@0.2.0"
 overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"

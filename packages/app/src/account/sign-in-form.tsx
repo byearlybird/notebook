@@ -1,5 +1,5 @@
 import type { ClientActions } from "@byearlybird/starling-client";
-import { Button, DialogCancel } from "@studio/ui";
+import { Button, DialogCancel } from "@byearlybird/ui";
 import { useState } from "react";
 import type { AppIdentity } from "../app-identity";
 import { DialogForm, DialogFormField } from "./dialog-form";
