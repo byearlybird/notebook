@@ -40,9 +40,6 @@ export type Session =
     };
 
 export type ClientActions = {
-  requestCode: (email: string) => Promise<void>;
-  /** What this device made before signing in joins the account. */
-  verifyCode: (email: string, code: string) => Promise<void>;
   hasUnsyncedChanges: () => Promise<boolean>;
   /** Deletes this device's data and reloads; what synced stays in the account. */
   signOut: () => Promise<void>;
@@ -101,6 +98,11 @@ export type SessionOptions = {
 export type OpenedSession = {
   readonly session: Session;
   subscribe: (listener: () => void) => () => void;
+  /**
+   * For sign-in to call once the server has set the user's session. What this device made before
+   * joins the account, unless it holds another account's data, which leaves first.
+   */
+  signedInAs: (user: User) => Promise<void>;
   readonly actions: ClientActions;
   readonly encryption: PassphraseActions;
   /** The data is the caller's to close. */
@@ -365,11 +367,6 @@ export function openSession(options: SessionOptions): OpenedSession {
   }
 
   const actions: ClientActions = {
-    requestCode: (email) => accounts.requestCode(email),
-    async verifyCode(email, code) {
-      const user = await accounts.verifyCode(email, code);
-      await signInAs(user, accountOf(account));
-    },
     hasUnsyncedChanges: () => data.hasPendingChanges(),
     async signOut() {
       await accounts.signOut();
@@ -429,6 +426,7 @@ export function openSession(options: SessionOptions): OpenedSession {
       return session;
     },
     subscribe: sessionListeners.subscribe,
+    signedInAs: (user) => signInAs(user, accountOf(account)),
     actions,
     encryption: encryption.actions,
     close() {

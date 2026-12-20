@@ -1,11 +1,27 @@
-import { SpaceMismatchError } from "@byearlybird/starling-client";
 import { spaceID as space } from "@byearlybird/starling-protocol/test-utils";
 import { generateSecret, importSecret } from "@starlingdb/core";
+import { defineDatabase } from "@starlingdb/worker";
 import { createClientInMemory } from "@starlingdb/worker/memory";
 import { expect, test, vi } from "vite-plus/test";
-import { databases } from "../src/db";
-import { accountData, dataFile, LOCAL } from "@studio/app/account-data";
-import type { DataTarget } from "@studio/app/account-data";
+import { accountData, dataFile, LOCAL } from "./account-data";
+import type { DataTarget } from "./account-data";
+import { SpaceMismatchError } from "./session";
+
+// Run against StarlingDB itself, in memory, since which file holds what is the point.
+const Plates = defineDatabase<{ meals: { name: string } }>()({
+  queries: {
+    meals: (tx) => tx.query("meals").map(({ id, values }) => ({ id, name: values.name })),
+  },
+  mutators: {
+    add: (tx, name: string) => tx.insert("meals", crypto.randomUUID(), { name }),
+    addMissing: (tx, meals: readonly { id: string; name: string }[]) => {
+      for (const { id, name } of meals) {
+        if (tx.state("meals", id).kind === "absent") tx.insert("meals", id, { name });
+      }
+    },
+  },
+});
+const databases = { plates: Plates };
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const items = new Map(Object.entries(initial));
@@ -46,7 +62,7 @@ function device(storage = memoryStorage()) {
   };
   const add = async (target: DataTarget, name: string) => {
     const db = client.open("plates", target);
-    await db.mutate.add({ kind: "snack", name, health: 4, icon: null });
+    await db.mutate.add(name);
     await db.close();
   };
   return { data, storage, reload, meals, add };

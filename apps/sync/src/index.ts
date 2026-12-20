@@ -1,6 +1,4 @@
-import { createServer, signInEmail } from "@byearlybird/starling-server";
-import type { ServerOptions } from "@byearlybird/starling-server";
-import { serveCalDAV } from "./caldav";
+import { serve, signInEmail } from "@byearlybird/starling-server";
 
 export { DatabaseObject } from "@byearlybird/starling-server";
 
@@ -10,37 +8,22 @@ export { DatabaseObject } from "@byearlybird/starling-server";
 const APP_HEADER = "earlybird-app";
 
 // An ID names the app's spaces, so it never changes.
-const APPS: Record<
-  string,
-  { name: string; emailFrom: string; routes?: ServerOptions<Env>["routes"] }
-> = {
-  notebook: {
-    name: "Notebook",
-    emailFrom: "notebook@byearlybird.com",
-    routes: { caldav: { POST: (context) => serveCalDAV(context, fetch) } },
-  },
+const APPS: Record<string, { name: string; emailFrom: string }> = {
+  notebook: { name: "Notebook", emailFrom: "notebook@byearlybird.com" },
   plates: { name: "Plates", emailFrom: "plates@byearlybird.com" },
 };
 
-const servers = new Map(
-  Object.entries(APPS).map(([id, { name, emailFrom, routes }]) => [
-    id,
-    createServer<Env>({
-      databases: (env) => env.DATABASES,
-      accounts: (env) => env.ACCOUNTS,
-      email: (env) => signInEmail(env, { from: emailFrom }),
-      app: { id, name },
-      routes,
-      codeRequestLimits: (env) => (env.CODE_REQUEST_LIMITS === "off" ? "off" : "enforced"),
-    }),
-  ]),
-);
-
 export default {
-  fetch(request, env) {
-    const appID = request.headers.get(APP_HEADER);
-    const server = appID === null ? undefined : servers.get(appID);
-    if (!server) return Response.json({ error: `Unknown app: ${appID}` }, { status: 400 });
-    return server.serve(request, env);
+  async fetch(request, env) {
+    const id = request.headers.get(APP_HEADER) ?? "";
+    const app = Object.hasOwn(APPS, id) ? APPS[id] : undefined;
+    if (!app) return Response.json({ error: `Unknown app: ${id}` }, { status: 400 });
+    return serve(request, {
+      databases: env.DATABASES,
+      accounts: env.ACCOUNTS,
+      email: signInEmail(env, { from: app.emailFrom }),
+      app: { id, name: app.name },
+      codeRequestLimits: env.CODE_REQUEST_LIMITS === "off" ? "off" : "enforced",
+    });
   },
 } satisfies ExportedHandler<Env>;

@@ -2,6 +2,7 @@ import { failure, invalid, readBody } from "./serve";
 import type { Route } from "./serve";
 import { parseKeyID } from "@byearlybird/starling-protocol/ids";
 import type { KeyID } from "@byearlybird/starling-protocol/ids";
+import { ROUTES } from "@byearlybird/starling-protocol/routes";
 import { absurd, Err, Ok } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import type { AccountContext } from "./context";
@@ -13,7 +14,7 @@ function parseReplaces(value: unknown): Result<KeyID | null, ParseError> {
 }
 
 export const keyRoutes: Record<string, Route<AccountContext>> = {
-  keys: {
+  [ROUTES.keys]: {
     async GET({ user: identify, keys }) {
       const user = await identify();
       if (!user) return failure(401, "Sign in to read your key");

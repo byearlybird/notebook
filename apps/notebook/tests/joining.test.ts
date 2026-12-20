@@ -2,8 +2,9 @@ import { spaceID } from "@byearlybird/starling-protocol/test-utils";
 import { newDatabaseID } from "@byearlybird/starling-protocol/ids";
 import { generateSecret, importSecret } from "@starlingdb/core";
 import { createClientInMemory } from "@starlingdb/worker/memory";
-import { accountData, dataFile, LOCAL } from "@studio/app/account-data";
-import type { DataTarget } from "@studio/app/account-data";
+import { dataFile, LOCAL } from "@byearlybird/starling-client";
+import type { DataTarget } from "@byearlybird/starling-client";
+import { accountData } from "@byearlybird/starling-client/testing";
 import { expect, test } from "vite-plus/test";
 import { databases } from "../src/db";
 import { openAllNotebooks } from "../src/notebooks/all-notebooks";
@@ -11,7 +12,7 @@ import type { AllNotebooks, NotebookOpeners, NotebookRef } from "../src/notebook
 import { FIRST_NOTEBOOK } from "../src/notebooks/notebook-list";
 import { dayKey } from "./testing";
 
-// The file logic is `accountData`'s, tested in Plates. This is the notebook's part of it, run
+// The file logic is Starling's, tested there. This is the notebook's part of it, run
 // through the database's client as the page runs it.
 
 function setUp() {

@@ -1,9 +1,9 @@
-import type { User } from "@byearlybird/starling-protocol/account";
-import { newSpaceID } from "@byearlybird/starling-protocol/ids";
-import type { SpaceID } from "@byearlybird/starling-protocol/ids";
 import { Err, Ok } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
 import type { EmailSender } from "./email";
+
+// Who a request is from, and nothing about what they own: that is `accounts.ts`, which knows a user
+// only by the ID given here.
 
 // Codes and session tokens are stored only as hashes. D1 has no interactive transactions, so each
 // step that must be atomic is one statement or one batch, and conditions live in SQL rather than in
@@ -31,39 +31,67 @@ const SESSION_RENEWAL_INTERVAL_MS = 24 * 60 * 60_000;
 type CodeRequest =
   | { readonly kind: "sent" }
   | { readonly kind: "rate-limited"; readonly retryAfterMs: number };
+/** `userID` never changes, and is all the rest of the server knows a user by. */
+export type Identity = { readonly userID: string; readonly email: string };
+
+/** `setCookie` is a `Set-Cookie` header's value, for the response to carry as it is. */
 export type CodeCheck =
-  | {
-      readonly kind: "signed-in";
-      readonly account: User;
-      readonly sessionToken: string;
-      readonly expiresAtMs: number;
-    }
+  | { readonly kind: "signed-in"; readonly identity: Identity; readonly setCookie: string }
   | { readonly kind: "invalid" };
-type AccountDeletion = { readonly kind: "deleted" } | { readonly kind: "signed-out" };
 
 export type CodeRequestLimits = "enforced" | "off";
 
-export type Auth = {
+export type Identities = {
   requestCode(email: unknown, requesterIP: string): Promise<Result<CodeRequest, ParseError>>;
-  verifyCode(email: unknown, code: unknown): Promise<Result<CodeCheck, ParseError>>;
-  accountForSession(sessionToken: string | null): Promise<User | undefined>;
-  /** `renewedUntilMs` is undefined when the session was left as it was. */
+  verifyCode(
+    request: Request,
+    email: unknown,
+    code: unknown,
+  ): Promise<Result<CodeCheck, ParseError>>;
+  identify(request: Request): Promise<Identity | undefined>;
+  /** `setCookie` is undefined when the session was left as it was. */
   renewSession(
-    sessionToken: string | null,
-  ): Promise<{ account: User; renewedUntilMs: number | undefined } | undefined>;
-  signOut(sessionToken: string | null): Promise<void>;
-  deleteAccount(sessionToken: string | null): Promise<AccountDeletion>;
+    request: Request,
+  ): Promise<{ identity: Identity; setCookie: string | undefined } | undefined>;
+  /** Resolves with the `Set-Cookie` value that clears the session on the device. */
+  signOut(request: Request): Promise<string>;
+  /**
+   * Ends the user's sessions on every device, and resolves with the `Set-Cookie` value that
+   * clears this one.
+   */
+  endSessions(request: Request, userID: string): Promise<string>;
+  /** Rejects while anything still refers to the user, so what the account owns is deleted first. */
+  deleteUser(userID: string): Promise<void>;
 };
 
-type AuthOptions = {
+type IdentityOptions = {
   db: D1Database;
   sendEmail: EmailSender;
-  appID: string;
   appName: string;
-  deleteSpace: (spaceID: SpaceID) => Promise<void>;
   codeRequestLimits?: CodeRequestLimits;
   nowMs?: () => number;
 };
+
+const SESSION_COOKIE = "session";
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+function sessionToken(request: Request): string | null {
+  for (const pair of request.headers.get("cookie")?.split(";") ?? []) {
+    const [name, ...value] = pair.trim().split("=");
+    if (name === SESSION_COOKIE) return value.join("=") || null;
+  }
+  return null;
+}
+
+/**
+ * The session cookie: scripts cannot read it, and SameSite=Lax keeps it off
+ * other sites' requests. It is Secure except on loopback hosts, because Safari
+ * drops Secure cookies over plain HTTP, even on localhost.
+ */
+function sessionCookie(request: Request, token: string, expires: Date): string {
+  const secure = LOOPBACK_HOSTS.has(new URL(request.url).hostname) ? "" : "; Secure";
+  return `${SESSION_COOKIE}=${token}; Path=/; Expires=${expires.toUTCString()}; HttpOnly; SameSite=Lax${secure}`;
+}
 
 function parseEmail(value: unknown): Result<string, ParseError> {
   const email = typeof value === "string" ? value.trim().toLowerCase() : "";
@@ -116,32 +144,25 @@ function batchRow<T>(results: D1Result<T>[], index: number, statement: string): 
   return row;
 }
 
-// ?1 is the session token's hash, ?2 the time, ?3 the app. An account with no space in the app,
-// as after a new key, is not found until `me` makes it one: its routes answer 401, and the client
-// asks `me` again.
-const ACCOUNT_FOR_SESSION = `
-  SELECT users.id, users.email, spaces.space_id FROM sessions
+// ?1 is the session token's hash, ?2 the time.
+const USER_FOR_SESSION = `
+  SELECT users.id, users.email FROM sessions
   JOIN users ON users.id = sessions.user_id
-  JOIN spaces ON spaces.user_id = users.id AND spaces.app_id = ?3
   WHERE token_hash = ?1 AND expires_at_ms > ?2`;
 
-// The space ID was made by `newSpaceID` when the row was written.
-type UserRow = { id: string; email: string; space_id: SpaceID };
-const toAccount = (row: UserRow): User => ({
-  userID: row.id,
-  email: row.email,
-  spaceID: row.space_id,
-});
+// The user who signs in with a code sent to the address bound.
+const EMAIL_USER_ID = "SELECT user_id FROM identities WHERE provider = 'email' AND subject = ?";
 
-export function createAuth({
+type UserRow = { id: string; email: string };
+const toIdentity = (row: UserRow): Identity => ({ userID: row.id, email: row.email });
+
+export function createIdentities({
   db,
   sendEmail,
-  appID,
   appName,
-  deleteSpace,
   codeRequestLimits = "enforced",
   nowMs = Date.now,
-}: AuthOptions): Auth {
+}: IdentityOptions): Identities {
   async function admitRequest(
     email: string,
     ip: string,
@@ -210,6 +231,7 @@ export function createAuth({
   }
 
   async function verifyCode(
+    request: Request,
     emailInput: unknown,
     codeInput: unknown,
   ): Promise<Result<CodeCheck, ParseError>> {
@@ -254,120 +276,114 @@ export function createAuth({
     const spent = batchResult(attempt, 3, "the code check");
     if (spent.results.length === 0) return Ok({ kind: "invalid" });
 
-    const sessionToken = crypto
+    const token = crypto
       .getRandomValues(new Uint8Array(32))
       .toBase64({ alphabet: "base64url", omitPadding: true });
     const expiresAtMs = now + SESSION_LIFETIME_MS;
     const results = await db.batch<UserRow>([
+      // The first sign-in makes the user. ?1 is the address, which the `email` provider knows a
+      // user by. A user from before identities were kept, or made by a Worker from then, has a row
+      // but no identity: its insert is skipped, and the next statement gives it one.
       db
-        .prepare(
-          "INSERT INTO users (id, email, created_at_ms) VALUES (?, ?, ?) ON CONFLICT (email) DO NOTHING",
-        )
-        .bind(crypto.randomUUID(), email, now),
+        .prepare(`
+        INSERT INTO users (id, email, created_at_ms) SELECT ?2, ?1, ?3
+        WHERE NOT EXISTS (SELECT 1 FROM identities WHERE provider = 'email' AND subject = ?1)
+        ON CONFLICT (email) DO NOTHING
+      `)
+        .bind(email, crypto.randomUUID(), now),
       db
-        .prepare(
-          "INSERT INTO spaces (user_id, app_id, space_id) SELECT id, ?, ? FROM users WHERE email = ? ON CONFLICT DO NOTHING",
-        )
-        .bind(appID, newSpaceID(), email),
+        .prepare(`
+        INSERT INTO identities (provider, subject, user_id)
+        SELECT 'email', email, id FROM users WHERE email = ?
+        ON CONFLICT DO NOTHING
+      `)
+        .bind(email),
       db
-        .prepare(
-          "DELETE FROM sessions WHERE expires_at_ms <= ? AND user_id = (SELECT id FROM users WHERE email = ?)",
-        )
+        .prepare(`DELETE FROM sessions WHERE expires_at_ms <= ? AND user_id = (${EMAIL_USER_ID})`)
         .bind(now, email),
       db
         .prepare(
-          "INSERT INTO sessions (token_hash, user_id, expires_at_ms) SELECT ?, id, ? FROM users WHERE email = ?",
+          `INSERT INTO sessions (token_hash, user_id, expires_at_ms) SELECT ?, (${EMAIL_USER_ID}), ?`,
         )
-        .bind(await sha256(sessionToken), expiresAtMs, email),
-      db
-        .prepare(
-          "SELECT users.id, users.email, spaces.space_id FROM users JOIN spaces ON spaces.user_id = users.id AND spaces.app_id = ? WHERE users.email = ?",
-        )
-        .bind(appID, email),
+        .bind(await sha256(token), email, expiresAtMs),
+      db.prepare(`SELECT id, email FROM users WHERE id = (${EMAIL_USER_ID})`).bind(email),
     ]);
     const user = batchRow(results, 4, "the user lookup");
-    return Ok({ kind: "signed-in", account: toAccount(user), sessionToken, expiresAtMs });
+    return Ok({
+      kind: "signed-in",
+      identity: toIdentity(user),
+      setCookie: sessionCookie(request, token, new Date(expiresAtMs)),
+    });
   }
 
-  async function accountForSession(sessionToken: string | null): Promise<User | undefined> {
-    if (!sessionToken) return undefined;
+  async function identify(request: Request): Promise<Identity | undefined> {
+    const token = sessionToken(request);
+    if (!token) return undefined;
     const user = await db
-      .prepare(ACCOUNT_FOR_SESSION)
-      .bind(await sha256(sessionToken), nowMs(), appID)
+      .prepare(USER_FOR_SESSION)
+      .bind(await sha256(token), nowMs())
       .first<UserRow>();
-    return user ? toAccount(user) : undefined;
+    return user ? toIdentity(user) : undefined;
   }
 
-  async function renewSession(sessionToken: string | null) {
-    if (!sessionToken) return undefined;
+  async function renewSession(request: Request) {
+    const token = sessionToken(request);
+    if (!token) return undefined;
     const now = nowMs();
     const expiresAtMs = now + SESSION_LIFETIME_MS;
-    const tokenHash = await sha256(sessionToken);
+    const tokenHash = await sha256(token);
     const results = await db.batch<UserRow>([
       db
         .prepare(
           "UPDATE sessions SET expires_at_ms = ?1 WHERE token_hash = ?2 AND expires_at_ms > ?3 AND expires_at_ms <= ?4",
         )
         .bind(expiresAtMs, tokenHash, now, expiresAtMs - SESSION_RENEWAL_INTERVAL_MS),
-      // An account that signed in has a space in this app, unless a new key removed it.
-      db
-        .prepare(`
-        INSERT INTO spaces (user_id, app_id, space_id)
-        SELECT user_id, ?1, ?2 FROM sessions WHERE token_hash = ?3 AND expires_at_ms > ?4
-        ON CONFLICT DO NOTHING
-      `)
-        .bind(appID, newSpaceID(), tokenHash, now),
-      db.prepare(ACCOUNT_FOR_SESSION).bind(tokenHash, now, appID),
+      db.prepare(USER_FOR_SESSION).bind(tokenHash, now),
     ]);
-    const user = batchResult(results, 2, "the session lookup").results[0];
+    const user = batchResult(results, 1, "the session lookup").results[0];
     if (!user) return undefined;
     const renewed = batchResult(results, 0, "the session renewal").meta.changes === 1;
-    return { account: toAccount(user), renewedUntilMs: renewed ? expiresAtMs : undefined };
+    return {
+      identity: toIdentity(user),
+      setCookie: renewed ? sessionCookie(request, token, new Date(expiresAtMs)) : undefined,
+    };
   }
 
-  async function signOut(sessionToken: string | null) {
-    if (sessionToken)
+  async function signOut(request: Request) {
+    const token = sessionToken(request);
+    if (token)
       await db
         .prepare("DELETE FROM sessions WHERE token_hash = ?")
-        .bind(await sha256(sessionToken))
+        .bind(await sha256(token))
         .run();
+    return sessionCookie(request, "", new Date(0));
   }
 
-  async function deleteAccount(sessionToken: string | null): Promise<AccountDeletion> {
-    if (!sessionToken) return { kind: "signed-out" };
-    // Not `accountForSession`, which needs a space in this app: an account a new key left without
-    // one can still be deleted.
-    const session = await db
-      .prepare("SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at_ms > ?")
-      .bind(await sha256(sessionToken), nowMs())
-      .first<{ user_id: string }>();
-    if (!session) return { kind: "signed-out" };
-    const userID = session.user_id;
-    // One batch, so no device is left signed in to half an account. The user's row goes last:
-    // the rows before it refer to it. Rate-limit rows stay, and expire on their own, so deleting
-    // an account does not reset its email's limits.
-    const results = await db.batch<{ space_id: SpaceID }>([
-      db.prepare("DELETE FROM spaces WHERE user_id = ? RETURNING space_id").bind(userID),
-      db.prepare("DELETE FROM account_keys WHERE user_id = ?").bind(userID),
+  async function endSessions(request: Request, userID: string) {
+    await db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userID).run();
+    return sessionCookie(request, "", new Date(0));
+  }
+
+  async function deleteUser(userID: string) {
+    // The user's row goes last: the rows before it refer to it. Rate-limit rows stay, and expire
+    // on their own, so deleting a user does not reset its email's limits.
+    await db.batch([
       db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userID),
+      db.prepare("DELETE FROM identities WHERE user_id = ?").bind(userID),
       db
         .prepare("DELETE FROM sign_in_codes WHERE email = (SELECT email FROM users WHERE id = ?)")
         .bind(userID),
       db.prepare("DELETE FROM users WHERE id = ?").bind(userID),
     ]);
-    // After the batch: no new session check can pass for these spaces. A push already past its
-    // check may still land after this, leaving records nothing names. The account is gone by
-    // now, so a failure cannot be retried by the user and must not fail the request. Whatever
-    // either leaves is encrypted with a key whose bundle was just deleted.
-    for (const { space_id: spaceID } of batchResult(results, 0, "the spaces' deletion").results) {
-      try {
-        await deleteSpace(spaceID);
-      } catch (error) {
-        console.error(`Could not delete the space ${spaceID} of a deleted account`, error);
-      }
-    }
-    return { kind: "deleted" };
   }
 
-  return { requestCode, verifyCode, accountForSession, renewSession, signOut, deleteAccount };
+  return {
+    requestCode,
+    verifyCode,
+    identify,
+    renewSession,
+    signOut,
+    endSessions,
+    deleteUser,
+  };
 }

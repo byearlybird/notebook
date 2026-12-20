@@ -410,9 +410,6 @@ importers:
 
   apps/sync:
     dependencies:
-      '@byearlybird/starling-protocol':
-        specifier: workspace:*
-        version: link:../../packages/starling-protocol
       '@byearlybird/starling-server':
         specifier: workspace:*
         version: link:../../packages/starling-server
@@ -420,9 +417,6 @@ importers:
       typescript:
         specifier: ~7.0.2
         version: 7.0.2
-      vite-plus:
-        specifier: 'catalog:'
-        version: 1.2.0(@types/node@24.13.3)(@vitest/ui@5.0.4)(esbuild@0.28.2)(happy-dom@20.14.6)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)
       wrangler:
         specifier: 'catalog:'
         version: 4.152.0(@types/node@24.13.3)
@@ -432,9 +426,6 @@ importers:
       '@byearlybird/starling-client':
         specifier: workspace:*
         version: link:../starling-client
-      '@byearlybird/starling-protocol':
-        specifier: workspace:*
-        version: link:../starling-protocol
       '@byearlybird/ui':
         specifier: ^0.2.0
         version: 0.2.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(tailwindcss@4.3.3)
@@ -487,10 +478,16 @@ importers:
       '@byearlybird/starling-protocol':
         specifier: workspace:*
         version: link:../starling-protocol
+      '@starlingdb/worker':
+        specifier: ^0.2.0
+        version: 0.2.0(@starlingdb/core@0.2.0)
       '@studio/utils':
         specifier: workspace:*
         version: link:../utils
     devDependencies:
+      '@starlingdb/core':
+        specifier: ^0.2.0
+        version: 0.2.0
       happy-dom:
         specifier: ^20.14.5
         version: 20.14.6

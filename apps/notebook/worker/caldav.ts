@@ -1,9 +1,7 @@
-import type { AppRouteContext } from "@byearlybird/starling-server";
-
 /**
- * `POST /api/caldav`, the notebook's own route: passes one CalDAV request to iCloud or Fastmail for a
- * signed-in notebook user. A browser can't send it itself, since neither host
- * answers CORS (docs/adr/0008-calendars-over-caldav.md). Nothing is stored or logged.
+ * `POST /api/caldav`: passes one CalDAV request to iCloud or Fastmail for a signed-in notebook
+ * user. A browser can't send it itself, since neither host answers CORS
+ * (docs/adr/0008-calendars-over-caldav.md). Nothing is stored or logged.
  *
  * The request names its target in headers, and its body is the XML to send:
  * - `caldav-method`: `PROPFIND` or `REPORT`
@@ -15,10 +13,16 @@ import type { AppRouteContext } from "@byearlybird/starling-server";
  * it came from after redirects, which relative hrefs in a multistatus resolve against.
  */
 export async function serveCalDAV(
-  { request, user }: AppRouteContext,
-  fetch: typeof globalThis.fetch,
+  request: Request,
+  { signedIn, fetch }: { signedIn: () => Promise<boolean>; fetch: typeof globalThis.fetch },
 ): Promise<Response> {
-  if ((await user()) === null) return refuse(401, "Sign in to read calendars");
+  if (request.method !== "POST") return refuse(405, "Method not allowed");
+  // The session is a cookie, which another site's request could carry.
+  const site = request.headers.get("sec-fetch-site");
+  if (site !== null && site !== "same-origin" && site !== "none") {
+    return refuse(403, "Cross-site requests are not allowed");
+  }
+  if (!(await signedIn())) return refuse(401, "Sign in to read calendars");
 
   const method = request.headers.get("caldav-method");
   if (method !== "PROPFIND" && method !== "REPORT") {

@@ -1,8 +1,8 @@
-import { SpaceMismatchError } from "@byearlybird/starling-client";
-import type { SessionData } from "@byearlybird/starling-client";
 import { parseSpaceID } from "@byearlybird/starling-protocol/ids";
 import type { SpaceID } from "@byearlybird/starling-protocol/ids";
 import { listeners } from "@studio/utils";
+import { SpaceMismatchError } from "./session";
+import type { SessionData } from "./session";
 
 // Each account space has a file of its own, so what a device holds is only ever the signed-in
 // account's (docs/adr/0005-app-records-in-starlingdb.md).
@@ -19,18 +19,25 @@ export function dataFile(name: string, target: DataTarget): string {
   return target.kind === "local" ? `${name}.starling` : `${name}-${target.spaceID}.starling`;
 }
 
-type DataHandle = {
+/** One StarlingDB handle, or an app's own over several, such as one per document. */
+export type DataHandle = {
   sync(): Promise<void>;
   close(): Promise<void>;
   destroy(): Promise<void>;
 };
 
-export type AccountDataOptions<Db extends DataHandle> = {
-  name: string;
+/** What only the app knows of its data: how to open all of it, and how it joins an account. */
+export type AppData<Db extends DataHandle> = {
+  /** Everything the app keeps for `target`, as one handle. */
   open: (target: DataTarget) => Db;
   isEmpty: (db: Db) => Promise<boolean>;
   /** Has to leave what `to` holds as it is, so that doing it twice adds nothing. */
   copy: (from: Db, to: Db) => Promise<void>;
+};
+
+export type AccountDataOptions<Db extends DataHandle> = AppData<Db> & {
+  /** Prefixes `<name>:space`, where the device remembers the space its data syncs with. */
+  name: string;
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   reload: () => void;
   onSessionRefused: SessionData["onSessionRefused"];

@@ -79,20 +79,12 @@ export function fakeKeys(
   return { ...client, bundles };
 }
 
-/** `undefined` stands for an unreachable server. Code 123456 signs in as `account`. */
+/** `undefined` stands for an unreachable server. `signIn` sets the server's session to `account`. */
 export function fakeAccounts(session: User | null | undefined, account = ada) {
   const client = {
     current: vi.fn(async () => {
       if (session === undefined) throw new Error("Offline");
       return session && withSpace(session);
-    }),
-    requestCode: vi.fn(async (email: string) => {
-      if (email !== account.email) throw new Error("Unknown email");
-    }),
-    verifyCode: vi.fn(async (_email: string, code: string) => {
-      if (code !== "123456") throw new Error("That code is wrong or has expired");
-      session = account;
-      return withSpace(account);
     }),
     signOut: vi.fn(async () => {
       session = null;
@@ -101,7 +93,11 @@ export function fakeAccounts(session: User | null | undefined, account = ada) {
       session = null;
     }),
   } satisfies AccountClient;
-  return { ...client, who: () => session };
+  const signIn = () => {
+    session = account;
+    return withSpace(account);
+  };
+  return { ...client, signIn, who: () => session };
 }
 
 /**

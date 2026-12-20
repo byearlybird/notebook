@@ -11,3 +11,8 @@ What the package's modules meet. Update this with behavior changes. Part of [`@b
 ## Account (`src/account.ts`)
 
 - Responses are parsed into trusted values once, on arrival, so a malformed response fails with its cause
+
+## Routes (`src/routes.ts`)
+
+- Client and server name each route from one list, so neither can ask for a path the other does not serve
+- A sync's space and database are written and read by one pair of functions

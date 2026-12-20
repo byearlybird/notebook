@@ -4,7 +4,7 @@ import { descendants, descendantText, parseXml } from "./xml";
 import type { XmlElement } from "./xml";
 
 /**
- * CalDAV goes through earlybird-sync's `/api/caldav` (apps/sync/src/caldav.ts), the only way a
+ * CalDAV goes through the notebook's Worker at `/api/caldav` (worker/caldav.ts), the only way a
  * browser can reach either provider. The requests are written by hand: there are few, and a library
  * would bring far more than they need.
  */
@@ -72,14 +72,17 @@ export function sendThroughServer(
       });
       text = await answer.text();
     } catch (error) {
-      return Err({ kind: "failed", detail: `Couldn't reach earlybird-sync: ${String(error)}` });
+      return Err({
+        kind: "failed",
+        detail: `Couldn't reach the notebook's server: ${String(error)}`,
+      });
     }
-    // Only the provider's answers carry it: without it, earlybird-sync refused the request.
+    // Only the provider's answers carry it: without it, the Worker refused the request.
     const repliedFrom = answer.headers.get("caldav-url");
     if (repliedFrom !== null) return Ok({ status: answer.status, url: repliedFrom, text });
     const refusal = refusalText(text);
     return refusal === null
-      ? Err({ kind: "failed", detail: `earlybird-sync answered ${answer.status}: ${text}` })
+      ? Err({ kind: "failed", detail: `The notebook's server answered ${answer.status}: ${text}` })
       : Err({ kind: "refused", error: refusal });
   };
 }

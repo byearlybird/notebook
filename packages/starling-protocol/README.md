@@ -1,7 +1,7 @@
 # @byearlybird/starling-protocol
 
 What the Starling client and server share: branded IDs with their parsers, the
-signed-in user's shape, and the route prefix. Neither side depends on the other.
+signed-in user's shape, and the routes. Neither side depends on the other.
 
 ```sh
 pnpm --filter <your-package> add @byearlybird/starling-protocol --workspace
@@ -23,12 +23,14 @@ console.log(API_PATH); // /api/
 | ------------- | ------------------------------------------------------------------- |
 | `/ids`        | `SpaceID` and `KeyID`, their parsers and creators, and base64url    |
 | `/account`    | `User`, which the server's `me` route sends, and its parser         |
-| `/routes`     | `API_PATH`, the prefix every Starling route lives under             |
+| `/routes`     | `API_PATH`, `ROUTES`, and a sync's query, built and parsed          |
 | `/test-utils` | For tests: `valid`, and one function per brand, so tests never cast |
 
 Every parser returns a `Result` from `@studio/utils`, never an exception. There
 are no generated API docs; the four files in
-[`src/`](https://github.com/byearlybird/studio/blob/main/packages/starling-protocol/src) are the reference, and
+[`src/`](https://github.com/byearlybird/studio/blob/main/packages/starling-protocol/src) are the reference,
+[docs/wire.md](https://github.com/byearlybird/studio/blob/main/packages/starling-protocol/docs/wire.md) is every
+route, and
 [docs/requirements.md](https://github.com/byearlybird/studio/blob/main/packages/starling-protocol/docs/requirements.md)
 lists what they meet.
 

@@ -7,6 +7,7 @@ import { parseUser } from "@byearlybird/starling-protocol/account";
 import type { User } from "@byearlybird/starling-protocol/account";
 import { parseKeyID } from "@byearlybird/starling-protocol/ids";
 import type { KeyID } from "@byearlybird/starling-protocol/ids";
+import { ROUTES } from "@byearlybird/starling-protocol/routes";
 
 export class KeyConflictError extends Error {
   constructor(message: string) {
@@ -26,7 +27,7 @@ export interface KeyClient {
 }
 
 export function httpKeyClient(base: URL, request: Fetch): KeyClient {
-  const route = new URL("keys", base);
+  const route = new URL(ROUTES.keys, base);
   return {
     async read() {
       const { bundle } = await getJSON(request, route);

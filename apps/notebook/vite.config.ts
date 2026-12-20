@@ -1,10 +1,61 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { Readable } from "node:stream";
 import { defineConfig, lazyPlugins } from "vite-plus";
+import type { Plugin, ViteDevServer } from "vite-plus";
 import { VitePWA } from "vite-plugin-pwa";
+import type notebookWorker from "./worker/index";
+
+const PORT = 1420;
+const SYNC_IN_DEV = "http://localhost:8788";
+
+const CALDAV_PATH = "/api/caldav";
+
+/**
+ * In development no Worker serves the page: `server.proxy` hands `/api/` to `pnpm dev:sync`, and
+ * this runs the notebook's Worker for the one route that is its own.
+ */
+function caldavInDev(): Plugin {
+  const sync = {
+    fetch: (request: Request) =>
+      fetch(new Request(new URL(new URL(request.url).pathname, SYNC_IN_DEV), request)),
+  };
+  async function relay(
+    server: ViteDevServer,
+    incoming: IncomingMessage,
+    outgoing: ServerResponse,
+  ): Promise<void> {
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(incoming.headers)) {
+      if (typeof value === "string") headers.set(name, value);
+    }
+    const request = new Request(`http://localhost:${PORT}${CALDAV_PATH}`, {
+      method: incoming.method,
+      headers,
+      body: incoming.method === "POST" ? Readable.toWeb(incoming) : undefined,
+      duplex: "half",
+    });
+    // Loaded through Vite, as the Worker imports workspace packages that are TypeScript source.
+    const loaded = await server.ssrLoadModule("/worker/index.ts");
+    const worker: typeof notebookWorker = loaded.default;
+    const answer = await worker.fetch(request, { SYNC: sync });
+    outgoing.writeHead(answer.status, Object.fromEntries(answer.headers));
+    outgoing.end(Buffer.from(await answer.arrayBuffer()));
+  }
+  return {
+    name: "notebook-caldav-in-dev",
+    configureServer(server) {
+      server.middlewares.use(CALDAV_PATH, (incoming, outgoing, next) => {
+        relay(server, incoming, outgoing).catch(next);
+      });
+    },
+  };
+}
 
 export default defineConfig({
   plugins: lazyPlugins(() => [
+    caldavInDev(),
     react(),
     tailwindcss(),
     VitePWA({
@@ -40,9 +91,9 @@ export default defineConfig({
   worker: { format: "es" },
 
   server: {
-    port: 1420,
+    port: PORT,
     strictPort: true,
-    proxy: { "/api/": "http://localhost:8788" },
+    proxy: { "/api/": SYNC_IN_DEV },
   },
 
   test: {

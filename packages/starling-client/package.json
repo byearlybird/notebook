@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -11,9 +12,11 @@
   },
   "dependencies": {
     "@byearlybird/starling-protocol": "workspace:*",
+    "@starlingdb/worker": "^0.2.0",
     "@studio/utils": "workspace:*"
   },
   "devDependencies": {
+    "@starlingdb/core": "^0.2.0",
     "happy-dom": "^20.14.5",
     "typescript": "~7.0.2",
     "vite-plus": "catalog:"

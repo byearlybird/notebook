@@ -64,12 +64,11 @@ it.
 
 ## How it fits in this repo
 
-- [`@studio/app`](../../packages/app/README.md): the account screens and what
-  joins a session to the database.
+- [`@studio/app`](../../packages/app/README.md): the account screens.
 - [`@byearlybird/ui`](https://github.com/byearlybird/ui): the design system, including the
   charts and stat cards.
 - [`@byearlybird/starling-client`](../../packages/starling-client/README.md):
-  sign-in, the passphrase and the account's key.
+  sign-in, the passphrase, the account's key and which files the device shows.
 - [`apps/sync`](../sync/README.md): the Worker it signs in and syncs through.
 - [`apps/ai`](../ai/README.md): the Worker that picks icons.
 

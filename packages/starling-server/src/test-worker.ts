@@ -1,15 +1,14 @@
 import { consoleEmail } from "./email";
-import { createServer } from "./index";
+import { serve } from "./index";
 
 export { DatabaseObject } from "./database";
 
-const server = createServer<Env>({
-  databases: (env) => env.DATABASES,
-  accounts: (env) => env.ACCOUNTS,
-  email: () => consoleEmail,
-  app: { id: "test", name: "Test" },
-});
-
 export default {
-  fetch: (request, env) => server.serve(request, env),
+  fetch: (request, env) =>
+    serve(request, {
+      databases: env.DATABASES,
+      accounts: env.ACCOUNTS,
+      email: consoleEmail,
+      app: { id: "test", name: "Test" },
+    }),
 } satisfies ExportedHandler<Env>;

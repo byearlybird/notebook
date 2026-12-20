@@ -96,8 +96,15 @@ test("only the signed-in account's own space syncs", async () => {
 
 test("a space may have only so many databases", async () => {
   const ada = identityOf("ada@example.com", crypto.randomUUID());
-  for (let i = 0; i < DATABASES_PER_SPACE; i++)
-    await databases().add(ada.spaceID, databaseID(`db-${i}`));
+  // Written as rows, not synced one by one: each add counts the space's databases, so a thousand
+  // of them took most of the test's time limit, and timed out when CI was busy.
+  const row = env.ACCOUNTS.prepare(
+    "INSERT INTO space_databases (space_id, database_id) VALUES (?, ?)",
+  );
+  const rows = Array.from({ length: DATABASES_PER_SPACE }, (_, i) =>
+    row.bind(ada.spaceID, databaseID(`db-${i}`)),
+  );
+  await env.ACCOUNTS.batch(rows);
 
   const refused = await post("database/sync", ada, `space=${ada.spaceID}&database=one-more`);
   const known = await post("database/sync", ada, `space=${ada.spaceID}&database=db-0`);

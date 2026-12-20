@@ -80,12 +80,12 @@ Each notebook is a StarlingDB file of its own, and a home database lists them
 
 ## How it fits in this repo
 
-- [`@studio/app`](../../packages/app/README.md): the account screens, saving
-  and what joins a session to the database.
+- [`@studio/app`](../../packages/app/README.md): the account screens and
+  saving.
 - [`@byearlybird/ui`](https://github.com/byearlybird/ui): the design system. Read it
   before adding styles; the color palette is closed.
 - [`@byearlybird/starling-client`](../../packages/starling-client/README.md):
-  sign-in, the passphrase and the account's key.
+  sign-in, the passphrase, the account's key and which files the device shows.
 - [`apps/sync`](../sync/README.md): the Worker it signs in and syncs through.
 - [`apps/ai`](../ai/README.md): the Worker that writes recaps.
 

@@ -1,5 +1,5 @@
 import { parseDatabaseID } from "@byearlybird/starling-protocol/ids";
-import type { DataTarget } from "@studio/app/account-data";
+import type { DataTarget } from "@byearlybird/starling-client";
 import { orThrow } from "@studio/utils";
 import type { NotebookHandle } from "../db";
 import { FIRST_NOTEBOOK } from "./notebook-list";

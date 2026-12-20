@@ -1,7 +1,7 @@
 import { newDatabaseID } from "@byearlybird/starling-protocol/ids";
 import { useStore } from "@nanostores/react";
-import { dataFile } from "@studio/app/account-data";
-import type { DataTarget } from "@studio/app/account-data";
+import { dataFile } from "@byearlybird/starling-client";
+import type { DataTarget } from "@byearlybird/starling-client";
 import {
   AccountProvider,
   ErrorBoundary,
@@ -12,7 +12,7 @@ import {
 import { Button } from "@byearlybird/ui";
 import { absurd, localDayFromKey, parseDayKey } from "@studio/utils";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { account, data, useDatabase, useQuery } from "../client";
+import { account, useDatabase, useQuery } from "../client";
 import { NotebookContext } from "../use-notebook";
 import { ManageNotebooksSheet, NewNotebookDialog } from "../notebooks/manage-notebooks";
 import { shownNotebook } from "../notebooks/notebook-list";
@@ -36,7 +36,7 @@ import { TasksView } from "../tasks/tasks-view";
 import { useKeyboardAvoidance } from "../shared/keyboard-inset";
 
 export function App() {
-  const target = useSyncExternalStore(data.subscribe, () => data.target);
+  const target = useSyncExternalStore(account.session.subscribe, () => account.session.target);
   return (
     <AccountProvider account={account}>
       {target && (

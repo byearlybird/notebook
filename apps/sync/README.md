@@ -35,10 +35,10 @@ server's terminal instead of being emailed.
 
 ## Reference
 
-- **Routes:** there is no OpenAPI spec. The route table is in
-  [serving it](https://github.com/byearlybird/studio/blob/main/packages/starling-server/docs/serving.md). One route is this
-  Worker's own: `POST /api/caldav`, which relays a signed-in user's calendar
-  reads to iCloud or Fastmail ([calendars](https://github.com/byearlybird/studio/blob/main/docs/adr/0008-calendars-over-caldav.md)).
+- **Routes:** there is no OpenAPI spec. The route table is
+  [the wire protocol](https://github.com/byearlybird/studio/blob/main/packages/starling-protocol/docs/wire.md). This Worker
+  adds none of its own: an app's own routes live in that app's Worker
+  ([app routes](https://github.com/byearlybird/studio/blob/main/docs/adr/0011-an-apps-own-routes-live-in-its-worker.md)).
 - **Errors:** JSON, `{ "error": "Invalid email address" }`, with a 4xx status
   that says what kind: 400 malformed, 401 no session, 403 not yours, 409 a key
   conflict, 410 a deleted space.
@@ -71,12 +71,11 @@ lifts the code-request limits. For the full flow, run `pnpm dev:notebook`
 beside it and sign in at http://localhost:1420.
 
 ```sh
-pnpm exec vp run --filter sync test   # the CalDAV route
 pnpm exec vp run --filter sync types  # after changing bindings
 ```
 
-Everything but `/api/caldav` is
-[`@byearlybird/starling-server`](https://github.com/byearlybird/studio/blob/main/packages/starling-server/README.md) and is
+It has no tests of its own: every route is
+[`@byearlybird/starling-server`](https://github.com/byearlybird/studio/blob/main/packages/starling-server/README.md)'s and is
 tested there.
 
 ## Links

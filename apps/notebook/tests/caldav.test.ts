@@ -138,7 +138,7 @@ test("a wrong app password, a refusal and an unreadable answer each say which", 
   }
 });
 
-test("earlybird-sync's refusal is read, and an error page in front of it is a failure", async () => {
+test("the Worker's refusal is read, and an error page in front of it is a failure", async () => {
   const server = (response: Response) => ({
     url: "https://sync.example/api/",
     fetch: async () => response,

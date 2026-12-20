@@ -7,13 +7,13 @@ import {
   WelcomeDialog,
 } from "@studio/app";
 import { useSyncExternalStore } from "react";
-import { account, data } from "../client";
+import { account } from "../client";
 import { PLATES_APP } from "../plates-app";
 import { PlatesTargetContext } from "../plates";
 import { HomePage } from "./home-page";
 
 export function App() {
-  const target = useSyncExternalStore(data.subscribe, () => data.target);
+  const target = useSyncExternalStore(account.session.subscribe, () => account.session.target);
   return (
     <AccountProvider account={account}>
       <div className="h-full">

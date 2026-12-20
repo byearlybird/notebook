@@ -1,53 +1,29 @@
 import { failure, invalid, readBody } from "./serve";
 import type { Route } from "./serve";
+import { ROUTES } from "@byearlybird/starling-protocol/routes";
 import { absurd } from "@studio/utils";
 import type { AccountContext } from "./context";
 
-const SESSION_COOKIE = "session";
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
-export function sessionToken(request: Request): string | null {
-  for (const pair of request.headers.get("cookie")?.split(";") ?? []) {
-    const [name, ...value] = pair.trim().split("=");
-    if (name === SESSION_COOKIE) return value.join("=") || null;
-  }
-  return null;
-}
-
-/**
- * The session cookie: scripts cannot read it, and SameSite=Lax keeps it off
- * other sites' requests. It is Secure except on loopback hosts, because Safari
- * drops Secure cookies over plain HTTP, even on localhost.
- */
-function sessionCookie(request: Request, token: string, expires: Date): string {
-  const secure = LOOPBACK_HOSTS.has(new URL(request.url).hostname) ? "" : "; Secure";
-  return `${SESSION_COOKIE}=${token}; Path=/; Expires=${expires.toUTCString()}; HttpOnly; SameSite=Lax${secure}`;
-}
-
-const withSessionCookie = (request: Request, body: object, token: string, expires: Date) =>
-  Response.json(body, {
-    headers: { "cache-control": "no-store", "set-cookie": sessionCookie(request, token, expires) },
-  });
+const withCookie = (body: object, setCookie: string) =>
+  Response.json(body, { headers: { "cache-control": "no-store", "set-cookie": setCookie } });
 
 const meRoute: Route<AccountContext> = {
-  async GET({ request, auth }) {
-    const token = sessionToken(request);
-    const session = await auth.renewSession(token);
-    if (!token || !session) return { me: null };
-    const body = { me: session.account };
-    return session.renewedUntilMs === undefined
-      ? body
-      : withSessionCookie(request, body, token, new Date(session.renewedUntilMs));
+  async GET({ request, identities, accounts }) {
+    const session = await identities.renewSession(request);
+    if (!session) return { me: null };
+    const { identity, setCookie } = session;
+    const body = { me: { ...identity, spaceID: await accounts.openSpace(identity.userID) } };
+    return setCookie === undefined ? body : withCookie(body, setCookie);
   },
 };
 
 /** `serveRoute` refuses cross-site POSTs, so other sites cannot trigger sign-in emails. */
 export const authRoutes: Record<string, Route<AccountContext>> = {
-  "auth/code": {
-    async POST({ request, auth }) {
+  [ROUTES.requestCode]: {
+    async POST({ request, identities }) {
       const body = await readBody(request);
       if (!body.ok) return invalid(body.error);
-      const result = await auth.requestCode(
+      const result = await identities.requestCode(
         body.value.email,
         request.headers.get("cf-connecting-ip") ?? "unknown",
       );
@@ -67,21 +43,19 @@ export const authRoutes: Record<string, Route<AccountContext>> = {
       }
     },
   },
-  "auth/verify": {
-    async POST({ request, auth }) {
+  [ROUTES.verifyCode]: {
+    async POST({ request, identities, accounts }) {
       const body = await readBody(request);
       if (!body.ok) return invalid(body.error);
-      const result = await auth.verifyCode(body.value.email, body.value.code);
+      const result = await identities.verifyCode(request, body.value.email, body.value.code);
       if (!result.ok) return invalid(result.error);
       const checked = result.value;
       switch (checked.kind) {
-        case "signed-in":
-          return withSessionCookie(
-            request,
-            { account: checked.account },
-            checked.sessionToken,
-            new Date(checked.expiresAtMs),
-          );
+        case "signed-in": {
+          const { identity, setCookie } = checked;
+          const spaceID = await accounts.openSpace(identity.userID);
+          return withCookie({ account: { ...identity, spaceID } }, setCookie);
+        }
         case "invalid":
           return failure(400, "That code is wrong or has expired");
         default:
@@ -89,24 +63,24 @@ export const authRoutes: Record<string, Route<AccountContext>> = {
       }
     },
   },
-  me: meRoute,
-  "auth/sign-out": {
-    async POST({ request, auth }) {
-      await auth.signOut(sessionToken(request));
-      return withSessionCookie(request, {}, "", new Date(0));
+  [ROUTES.me]: meRoute,
+  [ROUTES.signOut]: {
+    async POST({ request, identities }) {
+      return withCookie({}, await identities.signOut(request));
     },
   },
-  "auth/delete-account": {
-    async POST({ request, auth }) {
-      const deletion = await auth.deleteAccount(sessionToken(request));
-      switch (deletion.kind) {
-        case "deleted":
-          return withSessionCookie(request, {}, "", new Date(0));
-        case "signed-out":
-          return failure(401, "Sign in to delete your account");
-        default:
-          return absurd(deletion);
-      }
+  [ROUTES.deleteAccount]: {
+    async POST({ request, identities, accounts }) {
+      const identity = await identities.identify(request);
+      if (!identity) return failure(401, "Sign in to delete your account");
+      // Sessions end first, so no device can ask `me` for a new space while the account goes:
+      // devices that sync every few seconds would, and the user's deletion refuses while a space
+      // refers to it. What the account owns refers to the user, so the user goes last. If a step
+      // fails, the user signs in again and finds what is left to delete.
+      const setCookie = await identities.endSessions(request, identity.userID);
+      await accounts.deleteAccount(identity.userID);
+      await identities.deleteUser(identity.userID);
+      return withCookie({}, setCookie);
     },
   },
 };

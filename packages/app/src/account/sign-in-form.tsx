@@ -1,4 +1,4 @@
-import type { ClientActions } from "@byearlybird/starling-client";
+import type { SignInActions } from "@byearlybird/starling-client";
 import { Button, DialogCancel } from "@byearlybird/ui";
 import { useState } from "react";
 import type { AppIdentity } from "../app-identity";
@@ -7,11 +7,11 @@ import { formText } from "./form-text";
 
 type SignInFormProps = {
   app: AppIdentity;
-  actions: ClientActions;
+  signIn: SignInActions;
   onSignedIn: () => void;
 };
 
-export function SignInForm({ app, actions, onSignedIn }: SignInFormProps) {
+export function SignInForm({ app, signIn, onSignedIn }: SignInFormProps) {
   const [email, setEmail] = useState<string | null>(null);
 
   if (email === null) {
@@ -24,7 +24,7 @@ export function SignInForm({ app, actions, onSignedIn }: SignInFormProps) {
         secondaryAction={<DialogCancel />}
         onSubmit={async (form) => {
           const address = formText(form, "email");
-          await actions.requestCode(address);
+          await signIn.requestCode(address);
           setEmail(address.trim());
         }}
       >
@@ -45,7 +45,7 @@ export function SignInForm({ app, actions, onSignedIn }: SignInFormProps) {
         </Button>
       }
       onSubmit={async (form) => {
-        await actions.verifyCode(email, formText(form, "code"));
+        await signIn.verifyCode(email, formText(form, "code"));
         onSignedIn();
       }}
     >

@@ -1,4 +1,4 @@
-import type { DataTarget } from "@studio/app/account-data";
+import type { DataTarget } from "@byearlybird/starling-client";
 import { createContext, use } from "react";
 import { useDatabase, useQuery } from "./client";
 import type { CalendarAccountActions } from "./calendar/calendar-account-actions";

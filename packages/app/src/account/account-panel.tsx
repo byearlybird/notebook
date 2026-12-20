@@ -1,4 +1,5 @@
 import { CaretUpDownIcon } from "@phosphor-icons/react";
+import type { SignInActions } from "@byearlybird/starling-client";
 import { absurd } from "@studio/utils";
 import {
   Button,
@@ -43,7 +44,7 @@ const CLOSED: AccountDialog = { kind: "closed" };
 const WELCOMED_KEY = "welcomed";
 
 export function WelcomeDialog({ app }: { app: AppIdentity }) {
-  const { session, actions } = useAccount();
+  const { session, signIn, actions } = useAccount();
   const [dialog, setDialog] = useAccountDialog(session, () =>
     localStorage.getItem(WELCOMED_KEY) === "true" ? CLOSED : { kind: "welcome" },
   );
@@ -58,12 +59,19 @@ export function WelcomeDialog({ app }: { app: AppIdentity }) {
   const shown = welcoming && session.kind === "starting" ? CLOSED : dialog;
 
   return (
-    <AccountDialogs app={app} dialog={shown} session={session} actions={actions} onOpen={open} />
+    <AccountDialogs
+      app={app}
+      dialog={shown}
+      session={session}
+      signIn={signIn}
+      actions={actions}
+      onOpen={open}
+    />
   );
 }
 
 export function AccountPanel({ app }: { app: AppIdentity }) {
-  const { session, actions } = useAccount();
+  const { session, signIn, actions } = useAccount();
   const syncFailing = useSyncFailing();
   const [dialog, setDialog] = useAccountDialog(session, CLOSED);
 
@@ -96,6 +104,7 @@ export function AccountPanel({ app }: { app: AppIdentity }) {
         app={app}
         dialog={dialog}
         session={session}
+        signIn={signIn}
         actions={actions}
         onOpen={setDialog}
       />
@@ -251,11 +260,19 @@ type AccountDialogsProps = {
   app: AppIdentity;
   dialog: AccountDialog;
   session: AccountSession;
+  signIn: SignInActions;
   actions: AccountActions;
   onOpen: (dialog: AccountDialog) => void;
 };
 
-function AccountDialogs({ app, dialog: current, session, actions, onOpen }: AccountDialogsProps) {
+function AccountDialogs({
+  app,
+  dialog: current,
+  session,
+  signIn,
+  actions,
+  onOpen,
+}: AccountDialogsProps) {
   const onDone = () => onOpen(CLOSED);
 
   // Once closed, keep rendering the last step until the dialog's exit animation ends:
@@ -290,11 +307,7 @@ function AccountDialogs({ app, dialog: current, session, actions, onOpen }: Acco
         );
       case "sign-in":
         return (
-          <SignInForm
-            app={app}
-            actions={actions}
-            onSignedIn={() => onOpen({ kind: "passphrase" })}
-          />
+          <SignInForm app={app} signIn={signIn} onSignedIn={() => onOpen({ kind: "passphrase" })} />
         );
       case "passphrase":
         return (

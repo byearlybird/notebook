@@ -1,6 +1,7 @@
 import type { User } from "@byearlybird/starling-protocol/account";
-import type { Auth } from "../auth";
+import type { Accounts } from "../accounts";
 import type { SpaceDatabases } from "../database";
+import type { Identities } from "../identity";
 import type { Keys } from "../keys";
 
 export type SyncContext = {
@@ -9,4 +10,8 @@ export type SyncContext = {
   databases: SpaceDatabases;
 };
 
-export type AccountContext = SyncContext & { auth: Auth; keys: Keys };
+export type AccountContext = SyncContext & {
+  identities: Identities;
+  accounts: Accounts;
+  keys: Keys;
+};

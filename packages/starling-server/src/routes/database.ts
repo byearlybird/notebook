@@ -1,22 +1,9 @@
-import { parseDatabaseID, parseSpaceID } from "@byearlybird/starling-protocol/ids";
-import type { DatabaseID, SpaceID } from "@byearlybird/starling-protocol/ids";
-import type { ParseError, Result } from "@studio/utils";
-import { absurd, Ok } from "@studio/utils";
+import type { SpaceID } from "@byearlybird/starling-protocol/ids";
+import { parseSyncQuery, ROUTES } from "@byearlybird/starling-protocol/routes";
+import { absurd } from "@studio/utils";
 import type { SyncContext } from "./context";
 import { failure, invalid } from "./serve";
 import type { Route } from "./serve";
-
-type Named = { spaceID: SpaceID; database: DatabaseID };
-
-/** The space and database are named in the query, as a sync's body is StarlingDB's own. */
-function parseNamed(request: Request): Result<Named, ParseError> {
-  const params = new URL(request.url).searchParams;
-  const spaceID = parseSpaceID(params.get("space"));
-  if (!spaceID.ok) return spaceID;
-  const databaseID = parseDatabaseID(params.get("database"));
-  if (!databaseID.ok) return databaseID;
-  return Ok({ spaceID: spaceID.value, database: databaseID.value });
-}
 
 /** The response refusing the session the space, if its account may not reach it. */
 async function refusal(context: SyncContext, spaceID: SpaceID): Promise<Response | undefined> {
@@ -27,9 +14,9 @@ async function refusal(context: SyncContext, spaceID: SpaceID): Promise<Response
 }
 
 export const databaseRoutes: Record<string, Route<SyncContext>> = {
-  "database/sync": {
+  [ROUTES.sync]: {
     async POST(context) {
-      const named = parseNamed(context.request);
+      const named = parseSyncQuery(new URL(context.request.url).searchParams);
       if (!named.ok) return invalid(named.error);
       const { spaceID, database } = named.value;
       // Every few seconds from each device, so the list is read beside the session, not after.

@@ -14,10 +14,10 @@ What the package's modules meet. Update this with behavior changes. Part of [`@b
 - A space can have at most 1000 databases
 - Deleting a space deletes every database it has
 
-## Accounts (`src/auth.ts`, `src/routes/auth.ts`)
+## Sign-in (`src/identity.ts`, `src/routes/auth.ts`)
 
 - Users can sign in with a code emailed to them, without a password; the first sign-in creates their account
-- An email address belongs to one account, whatever its letter case
+- An email address belongs to one user, whatever its letter case
 - A code works once, for 10 minutes and at most 5 guesses, and a newer code replaces it
 - Guesses at an email's codes are limited per day, however many codes it is sent
 - Requests for codes are limited per email and per IP address
@@ -25,9 +25,15 @@ What the package's modules meet. Update this with behavior changes. Part of [`@b
 - Clients can learn which account, if any, their session belongs to
 - Codes and session tokens are never stored as they are
 - Sign-in emails name the app; apps choose how they are delivered, and a server without a provider refuses to send rather than printing codes
-- Accounts and sessions persist across restarts
-- Users can delete their account, which removes its sessions on every device, its key and everything it synced in every app; the same email can sign up again, as a new account
+- Users and sessions persist across restarts
+- The rest of the server knows a user only by an ID that never changes, and learns who a request is from in one place
+- A user is found by what vouched for them and its own name for them; a code sent to an email is the provider `email`, named by the address
+
+## Accounts (`src/accounts.ts`, `src/routes/auth.ts`)
+
 - An account has a space of its own in each app sharing the database, and only a session for that account may sync it
+- Users can delete their account, which removes its sessions on every device, its key and everything it synced in every app; the same email can sign up again, as a new account
+- Deleting an account signs out every device first, so none is given a new space while it goes; after a deletion that stops part way, signing in again finds what is left to delete
 
 ## Keys (`src/keys.ts`, `src/routes/keys.ts`)
 

@@ -1,7 +1,7 @@
 # @studio/app
 
 What every early bird app shares above the design system: starting the page,
-the account screens, the synced data file, and saving.
+the account screens and saving.
 
 ```sh
 pnpm --filter <your-app> add @studio/app --workspace
@@ -23,10 +23,9 @@ mountRoot()(<App />);
   `UpdatePrompt`, which asks before reloading into a new version.
 - **Account screens.** `AccountPanel` and `WelcomeDialog` sign in with an
   emailed code and unlock the account's key with its passphrase.
-- **Synced data.** `accountData` (`/account-data`) and `openAccount`
-  (`/account-client`) join a Starling session to an app's StarlingDB data,
-  one file or a handle over several. `openOptions` syncs a file with one of
-  the space's databases.
+- **Sync status.** `accountSync` counts a StarlingDB client's failed syncs
+  for the account screens. Joining a session to the app's files is
+  [`@byearlybird/starling-client`](https://github.com/byearlybird/studio/blob/main/packages/starling-client/README.md)'s.
 - **Saving and reading.** `save`, `useDebouncedSave`, `SaveFailedDialog` and
   `useLastRead`.
 - **Pages.** `Page`, `PageCover` and `ReadFailed`.
@@ -40,7 +39,7 @@ There are no generated API docs. Exports are listed in
 
 Browsers, with React 19 as a peer dependency and an app built with Vite and
 `vite-plugin-pwa`. It ships TypeScript source with no build step. It has no
-tests of its own; Plates' tests cover the data side.
+tests of its own.
 
 ## When not to use it
 

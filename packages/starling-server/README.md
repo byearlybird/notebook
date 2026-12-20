@@ -1,6 +1,6 @@
 # @byearlybird/starling-server
 
-The Worker side of Starling: one `createServer` call serves sign-in by emailed
+The Worker side of Starling: one `serve` call answers sign-in by emailed
 code, each account's key bundle, and end-to-end encrypted sync, on Cloudflare.
 
 ```sh
@@ -8,15 +8,17 @@ pnpm --filter <your-worker> add @byearlybird/starling-server --workspace
 ```
 
 ```ts
-import { createServer, signInEmail } from "@byearlybird/starling-server";
+import { serve, signInEmail } from "@byearlybird/starling-server";
 export { DatabaseObject } from "@byearlybird/starling-server";
-const server = createServer<Env>({
-  databases: (env) => env.DATABASES,
-  accounts: (env) => env.ACCOUNTS,
-  app: { id: "my-app", name: "My App" },
-  email: (env) => signInEmail(env, { from: "my-app@example.com" }),
-});
-export default { fetch: (request: Request, env: Env) => server.serve(request, env) };
+export default {
+  fetch: (request: Request, env: Env) =>
+    serve(request, {
+      databases: env.DATABASES,
+      accounts: env.ACCOUNTS,
+      app: { id: "my-app", name: "My App" },
+      email: signInEmail(env, { from: "my-app@example.com" }),
+    }),
+};
 // GET /api/me → {"me":null}
 ```
 

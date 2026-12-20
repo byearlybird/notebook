@@ -1,4 +1,5 @@
 export type { Account } from "./account/account";
+export { accountSync } from "./account/account-sync";
 export { AccountProvider } from "./account/account-provider";
 export { AccountPanel, WelcomeDialog } from "./account/account-panel";
 export { useAccountNeedsAttention } from "./account/use-account-needs-attention";

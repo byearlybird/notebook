@@ -1,6 +1,6 @@
 import { createContext, use } from "react";
 import { useDatabase, useQuery } from "./client";
-import type { DataTarget } from "@studio/app/account-data";
+import type { DataTarget } from "@byearlybird/starling-client";
 
 export const PlatesTargetContext = createContext<DataTarget | null>(null);
 

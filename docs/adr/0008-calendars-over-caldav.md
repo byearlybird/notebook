@@ -1,6 +1,6 @@
 # 0008. The notebook reads iCloud and Fastmail calendars over CalDAV
 
-- **Status:** Accepted
+- **Status:** Accepted. Where the route lives is superseded by [0011](0011-an-apps-own-routes-live-in-its-worker.md)
 - **Date:** 2026-12-08
 
 ## Context

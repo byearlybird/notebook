@@ -5,8 +5,6 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./account-client": "./src/data/account-client.ts",
-    "./account-data": "./src/data/account-data.ts",
     "./ai": "./src/ai.ts",
     "./mount": "./src/mount.tsx",
     "./pwa": "./src/pwa.ts"
@@ -16,7 +14,6 @@
   },
   "dependencies": {
     "@byearlybird/starling-client": "workspace:*",
-    "@byearlybird/starling-protocol": "workspace:*",
     "@byearlybird/ui": "^0.2.0",
     "@nanostores/react": "^2.0.1",
     "@phosphor-icons/react": "^2.1.10",

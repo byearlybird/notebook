@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { expect, test, vi } from "vite-plus/test";
+import type { User } from "@byearlybird/starling-protocol/account";
 import { httpAccountClient } from "./accounts";
+import { httpSignIn } from "./sign-in";
 import { httpKeyClient, KeyConflictError, memoryDeviceKeys } from "./keys";
 import { accountKeys, ada, fakeData, fakeDevice, waitForEncryption } from "./test-utils";
 import { openSession } from "./session";
@@ -33,9 +35,13 @@ test("accounts sign in under /api/, beside me, which says who the session belong
         ),
   );
   const accounts = httpAccountClient(routes, fetch);
+  const signedInAs = vi.fn(async (_user: User) => {});
+  const signIn = httpSignIn(routes, fetch, signedInAs);
   expect(await accounts.current()).toEqual(ada);
-  await accounts.requestCode("ada@example.com");
-  expect(await accounts.verifyCode("ada@example.com", "123456")).toEqual(ada);
+  await signIn.requestCode("ada@example.com");
+  expect(signedInAs).not.toHaveBeenCalled();
+  await signIn.verifyCode("ada@example.com", "123456");
+  expect(signedInAs).toHaveBeenCalledWith(ada);
   await accounts.signOut();
   await accounts.deleteAccount();
   expect(calls).toEqual([
@@ -61,9 +67,11 @@ test("refusals reject with the server's message, and a key that changed elsewher
       ? Response.json({ error: "Your key changed on another device" }, { status: 409 })
       : Response.json({ error: "That code is wrong or has expired" }, { status: 400 }),
   );
+  const signedInAs = vi.fn(async (_user: User) => {});
   await expect(
-    httpAccountClient(routes, fetch).verifyCode("ada@example.com", "000000"),
+    httpSignIn(routes, fetch, signedInAs).verifyCode("ada@example.com", "000000"),
   ).rejects.toThrow("That code is wrong or has expired");
+  expect(signedInAs).not.toHaveBeenCalled();
   await expect(
     httpKeyClient(routes, fetch).save(accountKeys[ada.userID]!.bundle, null),
   ).rejects.toThrow(KeyConflictError);

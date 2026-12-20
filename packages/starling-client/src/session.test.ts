@@ -249,7 +249,7 @@ test("changing the passphrase keeps the key", async () => {
   }
 });
 
-test("signed-out devices sync nothing, then sign in with an emailed code and their data joins the account", async () => {
+test("signed-out devices sync nothing, and once signed in their data joins the account", async () => {
   const { data, state } = fakeData({ pending: true });
   const accounts = fakeAccounts(null);
   const { session, saved } = openTestSession({ accounts, data });
@@ -258,12 +258,7 @@ test("signed-out devices sync nothing, then sign in with an emailed code and the
     await waitForSession(session, "signed-out");
     session.subscribe(() => states.push(session.session.kind));
     expect(data.startSync).not.toHaveBeenCalled();
-    await expect(session.actions.requestCode("nobody@example.com")).rejects.toThrow(
-      "Unknown email",
-    );
-    await session.actions.requestCode("ada@example.com");
-    await expect(session.actions.verifyCode("ada@example.com", "000000")).rejects.toThrow("wrong");
-    await session.actions.verifyCode("ada@example.com", "123456");
+    await session.signedInAs(accounts.signIn());
     expect(saved.read()).toEqual({ account: ada });
     await waitFor(() => state.synced.has("space-ada"));
     expect(states).toEqual(["starting", "signed-in"]);
@@ -301,15 +296,16 @@ test("data bound to another space leaves before anything syncs, even when this d
 
 test("data that never synced leaves when another account signs in after the session ended, though the device holds no key", async () => {
   const { data, state } = fakeData({ pending: true });
+  const accounts = fakeAccounts(null, grace);
   const { session, device } = openTestSession({
-    accounts: fakeAccounts(null, grace),
+    accounts,
     data,
     saved: memorySessionCache({ account: ada }),
     deviceKeys: memoryDeviceKeys(),
   });
   try {
     await waitForSession(session, "ended");
-    await session.actions.verifyCode("grace@example.com", "123456");
+    await session.signedInAs(accounts.signIn());
     expect(device.resetLocalData).toHaveBeenCalledTimes(1);
     expect(session.session.kind).toBe("ended");
     expect(state.synced.size).toBe(0);
@@ -411,16 +407,16 @@ test("a session that ended before changes synced keeps them until the user signs
   }
 
   const { data, state } = fakeData({ boundTo: ada.spaceID, pending: true });
+  const accounts = fakeAccounts(null);
   const { session, device } = openTestSession({
-    accounts: fakeAccounts(null),
+    accounts,
     data,
     saved: memorySessionCache(saved),
   });
   try {
     await waitForSession(session, "ended");
-    await session.actions.requestCode("ada@example.com");
     expect(state.synced.size).toBe(0);
-    await session.actions.verifyCode("ada@example.com", "123456");
+    await session.signedInAs(accounts.signIn());
     await waitFor(() => state.synced.has("space-ada"));
     expect(device.resetLocalData).not.toHaveBeenCalled();
   } finally {

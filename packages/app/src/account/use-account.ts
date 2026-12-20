@@ -35,5 +35,10 @@ export function useAccount() {
   const { session: opened, sync } = account;
   const session = useSyncExternalStore(opened.subscribe, () => opened.session);
   const accountActions: AccountActions = { ...opened.actions, ...opened.encryption };
-  return { sync, session: accountSession(session), actions: accountActions };
+  return {
+    sync,
+    session: accountSession(session),
+    signIn: opened.signIn,
+    actions: accountActions,
+  };
 }
