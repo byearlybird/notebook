@@ -7,7 +7,6 @@ import {
   shortcutLabel,
 } from "../src/editor/entry-keys";
 import type { CaretInText, CaretLine, KeyedEntry, KeyPress } from "../src/editor/entry-keys";
-import { entryID } from "./testing";
 
 function press(key: string, modifiers: Partial<KeyPress> = {}): KeyPress {
   return {
@@ -32,7 +31,7 @@ function caret(marked: string, line = SINGLE_LINE): CaretInText {
   return { text, start: at, end: at, measureLine: () => line };
 }
 
-const id = entryID("row");
+const id = "row";
 const note: KeyedEntry = { id, kind: "note", pinned: false };
 const task: KeyedEntry = { id, kind: "task", status: "incomplete", pinned: false };
 const NATIVE = { kind: "native" };

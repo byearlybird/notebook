@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { expect, test, vi } from "vite-plus/test";
 import { newSpaceID } from "@byearlybird/starling-protocol/ids";
-import type { KeyID, SpaceID } from "@byearlybird/starling-protocol/ids";
+import type { SpaceID } from "@byearlybird/starling-protocol/ids";
 import type { User } from "@byearlybird/starling-protocol/account";
 import { createKeys } from "./keys";
 
@@ -77,7 +77,7 @@ test("a new key deletes the account's space in every app, and only the saving ap
   expect(await spaceOf(saved.value.account.userID, "meals")).toBeNull();
 
   deleteSpace.mockClear();
-  const lost = await keys.saveBundle(saved.value.account, bundle("k2"), "stale" as KeyID);
+  const lost = await keys.saveBundle(saved.value.account, bundle("k2"), "stale");
   expect(lost).toEqual({ ok: true, value: { kind: "conflict" } });
   expect(deleteSpace).not.toHaveBeenCalled();
   expect((await spaceOf(saved.value.account.userID, "notes"))!.space_id).toBe(

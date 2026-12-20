@@ -10,7 +10,7 @@ import {
   startReview,
   tallyReview,
 } from "../src/tasks/task-review";
-import { dayKey, entryID, insertAll, nextEntryID, openTestNotebook } from "./testing";
+import { dayKey, insertAll, nextEntryID, openTestNotebook } from "./testing";
 import type { TestNotebook } from "./testing";
 
 let space: TestNotebook;
@@ -125,9 +125,7 @@ test("a task completed on screen stays listed while it's kept", async () => {
 });
 
 test("a task whose parent was deleted on another device is still listed", async () => {
-  await insertAll(space, [
-    task("orphan", { parentId: entryID("00000000-0000-4000-8000-999999999999") }),
-  ]);
+  await insertAll(space, [task("orphan", { parentId: "00000000-0000-4000-8000-999999999999" })]);
 
   expect(await listedTexts()).toEqual(["orphan"]);
 });

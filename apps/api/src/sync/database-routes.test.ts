@@ -1,6 +1,4 @@
 import { env } from "cloudflare:workers";
-import { parseSpaceID } from "@byearlybird/starling-protocol/ids";
-import { databaseID, valid } from "@byearlybird/starling-protocol/test-utils";
 import type { User } from "@byearlybird/starling-protocol/account";
 import { Db, memoryFile } from "@starlingdb/cloudflare";
 import type { SyncRequest } from "@starlingdb/cloudflare";
@@ -12,7 +10,7 @@ import { serveRoute } from "../route";
 const identityOf = (email: string, run: string): User => ({
   userID: `user:${email}`,
   email,
-  spaceID: valid(parseSpaceID(`personal:${run}:${email}`)),
+  spaceID: `personal:${run}:${email}`,
 });
 
 const databases = () => spaceDatabases({ objects: env.DATABASES, accounts: env.ACCOUNTS });
@@ -102,7 +100,7 @@ test("a space may have only so many databases", async () => {
     "INSERT INTO space_databases (space_id, database_id) VALUES (?, ?)",
   );
   const rows = Array.from({ length: DATABASES_PER_SPACE }, (_, i) =>
-    row.bind(ada.spaceID, databaseID(`db-${i}`)),
+    row.bind(ada.spaceID, `db-${i}`),
   );
   await env.ACCOUNTS.batch(rows);
 

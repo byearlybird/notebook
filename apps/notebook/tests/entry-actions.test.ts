@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 import type { EntryActions } from "../src/entries/entry-actions";
 import { compareEntries } from "../src/entries/entry-model";
-import { newEntryID } from "../src/entries/entry-schema";
 import type { Entry } from "../src/entries/entry-schema";
 import { dayKey, insertAll, nextEntryID, notebookActions, openTestNotebook } from "./testing";
 import type { TestNotebook } from "./testing";
@@ -69,7 +68,7 @@ test("createEntry places a root at the end, at the start, or right after a chose
 });
 
 test("createEntry stores a root under the caller's id, on its day", async () => {
-  const id = newEntryID();
+  const id = crypto.randomUUID();
 
   await entryActions.createEntry({
     date: new Date(2026, 8, 3),
@@ -101,11 +100,11 @@ test("splitEntry keeps the head of the text and files the parts right after it, 
 
   await entryActions.splitEntry(task.id, { text: "call mom", task: null }, [
     {
-      id: newEntryID(),
+      id: crypto.randomUUID(),
       content: { kind: "task", text: "and dad", status: "incomplete" },
       parentId: null,
     },
-    { id: newEntryID(), content: note("pasted"), parentId: null },
+    { id: crypto.randomUUID(), content: note("pasted"), parentId: null },
   ]);
 
   expect(await textsInOrder()).toEqual(["call mom", "and dad", "pasted", "next"]);
@@ -113,8 +112,8 @@ test("splitEntry keeps the head of the text and files the parts right after it, 
 });
 
 test("splitEntry does nothing when the entry is gone", async () => {
-  await entryActions.splitEntry(newEntryID(), { text: "kept", task: null }, [
-    { id: newEntryID(), content: note("part"), parentId: null },
+  await entryActions.splitEntry(crypto.randomUUID(), { text: "kept", task: null }, [
+    { id: crypto.randomUUID(), content: note("part"), parentId: null },
   ]);
 
   expect(await allEntries()).toEqual([]);
@@ -124,7 +123,7 @@ test("splitEntry nests parts under the entry, ahead of its children, and under o
   const parent = entry({ text: "shop for", sortKey: "a0", collapsed: true });
   const child = entry({ text: "old child", sortKey: "a0", parentId: parent.id });
   await insertAll(space, [parent, child]);
-  const [first, sibling, nested] = [newEntryID(), newEntryID(), newEntryID()];
+  const [first, sibling, nested] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
 
   await entryActions.splitEntry(parent.id, { text: "shop", task: "complete" }, [
     { id: first, content: note("new child"), parentId: parent.id },
@@ -160,7 +159,7 @@ test("mergeNextEntry changes nothing when the next entry is gone", async () => {
   const kept = entry({ text: "buy" });
   await insertAll(space, [kept]);
 
-  await entryActions.mergeNextEntry(kept.id, newEntryID(), "buy milk");
+  await entryActions.mergeNextEntry(kept.id, crypto.randomUUID(), "buy milk");
 
   expect(await allEntries()).toEqual([kept]);
 });
@@ -195,7 +194,7 @@ test("mergeEntry leaves the entry alone when the one it would join is gone", asy
   const kept = entry({ text: "kept" });
   await insertAll(space, [kept]);
 
-  await entryActions.mergeEntry(kept.id, newEntryID(), kept.text);
+  await entryActions.mergeEntry(kept.id, crypto.randomUUID(), kept.text);
 
   expect(await allEntries()).toEqual([kept]);
 });

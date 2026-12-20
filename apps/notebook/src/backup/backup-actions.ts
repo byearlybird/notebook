@@ -1,8 +1,5 @@
 import { COLLECTIONS, insert, rows } from "../records";
 import type { NotebookRead, NotebookTx } from "../records";
-import { newEntryID } from "../entries/entry-schema";
-import { newHabitID } from "../habits/habit-schema";
-import { newRecapID } from "../recaps/recap-schema";
 import { backupFromStored } from "./backup-schema";
 import type { NotebookBackup, SkippedRecord } from "./backup-schema";
 
@@ -30,7 +27,7 @@ export function restoreNotebook(tx: NotebookTx, backup: NotebookBackup): void {
     for (const { id } of tx.query(collection)) tx.delete(collection, id);
   }
 
-  const entryIDs = new Map(backup.entries.map((entry) => [entry.id, newEntryID()]));
+  const entryIDs = new Map(backup.entries.map((entry) => [entry.id, crypto.randomUUID()]));
   for (const entry of backup.entries) {
     const id = entryIDs.get(entry.id);
     if (id === undefined) continue;
@@ -39,7 +36,7 @@ export function restoreNotebook(tx: NotebookTx, backup: NotebookBackup): void {
     insert(tx, "entries", { ...entry, id, parentId });
   }
 
-  const habitIDs = new Map(backup.habits.map((habit) => [habit.id, newHabitID()]));
+  const habitIDs = new Map(backup.habits.map((habit) => [habit.id, crypto.randomUUID()]));
   for (const habit of backup.habits) {
     const id = habitIDs.get(habit.id);
     if (id !== undefined) insert(tx, "habits", { ...habit, id });
@@ -50,7 +47,7 @@ export function restoreNotebook(tx: NotebookTx, backup: NotebookBackup): void {
     insert(tx, "habitCompletions", { id: crypto.randomUUID(), habitId, date: completion.date });
   }
 
-  for (const recap of backup.recaps) insert(tx, "recaps", { ...recap, id: newRecapID() });
+  for (const recap of backup.recaps) insert(tx, "recaps", { ...recap, id: crypto.randomUUID() });
 }
 
 /** Ordinary deletes, so they sync to the account's other devices. */

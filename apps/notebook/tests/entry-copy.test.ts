@@ -3,14 +3,14 @@ import { copiedRows, copiedText } from "../src/editor/entry-copy";
 import { planPaste } from "../src/editor/entry-paste";
 import type { EntryNode } from "../src/entries/entry-model";
 import type { TaskStatus } from "../src/entries/entry-schema";
-import { dayKey, entryID } from "./testing";
+import { dayKey } from "./testing";
 
 const note = (text: string) => ({ kind: "note", text, status: null }) as const;
 const leaf = (text: string) => ({ ...note(text), children: [] });
 
 function node(id: string, text: string, children: EntryNode[] = [], collapsed = false): EntryNode {
   return {
-    id: entryID(id),
+    id,
     createdAt: "2026-09-01T10:00:00.000Z",
     date: dayKey("2026-09-01"),
     sortKey: "a0",
@@ -57,7 +57,7 @@ test("selected rows copy as a list in reading order, indented from the shallowes
     node("trip", "Trip", [node("book", "Book", [node("seat", "Seat")]), node("pack", "Pack")]),
     taskNode("call", "Call", "complete"),
   ];
-  const selected = new Set([entryID("book"), entryID("seat"), entryID("call")]);
+  const selected = new Set(["book", "seat", "call"]);
 
   expect(copiedRows(tree, selected)).toBe(["  - Book", "    - Seat", "- [x] Call"].join("\n"));
 });
@@ -65,8 +65,8 @@ test("selected rows copy as a list in reading order, indented from the shallowes
 test("one selected row copies as its text, and a folded one brings the rows folded under it", () => {
   const tree = [node("trip", "Trip", [node("book", "Book")], true), node("pack", "Pack")];
 
-  expect(copiedRows(tree, new Set([entryID("pack")]))).toBe("Pack");
-  expect(copiedRows(tree, new Set([entryID("trip")]))).toBe("- Trip\n  - Book");
+  expect(copiedRows(tree, new Set(["pack"]))).toBe("Pack");
+  expect(copiedRows(tree, new Set(["trip"]))).toBe("- Trip\n  - Book");
 });
 
 test("a copied tree pastes back with the nesting and checkboxes it had", () => {

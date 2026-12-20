@@ -3,8 +3,7 @@ import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 import type { HabitActions } from "../src/habits/habit-actions";
 import { doneByWeek, habitStrips } from "../src/habits/habit-chart";
 import { habitWeeks } from "../src/habits/habit-lanes";
-import { habitsByDay, readHabits } from "../src/habits/habit-queries";
-import { newHabitID } from "../src/habits/habit-schema";
+import { habitsByDay } from "../src/habits/habit-queries";
 import type { Habit, HabitCompletion } from "../src/habits/habit-schema";
 import { insert } from "../src/records";
 import { dayKey, notebookActions, openTestNotebook } from "./testing";
@@ -31,7 +30,7 @@ async function completions(): Promise<HabitCompletion[]> {
 }
 
 function habit(name: string, createdAt: string): Habit {
-  return { id: newHabitID(), name, icon: "book", createdAt };
+  return { id: crypto.randomUUID(), name, icon: "book", createdAt };
 }
 
 test("every habit shows on every day, oldest first, done only on the days it was done", () => {
@@ -131,17 +130,6 @@ test("deleting a habit removes its days too", async () => {
 
   expect(await space.query("habits")).toEqual([]);
   expect(await completions()).toEqual([]);
-});
-
-test("a habit archived by an earlier version shows like any other", async () => {
-  await space.transaction((tx) =>
-    insert(tx, "habits", {
-      ...habit("Floss", "2026-10-01T12:00:00.000Z"),
-      ...{ createdOn: "2026-10-01", archived: true },
-    }),
-  );
-
-  expect((await space.transaction(readHabits)).map((row) => row.name)).toEqual(["Floss"]);
 });
 
 test("a week has a lane for each habit done in it, counting its days", () => {

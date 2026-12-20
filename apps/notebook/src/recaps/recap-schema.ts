@@ -1,9 +1,6 @@
-import { parseID } from "@studio/utils";
-import type { Branded, DayKey, ParseError, Result } from "@studio/utils";
+import type { DayKey } from "@studio/utils";
 
-export type RecapID = Branded<string, "RecapID">;
-
-export const newRecapID = (): RecapID => crypto.randomUUID() as RecapID;
+export type RecapID = string;
 
 /**
  * Kept apart from entries so it never shows in Tasks or Pinned and is never sent back in a later
@@ -18,7 +15,3 @@ export type Recap = {
   generatedAt: string;
   collapsed: boolean;
 };
-
-export function parseRecapID(value: unknown): Result<RecapID, ParseError> {
-  return parseID<RecapID>(value, "recap ID");
-}

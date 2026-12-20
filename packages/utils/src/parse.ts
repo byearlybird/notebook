@@ -1,4 +1,3 @@
-import type { Branded } from "./brand";
 import { absurd, Err, Ok } from "./result";
 import type { Result } from "./result";
 
@@ -70,11 +69,8 @@ export function parseNullable<T>(
 const isID = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= 128;
 
-export function parseID<ID extends Branded<string, string>>(
-  value: unknown,
-  label: string,
-): Result<ID, ParseError> {
-  return isID(value) ? Ok(value as ID) : Err({ kind: "invalid", label });
+export function parseID(value: unknown, label: string): Result<string, ParseError> {
+  return isID(value) ? Ok(value) : Err({ kind: "invalid", label });
 }
 
 export const isCount = (value: unknown, min = 0): value is number =>

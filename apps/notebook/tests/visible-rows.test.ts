@@ -8,11 +8,11 @@ import {
   visibleRows,
 } from "../src/editor/visible-rows";
 import type { EntryNode } from "../src/entries/entry-model";
-import { dayKey, entryID } from "./testing";
+import { dayKey } from "./testing";
 
 function node(id: string, date: string, children: EntryNode[] = [], collapsed = false): EntryNode {
   return {
-    id: entryID(id),
+    id,
     text: id,
     createdAt: "2026-09-01T10:00:00.000Z",
     date: dayKey(date),
@@ -33,7 +33,7 @@ const rows = visibleRows([
   node("folded", MONDAY, [node("hidden", MONDAY)], true),
   node("call", TUESDAY),
 ]);
-const row = (id: string) => rows.find((candidate) => candidate.id === entryID(id))!;
+const row = (id: string) => rows.find((candidate) => candidate.id === id)!;
 
 test("rows read down the page: children after their parent, each day in turn, nothing folded away", () => {
   expect(rows.map((shown) => `${shown.depth}:${shown.id}`)).toEqual([
@@ -71,15 +71,15 @@ test("only a top-level row with something to keep it is filed on another day, an
 });
 
 test("the row below is the next down the page, out of a nested list and into the next day if asked", () => {
-  expect(neighbour(rows, entryID("seat"), 1, "day")?.id).toBe("pack");
-  expect(neighbour(rows, entryID("folded"), 1, "page")?.id).toBe("call");
-  expect(neighbour(rows, entryID("folded"), 1, "day")).toBeUndefined();
-  expect(neighbour(rows, entryID("plan"), -1, "page")).toBeUndefined();
+  expect(neighbour(rows, "seat", 1, "day")?.id).toBe("pack");
+  expect(neighbour(rows, "folded", 1, "page")?.id).toBe("call");
+  expect(neighbour(rows, "folded", 1, "day")).toBeUndefined();
+  expect(neighbour(rows, "plan", -1, "page")).toBeUndefined();
 });
 
 test("the rows between two are the same whichever is named first, and none if one is off the page", () => {
   const ids = (one: string, other: string) =>
-    rowsBetween(rows, entryID(one), entryID(other)).map((shown) => shown.id);
+    rowsBetween(rows, one, other).map((shown) => shown.id);
 
   expect(ids("pack", "book")).toEqual(["book", "seat", "pack"]);
   expect(ids("book", "pack")).toEqual(["book", "seat", "pack"]);

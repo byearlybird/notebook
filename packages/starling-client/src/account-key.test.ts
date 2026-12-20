@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vite-plus/test";
-import * as ids from "@byearlybird/starling-protocol/test-utils";
 import {
   changePassphrase,
   createAccountKey,
@@ -65,7 +64,7 @@ describe("account keys", () => {
       WrongPassphraseError,
     );
     await expect(
-      unlockAccountKey({ ...bundle, keyID: ids.keyID("another-key") }, passphrase, "user-1"),
+      unlockAccountKey({ ...bundle, keyID: "another-key" }, passphrase, "user-1"),
     ).rejects.toBeInstanceOf(WrongPassphraseError);
   });
 

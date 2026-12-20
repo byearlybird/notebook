@@ -1,4 +1,3 @@
-import { parseDatabaseID } from "@byearlybird/starling-protocol/ids";
 import { atom } from "nanostores";
 import { FIRST_NOTEBOOK } from "./notebook-list";
 import type { NotebookID } from "./notebook-list";
@@ -8,8 +7,7 @@ import type { NotebookID } from "./notebook-list";
 const OPEN_KEY = "notebook:open-notebook";
 
 function storedNotebook(): NotebookID {
-  const stored = parseDatabaseID(localStorage.getItem(OPEN_KEY));
-  return stored.ok ? stored.value : FIRST_NOTEBOOK;
+  return localStorage.getItem(OPEN_KEY) ?? FIRST_NOTEBOOK;
 }
 
 /** The notebook this device last opened, which may since have been deleted. */

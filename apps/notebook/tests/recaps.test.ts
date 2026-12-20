@@ -1,16 +1,14 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import { localDayKey, orThrow } from "@studio/utils";
+import { localDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { withContent } from "../src/entries/entry-model";
 import type { Content, EntryDay, EntryNode } from "../src/entries/entry-model";
 import type { HabitLane } from "../src/habits/habit-lanes";
-import { parseHabitID } from "../src/habits/habit-schema";
 import type { Habit } from "../src/habits/habit-schema";
-import { parseRecapID } from "../src/recaps/recap-schema";
 import { parseRecapResponse } from "../src/recaps/recap-response";
 import type { Recap } from "../src/recaps/recap-schema";
 import { canRecap, newestByWeek, weekOutline } from "../src/recaps/recap-week";
-import { dayKey, entryID, notebookActions, openTestNotebook } from "./testing";
+import { dayKey, notebookActions, openTestNotebook } from "./testing";
 import type { TestNotebook } from "./testing";
 
 function week(entriesByDay: Record<number, EntryNode[]> = {}): EntryDay[] {
@@ -22,7 +20,7 @@ function week(entriesByDay: Record<number, EntryNode[]> = {}): EntryDay[] {
 
 function node(content: Content, children: EntryNode[] = []): EntryNode {
   const placement = {
-    id: entryID(content.text),
+    id: content.text,
     createdAt: "2026-10-12T09:00:00.000Z",
     date: dayKey("2026-10-12"),
     sortKey: "a0",
@@ -35,15 +33,13 @@ function node(content: Content, children: EntryNode[] = []): EntryNode {
 
 function lane(name: string, doneCount: number): HabitLane {
   const habit: Habit = {
-    id: orThrow(parseHabitID(name), "Test habit ID"),
+    id: name,
     name,
     icon: "run",
     createdAt: "2026-10-01T00:00:00.000Z",
   };
   return { habit, doneCount };
 }
-
-const recapID = (value: string) => orThrow(parseRecapID(value), "Test recap ID");
 
 test("weekOutline writes a heading per day written in, with tasks marked", () => {
   const outline = weekOutline(
@@ -100,7 +96,7 @@ test("canRecap offers a week once its Sunday comes, and only if something was wr
 
 test("newestByWeek keeps each week's newest recap", () => {
   const recap = (id: string, weekStart: DayKey, generatedAt: string): Recap => ({
-    id: recapID(id),
+    id,
     weekStart,
     summary: id,
     generatedAt,
@@ -163,7 +159,7 @@ test("recapping a week again replaces its recap, and deleting removes every copy
   );
   expect(stored).toHaveLength(2);
 
-  await space.insert("recaps", { ...stored[0]!, id: recapID("from-elsewhere") });
+  await space.insert("recaps", { ...stored[0]!, id: "from-elsewhere" });
   await recaps.deleteRecap(stored[0]!.weekStart);
 
   expect(await space.query("recaps")).toEqual([stored[1]]);

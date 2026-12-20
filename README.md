@@ -20,15 +20,6 @@ calendar events sit beside the notes, and each week can end with a short recap. 
 on the web at [notebook.byearlybird.com](https://notebook.byearlybird.com).
 [README](apps/notebook/README.md)
 
-### Plates
-
-<!-- Screenshot: apps/plates -->
-
-A food journal for eating by feel rather than by calories. After a meal, rate
-how full you are and how healthy the plate was; Trends shows how often meals
-land on target over the months. Runs on iOS.
-[README](apps/plates/README.md)
-
 ## Starling, accounts and sync
 
 The apps keep their records in [StarlingDB](https://starlingdb.dev), a
@@ -47,7 +38,7 @@ Start with the [client README](packages/starling-client/README.md).
 
 ```mermaid
 graph LR
-  apps[notebook, plates] --> app["@studio/app"]
+  apps[notebook] --> app["@studio/app"]
   app --> client[starling-client] --> protocol[starling-protocol]
   app --> ui["@byearlybird/ui, on npm"]
   api[apps/api Worker] --> protocol
@@ -57,7 +48,7 @@ graph LR
 
 | Path                                                                                   | What it is                                                                                                                                      |
 | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`apps/notebook`](apps/notebook/README.md), [`apps/plates`](apps/plates/README.md)     | The apps: React pages that install to a home screen                                                                                             |
+| [`apps/notebook`](apps/notebook/README.md)                                             | The app: a React page that installs to a home screen                                                                                            |
 | [`apps/api`](apps/api/README.md)                                                       | `earlybird-sync`, the Worker every app signs in and syncs through, and that runs the few features needing a model                               |
 | [`packages/starling-*`](packages/starling-client/README.md)                            | Starling: the session, and what it shares with the server                                                                                       |
 | [`packages/app`](packages/app/README.md), [`packages/utils`](packages/utils/README.md) | What the apps share: account screens and saving, and small helpers. The design system is [`@byearlybird/ui`](https://github.com/byearlybird/ui) |
@@ -70,7 +61,6 @@ Needs Node 24 and pnpm.
 pnpm install
 pnpm dev:api                        # the api Worker on port 8788
 pnpm dev:notebook                   # the notebook in a browser
-pnpm dev:plates                     # Plates in a browser
 ```
 
 ```sh

@@ -1,5 +1,5 @@
 import { Button } from "@byearlybird/ui";
-import { localDayKey, parseDayKey } from "@studio/utils";
+import { localDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { Fragment, memo, useEffect, useLayoutEffect, useRef } from "react";
 import type { MouseEvent, Ref } from "react";
@@ -105,10 +105,7 @@ export function WeekView({
       if (!scroller) return;
 
       const anchor = anchorAt(scroller);
-      const dayKey = parseDayKey(anchor?.dayKey, "day key");
-      const visibleDate = dayKey.ok
-        ? days.find((day) => day.key === dayKey.value)?.date
-        : undefined;
+      const visibleDate = days.find((day) => day.key === anchor?.dayKey)?.date;
       if (visibleDate) onVisibleDateChange(visibleDate);
       anchorRef.current = anchor;
       extendNearEdges(scroller);

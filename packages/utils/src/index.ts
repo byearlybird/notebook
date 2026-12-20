@@ -1,4 +1,3 @@
-export type { Branded } from "./brand";
 export {
   addDays,
   addMonths,

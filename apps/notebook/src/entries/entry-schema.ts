@@ -1,9 +1,6 @@
-import { parseID } from "@studio/utils";
-import type { Branded, DayKey, ParseError, Result } from "@studio/utils";
+import type { DayKey } from "@studio/utils";
 
-export type EntryID = Branded<string, "EntryID">;
-
-export const newEntryID = (): EntryID => crypto.randomUUID() as EntryID;
+export type EntryID = string;
 
 export const ENTRY_KINDS = ["note", "task"] as const;
 export type EntryKind = (typeof ENTRY_KINDS)[number];
@@ -26,7 +23,3 @@ type Common = Placement & Display & { text: string };
 export type Entry =
   | (Common & { kind: "note"; status: null })
   | (Common & { kind: "task"; status: TaskStatus });
-
-export function parseEntryID(value: unknown): Result<EntryID, ParseError> {
-  return parseID<EntryID>(value, "entry ID");
-}

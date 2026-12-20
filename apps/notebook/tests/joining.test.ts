@@ -1,4 +1,3 @@
-import { spaceID } from "@byearlybird/starling-protocol/test-utils";
 import { newDatabaseID } from "@byearlybird/starling-protocol/ids";
 import { generateSecret, importSecret } from "@starlingdb/core";
 import { createClientInMemory } from "@starlingdb/worker/memory";
@@ -71,7 +70,7 @@ test("what a device wrote signed out joins the account on signing in, every note
   const writtenFirst = await first.query.homeRows(span);
   expect(await data.session.hasPendingChanges()).toBe(true);
 
-  await data.start(await importSecret(generateSecret()), spaceID("ada"));
+  await data.start(await importSecret(generateSecret()), "ada");
 
   const target = data.target!;
   const home = openers.home(target);
@@ -93,7 +92,7 @@ test("what a device wrote signed out joins the account on signing in, every note
 test("a notebook the account deleted joins it as a new notebook, as its ID is retired there", async () => {
   const { openers, data } = setUp();
   const secret = await importSecret(generateSecret());
-  const account: DataTarget = { kind: "account-syncing", spaceID: spaceID("ada"), secret };
+  const account: DataTarget = { kind: "account-syncing", spaceID: "ada", secret };
   const accountHome = openers.home(account);
   await accountHome.mutate.addNotebook(newDatabaseID(), "Work");
   await accountHome.mutate.deleteNotebook(FIRST_NOTEBOOK);
@@ -102,7 +101,7 @@ test("a notebook the account deleted joins it as a new notebook, as its ID is re
     icon: "book",
   });
 
-  await data.start(secret, spaceID("ada"));
+  await data.start(secret, "ada");
 
   const listed = await accountHome.query.notebooks();
   expect(listed.map(({ name }) => name)).toEqual(["Notebook", "Work"]);
@@ -114,7 +113,7 @@ test("a notebook the account deleted joins it as a new notebook, as its ID is re
 test("copying a notebook the account deleted twice makes one copy", async () => {
   const { openers } = setUp();
   const secret = await importSecret(generateSecret());
-  const account: DataTarget = { kind: "account-syncing", spaceID: spaceID("ada"), secret };
+  const account: DataTarget = { kind: "account-syncing", spaceID: "ada", secret };
   const accountHome = openers.home(account);
   await accountHome.mutate.addNotebook(newDatabaseID(), "Work");
   await accountHome.mutate.deleteNotebook(FIRST_NOTEBOOK);

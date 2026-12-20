@@ -2,7 +2,6 @@ import type { NotebookDb } from "../db";
 import { insert } from "../records";
 import type { NotebookTx } from "../records";
 import type { CalendarProvider, Discovery } from "./caldav";
-import { newCalendarAccountID } from "./calendar-account";
 import type { AccountCalendar, CalendarAccountID } from "./calendar-account";
 
 export const calendarAccountMutators = {
@@ -12,7 +11,7 @@ export const calendarAccountMutators = {
     discovery: Discovery,
   ) => {
     insert(tx, "calendarAccounts", {
-      id: newCalendarAccountID(),
+      id: crypto.randomUUID(),
       ...account,
       addresses: [...discovery.addresses],
       calendars: discovery.calendars.map(({ url, title }) => ({ url, title, shown: true })),

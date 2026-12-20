@@ -7,7 +7,6 @@ import type { ReadableAtom, WritableAtom } from "nanostores";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { EntryActions } from "../entries/entry-actions";
 import type { EntryNode } from "../entries/entry-model";
-import { newEntryID } from "../entries/entry-schema";
 import type { Entry, EntryID } from "../entries/entry-schema";
 import { discardUnsaved, showMoveUntilSaved, showUntilSaved } from "../entries/unsaved-entries";
 import { useEntryActions } from "../use-notebook";
@@ -101,7 +100,7 @@ export function useEntryEditor(nodes: EntryNode[]): EntryEditor {
     (command: EntryCommand) => {
       const before = state.get();
       const step = applyCommand(before, command, {
-        newId: newEntryID,
+        newId: () => crypto.randomUUID(),
         entries: latestEntries.current,
         rows: rows.get(),
       });

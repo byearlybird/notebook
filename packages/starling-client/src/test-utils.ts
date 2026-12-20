@@ -2,7 +2,6 @@ import { vi } from "vite-plus/test";
 import { createAccountKey } from "./account-key";
 import type { AccountKey, KeyBundle } from "./account-key";
 import { ServerError } from "./http";
-import { spaceID } from "@byearlybird/starling-protocol/test-utils";
 import type { User } from "@byearlybird/starling-protocol/account";
 import type { KeyID, SpaceID } from "@byearlybird/starling-protocol/ids";
 import { memorySessionCache } from "./accounts";
@@ -17,18 +16,18 @@ import type { PassphraseState } from "./passphrase";
 export const ada: User = {
   userID: "user-ada",
   email: "ada@example.com",
-  spaceID: spaceID("space-ada"),
+  spaceID: "space-ada",
 };
 export const grace: User = {
   userID: "user-grace",
   email: "grace@example.com",
-  spaceID: spaceID("space-grace"),
+  spaceID: "space-grace",
 };
 const initialSpaceIDs = { [ada.userID]: ada.spaceID, [grace.userID]: grace.spaceID };
 const spaceIDs: Record<string, string> = { ...initialSpaceIDs };
 const withSpace = (account: User): User => ({
   ...account,
-  spaceID: spaceID(spaceIDs[account.userID]!),
+  spaceID: spaceIDs[account.userID]!,
 });
 export const resetSpaces = () => {
   Object.assign(spaceIDs, initialSpaceIDs);

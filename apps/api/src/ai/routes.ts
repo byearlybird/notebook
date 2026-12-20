@@ -1,6 +1,5 @@
 import { invalid } from "../route";
 import type { Route } from "../route";
-import { MAX_MEAL_NAME_CHARS, MEAL_ICON_QUESTION } from "./meal-icon";
 import { MAX_RECAP_CHARS, RECAP_PROMPT, RECAP_SCHEMA } from "./recap";
 import { parseTextRequest } from "./text-request";
 
@@ -9,12 +8,6 @@ import { parseTextRequest } from "./text-request";
  * Llama 3.3 70B's price per request.
  */
 const WRITING_MODEL = "@cf/google/gemma-4-26b-a4b-it";
-
-/**
- * A decision model can answer only with one of the options, so no reply can be off the list, cut
- * short or looping, and its output tokens aren't billed.
- */
-const CHOICE_MODEL = "@cf/cloudflare/clef-flash";
 
 type ChatReply = {
   choices: { finish_reason?: string | null; message: { content?: unknown } }[];
@@ -45,24 +38,6 @@ async function recapWeek(ai: Ai, text: string): Promise<unknown> {
     max_tokens: 512,
   });
   return replyJSON(result);
-}
-
-async function pickMealIcon(ai: Ai, text: string): Promise<unknown> {
-  // The model isn't in worker-configuration.d.ts yet, so this goes through `run`'s untyped overload.
-  const result = await ai.run(CHOICE_MODEL, {
-    model: "clef-flash",
-    state: text,
-    questions: { icon: MEAL_ICON_QUESTION },
-  });
-  const answers = result.answers;
-  if (typeof answers !== "object" || answers === null || !("icon" in answers)) {
-    throw new Error("The reply had no answer for the icon");
-  }
-  const answer = answers.icon;
-  if (typeof answer !== "object" || answer === null || !("choice" in answer)) {
-    throw new Error("The icon's answer had no choice");
-  }
-  return { icon: answer.choice };
 }
 
 type AIContext = { request: Request; ai: Ai };
@@ -99,15 +74,6 @@ export const aiRoutes: Record<string, Route<AIContext>> = {
         MAX_RECAP_CHARS,
         (text) => recapWeek(ai, text),
         "Couldn't write a recap of that week",
-      ),
-  },
-  "ai/icon": {
-    POST: ({ request, ai }) =>
-      askModel(
-        request,
-        MAX_MEAL_NAME_CHARS,
-        (text) => pickMealIcon(ai, text),
-        "Couldn't pick an icon for that meal",
       ),
   },
 };

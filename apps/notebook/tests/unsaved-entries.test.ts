@@ -7,11 +7,11 @@ import {
   withUnsaved,
 } from "../src/entries/unsaved-entries";
 import type { UnsavedMove } from "../src/entries/unsaved-entries";
-import { dayKey, entryID } from "./testing";
+import { dayKey } from "./testing";
 
 function stored(id: string, sortKey: string): Entry {
   return {
-    id: entryID(id),
+    id,
     text: id,
     createdAt: "2026-09-01T10:00:00.000Z",
     date: dayKey("2026-09-01"),
@@ -35,17 +35,17 @@ test("unsaved rows placed after a sibling come right behind it, in the order wri
     [
       {
         kind: "content",
-        id: entryID("new-1"),
+        id: "new-1",
         content: note("new-1"),
-        filing: { ...filing, position: { kind: "after", entryId: entryID("one") } },
+        filing: { ...filing, position: { kind: "after", entryId: "one" } },
       },
       {
         kind: "content",
-        id: entryID("new-2"),
+        id: "new-2",
         content: note("new-2"),
-        filing: { ...filing, position: { kind: "after", entryId: entryID("new-1") } },
+        filing: { ...filing, position: { kind: "after", entryId: "new-1" } },
       },
-      { kind: "content", id: entryID("added"), content: note("added"), filing: atEnd },
+      { kind: "content", id: "added", content: note("added"), filing: atEnd },
     ],
   );
 
@@ -58,7 +58,7 @@ test("an unsaved row placed first comes before every stored sibling", () => {
     [
       {
         kind: "content",
-        id: entryID("first"),
+        id: "first",
         content: note("first"),
         filing: { ...filing, position: { kind: "start" } },
       },
@@ -70,7 +70,7 @@ test("an unsaved row placed first comes before every stored sibling", () => {
 
 test("text typed into a stored row keeps the kind and status stored for it", () => {
   const task: Entry = { ...stored("task", "a0"), kind: "task", status: "complete" };
-  const [row] = withUnsaved([task], [{ kind: "text", id: entryID("task"), text: "typed" }]);
+  const [row] = withUnsaved([task], [{ kind: "text", id: "task", text: "typed" }]);
 
   expect(row).toMatchObject({ text: "typed", kind: "task", status: "complete" });
 });
@@ -115,7 +115,7 @@ test("a new row added after a row just nested shows behind it, not at its old pl
     [
       {
         kind: "content",
-        id: entryID("added"),
+        id: "added",
         content: note("added"),
         filing: {
           date: nested.date,
@@ -132,7 +132,7 @@ test("a new row added after a row just nested shows behind it, not at its old pl
 });
 
 function nestedUnder(parentId: string, id: string): UnsavedMove {
-  return { id: entryID(id), parentId: entryID(parentId), position: { kind: "end" } };
+  return { id, parentId, position: { kind: "end" } };
 }
 
 test("a move whose write moved nothing stops showing at once", async () => {

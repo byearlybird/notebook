@@ -1,10 +1,9 @@
 import { orThrow } from "@studio/utils";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 import { backUpNotebook } from "../src/backup/backup-actions";
-import { newCalendarAccountID } from "../src/calendar/calendar-account";
 import { parseNotebookBackup } from "../src/backup/backup-schema";
 import type { NotebookBackup } from "../src/backup/backup-schema";
-import { dayKey, entryID, notebookActions, openTestNotebook } from "./testing";
+import { dayKey, notebookActions, openTestNotebook } from "./testing";
 import type { TestNotebook } from "./testing";
 
 let space: TestNotebook;
@@ -119,7 +118,7 @@ test("a restore leaves the calendar account alone", async () => {
   await writeSample();
   const backup = await backupThroughFile(space);
   await space.insert("calendarAccounts", {
-    id: newCalendarAccountID(),
+    id: crypto.randomUUID(),
     provider: "fastmail",
     username: "me@example.com",
     appPassword: "secret",
@@ -138,7 +137,7 @@ test("a file that isn't a notebook backup, or has a malformed record, is refused
   const [first, ...rest] = backup.entries;
 
   expect(parseNotebookBackup({ entries: [] }).ok).toBe(false);
-  expect(parseNotebookBackup({ ...backup, version: 5 }).ok).toBe(false);
+  expect(parseNotebookBackup({ ...backup, version: 2 }).ok).toBe(false);
   expect(
     parseNotebookBackup({
       ...backup,
@@ -155,7 +154,7 @@ test("a file that isn't a notebook backup, or has a malformed record, is refused
 
 test("an entry stored without a valid kind is left out of the backup, which still restores", async () => {
   await writeSample();
-  const damaged = entryID("damaged");
+  const damaged = "damaged";
   const values = {
     createdAt: new Date(2026, 8, 1, 10).toISOString(),
     date: dayKey("2026-09-01"),

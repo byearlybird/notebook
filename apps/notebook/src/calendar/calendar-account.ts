@@ -1,10 +1,6 @@
-import type { Branded } from "@studio/utils";
 import type { CalendarProvider } from "./caldav";
 
-export type CalendarAccountID = Branded<string, "CalendarAccountID">;
-
-export const newCalendarAccountID = (): CalendarAccountID =>
-  crypto.randomUUID() as CalendarAccountID;
+export type CalendarAccountID = string;
 
 export type AccountCalendar = {
   url: string;

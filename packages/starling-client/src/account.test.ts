@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { databaseID, spaceID } from "@byearlybird/starling-protocol/test-utils";
 import { generateSecret, importSecret } from "@starlingdb/core";
 import { expect, test, vi } from "vite-plus/test";
 import { connect, hearRefusedSyncs } from "./account";
@@ -9,9 +8,9 @@ const server = { url: "https://app.example.com/api/", fetch: vi.fn<typeof fetch>
 
 test("a signed-out or unsynced file opens with no sync, and an account's own file syncs its database", async () => {
   const { openOptions } = connect({ name: "app", server });
-  const file = { file: "notes", database: databaseID("work") };
+  const file = { file: "notes", database: "work" };
   const secret = await importSecret(generateSecret());
-  const ada = spaceID("space-ada");
+  const ada = "space-ada";
 
   expect(openOptions(LOCAL, file)).toEqual({ file: "notes.starling" });
   expect(openOptions({ kind: "account-unsynced", spaceID: ada }, file)).toEqual({

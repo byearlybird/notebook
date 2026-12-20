@@ -1,9 +1,6 @@
-import { parseID } from "@studio/utils";
-import type { Branded, DayKey, ParseError, Result } from "@studio/utils";
+import type { DayKey } from "@studio/utils";
 
-export type HabitID = Branded<string, "HabitID">;
-
-export const newHabitID = (): HabitID => crypto.randomUUID() as HabitID;
+export type HabitID = string;
 
 export const HABIT_ICONS = [
   "book",
@@ -50,7 +47,3 @@ export type Habit = {
  * inserted again.
  */
 export type HabitCompletion = { id: string; habitId: HabitID; date: DayKey };
-
-export function parseHabitID(value: unknown): Result<HabitID, ParseError> {
-  return parseID<HabitID>(value, "habit ID");
-}

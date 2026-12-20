@@ -6,21 +6,23 @@ import {
   parseArray,
   parseNullable,
   parseDayKey,
+  parseID,
   parseOneOf,
   parseString,
 } from "@studio/utils";
 import type { ParseError, Result } from "@studio/utils";
-import { ENTRY_KINDS, parseEntryID, TASK_STATUSES } from "../entries/entry-schema";
+import { ENTRY_KINDS, TASK_STATUSES } from "../entries/entry-schema";
 import type { Entry } from "../entries/entry-schema";
-import { HABIT_ICONS, parseHabitID } from "../habits/habit-schema";
+import { HABIT_ICONS } from "../habits/habit-schema";
 import type { Habit, HabitCompletion } from "../habits/habit-schema";
-import { parseRecapID } from "../recaps/recap-schema";
 import type { Recap } from "../recaps/recap-schema";
 
-/** Raise `version` for any change an older app couldn't read. */
+/** Raise for any change an older app couldn't read. */
+const BACKUP_VERSION = 1;
+
 export type NotebookBackup = {
   readonly format: "notebook";
-  readonly version: 4;
+  readonly version: typeof BACKUP_VERSION;
   readonly entries: readonly Entry[];
   readonly habits: readonly Habit[];
   readonly habitCompletions: readonly HabitCompletion[];
@@ -33,7 +35,7 @@ function parseBoolean(value: unknown, label: string): Result<boolean, ParseError
 
 function parseEntry(value: unknown): Result<Entry, ParseError> {
   if (!isRecord(value)) return Err({ kind: "invalid", label: "entry" });
-  const id = parseEntryID(value.id);
+  const id = parseID(value.id, "entry ID");
   if (!id.ok) return id;
   const createdAt = parseString(value.createdAt, "entry creation time");
   if (!createdAt.ok) return createdAt;
@@ -41,7 +43,7 @@ function parseEntry(value: unknown): Result<Entry, ParseError> {
   if (!date.ok) return date;
   const sortKey = parseString(value.sortKey, "entry sort key");
   if (!sortKey.ok) return sortKey;
-  const parentId = parseNullable(value.parentId, parseEntryID);
+  const parentId = parseNullable(value.parentId, (id) => parseID(id, "entry ID"));
   if (!parentId.ok) return parentId;
   const collapsed = parseBoolean(value.collapsed, "entry fold");
   if (!collapsed.ok) return collapsed;
@@ -78,7 +80,7 @@ function parseEntry(value: unknown): Result<Entry, ParseError> {
 
 function parseHabit(value: unknown): Result<Habit, ParseError> {
   if (!isRecord(value)) return Err({ kind: "invalid", label: "habit" });
-  const id = parseHabitID(value.id);
+  const id = parseID(value.id, "habit ID");
   if (!id.ok) return id;
   const name = parseString(value.name, "habit name");
   if (!name.ok) return name;
@@ -93,7 +95,7 @@ function parseHabitCompletion(value: unknown): Result<HabitCompletion, ParseErro
   if (!isRecord(value)) return Err({ kind: "invalid", label: "habit completion" });
   const id = parseString(value.id, "habit completion ID");
   if (!id.ok) return id;
-  const habitId = parseHabitID(value.habitId);
+  const habitId = parseID(value.habitId, "habit ID");
   if (!habitId.ok) return habitId;
   const date = parseDayKey(value.date, "habit completion date");
   if (!date.ok) return date;
@@ -139,7 +141,7 @@ export function backupFromStored(rows: {
   return {
     backup: {
       format: "notebook",
-      version: 4,
+      version: BACKUP_VERSION,
       entries: entries.kept,
       habits: habits.kept,
       habitCompletions: habitCompletions.kept,
@@ -156,7 +158,7 @@ export function backupFromStored(rows: {
 
 function parseRecap(value: unknown): Result<Recap, ParseError> {
   if (!isRecord(value)) return Err({ kind: "invalid", label: "recap" });
-  const id = parseRecapID(value.id);
+  const id = parseID(value.id, "recap ID");
   if (!id.ok) return id;
   const weekStart = parseDayKey(value.weekStart, "recap week");
   if (!weekStart.ok) return weekStart;
@@ -179,7 +181,8 @@ export function parseNotebookBackup(value: unknown): Result<NotebookBackup, Pars
   if (!isRecord(value) || value.format !== "notebook") {
     return Err({ kind: "invalid", label: "notebook backup" });
   }
-  if (value.version !== 4) return Err({ kind: "invalid", label: "notebook backup version" });
+  if (value.version !== BACKUP_VERSION)
+    return Err({ kind: "invalid", label: "notebook backup version" });
   const entries = parseArray(value.entries, parseEntry, "entries");
   if (!entries.ok) return entries;
   const habits = parseArray(value.habits, parseHabit, "habits");
@@ -194,7 +197,7 @@ export function parseNotebookBackup(value: unknown): Result<NotebookBackup, Pars
   if (!recaps.ok) return recaps;
   return Ok({
     format: "notebook",
-    version: 4,
+    version: BACKUP_VERSION,
     entries: entries.value,
     habits: habits.value,
     habitCompletions: habitCompletions.value,

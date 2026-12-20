@@ -1,9 +1,8 @@
 # @byearlybird/starling-protocol
 
-What the Starling client and server share: branded IDs with their parsers
-(`/ids`), the signed-in user's shape (`/account`) and the routes (`/routes`).
-Neither side depends on the other. `/test-utils` makes branded values for
-tests, so tests never cast.
+What the Starling client and server share: IDs with their parsers (`/ids`), the
+signed-in user's shape (`/account`) and the routes (`/routes`). Neither side
+depends on the other.
 
 Both sides import it, so changing a shape here changes the wire format.
 

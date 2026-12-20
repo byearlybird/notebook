@@ -1,16 +1,18 @@
-import type { Branded } from "./brand";
 import type { ParseError } from "./parse";
 import { Err, Ok } from "./result";
 import type { Result } from "./result";
 
-/** A local calendar day as `YYYY-MM-DD`. */
-export type DayKey = Branded<string, "DayKey">;
+/**
+ * A local calendar day as `YYYY-MM-DD`. Narrower than `string` so that a day sliced off
+ * `toISOString()`, which is the UTC day, doesn't compile.
+ */
+export type DayKey = `${number}-${string}-${string}`;
 
 export function localDayKey(date: Date): DayKey {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}` as DayKey;
+  return `${year}-${month}-${day}`;
 }
 
 export function parseDayKey(value: unknown, label: string): Result<DayKey, ParseError> {

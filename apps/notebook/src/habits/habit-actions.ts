@@ -2,7 +2,6 @@ import type { DayKey } from "@studio/utils";
 import { insert, rows } from "../records";
 import type { NotebookDb } from "../db";
 import type { NotebookTx } from "../records";
-import { newHabitID } from "./habit-schema";
 import type { HabitIcon, HabitID } from "./habit-schema";
 
 type Tx = NotebookTx;
@@ -10,7 +9,12 @@ type Tx = NotebookTx;
 /** `name` must already be trimmed and non-empty. */
 export const habitMutators = {
   addHabit: (tx: Tx, { name, icon }: { name: string; icon: HabitIcon }) =>
-    insert(tx, "habits", { id: newHabitID(), name, icon, createdAt: new Date().toISOString() }),
+    insert(tx, "habits", {
+      id: crypto.randomUUID(),
+      name,
+      icon,
+      createdAt: new Date().toISOString(),
+    }),
 
   updateHabit: (tx: Tx, id: HabitID, { name, icon }: { name: string; icon: HabitIcon }) =>
     tx.update("habits", id, { name, icon }),

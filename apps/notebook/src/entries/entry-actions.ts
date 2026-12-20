@@ -5,7 +5,6 @@ import { insert, row, rows } from "../records";
 import type { NotebookDb } from "../db";
 import type { NotebookTx } from "../records";
 import { compareEntries, edited, pinnedAt, withContent } from "./entry-model";
-import { newEntryID } from "./entry-schema";
 import type { Content, ContentEdit, SiblingPosition } from "./entry-model";
 import type { Entry, EntryID, TaskStatus } from "./entry-schema";
 
@@ -176,7 +175,7 @@ export type MoveTarget = { kind: "day"; date: Date } | { kind: "child"; parentId
 export const entryMutators = {
   createEntry: (
     tx: Tx,
-    { date, content, parentId, position = { kind: "end" }, id = newEntryID() }: NewEntry,
+    { date, content, parentId, position = { kind: "end" }, id = crypto.randomUUID() }: NewEntry,
   ) => {
     const parent = parentId === null ? undefined : row(tx, "entries", parentId);
     const dateKey = parent?.date ?? localDayKey(date);

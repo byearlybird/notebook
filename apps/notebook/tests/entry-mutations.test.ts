@@ -1,10 +1,10 @@
 import { expect, test } from "vite-plus/test";
 import { toggleStatus, withContent } from "../src/entries/entry-model";
 import type { Entry } from "../src/entries/entry-schema";
-import { dayKey, entryID } from "./testing";
+import { dayKey } from "./testing";
 
 const task: Entry = {
-  id: entryID("11111111-1111-4111-8111-111111111111"),
+  id: "11111111-1111-4111-8111-111111111111",
   text: "buy milk",
   createdAt: "2026-09-01T10:00:00.000Z",
   date: dayKey("2026-09-01"),
@@ -17,7 +17,7 @@ const task: Entry = {
 };
 
 test("withContent drops keys that are not part of an entry", () => {
-  const node = { ...task, children: [{ ...task, id: entryID("child") }] };
+  const node = { ...task, children: [{ ...task, id: "child" }] };
 
   expect(Object.keys(withContent(node, toggleStatus(node))).sort()).toEqual([
     "collapsed",

@@ -1,4 +1,3 @@
-import { parseSpaceID } from "@byearlybird/starling-protocol/ids";
 import type { SpaceID } from "@byearlybird/starling-protocol/ids";
 import { listeners } from "@studio/utils";
 import { SpaceMismatchError } from "./session";
@@ -67,8 +66,7 @@ export function accountData<Db extends DataHandle>({
   const changes = listeners();
 
   function boundSpace(): SpaceID | undefined {
-    const saved = parseSpaceID(storage.getItem(spaceKey));
-    return saved.ok ? saved.value : undefined;
+    return storage.getItem(spaceKey) ?? undefined;
   }
 
   // With a space remembered, the file to show waits on the session: opened without its sync

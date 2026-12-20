@@ -13,7 +13,6 @@ const APP_HEADER = "earlybird-app";
 // An ID names the app's spaces, so it never changes.
 const APPS: Record<string, { name: string; emailFrom: string }> = {
   notebook: { name: "Notebook", emailFrom: "notebook@byearlybird.com" },
-  plates: { name: "Plates", emailFrom: "plates@byearlybird.com" },
 };
 
 export default {

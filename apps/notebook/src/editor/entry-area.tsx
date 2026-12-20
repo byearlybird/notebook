@@ -6,14 +6,12 @@ import Sortable from "sortablejs";
 import type { MoveTarget } from "../entries/entry-actions";
 import { KIND_LABEL, tickedStatus, treeHeight } from "../entries/entry-model";
 import type { Content, EntryNode } from "../entries/entry-model";
-import { parseEntryID } from "../entries/entry-schema";
 import type { Entry, EntryID } from "../entries/entry-schema";
 import { FoldBullet, NoteBullet, TaskCheckbox } from "./entry-glyph";
 import { copyEntry } from "./entry-copy";
 import { EntryRow } from "./entry-row";
 import { EntryToolbar } from "./entry-toolbar";
 import type { EntryTools } from "./entry-toolbar";
-import { rowEntryID } from "./row-entry-id";
 import type { EntryCommand } from "./entry-commands";
 import { useEditingOf, useSelectedOf } from "./use-entry-editor";
 import type { EntryEditor } from "./use-entry-editor";
@@ -68,7 +66,7 @@ function aimAt(preview: DragPreview, event: Sortable.MoveEvent) {
   preview.indicator.hidden = false;
 
   const targetIds = entryIds(event.to).filter((id) => id !== preview.entryId);
-  const relatedId = rowEntryID(event.related);
+  const relatedId = event.related.dataset.id;
   const relatedIndex = relatedId ? targetIds.indexOf(relatedId) : -1;
   // An unknown neighbor means the pointer is past one end of the list.
   let targetIndex: number;
@@ -130,7 +128,7 @@ function useSortableList(
         heldPress = true;
       },
       onStart: (event) => {
-        const entryId = rowEntryID(event.item);
+        const entryId = event.item.dataset.id;
         if (!entryId) return;
 
         const indicator = document.createElement("div");
@@ -215,10 +213,7 @@ function useSortableList(
 /** Read off the list itself, since a drop can land in one a different entry area owns. */
 function dropTarget(list: HTMLElement): MoveTarget | null {
   const { parentId, dayKey } = list.dataset;
-  if (parentId !== undefined) {
-    const id = parseEntryID(parentId);
-    return id.ok ? { kind: "child", parentId: id.value } : null;
-  }
+  if (parentId !== undefined) return { kind: "child", parentId };
   const day = parseDayKey(dayKey, "day key");
   return day.ok ? { kind: "day", date: localDayFromKey(day.value) } : null;
 }
@@ -226,7 +221,7 @@ function dropTarget(list: HTMLElement): MoveTarget | null {
 function entryIds(list: HTMLElement): EntryID[] {
   return [...list.children].flatMap((item) => {
     if (!(item instanceof HTMLElement)) return [];
-    const id = rowEntryID(item);
+    const id = item.dataset.id;
     return id ? [id] : [];
   });
 }

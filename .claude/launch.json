@@ -8,12 +8,6 @@
       "port": 1420
     },
     {
-      "name": "plates",
-      "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["run", "dev:plates"],
-      "port": 1426
-    },
-    {
       "name": "api",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["run", "dev:api"],

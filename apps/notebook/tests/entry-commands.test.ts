@@ -9,21 +9,14 @@ import type {
 import { visibleRows } from "../src/editor/visible-rows";
 import type { EntryNode } from "../src/entries/entry-model";
 import type { Entry } from "../src/entries/entry-schema";
-import {
-  dayKey,
-  entryID,
-  insertAll,
-  nextEntryID,
-  notebookActions,
-  openTestNotebook,
-} from "./testing";
+import { dayKey, insertAll, nextEntryID, notebookActions, openTestNotebook } from "./testing";
 
 let made = 0;
 
 function note(id: string, text: string): Entry {
   made += 1;
   return {
-    id: entryID(id),
+    id,
     text,
     createdAt: "2026-09-01T10:00:00.000Z",
     date: dayKey("2026-09-01"),
@@ -63,7 +56,7 @@ function editorOver(nodes: EntryNode[]): EditorContext {
   return {
     newId: () => {
       created += 1;
-      return entryID(`new-${created}`);
+      return `new-${created}`;
     },
     entries,
     rows: visibleRows(nodes),
@@ -140,7 +133,7 @@ test("adding a row closes the open one first, then stores and opens the new one"
     },
   ]);
 
-  const id = entryID("new-1");
+  const id = "new-1";
   const content = { kind: "task", text: "", status: "incomplete" };
   const position = { kind: "after", entryId: milk.id };
   expect(state).toEqual({ mode: "editing", id, text: "", caret: at(0) });
@@ -226,8 +219,8 @@ test("a split keeps one text, files the rest below in order, and opens the last 
     },
   ]);
 
-  const first = entryID("new-1");
-  const second = entryID("new-2");
+  const first = "new-1";
+  const second = "new-2";
   expect(state).toEqual({ mode: "editing", id: second, text: "eggs", caret: at(2) });
   const filing = { date: milk.date, parentId: null };
   expect(effects).toEqual([
@@ -279,7 +272,7 @@ test("a pasted list nests its rows: under the row split, and under the rows it m
     },
   ]);
 
-  const [dairy, afterId, under] = [entryID("new-1"), entryID("new-2"), entryID("new-3")];
+  const [dairy, afterId, under] = ["new-1", "new-2", "new-3"];
   expect(state).toMatchObject({ mode: "editing", id: under });
   const [, splitWrite] = effects;
   expect(splitWrite).toMatchObject({
@@ -454,7 +447,7 @@ test("a status set on a task that isn't open is written alone, and leaves the pe
 });
 
 test("a command for an entry the editor isn't showing, or for a row that isn't the open one, does nothing", () => {
-  const gone = entryID("gone");
+  const gone = "gone";
   const opened = after([openMilk]);
 
   for (const command of [
@@ -531,11 +524,9 @@ test("nesting a row shows it last under the row above; lifting it out, right aft
 });
 
 test("nesting a row the editor isn't showing is left to the write to decide", () => {
-  const { effects } = after([{ kind: "indent", id: entryID("gone") }]);
+  const { effects } = after([{ kind: "indent", id: "gone" }]);
 
-  expect(effects).toEqual([
-    { kind: "write", write: { kind: "indent", id: entryID("gone") }, shown: [] },
-  ]);
+  expect(effects).toEqual([{ kind: "write", write: { kind: "indent", id: "gone" }, shown: [] }]);
 });
 
 test("Escape leaves the row selected, keeping what was typed; a blank row just closes", () => {

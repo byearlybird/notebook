@@ -1,8 +1,6 @@
-import { parseDatabaseID } from "@byearlybird/starling-protocol/ids";
 import type { DatabaseID } from "@byearlybird/starling-protocol/ids";
 import type { Tx } from "@starlingdb/core";
 import { defineDatabase } from "@starlingdb/worker";
-import { orThrow } from "@studio/utils";
 import type { Handle, ReadTx } from "@starlingdb/worker";
 
 // The home database: the list of an account's notebooks, each a database of its own.
@@ -15,13 +13,10 @@ export type NotebookID = DatabaseID;
  * The notebook every account had before it could have several. Its file on each device is the one
  * that held the only notebook, so what a device holds carries over.
  */
-export const FIRST_NOTEBOOK: NotebookID = orThrow(
-  parseDatabaseID("first"),
-  "The first notebook's ID",
-);
+export const FIRST_NOTEBOOK: NotebookID = "first";
 const FIRST_NOTEBOOK_NAME = "Notebook";
 
-export const HOME_DATABASE: DatabaseID = orThrow(parseDatabaseID("home"), "The home database's ID");
+export const HOME_DATABASE: DatabaseID = "home";
 
 export type NotebookListing = { id: NotebookID; name: string };
 
@@ -35,11 +30,9 @@ type HomeTx = Tx<HomeSchema>;
  * given on another.
  */
 function listNotebooks(tx: HomeRead): NotebookListing[] {
-  const listed: NotebookListing[] = [];
-  for (const { id, values } of tx.query("notebooks")) {
-    const parsed = parseDatabaseID(id);
-    if (parsed.ok) listed.push({ ...values, id: parsed.value });
-  }
+  const listed: NotebookListing[] = tx
+    .query("notebooks")
+    .map(({ id, values }) => ({ ...values, id }));
   if (tx.state("notebooks", FIRST_NOTEBOOK).kind === "absent")
     listed.push({ id: FIRST_NOTEBOOK, name: FIRST_NOTEBOOK_NAME });
   // By name, so there is no order to keep; the ID orders two of one name the same way everywhere.
@@ -54,10 +47,7 @@ export function shownNotebook(
 }
 
 function deletedNotebooks(tx: HomeRead): NotebookID[] {
-  return tx.deletedIds("notebooks").flatMap((id) => {
-    const parsed = parseDatabaseID(id);
-    return parsed.ok ? [parsed.value] : [];
-  });
+  return tx.deletedIds("notebooks");
 }
 
 /** Writes the first notebook's record, which `listNotebooks` shows before there is one. */

@@ -5,7 +5,6 @@ import type { Fetch } from "./http";
 import { isRecord, orThrow } from "@studio/utils";
 import { parseUser } from "@byearlybird/starling-protocol/account";
 import type { User } from "@byearlybird/starling-protocol/account";
-import { parseKeyID } from "@byearlybird/starling-protocol/ids";
 import type { KeyID } from "@byearlybird/starling-protocol/ids";
 import { ROUTES } from "@byearlybird/starling-protocol/routes";
 
@@ -98,13 +97,12 @@ export function indexedDBDeviceKeys(name: string): DeviceKeys {
         !isRecord(value) ||
         typeof value.userID !== "string" ||
         !isRecord(value.key) ||
+        typeof value.key.keyID !== "string" ||
         // A key without a secret can't sync: the device unlocks again to keep one.
         !(value.key.secret instanceof CryptoKey)
       )
         return null;
-      const keyID = parseKeyID(value.key.keyID);
-      if (!keyID.ok) return null;
-      return { userID: value.userID, key: { keyID: keyID.value, secret: value.key.secret } };
+      return { userID: value.userID, key: { keyID: value.key.keyID, secret: value.key.secret } };
     },
     async write(key) {
       await request((store) => store.put(key, RECORD), await open(), "readwrite");

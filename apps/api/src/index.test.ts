@@ -9,16 +9,16 @@ const post = (path: string, headers: Record<string, string>) =>
   });
 
 test("a request names a known app, and the ai routes refuse other sites and other methods", async () => {
-  expect((await post("/api/ai/icon", {})).status).toBe(400);
-  expect((await post("/api/ai/icon", { "earlybird-app": "nope" })).status).toBe(400);
+  expect((await post("/api/ai/recap", {})).status).toBe(400);
+  expect((await post("/api/ai/recap", { "earlybird-app": "nope" })).status).toBe(400);
 
-  const plates = { "earlybird-app": "plates" };
-  expect((await post("/api/ai/icon", { ...plates, "sec-fetch-site": "cross-site" })).status).toBe(
-    403,
-  );
-  expect((await post("/api/ai/nope", plates)).status).toBe(404);
-  const get = await exports.default.fetch(new URL("/api/ai/icon", "http://localhost"), {
-    headers: plates,
+  const notebook = { "earlybird-app": "notebook" };
+  expect(
+    (await post("/api/ai/recap", { ...notebook, "sec-fetch-site": "cross-site" })).status,
+  ).toBe(403);
+  expect((await post("/api/ai/nope", notebook)).status).toBe(404);
+  const get = await exports.default.fetch(new URL("/api/ai/recap", "http://localhost"), {
+    headers: notebook,
   });
   expect(get.status).toBe(405);
 });

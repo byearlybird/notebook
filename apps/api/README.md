@@ -12,8 +12,7 @@ Each app's Worker forwards its origin's `/api/` here, naming the app in the
   each app.
 - `src/sync`: each account's key bundle and its spaces' databases, one Durable
   Object per space.
-- `src/ai`: `/api/ai/recap` and `/api/ai/icon`, which take `{ "text": "…" }`
-  and read no session.
+- `src/ai`: `/api/ai/recap`, which takes `{ "text": "…" }` and reads no session.
 - `migrations/`: the accounts D1 schema.
 
 ## Run it locally

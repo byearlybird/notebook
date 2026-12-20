@@ -3,9 +3,8 @@ import { notebookMarkdown } from "../src/backup/notebook-markdown";
 import { withContent } from "../src/entries/entry-model";
 import type { Content } from "../src/entries/entry-model";
 import type { Entry } from "../src/entries/entry-schema";
-import { newHabitID } from "../src/habits/habit-schema";
 import type { Habit, HabitCompletion } from "../src/habits/habit-schema";
-import { dayKey, entryID } from "./testing";
+import { dayKey } from "./testing";
 
 const now = new Date(2026, 11, 18, 12);
 
@@ -17,11 +16,11 @@ function entry(
   parentId: string | null = null,
 ): Entry {
   const placement = {
-    id: entryID(id),
+    id,
     createdAt: "2026-12-01T09:00:00.000Z",
     date: dayKey(date),
     sortKey,
-    parentId: parentId === null ? null : entryID(parentId),
+    parentId: parentId === null ? null : parentId,
     pinned: false,
     collapsed: false,
   };
@@ -34,7 +33,7 @@ const task = (text: string, done = false) =>
 
 function habit(name: string, createdOn: Date): Habit {
   return {
-    id: newHabitID(),
+    id: crypto.randomUUID(),
     name,
     icon: "run",
     createdAt: createdOn.toISOString(),

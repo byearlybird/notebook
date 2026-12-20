@@ -6,8 +6,7 @@
   "exports": {
     "./ids": "./src/ids.ts",
     "./account": "./src/account.ts",
-    "./routes": "./src/routes.ts",
-    "./test-utils": "./src/test-utils.ts"
+    "./routes": "./src/routes.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -1,4 +1,3 @@
-import { spaceID as space } from "@byearlybird/starling-protocol/test-utils";
 import { generateSecret, importSecret } from "@starlingdb/core";
 import { defineDatabase } from "@starlingdb/worker";
 import { createClientInMemory } from "@starlingdb/worker/memory";
@@ -75,7 +74,7 @@ test("what a device made signed out joins the account on signing in", async () =
   expect(data.target).toEqual(LOCAL);
   await add(LOCAL, "Apple");
 
-  await data.start(await secret(), space("ada"));
+  await data.start(await secret(), "ada");
 
   expect(data.target).toMatchObject({ kind: "account-syncing", spaceID: "ada" });
   expect(await meals(data.target!)).toEqual(["Apple"]);
@@ -86,30 +85,30 @@ test("what a device made signed out joins the account on signing in", async () =
 test("a device waits for the session before showing an account's file", async () => {
   const key = await secret();
   const first = device();
-  await first.data.start(key, space("ada"));
+  await first.data.start(key, "ada");
 
   const syncing = device(first.storage);
   expect(syncing.data.target).toBeUndefined();
-  await syncing.data.start(key, space("ada"));
+  await syncing.data.start(key, "ada");
   expect(syncing.data.target).toMatchObject({ kind: "account-syncing", secret: key });
 
   const ended = device(first.storage);
   ended.data.settle();
   expect(ended.data.target).toEqual({ kind: "account-unsynced", spaceID: "ada" });
-  await ended.data.start(key, space("ada"));
+  await ended.data.start(key, "ada");
   expect(ended.reload).toHaveBeenCalledOnce();
 });
 
 test("a file never syncs with another space than its own", async () => {
   const { data } = device();
-  await data.start(await secret(), space("ada"));
+  await data.start(await secret(), "ada");
 
-  await expect(data.start(await secret(), space("grace"))).rejects.toThrow(SpaceMismatchError);
+  await expect(data.start(await secret(), "grace")).rejects.toThrow(SpaceMismatchError);
 });
 
 test("deleting removes the account's meals and forgets its space", async () => {
   const { data, storage, meals, add } = device();
-  await data.start(await secret(), space("ada"));
+  await data.start(await secret(), "ada");
   const account = data.target!;
   await add(account, "Salmon");
 

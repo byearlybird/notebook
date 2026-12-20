@@ -6,10 +6,7 @@ import { databases } from "../src/db";
 import type { NotebookDb } from "../src/db";
 import { insert, rows } from "../src/records";
 import type { CollectionName, NotebookSchema, NotebookTx, Records } from "../src/records";
-import { parseEntryID } from "../src/entries/entry-schema";
 import type { Entry, EntryID } from "../src/entries/entry-schema";
-
-export const entryID = (value: string): EntryID => orThrow(parseEntryID(value), "Test entry ID");
 
 export const dayKey = (value: string): DayKey => orThrow(parseDayKey(value, "day"), "Test day key");
 
@@ -75,7 +72,7 @@ let entriesMade = 0;
 
 export function nextEntryID(): EntryID {
   entriesMade += 1;
-  return entryID(`00000000-0000-4000-8000-${String(entriesMade).padStart(12, "0")}`);
+  return `00000000-0000-4000-8000-${String(entriesMade).padStart(12, "0")}`;
 }
 
 export async function insertAll(space: TestNotebook, entries: Entry[]): Promise<void> {

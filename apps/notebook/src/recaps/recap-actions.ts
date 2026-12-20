@@ -2,7 +2,6 @@ import type { DayKey } from "@studio/utils";
 import { insert, rows } from "../records";
 import type { NotebookDb } from "../db";
 import type { NotebookTx } from "../records";
-import { newRecapID } from "./recap-schema";
 import type { RecapID } from "./recap-schema";
 import { newestByWeek } from "./recap-week";
 
@@ -15,7 +14,7 @@ export const recapMutators = {
       tx.update("recaps", shown.id, fields);
       return;
     }
-    insert(tx, "recaps", { id: newRecapID(), weekStart, ...fields });
+    insert(tx, "recaps", { id: crypto.randomUUID(), weekStart, ...fields });
   },
 
   deleteRecap: (tx: NotebookTx, weekStart: DayKey) => {
