@@ -1,6 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, test, vi } from "vite-plus/test";
-import type { User } from "@byearlybird/starling-protocol/account";
+import type { User } from "@studio/contract";
 
 function testWorker() {
   const sent: string[] = [];
@@ -82,6 +82,37 @@ test("signing in with an emailed code opens the account's own space and nothing 
     ).toContain("session=;");
     expect((await sync(ada.account.spaceID, ada.cookie)).status).toBe(401);
     expect(await (await request("/api/me", { cookie: ada.cookie })).json()).toEqual({ me: null });
+  } finally {
+    restore();
+  }
+});
+
+test("malformed emails and codes are refused before anything is sent", async () => {
+  const { sent, post, restore } = testWorker();
+  const refusal = async (path: string, body: object) => {
+    const answer = await post(path, body);
+    expect(answer.status).toBe(400);
+    return (await answer.json<{ message: string }>()).message;
+  };
+  try {
+    for (const email of [
+      "",
+      "ada",
+      "ada@example",
+      "a b@example.com",
+      7,
+      `${"a".repeat(250)}@example.com`,
+      // Long enough to hang the pattern, which the length check has to spare it.
+      `a@${".".repeat(200_000)}@`,
+    ]) {
+      expect(await refusal("/api/auth/code", { email })).toBe("Invalid email address");
+    }
+    for (const code of ["12345", "1234567", "abcdef", 123456]) {
+      expect(await refusal("/api/auth/verify", { email: "ada@example.com", code })).toBe(
+        "Invalid sign-in code: codes are six digits",
+      );
+    }
+    expect(sent).toEqual([]);
   } finally {
     restore();
   }
@@ -183,13 +214,13 @@ test("wrong codes, malformed input, cross-site requests and repeated requests ar
   }
 });
 
-test("every route lives under /api/, and unknown paths, there or elsewhere, and unknown methods are refused", async () => {
+test("every route lives under /api/, and unknown paths, there or elsewhere, and unknown methods are not found", async () => {
   const { request, restore } = testWorker();
   try {
     expect((await request("/api/auth/session")).status).toBe(404);
     expect((await request("/api/nowhere")).status).toBe(404);
-    expect((await request("/api/auth/code")).status).toBe(405);
-    expect((await request("/api/keys", { method: "PUT" })).status).toBe(405);
+    expect((await request("/api/auth/code")).status).toBe(404);
+    expect((await request("/api/keys", { method: "PUT" })).status).toBe(404);
     for (const path of ["/api", "/elsewhere"]) expect((await request(path)).status).toBe(404);
   } finally {
     restore();

@@ -8,6 +8,10 @@ a request passes through keeps logs.
 Each app's Worker forwards its origin's `/api/` here, naming the app in the
 `earlybird-app` header.
 
+The routes are [`@studio/contract`](../../packages/contract/README.md), served
+with oRPC's `OpenAPIHandler`. `POST /api/database/sync` is the one outside it:
+the space's Durable Object answers it, and the Worker passes the answer on.
+
 - `src/auth`: sign-in by emailed code, sessions, and each account's space in
   each app.
 - `src/sync`: each account's key bundle and its spaces' databases, one Durable

@@ -1,6 +1,4 @@
-import type { ParseError } from "./parse";
-import { Err, Ok } from "./result";
-import type { Result } from "./result";
+import * as z from "zod/mini";
 
 /**
  * A local calendar day as `YYYY-MM-DD`. Narrower than `string` so that a day sliced off
@@ -15,11 +13,9 @@ export function localDayKey(date: Date): DayKey {
   return `${year}-${month}-${day}`;
 }
 
-export function parseDayKey(value: unknown, label: string): Result<DayKey, ParseError> {
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
-    ? Ok(value as DayKey)
-    : Err({ kind: "invalid", label });
-}
+export const DayKeySchema = z.custom<DayKey>(
+  (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value),
+);
 
 export type DaySpan = { readonly first: DayKey; readonly last: DayKey };
 

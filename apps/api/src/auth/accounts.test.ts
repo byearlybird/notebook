@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { expect, test, vi } from "vite-plus/test";
-import type { SpaceID } from "@byearlybird/starling-protocol/ids";
+import type { SpaceID } from "@studio/contract/ids";
 import { createAccounts } from "./accounts";
 
 async function user(email: string): Promise<string> {

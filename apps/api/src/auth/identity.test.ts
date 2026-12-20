@@ -1,9 +1,9 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, test } from "vite-plus/test";
+import { EmailSchema } from "@studio/contract";
 import { createIdentities } from "./identity";
 import type { CodeCheck, CodeRequestLimits, Identities } from "./identity";
 import type { Email } from "./email";
-import type { ParseError, Result } from "@studio/utils";
 
 const HOUR_MS = 60 * 60_000;
 
@@ -22,9 +22,9 @@ beforeEach(async () => {
   );
 });
 
-function signedIn(check: Result<CodeCheck, ParseError>) {
-  if (!check.ok || check.value.kind !== "signed-in") throw new Error("Expected to sign in");
-  return check.value;
+function signedIn(check: CodeCheck) {
+  if (check.kind !== "signed-in") throw new Error("Expected to sign in");
+  return check;
 }
 
 const withSession = (setCookie: string | null) =>
@@ -32,7 +32,7 @@ const withSession = (setCookie: string | null) =>
     headers: setCookie === null ? {} : { cookie: setCookie.split(";")[0]! },
   });
 
-const verify = (identities: Identities, email: unknown, code: unknown) =>
+const verify = (identities: Identities, email: string, code: string) =>
   identities.verifyCode(withSession(null), email, code);
 
 const expiresAtMs = (setCookie: string) => Date.parse(setCookie.match(/Expires=([^;]+)/)![1]!);
@@ -61,9 +61,8 @@ function testIdentities(codeRequestLimits: CodeRequestLimits = "enforced") {
 
 test("a code emailed to an address signs in as one user, whatever the letter case", async () => {
   const { identities, sent, codeFor } = testIdentities();
-  expect(await identities.requestCode(" Ada@Example.com ", "ip")).toEqual({
-    ok: true,
-    value: { kind: "sent" },
+  expect(await identities.requestCode(EmailSchema.parse(" Ada@Example.com "), "ip")).toEqual({
+    kind: "sent",
   });
   expect(sent).toHaveLength(1);
   expect(sent[0]!.to).toBe("ada@example.com");
@@ -72,7 +71,7 @@ test("a code emailed to an address signs in as one user, whatever the letter cas
   expect(first.identity.email).toBe("ada@example.com");
   expect(await identities.identify(withSession(first.setCookie))).toEqual(first.identity);
 
-  await identities.requestCode("ADA@example.com", "ip");
+  await identities.requestCode(EmailSchema.parse("ADA@example.com"), "ip");
   const second = signedIn(await verify(identities, "ada@example.com", codeFor("ada@example.com")));
   expect(second.identity).toEqual(first.identity);
   expect(second.setCookie).not.toBe(first.setCookie);
@@ -90,47 +89,26 @@ test("codes work once, expire, are replaced by newer ones, and stop working afte
   const wrong = (code: string) => (code === "000000" ? "000001" : "000000");
   await identities.requestCode(email, "ip");
   const used = codeFor(email);
-  expect(await verify(identities, email, used)).toMatchObject({
-    ok: true,
-    value: { kind: "signed-in" },
-  });
-  expect(await verify(identities, email, used)).toEqual({
-    ok: true,
-    value: { kind: "invalid" },
-  });
+  expect(await verify(identities, email, used)).toMatchObject({ kind: "signed-in" });
+  expect(await verify(identities, email, used)).toEqual({ kind: "invalid" });
 
   await identities.requestCode(email, "ip");
   const replaced = codeFor(email);
   await identities.requestCode(email, "ip");
   if (replaced !== codeFor(email))
-    expect(await verify(identities, email, replaced)).toEqual({
-      ok: true,
-      value: { kind: "invalid" },
-    });
+    expect(await verify(identities, email, replaced)).toEqual({ kind: "invalid" });
   advance(10 * 60_000);
-  expect(await verify(identities, email, codeFor(email))).toEqual({
-    ok: true,
-    value: { kind: "invalid" },
-  });
+  expect(await verify(identities, email, codeFor(email))).toEqual({ kind: "invalid" });
 
   await identities.requestCode(email, "ip");
   const code = codeFor(email);
   for (let i = 0; i < 4; i++)
-    expect(await verify(identities, email, wrong(code))).toEqual({
-      ok: true,
-      value: { kind: "invalid" },
-    });
-  expect(await verify(identities, email, code)).toMatchObject({
-    ok: true,
-    value: { kind: "signed-in" },
-  });
+    expect(await verify(identities, email, wrong(code))).toEqual({ kind: "invalid" });
+  expect(await verify(identities, email, code)).toMatchObject({ kind: "signed-in" });
   await identities.requestCode(email, "ip");
   const guessed = codeFor(email);
   for (let i = 0; i < 5; i++) await verify(identities, email, wrong(guessed));
-  expect(await verify(identities, email, guessed)).toEqual({
-    ok: true,
-    value: { kind: "invalid" },
-  });
+  expect(await verify(identities, email, guessed)).toEqual({ kind: "invalid" });
 });
 
 test("guesses sent at once still get five tries at a code between them", async () => {
@@ -143,7 +121,7 @@ test("guesses sent at once still get five tries at a code between them", async (
     ...Array.from({ length: 5 }, () => verify(identities, email, wrong)),
     verify(identities, email, code),
   ]);
-  expect(checks.filter((check) => check.ok && check.value.kind === "signed-in")).toHaveLength(0);
+  expect(checks.filter((check) => check.kind === "signed-in")).toHaveLength(0);
 });
 
 test("an email gets twenty guesses a day, however many codes it is sent", async () => {
@@ -155,41 +133,29 @@ test("an email gets twenty guesses a day, however many codes it is sent", async 
     for (let j = 0; j < 5; j++) await verify(identities, email, wrong(codeFor(email)));
   }
   await identities.requestCode(email, "ip-4");
-  expect(await verify(identities, email, codeFor(email))).toEqual({
-    ok: true,
-    value: { kind: "invalid" },
-  });
+  expect(await verify(identities, email, codeFor(email))).toEqual({ kind: "invalid" });
 
   advance(24 * HOUR_MS);
   await identities.requestCode(email, "ip-5");
-  expect(await verify(identities, email, codeFor(email))).toMatchObject({
-    ok: true,
-    value: { kind: "signed-in" },
-  });
+  expect(await verify(identities, email, codeFor(email))).toMatchObject({ kind: "signed-in" });
 });
 
 test("code requests are limited per email and per IP within an hour", async () => {
   const { identities, sent, advance } = testIdentities();
   for (let i = 0; i < 5; i++)
-    expect(await identities.requestCode("ada@example.com", `ip-${i}`)).toEqual({
-      ok: true,
-      value: { kind: "sent" },
-    });
+    expect(await identities.requestCode("ada@example.com", `ip-${i}`)).toEqual({ kind: "sent" });
   expect(await identities.requestCode("ada@example.com", "fresh-ip")).toEqual({
-    ok: true,
-    value: { kind: "rate-limited", retryAfterMs: HOUR_MS },
+    kind: "rate-limited",
+    retryAfterMs: HOUR_MS,
   });
   advance(HOUR_MS);
-  expect(await identities.requestCode("ada@example.com", "fresh-ip")).toEqual({
-    ok: true,
-    value: { kind: "sent" },
-  });
+  expect(await identities.requestCode("ada@example.com", "fresh-ip")).toEqual({ kind: "sent" });
 
   for (let i = 0; i < 20; i++) await identities.requestCode(`user-${i}@example.com`, "shared-ip");
   advance(1000);
   expect(await identities.requestCode("someone@example.com", "shared-ip")).toEqual({
-    ok: true,
-    value: { kind: "rate-limited", retryAfterMs: HOUR_MS - 1000 },
+    kind: "rate-limited",
+    retryAfterMs: HOUR_MS - 1000,
   });
   expect(sent).toHaveLength(26);
 });
@@ -197,10 +163,7 @@ test("code requests are limited per email and per IP within an hour", async () =
 test("with code request limits off, every well-formed request is sent a code", async () => {
   const { identities, sent } = testIdentities("off");
   for (let i = 0; i < 6; i++)
-    expect(await identities.requestCode("ada@example.com", "shared-ip")).toEqual({
-      ok: true,
-      value: { kind: "sent" },
-    });
+    expect(await identities.requestCode("ada@example.com", "shared-ip")).toEqual({ kind: "sent" });
   expect(sent).toHaveLength(6);
 });
 
@@ -252,30 +215,6 @@ test("a session in use is extended to ninety days from then, at most once a day"
   expect(await identities.renewSession(withSession(setCookie))).toBeUndefined();
   expect(await identities.renewSession(withSession("session=unknown"))).toBeUndefined();
   expect(await identities.renewSession(withSession(null))).toBeUndefined();
-});
-
-test("malformed emails and codes are rejected before anything is stored or sent", async () => {
-  const { identities, sent } = testIdentities();
-  for (const email of [
-    "",
-    "ada",
-    "ada@example",
-    "a b@example.com",
-    7,
-    `${"a".repeat(250)}@example.com`,
-  ]) {
-    expect(await identities.requestCode(email, "ip")).toEqual({
-      ok: false,
-      error: { kind: "invalid", label: "email address" },
-    });
-  }
-  for (const code of ["12345", "1234567", "abcdef", 123456]) {
-    expect(await verify(identities, "ada@example.com", code)).toMatchObject({
-      ok: false,
-      error: { kind: "invalid" },
-    });
-  }
-  expect(sent).toEqual([]);
 });
 
 test("a code request fails with the provider's error when the email cannot be sent", async () => {

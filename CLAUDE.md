@@ -1,6 +1,6 @@
 # Early Bird Studio
 
-A pnpm workspace of private, installable web apps (today just `apps/notebook`) and what they share: sign-in and end-to-end encrypted sync through Starling (`packages/starling-*` and the Worker in `apps/api`, which also runs the few AI features), and shared code in `packages/app` and `packages/utils`. The server only ever holds ciphertext.
+A pnpm workspace of private, installable web apps (today just `apps/notebook`) and what they share: sign-in and end-to-end encrypted sync through Starling (`packages/starling-client` and the Worker in `apps/api`, which also runs the few AI features), the API contract between them (`packages/contract`), and shared code in `packages/app` and `packages/utils`. The server only ever holds ciphertext.
 
 Code is a liability. Before adding an abstraction, dependency, option, or test, ask whether it's worth what it costs to own. Prefer boring, obvious code that the next reader can understand without opening other files. Simplicity is the means, not the goal: a clear near-term need, or a small well-named abstraction that replaces repeated boilerplate, is worth its cost.
 
@@ -24,8 +24,8 @@ Code is a liability. Before adding an abstraction, dependency, option, or test, 
 - Colocate things that change together; design features to be cleanly deletable.
 - Standard library before a dependency; if it's ~30 clear lines, don't install a package.
 - One purpose per change, so a behavior change is never hidden inside a refactor.
-- Code that can fail on bad input returns a `Result` from `@studio/utils` rather than throwing; unions carry a `kind` field and every `switch` over one ends with `default: return absurd(x)`.
-- Parse input where it enters from outside: requests, responses, third-party replies, backup files and URLs. Trust it after that; IDs are plain strings.
+- An expected failure other than bad input, such as a refused request, returns a `Result` from `@studio/utils` rather than throwing. Unions carry a `kind` field and every `switch` over one ends with `default: return absurd(x)`.
+- Parse input where it enters from outside: requests, responses, third-party replies, backup files and URLs. Trust it after that; IDs are plain strings. Call a `zod/mini` schema's `safeParse`, or `parse` where a failure should throw, and infer the type from the schema. Data that never crosses a boundary needs only a type.
 
 ## Tests
 

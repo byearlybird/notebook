@@ -1,4 +1,4 @@
-import { newDatabaseID } from "@byearlybird/starling-protocol/ids";
+import { newDatabaseID } from "@studio/contract/ids";
 import { useStore } from "@nanostores/react";
 import { dataFile } from "@byearlybird/starling-client";
 import type { DataTarget } from "@byearlybird/starling-client";
@@ -10,7 +10,7 @@ import {
   WelcomeDialog,
 } from "@studio/app";
 import { Button } from "@byearlybird/ui";
-import { absurd, localDayFromKey, parseDayKey } from "@studio/utils";
+import { absurd, DayKeySchema, localDayFromKey } from "@studio/utils";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { account, useDatabase, useQuery } from "../client";
 import { NotebookContext } from "../use-notebook";
@@ -134,8 +134,8 @@ function Tab({ page }: { page: ReturnType<typeof $router.get> }) {
     case "home":
       return <DailyNotesView />;
     case "day": {
-      const day = parseDayKey(page.params.dayKey, "day");
-      return <DailyNotesView initialDate={day.ok ? localDayFromKey(day.value) : undefined} />;
+      const day = DayKeySchema.safeParse(page.params.dayKey);
+      return <DailyNotesView initialDate={day.success ? localDayFromKey(day.data) : undefined} />;
     }
     case "tasks":
       return <TasksView />;

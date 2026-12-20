@@ -1,8 +1,8 @@
 import type { AccountKey } from "./account-key";
-import type { User } from "@byearlybird/starling-protocol/account";
-import type { SpaceID } from "@byearlybird/starling-protocol/ids";
+import type { User } from "@studio/contract";
+import type { ApiClient } from "@studio/contract/client";
+import type { SpaceID } from "@studio/contract/ids";
 import { absurd, listeners } from "@studio/utils";
-import type { Fetch } from "./http";
 import { retryDelayMs } from "./retry";
 import { httpAccountClient, localSessionCache } from "./accounts";
 import type { AccountClient, SavedSession, SessionCache } from "./accounts";
@@ -86,7 +86,7 @@ export type SessionOptions = {
   name: string;
   data: SessionData;
   names?: Partial<StorageNames>;
-  server: { url: string | URL; fetch: Fetch };
+  api: ApiClient;
   // The parts below default to the webview's and the server's. Tests replace them.
   accounts?: AccountClient;
   session?: SessionCache;
@@ -186,14 +186,13 @@ const sameTarget = (a: SyncTarget | null, b: SyncTarget | null) =>
   a === b || (a !== null && b !== null && a.spaceID === b.spaceID && a.key.keyID === b.key.keyID);
 
 export function openSession(options: SessionOptions): OpenedSession {
-  const { name, data, server } = options;
-  const routes = new URL(server.url);
+  const { name, data, api } = options;
   const names: StorageNames = {
     keys: `${name}:keys`,
     session: `${name}:session`,
     ...options.names,
   };
-  const accounts = options.accounts ?? httpAccountClient(routes, server.fetch);
+  const accounts = options.accounts ?? httpAccountClient(api);
   const sessionCache = options.session ?? localSessionCache(localStorage, names.session);
   const device = options.device ?? webviewDevice(names, data, sessionCache);
 
@@ -210,7 +209,7 @@ export function openSession(options: SessionOptions): OpenedSession {
     device,
     reconfirm,
     signedIn: signedInIfCurrent,
-    keys: options.keys ?? httpKeyClient(routes, server.fetch),
+    keys: options.keys ?? httpKeyClient(api),
     deviceKeys: options.deviceKeys ?? indexedDBDeviceKeys(names.keys),
   });
   const unsubscribeEncryption = encryption.subscribe(() => update());

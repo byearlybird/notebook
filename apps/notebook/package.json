@@ -11,7 +11,6 @@
   },
   "dependencies": {
     "@byearlybird/starling-client": "workspace:*",
-    "@byearlybird/starling-protocol": "workspace:*",
     "@byearlybird/ui": "^0.2.0",
     "@fontsource-variable/karla": "^5.3.0",
     "@nanostores/react": "^2.0.1",
@@ -21,6 +20,7 @@
     "@starlingdb/react": "^0.2.0",
     "@starlingdb/worker": "^0.2.0",
     "@studio/app": "workspace:*",
+    "@studio/contract": "workspace:*",
     "@studio/utils": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "ical.js": "^2.2.1",
@@ -28,7 +28,8 @@
     "nanostores": "^1.5.5",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "sortablejs": "^1.15.7"
+    "sortablejs": "^1.15.7",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",

@@ -1,5 +1,3 @@
-import { Err, Ok } from "@studio/utils";
-import type { ParseError, Result } from "@studio/utils";
 import type { EmailSender } from "./email";
 
 // Who a request is from, and nothing about what they own: that is `accounts.ts`, which knows a user
@@ -42,12 +40,12 @@ export type CodeCheck =
 export type CodeRequestLimits = "enforced" | "off";
 
 export type Identities = {
-  requestCode(email: unknown, requesterIP: string): Promise<Result<CodeRequest, ParseError>>;
-  verifyCode(
-    request: Request,
-    email: unknown,
-    code: unknown,
-  ): Promise<Result<CodeCheck, ParseError>>;
+  /**
+   * `email` is as the contract's `EmailSchema` gives it, so one address in any letter case is one
+   * user.
+   */
+  requestCode(email: string, requesterIP: string): Promise<CodeRequest>;
+  verifyCode(request: Request, email: string, code: string): Promise<CodeCheck>;
   identify(request: Request): Promise<Identity | undefined>;
   /** `setCookie` is undefined when the session was left as it was. */
   renewSession(
@@ -91,19 +89,6 @@ function sessionToken(request: Request): string | null {
 function sessionCookie(request: Request, token: string, expires: Date): string {
   const secure = LOOPBACK_HOSTS.has(new URL(request.url).hostname) ? "" : "; Secure";
   return `${SESSION_COOKIE}=${token}; Path=/; Expires=${expires.toUTCString()}; HttpOnly; SameSite=Lax${secure}`;
-}
-
-function parseEmail(value: unknown): Result<string, ParseError> {
-  const email = typeof value === "string" ? value.trim().toLowerCase() : "";
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-    return Err({ kind: "invalid", label: "email address" });
-  return Ok(email);
-}
-
-function parseCode(value: unknown): Result<string, ParseError> {
-  return typeof value === "string" && /^\d{6}$/.test(value.trim())
-    ? Ok(value.trim())
-    : Err({ kind: "invalid", label: "sign-in code: codes are six digits" });
 }
 
 const sha256 = async (text: string) =>
@@ -206,13 +191,7 @@ export function createIdentities({
     return { kind: "rate-limited", retryAfterMs: retryAfterMs(byEmail, byIP, now) };
   }
 
-  async function requestCode(
-    emailInput: unknown,
-    requesterIP: string,
-  ): Promise<Result<CodeRequest, ParseError>> {
-    const parsed = parseEmail(emailInput);
-    if (!parsed.ok) return parsed;
-    const email = parsed.value;
+  async function requestCode(email: string, requesterIP: string): Promise<CodeRequest> {
     const code = randomCode();
     const request = await admitRequest(
       email,
@@ -220,25 +199,16 @@ export function createIdentities({
       await sha256(`${email}:${code}`),
       nowMs(),
     );
-    if (request.kind !== "sent") return Ok(request);
+    if (request.kind !== "sent") return request;
     await sendEmail({
       to: email,
       subject: `${code} is your ${appName} sign-in code`,
       text: `Your sign-in code is ${code}. It expires in ${CODE_LIFETIME_MS / 60_000} minutes.\n\nIf you did not ask to sign in, you can ignore this email.`,
     });
-    return Ok(request);
+    return request;
   }
 
-  async function verifyCode(
-    request: Request,
-    emailInput: unknown,
-    codeInput: unknown,
-  ): Promise<Result<CodeCheck, ParseError>> {
-    const parsedEmail = parseEmail(emailInput);
-    if (!parsedEmail.ok) return parsedEmail;
-    const parsedCode = parseCode(codeInput);
-    if (!parsedCode.ok) return parsedCode;
-    const [email, code] = [parsedEmail.value, parsedCode.value];
+  async function verifyCode(request: Request, email: string, code: string): Promise<CodeCheck> {
     const now = nowMs();
     // One batch spends an attempt and checks the code, so concurrent guesses share CODE_ATTEMPTS
     // and ATTEMPTS_PER_EMAIL. Recording the attempt comes first, so its insert is what admits the guess.
@@ -273,7 +243,7 @@ export function createIdentities({
         .bind(email, now),
     ]);
     const spent = batchResult(attempt, 3, "the code check");
-    if (spent.results.length === 0) return Ok({ kind: "invalid" });
+    if (spent.results.length === 0) return { kind: "invalid" };
 
     const token = crypto
       .getRandomValues(new Uint8Array(32))
@@ -308,11 +278,11 @@ export function createIdentities({
       db.prepare(`SELECT id, email FROM users WHERE id = (${EMAIL_USER_ID})`).bind(email),
     ]);
     const user = batchRow(results, 4, "the user lookup");
-    return Ok({
+    return {
       kind: "signed-in",
       identity: toIdentity(user),
       setCookie: sessionCookie(request, token, new Date(expiresAtMs)),
-    });
+    };
   }
 
   async function identify(request: Request): Promise<Identity | undefined> {

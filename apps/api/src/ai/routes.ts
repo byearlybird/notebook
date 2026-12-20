@@ -1,7 +1,8 @@
-import { invalid } from "../route";
-import type { Route } from "../route";
-import { MAX_RECAP_CHARS, RECAP_PROMPT, RECAP_SCHEMA } from "./recap";
-import { parseTextRequest } from "./text-request";
+import { ORPCError } from "@orpc/server";
+import { RecapReplySchema } from "@studio/contract";
+import type { RecapReply } from "@studio/contract";
+import { os } from "../orpc";
+import { RECAP_PROMPT, RECAP_SCHEMA } from "./recap";
 
 /**
  * Supports JSON mode, which holds the reply to the output schema. Chosen for cost: about a fifth of
@@ -9,19 +10,7 @@ import { parseTextRequest } from "./text-request";
  */
 const WRITING_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 
-type ChatReply = {
-  choices: { finish_reason?: string | null; message: { content?: unknown } }[];
-};
-
-function replyJSON(result: ChatReply): unknown {
-  const choice = result.choices[0];
-  if (choice?.finish_reason === "length") throw new Error("The reply ran past max_tokens");
-  const content = choice?.message.content;
-  if (typeof content !== "string") throw new Error("The reply had no content");
-  return JSON.parse(content);
-}
-
-async function recapWeek(ai: Ai, text: string): Promise<unknown> {
+async function recapWeek(ai: Ai, text: string): Promise<RecapReply> {
   const result = await ai.run(WRITING_MODEL, {
     messages: [
       { role: "system", content: RECAP_PROMPT },
@@ -37,43 +26,29 @@ async function recapWeek(ai: Ai, text: string): Promise<unknown> {
     // about a hundred tokens.
     max_tokens: 512,
   });
-  return replyJSON(result);
-}
-
-type AIContext = { request: Request; ai: Ai };
-
-/** The text is never logged: a model failure goes back to the sender, and nowhere else. */
-async function askModel(
-  request: Request,
-  maxChars: number,
-  ask: (text: string) => Promise<unknown>,
-  failed: string,
-): Promise<Response> {
-  const body: unknown = await request.json().catch(() => null);
-  const text = parseTextRequest(body, maxChars);
-  if (!text.ok) return invalid(text.error);
-  const headers = { "cache-control": "no-store" };
-  try {
-    return Response.json(await ask(text.value), { headers });
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    return Response.json({ error: failed, detail: detail.slice(0, 500) }, { status: 502, headers });
-  }
+  const choice = result.choices[0];
+  if (choice?.finish_reason === "length") throw new Error("The reply ran past max_tokens");
+  const content = choice?.message.content;
+  if (typeof content !== "string") throw new Error("The reply had no content");
+  return RecapReplySchema.parse(JSON.parse(content));
 }
 
 /**
- * Nothing here reads the session, so anyone who can reach an app's page can ask; the caps on the
- * text bound what one request costs. Serving them as routes refuses cross-site requests, which
- * keeps other sites from spending the models on their visitors.
+ * Nothing here reads the session, so anyone who can reach an app's page can ask; the cap on the
+ * text bounds what one request costs, and refusing cross-site requests keeps other sites from
+ * spending the model on their visitors.
  */
-export const aiRoutes: Record<string, Route<AIContext>> = {
-  "ai/recap": {
-    POST: ({ request, ai }) =>
-      askModel(
-        request,
-        MAX_RECAP_CHARS,
-        (text) => recapWeek(ai, text),
-        "Couldn't write a recap of that week",
-      ),
-  },
-};
+export const ai = os.ai.router({
+  recap: os.ai.recap.handler(async ({ input, context }) => {
+    try {
+      return await recapWeek(context.ai, input.text);
+    } catch (error) {
+      // Never logged, as it may hold the text: it goes back to the sender, and nowhere else.
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new ORPCError("BAD_GATEWAY", {
+        message: "Couldn't write a recap of that week",
+        data: { detail: detail.slice(0, 500) },
+      });
+    }
+  }),
+});

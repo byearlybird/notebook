@@ -1,5 +1,4 @@
-import { Err, Ok, parseID } from "@studio/utils";
-import type { ParseError, Result } from "@studio/utils";
+import * as z from "zod/mini";
 
 /** One account's synced records in one app. */
 export type SpaceID = string;
@@ -10,21 +9,8 @@ export type KeyID = string;
  */
 export type DatabaseID = string;
 
-export function parseSpaceID(value: unknown): Result<SpaceID, ParseError> {
-  return parseID(value, "space ID");
-}
-
-export function parseKeyID(value: unknown): Result<KeyID, ParseError> {
-  return typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value)
-    ? Ok(value)
-    : Err({ kind: "invalid", label: "key ID" });
-}
-
-export function parseDatabaseID(value: unknown): Result<DatabaseID, ParseError> {
-  return typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value)
-    ? Ok(value)
-    : Err({ kind: "invalid", label: "database ID" });
-}
+export const KeyIDSchema = z.string().check(z.regex(/^[A-Za-z0-9_-]{1,64}$/));
+export const DatabaseIDSchema = z.string().check(z.regex(/^[A-Za-z0-9_-]{1,64}$/));
 
 export function toBase64url(bytes: Uint8Array): string {
   let binary = "";

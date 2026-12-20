@@ -50,8 +50,8 @@ they differ, and leave unrelated code alone.
 
 ## Errors
 
-Return expected failures, such as bad input or a failed lookup, so that callers
-can see and must handle them. Throw only for bugs and broken setup.
+Return expected failures, such as a failed lookup, so that callers can see and
+must handle them. Throw only for bugs and broken setup.
 
 ```ts
 type Result<T, E = Error> = { ok: true; value: T } | { ok: false; error: E };

@@ -1,4 +1,4 @@
-import { newDatabaseID } from "@byearlybird/starling-protocol/ids";
+import { newDatabaseID } from "@studio/contract/ids";
 import type { DataTarget } from "@byearlybird/starling-client";
 import { atom } from "nanostores";
 import { createContext, use, useEffect } from "react";

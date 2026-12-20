@@ -1,25 +1,26 @@
-import type { DayKey } from "@studio/utils";
+import { DayKeySchema, IDSchema } from "@studio/utils";
+import * as z from "zod/mini";
 
 export type EntryID = string;
 
-export const ENTRY_KINDS = ["note", "task"] as const;
-export type EntryKind = (typeof ENTRY_KINDS)[number];
-export const TASK_STATUSES = ["incomplete", "complete"] as const;
+const TASK_STATUSES = ["incomplete", "complete"] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
-export type Placement = {
-  id: EntryID;
-  createdAt: string;
-  date: DayKey;
-  sortKey: string;
-  parentId: EntryID | null;
-  pinned: boolean;
+const common = {
+  id: IDSchema,
+  createdAt: z.string(),
+  date: DayKeySchema,
+  sortKey: z.string(),
+  parentId: z.nullable(IDSchema),
+  pinned: z.boolean(),
+  collapsed: z.boolean(),
+  text: z.string(),
 };
 
-export type Display = { collapsed: boolean };
+export const EntrySchema = z.discriminatedUnion("kind", [
+  z.object({ ...common, kind: z.literal("note"), status: z.null() }),
+  z.object({ ...common, kind: z.literal("task"), status: z.enum(TASK_STATUSES) }),
+]);
 
-type Common = Placement & Display & { text: string };
-
-export type Entry =
-  | (Common & { kind: "note"; status: null })
-  | (Common & { kind: "task"; status: TaskStatus });
+export type Entry = z.infer<typeof EntrySchema>;
+export type EntryKind = Entry["kind"];

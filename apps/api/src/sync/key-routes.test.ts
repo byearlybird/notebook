@@ -1,6 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, test, vi } from "vite-plus/test";
-import type { User } from "@byearlybird/starling-protocol/account";
+import type { User } from "@studio/contract";
 
 async function signedIn(email: string) {
   const sent: string[] = [];

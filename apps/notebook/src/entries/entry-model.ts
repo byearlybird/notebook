@@ -1,6 +1,6 @@
 import { absurd } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import type { Display, Entry, EntryID, EntryKind, Placement, TaskStatus } from "./entry-schema";
+import type { Entry, EntryID, EntryKind, TaskStatus } from "./entry-schema";
 
 export type Content =
   | { readonly kind: "note"; readonly text: string; readonly status: null }
@@ -129,7 +129,7 @@ export function withKind(content: Content, kind: EntryKind): Content {
  * Taken field by field because callers pass whole rows, and a row rendered as a tree node carries
  * `children` that must not reach the entry.
  */
-export function withContent(placement: Placement & Display, content: Content): Entry {
+export function withContent(placement: Omit<Entry, keyof Content>, content: Content): Entry {
   const { id, createdAt, date, sortKey, parentId, pinned, collapsed } = placement;
   const base = { id, createdAt, date, sortKey, parentId, pinned, collapsed };
   switch (content.kind) {

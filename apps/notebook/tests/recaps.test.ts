@@ -5,7 +5,6 @@ import { withContent } from "../src/entries/entry-model";
 import type { Content, EntryDay, EntryNode } from "../src/entries/entry-model";
 import type { HabitLane } from "../src/habits/habit-lanes";
 import type { Habit } from "../src/habits/habit-schema";
-import { parseRecapResponse } from "../src/recaps/recap-response";
 import type { Recap } from "../src/recaps/recap-schema";
 import { canRecap, newestByWeek, weekOutline } from "../src/recaps/recap-week";
 import { dayKey, notebookActions, openTestNotebook } from "./testing";
@@ -112,16 +111,6 @@ test("newestByWeek keeps each week's newest recap", () => {
       [dayKey("2026-10-05"), other],
     ]),
   );
-});
-
-test("parseRecapResponse reads a trimmed summary and refuses anything else", () => {
-  expect(parseRecapResponse({ summary: " A slow week. \n" })).toEqual({
-    ok: true,
-    value: "A slow week.",
-  });
-  for (const reply of [null, {}, { summary: 3 }, { summary: "  " }]) {
-    expect(parseRecapResponse(reply).ok).toBe(false);
-  }
 });
 
 let space: TestNotebook;

@@ -1,8 +1,8 @@
 import { env } from "cloudflare:workers";
 import { expect, test, vi } from "vite-plus/test";
-import { newSpaceID } from "@byearlybird/starling-protocol/ids";
-import type { SpaceID } from "@byearlybird/starling-protocol/ids";
-import type { User } from "@byearlybird/starling-protocol/account";
+import { newSpaceID } from "@studio/contract/ids";
+import type { SpaceID } from "@studio/contract/ids";
+import type { User } from "@studio/contract";
 import { createKeys } from "./keys";
 
 const bundle = (keyID: string) => ({
@@ -48,8 +48,8 @@ test("a new key is saved even when deleting the old space fails", async () => {
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
   try {
     expect(await keys.saveBundle(ada, bundle("k1"), null)).toEqual({
-      ok: true,
-      value: { kind: "saved", account: { ...ada, spaceID: expect.any(String) } },
+      kind: "saved",
+      account: { ...ada, spaceID: expect.any(String) },
     });
     expect(deleteSpace).toHaveBeenCalledWith(ada.spaceID);
     expect(error).toHaveBeenCalled();
@@ -66,21 +66,17 @@ test("a new key deletes the account's space in every app, and only the saving ap
   const deleteSpace = vi.fn(async (_spaceID: SpaceID) => {});
   const keys = createKeys({ db: env.ACCOUNTS, appID: "notes", deleteSpace });
   const saved = await keys.saveBundle(ada.spaceIn("notes"), bundle("k1"), null);
-  if (!saved.ok || saved.value.kind !== "saved") throw new Error("Expected the key to save");
+  if (saved.kind !== "saved") throw new Error("Expected the key to save");
 
   expect(deleteSpace.mock.calls.map(([spaceID]) => spaceID).sort()).toEqual(
     [...ada.spaceIDs].sort(),
   );
-  expect((await spaceOf(saved.value.account.userID, "notes"))!.space_id).toBe(
-    saved.value.account.spaceID,
-  );
-  expect(await spaceOf(saved.value.account.userID, "meals")).toBeNull();
+  expect((await spaceOf(saved.account.userID, "notes"))!.space_id).toBe(saved.account.spaceID);
+  expect(await spaceOf(saved.account.userID, "meals")).toBeNull();
 
   deleteSpace.mockClear();
-  const lost = await keys.saveBundle(saved.value.account, bundle("k2"), "stale");
-  expect(lost).toEqual({ ok: true, value: { kind: "conflict" } });
+  const lost = await keys.saveBundle(saved.account, bundle("k2"), "stale");
+  expect(lost).toEqual({ kind: "conflict" });
   expect(deleteSpace).not.toHaveBeenCalled();
-  expect((await spaceOf(saved.value.account.userID, "notes"))!.space_id).toBe(
-    saved.value.account.spaceID,
-  );
+  expect((await spaceOf(saved.account.userID, "notes"))!.space_id).toBe(saved.account.spaceID);
 });

@@ -1,12 +1,6 @@
-import { Err, isCount, isRecord, Ok } from "@studio/utils";
-import type { ParseError, Result } from "@studio/utils";
-import {
-  fromBase64url,
-  newKeyID,
-  parseKeyID,
-  toBase64url,
-} from "@byearlybird/starling-protocol/ids";
-import type { KeyID } from "@byearlybird/starling-protocol/ids";
+import * as z from "zod/mini";
+import { fromBase64url, KeyIDSchema, newKeyID, toBase64url } from "@studio/contract/ids";
+import type { KeyID } from "@studio/contract/ids";
 
 // The server stores the account's secret only wrapped by a key derived from the user's passphrase.
 
@@ -28,13 +22,22 @@ export type AccountKey = {
   secret: CryptoKey;
 };
 
-export type KeyBundle = {
-  version: 1;
-  keyID: KeyID;
-  kdf: { name: "PBKDF2"; hash: "SHA-256"; iterations: number; salt: string };
-  iv: string;
-  wrappedKey: string;
-};
+const Base64urlSchema = z.string().check(z.maxLength(256), z.regex(/^[A-Za-z0-9_-]+$/));
+
+export const KeyBundleSchema = z.object({
+  version: z.literal(1),
+  keyID: KeyIDSchema,
+  kdf: z.object({
+    name: z.literal("PBKDF2"),
+    hash: z.literal("SHA-256"),
+    // The server could otherwise ask for enough work to hang the device.
+    iterations: z.int().check(z.minimum(1), z.maximum(MAX_ITERATIONS)),
+    salt: Base64urlSchema,
+  }),
+  iv: Base64urlSchema,
+  wrappedKey: Base64urlSchema,
+});
+export type KeyBundle = z.infer<typeof KeyBundleSchema>;
 
 export class WrongPassphraseError extends Error {
   constructor() {
@@ -190,43 +193,4 @@ export async function changePassphrase(
   } finally {
     raw.fill(0);
   }
-}
-
-const isBase64url = (value: unknown, maxLength = 256): value is string =>
-  typeof value === "string" &&
-  value.length > 0 &&
-  value.length <= maxLength &&
-  /^[A-Za-z0-9_-]+$/.test(value);
-
-export function parseKeyBundle(value: unknown): Result<KeyBundle, ParseError> {
-  const invalid: Result<never, ParseError> = Err({ kind: "invalid", label: "key bundle" });
-  if (
-    !isRecord(value) ||
-    value.version !== 1 ||
-    !isBase64url(value.keyID, 64) ||
-    !isBase64url(value.iv) ||
-    !isBase64url(value.wrappedKey) ||
-    !isRecord(value.kdf)
-  ) {
-    return invalid;
-  }
-  const keyID = parseKeyID(value.keyID);
-  if (!keyID.ok) return invalid;
-  const { name, hash, iterations, salt } = value.kdf;
-  if (
-    name !== "PBKDF2" ||
-    hash !== "SHA-256" ||
-    !isCount(iterations, 1) ||
-    iterations > MAX_ITERATIONS ||
-    !isBase64url(salt)
-  ) {
-    return invalid;
-  }
-  return Ok({
-    version: 1,
-    keyID: keyID.value,
-    kdf: { name, hash, iterations, salt },
-    iv: value.iv,
-    wrappedKey: value.wrappedKey,
-  });
 }

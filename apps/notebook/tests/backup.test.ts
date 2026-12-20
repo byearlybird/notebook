@@ -1,7 +1,6 @@
-import { orThrow } from "@studio/utils";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 import { backUpNotebook } from "../src/backup/backup-actions";
-import { parseNotebookBackup } from "../src/backup/backup-schema";
+import { NotebookBackupSchema } from "../src/backup/backup-schema";
 import type { NotebookBackup } from "../src/backup/backup-schema";
 import { dayKey, notebookActions, openTestNotebook } from "./testing";
 import type { TestNotebook } from "./testing";
@@ -16,8 +15,7 @@ afterEach(() => space.close());
 
 async function backupThroughFile(from: TestNotebook): Promise<NotebookBackup> {
   const { backup } = await from.transaction(backUpNotebook);
-  const json: unknown = JSON.parse(JSON.stringify(backup));
-  return orThrow(parseNotebookBackup(json), "Notebook backup");
+  return NotebookBackupSchema.parse(JSON.parse(JSON.stringify(backup)));
 }
 
 async function writeSample(): Promise<void> {
@@ -135,21 +133,26 @@ test("a file that isn't a notebook backup, or has a malformed record, is refused
   await writeSample();
   const { backup } = await space.transaction(backUpNotebook);
   const [first, ...rest] = backup.entries;
+  const problemsIn = (value: unknown) =>
+    NotebookBackupSchema.safeParse(value).error?.issues.map(({ path }) => path);
 
-  expect(parseNotebookBackup({ entries: [] }).ok).toBe(false);
-  expect(parseNotebookBackup({ ...backup, version: 2 }).ok).toBe(false);
+  expect(NotebookBackupSchema.safeParse({ entries: [] }).success).toBe(false);
+  expect(NotebookBackupSchema.safeParse({ ...backup, version: 2 }).success).toBe(false);
   expect(
-    parseNotebookBackup({
+    problemsIn({
       ...backup,
       entries: [{ ...first, kind: "task", status: null }, ...rest],
     }),
-  ).toEqual({ ok: false, error: { kind: "invalid", label: "task status" } });
+  ).toEqual([["entries", 0, "status"]]);
+  expect(problemsIn({ ...backup, entries: [{ ...first, date: "Sep 1" }, ...rest] })).toEqual([
+    ["entries", 0, "date"],
+  ]);
   expect(
-    parseNotebookBackup({ ...backup, entries: [{ ...first, date: "Sep 1" }, ...rest] }),
-  ).toEqual({ ok: false, error: { kind: "invalid", label: "entry date" } });
-  expect(
-    parseNotebookBackup({ ...backup, recaps: [{ ...backup.recaps[0], weekStart: null }] }),
-  ).toEqual({ ok: false, error: { kind: "invalid", label: "recap week" } });
+    problemsIn({
+      ...backup,
+      recaps: [{ ...backup.recaps[0], weekStart: null }],
+    }),
+  ).toEqual([["recaps", 0, "weekStart"]]);
 });
 
 test("an entry stored without a valid kind is left out of the backup, which still restores", async () => {
@@ -172,10 +175,10 @@ test("an entry stored without a valid kind is left out of the backup, which stil
   const json: unknown = JSON.parse(JSON.stringify(backup));
 
   expect(skipped).toEqual([
-    { collection: "entries", id: damaged, error: { kind: "invalid", label: "entry kind" } },
+    { collection: "entries", id: damaged, error: expect.stringContaining("kind") },
   ]);
   expect(backup.entries.map((entry) => entry.text).sort()).toEqual(["groceries", "milk"]);
-  expect(parseNotebookBackup(json).ok).toBe(true);
+  expect(NotebookBackupSchema.safeParse(json).success).toBe(true);
 });
 
 test("deleting all data empties every collection", async () => {

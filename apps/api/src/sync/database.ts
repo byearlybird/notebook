@@ -1,5 +1,5 @@
 import { SyncedObject } from "@starlingdb/cloudflare";
-import type { DatabaseID, SpaceID } from "@byearlybird/starling-protocol/ids";
+import type { DatabaseID, SpaceID } from "@studio/contract/ids";
 
 /**
  * Records arrive sealed with the account's key, and a merge compares only their stamps, so the

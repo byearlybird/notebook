@@ -1,11 +1,9 @@
-import { describeParseError, isRecord, orThrow } from "@studio/utils";
-import { parseUser } from "@byearlybird/starling-protocol/account";
-import type { User } from "@byearlybird/starling-protocol/account";
-import { ROUTES } from "@byearlybird/starling-protocol/routes";
-import { getJSON, send } from "./http";
-import type { Fetch } from "./http";
+import * as z from "zod/mini";
+import { UserSchema } from "@studio/contract";
+import type { User } from "@studio/contract";
+import type { ApiClient } from "@studio/contract/client";
 
-/** Every method rejects with a ServerError when the server refuses a request. */
+/** Every method rejects with an ORPCError when the server refuses a request. */
 export interface AccountClient {
   /** Null when signed out. Rejects when the server cannot be reached. */
   current(): Promise<User | null>;
@@ -13,25 +11,22 @@ export interface AccountClient {
   deleteAccount(): Promise<void>;
 }
 
-export function httpAccountClient(base: URL, request: Fetch): AccountClient {
+export function httpAccountClient(api: ApiClient): AccountClient {
   return {
     async current() {
-      const { me } = await getJSON(request, new URL(ROUTES.me, base));
-      return me === null ? null : orThrow(parseUser(me), "Invalid server response");
+      return (await api.me()).me;
     },
     async signOut() {
-      await send(request, new URL(ROUTES.signOut, base), { method: "POST", cache: "no-store" });
+      await api.auth.signOut();
     },
     async deleteAccount() {
-      await send(request, new URL(ROUTES.deleteAccount, base), {
-        method: "POST",
-        cache: "no-store",
-      });
+      await api.auth.deleteAccount();
     },
   };
 }
 
-export type SavedSession = { account: User };
+const SavedSessionSchema = z.object({ account: UserSchema });
+export type SavedSession = z.infer<typeof SavedSessionSchema>;
 
 export interface SessionCache {
   read(): SavedSession | null;
@@ -44,19 +39,12 @@ export function localSessionCache(storage: Storage, key: string): SessionCache {
       const saved = storage.getItem(key);
       if (saved === null) return null;
       // Only an offline start reads it, and the next session the server confirms replaces it.
-      let value: unknown;
       try {
-        value = JSON.parse(saved);
+        return SavedSessionSchema.parse(JSON.parse(saved));
       } catch (error) {
         console.warn("Ignored an unreadable saved session", error);
         return null;
       }
-      const account = parseUser(isRecord(value) ? value.account : undefined);
-      if (!account.ok) {
-        console.warn("Ignored an unreadable saved session", describeParseError(account.error));
-        return null;
-      }
-      return { account: account.value };
     },
     write(session) {
       if (session) storage.setItem(key, JSON.stringify(session));

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import {
   changePassphrase,
   createAccountKey,
-  parseKeyBundle,
+  KeyBundleSchema,
   PBKDF2_ITERATIONS,
   unlockAccountKey,
   WrongPassphraseError,
@@ -38,7 +38,7 @@ describe("account keys", () => {
       keyID: key.keyID,
       kdf: { name: "PBKDF2", hash: "SHA-256", iterations: PBKDF2_ITERATIONS },
     });
-    expect(parseKeyBundle(JSON.parse(JSON.stringify(bundle)))).toEqual({ ok: true, value: bundle });
+    expect(KeyBundleSchema.parse(JSON.parse(JSON.stringify(bundle)))).toEqual(bundle);
     const unlocked = await unlockAccountKey(bundle, passphrase, "user-1");
     expect(unlocked.keyID).toBe(key.keyID);
     expect(await opens(unlocked, key)).toBe(true);
@@ -116,7 +116,7 @@ describe("account keys", () => {
       iv: "aXY",
       wrappedKey: "a2V5",
     };
-    expect(parseKeyBundle(valid)).toEqual({ ok: true, value: valid });
+    expect(KeyBundleSchema.parse(valid)).toEqual(valid);
     for (const invalid of [
       null,
       {},
@@ -127,9 +127,6 @@ describe("account keys", () => {
       { ...valid, kdf: { ...valid.kdf, iterations: 0 } },
       { ...valid, kdf: { ...valid.kdf, iterations: 1e9 } },
     ])
-      expect(parseKeyBundle(invalid)).toEqual({
-        ok: false,
-        error: { kind: "invalid", label: "key bundle" },
-      });
+      expect(KeyBundleSchema.safeParse(invalid).success).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { newDatabaseID } from "@byearlybird/starling-protocol/ids";
+import { newDatabaseID } from "@studio/contract/ids";
 import { generateSecret, importSecret } from "@starlingdb/core";
 import { createClientInMemory } from "@starlingdb/worker/memory";
 import { dataFile, LOCAL } from "@byearlybird/starling-client";

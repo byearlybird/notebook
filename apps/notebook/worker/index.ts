@@ -1,5 +1,5 @@
-import { API_PATH, ROUTES } from "@byearlybird/starling-protocol/routes";
-import { isRecord } from "@studio/utils";
+import { API_PATH } from "@studio/contract";
+import { createApiClient } from "@studio/contract/client";
 import { serveCalDAV } from "./caldav";
 
 // Hands `/api/` to earlybird-sync so sign-in and sync are same-origin for the page: its own
@@ -21,14 +21,12 @@ function asNotebook(request: Request): Request {
 async function signedIn(request: Request, sync: Sync): Promise<boolean> {
   const cookie = request.headers.get("cookie");
   if (cookie === null) return false;
-  const answer = await sync.fetch(
-    asNotebook(
-      new Request(new URL(`${API_PATH}${ROUTES.me}`, request.url), { headers: { cookie } }),
-    ),
-  );
-  if (!answer.ok) throw new Error(`earlybird-sync answered ${ROUTES.me} with ${answer.status}`);
-  const body: unknown = await answer.json();
-  return isRecord(body) && "me" in body && body.me !== null;
+  const api = createApiClient(new URL(API_PATH, request.url), (input, init) => {
+    const asked = asNotebook(new Request(input, init));
+    asked.headers.set("cookie", cookie);
+    return sync.fetch(asked);
+  });
+  return (await api.me()).me !== null;
 }
 
 export default {

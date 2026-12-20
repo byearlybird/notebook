@@ -131,7 +131,13 @@ test("the Worker asks earlybird-sync who is signed in, and hands it every other 
 
   // Past the session check, refused for its URL before any provider is asked.
   const signedIn = caldavRequest({ ...PROPFIND, cookie: "session=ada", "caldav-url": "not a url" });
-  expect((await worker.fetch(signedIn, { SYNC: sync({ userID: "ada" }) })).status).toBe(400);
+  expect(
+    (
+      await worker.fetch(signedIn, {
+        SYNC: sync({ userID: "ada", email: "ada@example.com", spaceID: "space-ada" }),
+      })
+    ).status,
+  ).toBe(400);
 
   const keys = new Request("https://notebook.byearlybird.com/api/keys");
   await worker.fetch(keys, { SYNC: sync(null) });

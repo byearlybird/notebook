@@ -1,22 +1,63 @@
+import type * as z from "zod/mini";
+import { EntrySchema } from "../entries/entry-schema";
+import { HabitCompletionSchema, HabitSchema } from "../habits/habit-schema";
+import { RecapSchema } from "../recaps/recap-schema";
 import { COLLECTIONS, insert, rows } from "../records";
 import type { NotebookRead, NotebookTx } from "../records";
-import { backupFromStored } from "./backup-schema";
-import type { NotebookBackup, SkippedRecord } from "./backup-schema";
+import { BACKUP_VERSION } from "./backup-schema";
+import type { NotebookBackup } from "./backup-schema";
 
+/** The calendar account stays: no backup holds one. */
+const BACKED_UP = ["entries", "habits", "habitCompletions", "recaps"] as const;
+
+type SkippedRecord = {
+  readonly collection: (typeof BACKED_UP)[number];
+  readonly id: string;
+  /** Zod's list of issues, as JSON. */
+  readonly error: string;
+};
+
+function keepParsed<T>(
+  tx: NotebookRead,
+  collection: SkippedRecord["collection"],
+  schema: z.ZodMiniType<T>,
+): { kept: T[]; skipped: SkippedRecord[] } {
+  const kept: T[] = [];
+  const skipped: SkippedRecord[] = [];
+  for (const row of rows(tx, collection)) {
+    const parsed = schema.safeParse(row);
+    if (parsed.success) kept.push(parsed.data);
+    else skipped.push({ collection, id: row.id, error: parsed.error.message });
+  }
+  return { kept, skipped };
+}
+
+/** Each row is parsed as a restore will read it, so no backup is one its own restore refuses. */
 export function backUpNotebook(tx: NotebookRead): {
   backup: NotebookBackup;
   skipped: SkippedRecord[];
 } {
-  return backupFromStored({
-    entries: rows(tx, "entries"),
-    habits: rows(tx, "habits"),
-    habitCompletions: rows(tx, "habitCompletions"),
-    recaps: rows(tx, "recaps"),
-  });
+  const entries = keepParsed(tx, "entries", EntrySchema);
+  const habits = keepParsed(tx, "habits", HabitSchema);
+  const habitCompletions = keepParsed(tx, "habitCompletions", HabitCompletionSchema);
+  const recaps = keepParsed(tx, "recaps", RecapSchema);
+  return {
+    backup: {
+      format: "notebook",
+      version: BACKUP_VERSION,
+      entries: entries.kept,
+      habits: habits.kept,
+      habitCompletions: habitCompletions.kept,
+      recaps: recaps.kept,
+    },
+    skipped: [
+      ...entries.skipped,
+      ...habits.skipped,
+      ...habitCompletions.skipped,
+      ...recaps.skipped,
+    ],
+  };
 }
-
-/** The calendar account stays: no backup holds one. */
-const BACKED_UP = ["entries", "habits", "habitCompletions", "recaps"] as const;
 
 /**
  * Replaces what the notebook holds with what the backup holds. StarlingDB refuses an ID that was

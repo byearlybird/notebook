@@ -1,4 +1,4 @@
-import type { SpaceID } from "@byearlybird/starling-protocol/ids";
+import type { SpaceID } from "@studio/contract/ids";
 import { listeners } from "@studio/utils";
 import { SpaceMismatchError } from "./session";
 import type { SessionData } from "./session";

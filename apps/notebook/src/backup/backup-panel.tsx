@@ -14,11 +14,11 @@ import {
   DialogTitle,
   Message,
 } from "@byearlybird/ui";
-import { describeParseError, localDayKey, parseJSON } from "@studio/utils";
+import { localDayKey } from "@studio/utils";
 import { useRef, useState } from "react";
 import { useNotebook } from "../use-notebook";
 import { useNotebooks } from "../notebooks/use-notebooks";
-import { parseNotebookBackup } from "./backup-schema";
+import { NotebookBackupSchema } from "./backup-schema";
 import { notebookMarkdown } from "./notebook-markdown";
 import type { NotebookBackup } from "./backup-schema";
 
@@ -73,20 +73,24 @@ export function BackupPanel() {
 
   async function readBackup(file: File) {
     setStatus({ kind: "busy" });
-    const json = parseJSON(await file.text(), "backup file");
-    if (!json.ok) {
+    const text = await file.text();
+    let json: unknown;
+    try {
+      json = JSON.parse(text);
+    } catch {
       setStatus({ kind: "failed", message: `${file.name} isn't a JSON file.` });
       return;
     }
-    const backup = parseNotebookBackup(json.value);
-    if (!backup.ok) {
+    const backup = NotebookBackupSchema.safeParse(json);
+    if (!backup.success) {
+      console.error("Failed to read the backup", backup.error);
       setStatus({
         kind: "failed",
-        message: `Couldn't restore ${file.name}: ${describeParseError(backup.error)}.`,
+        message: `${file.name} isn't a backup this version of Notebook can read.`,
       });
       return;
     }
-    setStatus({ kind: "confirming-restore", backup: backup.value, from: file.name });
+    setStatus({ kind: "confirming-restore", backup: backup.data, from: file.name });
   }
 
   async function restore({ backup, from }: { backup: NotebookBackup; from: string }) {

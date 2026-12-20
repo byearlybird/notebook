@@ -1,12 +1,11 @@
 import { absurd, listeners } from "@studio/utils";
-import type { KeyID } from "@byearlybird/starling-protocol/ids";
+import type { KeyID } from "@studio/contract/ids";
 import { changePassphrase, createAccountKey, unlockAccountKey } from "./account-key";
 import type { AccountKey, KeyBundle } from "./account-key";
 import { retryDelayMs } from "./retry";
-import type { User } from "@byearlybird/starling-protocol/account";
+import type { User } from "@studio/contract";
+import { ORPCError } from "@studio/contract/client";
 import type { Device } from "./device";
-import { isSessionRefused } from "./http";
-import { KeyConflictError } from "./keys";
 import type { DeviceKey, DeviceKeys, KeyClient } from "./keys";
 
 export type PassphraseState =
@@ -110,7 +109,8 @@ async function readServerKey(keys: KeyClient): Promise<ServerKey> {
     return bundle ? { kind: "bundle", bundle } : { kind: "none" };
   } catch (error) {
     console.warn("Could not read the account's key", error);
-    return isSessionRefused(error) ? { kind: "refused" } : { kind: "unreachable" };
+    const isSessionRefused = error instanceof ORPCError && error.status === 401;
+    return isSessionRefused ? { kind: "refused" } : { kind: "unreachable" };
   }
 }
 
@@ -236,7 +236,7 @@ export function openPassphrase(context: PassphraseContext): OpenedPassphrase {
     try {
       context.signedIn(await keys.save(bundle, replaces));
     } catch (error) {
-      if (error instanceof KeyConflictError) refresh();
+      if (error instanceof ORPCError && error.code === "KEY_CONFLICT") refresh();
       throw error;
     }
   }

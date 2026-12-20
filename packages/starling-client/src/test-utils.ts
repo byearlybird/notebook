@@ -1,13 +1,13 @@
 import { vi } from "vite-plus/test";
 import { createAccountKey } from "./account-key";
 import type { AccountKey, KeyBundle } from "./account-key";
-import { ServerError } from "./http";
-import type { User } from "@byearlybird/starling-protocol/account";
-import type { KeyID, SpaceID } from "@byearlybird/starling-protocol/ids";
+import type { User } from "@studio/contract";
+import { createApiClient, ORPCError } from "@studio/contract/client";
+import type { KeyID, SpaceID } from "@studio/contract/ids";
 import { memorySessionCache } from "./accounts";
 import type { AccountClient, SessionCache } from "./accounts";
 import type { Device } from "./device";
-import { KeyConflictError, memoryDeviceKeys } from "./keys";
+import { memoryDeviceKeys } from "./keys";
 import type { DeviceKeys, KeyClient } from "./keys";
 import { openSession, SpaceMismatchError } from "./session";
 import type { OpenedSession, Session, SessionData } from "./session";
@@ -60,7 +60,8 @@ export function fakeKeys(
   const signedIn = () => {
     const account = who();
     if (account === undefined) throw new TypeError("Failed to fetch");
-    if (account === null) throw new ServerError(401, "Sign in to read your key");
+    if (account === null)
+      throw new ORPCError("UNAUTHORIZED", { message: "Sign in to read your key" });
     return account;
   };
   const client = {
@@ -69,7 +70,7 @@ export function fakeKeys(
       const account = signedIn();
       const { userID } = account;
       if ((bundles[userID]?.keyID ?? null) !== replaces)
-        throw new KeyConflictError("Your key changed on another device");
+        throw new ORPCError("KEY_CONFLICT", { message: "Your key changed on another device" });
       if (bundle.keyID !== replaces) spaceIDs[userID] = `${spaceIDs[userID]}+${bundle.keyID}`;
       bundles[userID] = bundle;
       return withSpace(account);
@@ -127,7 +128,8 @@ export function fakeData(initial: { boundTo?: SpaceID; pending?: boolean } = {})
     delete: async () => {},
   } satisfies SessionData;
   const refuse = () => {
-    for (const listener of Array.from(refused)) listener(new ServerError(401, "Sign in to sync"));
+    for (const listener of Array.from(refused))
+      listener(new ORPCError("UNAUTHORIZED", { message: "Sign in to sync" }));
   };
   return { data, state, refuse };
 }
@@ -147,10 +149,9 @@ export type TestOptions = {
   saved?: SessionCache;
 };
 
-const unreachableServer = {
-  url: "https://server.test/api/",
-  fetch: () => Promise.reject(new Error("This test's server is its fakes")),
-};
+const unreachableApi = createApiClient("https://server.test/api/", () =>
+  Promise.reject(new Error("This test's server is its fakes")),
+);
 
 export function openTestSession(options: TestOptions) {
   const device = fakeDevice();
@@ -158,7 +159,7 @@ export function openTestSession(options: TestOptions) {
   const session = openSession({
     name: "test",
     data: options.data ?? fakeData().data,
-    server: unreachableServer,
+    api: unreachableApi,
     accounts: options.accounts,
     session: saved,
     device,

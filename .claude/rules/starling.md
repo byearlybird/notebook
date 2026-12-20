@@ -1,12 +1,13 @@
 ---
 paths:
-  - "packages/starling-*/**"
+  - "packages/starling-client/**"
+  - "packages/contract/**"
   - "apps/api/**"
 ---
 
 # Starling
 
-Starling is what the studio apps sign in and sync with. It is two packages, private to this workspace, and a Worker: `packages/starling-client` (the app side, in its page), `packages/starling-protocol` (the IDs, the signed-in user and the routes both sides share) and `apps/api` (the server). Dependencies point one way: client → protocol ← api. The apps keep their records in StarlingDB, the published `@starlingdb/*` packages; Starling keeps none itself. `@studio/app` holds the account screens.
+Starling is what the studio apps sign in and sync with. It is two packages, private to this workspace, and a Worker: `packages/starling-client` (the app side, in its page), `packages/contract` (the oRPC contract both sides share, with the IDs; it covers the AI routes too) and `apps/api` (the server). Dependencies point one way: client → contract ← api, and the server never imports `@studio/contract/client`. The apps keep their records in StarlingDB, the published `@starlingdb/*` packages; Starling keeps none itself. `@studio/app` holds the account screens.
 
 - Starling serves the studio apps: a public option or feature no studio app uses is dead weight, removed rather than kept for apps that might publish against it later. The exception is what lets an app already in use change without an SDK release, such as storage `names`. No package is published.
 - The packages export TypeScript source with no build step, and apps depend on them with `workspace:*`, so each app's build type-checks this source under the app's tsconfig.

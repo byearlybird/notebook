@@ -1,52 +1,44 @@
-import { parseKeyBundle } from "./account-key";
-import type { AccountKey, KeyBundle } from "./account-key";
-import { getJSON, postJSON, ServerError } from "./http";
-import type { Fetch } from "./http";
-import { isRecord, orThrow } from "@studio/utils";
-import { parseUser } from "@byearlybird/starling-protocol/account";
-import type { User } from "@byearlybird/starling-protocol/account";
-import type { KeyID } from "@byearlybird/starling-protocol/ids";
-import { ROUTES } from "@byearlybird/starling-protocol/routes";
-
-export class KeyConflictError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "KeyConflictError";
-  }
-}
+import { KeyBundleSchema } from "./account-key";
+import type { KeyBundle } from "./account-key";
+import * as z from "zod/mini";
+import type { User } from "@studio/contract";
+import type { ApiClient } from "@studio/contract/client";
+import type { KeyID } from "@studio/contract/ids";
 
 export interface KeyClient {
   read(): Promise<KeyBundle | null>;
   /**
    * `replaces` is null for the account's first key. Resolves with the account as saved, since a new
-   * key moves it to a new space. Rejects with KeyConflictError when the account's key is no longer
-   * `replaces`.
+   * key moves it to a new space. Rejects with a `KEY_CONFLICT` ORPCError when the account's key is
+   * no longer `replaces`.
    */
   save(bundle: KeyBundle, replaces: KeyID | null): Promise<User>;
 }
 
-export function httpKeyClient(base: URL, request: Fetch): KeyClient {
-  const route = new URL(ROUTES.keys, base);
+// The contract checks only what the server relies on, so the rest is checked here.
+const SavedBundleSchema = z.nullable(KeyBundleSchema);
+
+export function httpKeyClient(api: ApiClient): KeyClient {
   return {
     async read() {
-      const { bundle } = await getJSON(request, route);
-      if (bundle === null) return null;
-      return orThrow(parseKeyBundle(bundle), "Invalid server response");
+      const { bundle } = await api.keys.read();
+      const parsed = SavedBundleSchema.safeParse(bundle);
+      // Not Zod's own error, whose message is a list of issues and would reach the screen.
+      if (!parsed.success) throw new TypeError("Invalid server response", { cause: parsed.error });
+      return parsed.data;
     },
     async save(bundle, replaces) {
-      const { account } = await postJSON(request, route, { bundle, replaces }).catch(
-        (error: unknown) => {
-          throw error instanceof ServerError && error.status === 409
-            ? new KeyConflictError(error.message)
-            : error;
-        },
-      );
-      return orThrow(parseUser(account), "Invalid server response");
+      return (await api.keys.save({ bundle, replaces })).account;
     },
   };
 }
 
-export type DeviceKey = { userID: string; key: AccountKey };
+const DeviceKeySchema = z.object({
+  userID: z.string(),
+  // A key without a secret can't sync: the device unlocks again to keep one.
+  key: z.object({ keyID: z.string(), secret: z.custom<CryptoKey>((v) => v instanceof CryptoKey) }),
+});
+export type DeviceKey = z.infer<typeof DeviceKeySchema>;
 
 export interface DeviceKeys {
   read(): Promise<DeviceKey | null>;
@@ -92,17 +84,8 @@ export function indexedDBDeviceKeys(name: string): DeviceKeys {
     }));
   return {
     async read() {
-      const value: unknown = await request((store) => store.get(RECORD), await open(), "readonly");
-      if (
-        !isRecord(value) ||
-        typeof value.userID !== "string" ||
-        !isRecord(value.key) ||
-        typeof value.key.keyID !== "string" ||
-        // A key without a secret can't sync: the device unlocks again to keep one.
-        !(value.key.secret instanceof CryptoKey)
-      )
-        return null;
-      return { userID: value.userID, key: { keyID: value.key.keyID, secret: value.key.secret } };
+      const value = await request((store) => store.get(RECORD), await open(), "readonly");
+      return DeviceKeySchema.safeParse(value).data ?? null;
     },
     async write(key) {
       await request((store) => store.put(key, RECORD), await open(), "readwrite");

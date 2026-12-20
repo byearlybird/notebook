@@ -11,9 +11,11 @@
     "types": "wrangler types"
   },
   "dependencies": {
-    "@byearlybird/starling-protocol": "workspace:*",
+    "@orpc/openapi": "catalog:",
+    "@orpc/server": "catalog:",
     "@starlingdb/cloudflare": "^0.2.0",
     "@starlingdb/core": "^0.2.0",
+    "@studio/contract": "workspace:*",
     "@studio/utils": "workspace:*"
   },
   "devDependencies": {

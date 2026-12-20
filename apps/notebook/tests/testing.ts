@@ -1,6 +1,6 @@
 import { openInMemory } from "@starlingdb/core";
 import type { NotAsync, Query } from "@starlingdb/core";
-import { orThrow, parseDayKey } from "@studio/utils";
+import { DayKeySchema } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { databases } from "../src/db";
 import type { NotebookDb } from "../src/db";
@@ -8,7 +8,7 @@ import { insert, rows } from "../src/records";
 import type { CollectionName, NotebookSchema, NotebookTx, Records } from "../src/records";
 import type { Entry, EntryID } from "../src/entries/entry-schema";
 
-export const dayKey = (value: string): DayKey => orThrow(parseDayKey(value, "day"), "Test day key");
+export const dayKey = (value: string): DayKey => DayKeySchema.parse(value);
 
 export type TestNotebook = {
   query<C extends CollectionName>(

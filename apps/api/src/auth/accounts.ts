@@ -1,5 +1,5 @@
-import { newSpaceID } from "@byearlybird/starling-protocol/ids";
-import type { SpaceID } from "@byearlybird/starling-protocol/ids";
+import { newSpaceID } from "@studio/contract/ids";
+import type { SpaceID } from "@studio/contract/ids";
 
 // What a user owns: a space in each app, and the key bundle `keys.ts` saves. Who the user is, and
 // how they signed in, is `identity.ts`: here a user is only its ID.
@@ -23,7 +23,6 @@ type AccountsOptions = {
 
 const SPACE_IN_APP = "SELECT space_id FROM spaces WHERE user_id = ? AND app_id = ?";
 
-// The space ID was made by `newSpaceID` when the row was written.
 type SpaceRow = { space_id: SpaceID };
 
 export function createAccounts({ db, appID, deleteSpace }: AccountsOptions): Accounts {

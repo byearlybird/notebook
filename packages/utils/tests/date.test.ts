@@ -3,15 +3,14 @@ import {
   addDays,
   addMonths,
   dateRange,
+  DayKeySchema,
   formatCalendarDate,
   formatDateRange,
   localDayFromKey,
   localDayKey,
   monthGrid,
-  parseDayKey,
   startOfWeek,
 } from "../src/date";
-import { orThrow } from "../src/parse";
 
 test("monthGrid starts on Monday and fills boundary weeks with adjacent-month dates", () => {
   const grid = monthGrid(new Date(2026, 7, 15));
@@ -49,14 +48,14 @@ test("startOfWeek uses a Monday-to-Sunday local week", () => {
 });
 
 test("local day keys round trip without a timezone shift", () => {
-  const key = orThrow(parseDayKey("2026-08-31", "day"), "Day");
+  const key = "2026-08-31";
   expect(localDayKey(localDayFromKey(key))).toBe("2026-08-31");
 });
 
-test("parseDayKey refuses anything but a zero-padded YYYY-MM-DD", () => {
-  expect(parseDayKey("2026-8-31", "day").ok).toBe(false);
-  expect(parseDayKey("2026-08-31T00:00", "day").ok).toBe(false);
-  expect(parseDayKey(20260831, "day").ok).toBe(false);
+test("DayKeySchema refuses anything but a zero-padded YYYY-MM-DD", () => {
+  expect(DayKeySchema.safeParse("2026-8-31").success).toBe(false);
+  expect(DayKeySchema.safeParse("2026-08-31T00:00").success).toBe(false);
+  expect(DayKeySchema.safeParse(20260831).success).toBe(false);
 });
 
 test("addDays crosses month and year boundaries in both directions", () => {

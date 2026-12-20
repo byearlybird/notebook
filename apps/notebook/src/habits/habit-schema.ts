@@ -1,4 +1,5 @@
-import type { DayKey } from "@studio/utils";
+import { DayKeySchema, IDSchema } from "@studio/utils";
+import * as z from "zod/mini";
 
 export type HabitID = string;
 
@@ -34,16 +35,22 @@ export const HABIT_ICON_LABEL = {
   plant: "Plant",
 } as const satisfies Record<HabitIcon, string>;
 
-export type Habit = {
-  id: HabitID;
-  name: string;
-  icon: HabitIcon;
-  createdAt: string;
-};
+export const HabitSchema = z.object({
+  id: IDSchema,
+  name: z.string(),
+  icon: z.enum(HABIT_ICONS),
+  createdAt: z.string(),
+});
+export type Habit = z.infer<typeof HabitSchema>;
 
 /**
  * Two devices marking the same day each add a row, so a day is done while any row for it exists.
  * Rows get fresh IDs rather than a habit-and-day key because StarlingDB never lets a deleted ID be
  * inserted again.
  */
-export type HabitCompletion = { id: string; habitId: HabitID; date: DayKey };
+export const HabitCompletionSchema = z.object({
+  id: z.string(),
+  habitId: IDSchema,
+  date: DayKeySchema,
+});
+export type HabitCompletion = z.infer<typeof HabitCompletionSchema>;

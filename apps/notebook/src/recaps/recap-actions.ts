@@ -2,7 +2,6 @@ import type { DayKey } from "@studio/utils";
 import { insert, rows } from "../records";
 import type { NotebookDb } from "../db";
 import type { NotebookTx } from "../records";
-import type { RecapID } from "./recap-schema";
 import { newestByWeek } from "./recap-week";
 
 export const recapMutators = {
@@ -23,7 +22,7 @@ export const recapMutators = {
     }
   },
 
-  setRecapCollapsed: (tx: NotebookTx, id: RecapID, collapsed: boolean) => {
+  setRecapCollapsed: (tx: NotebookTx, id: string, collapsed: boolean) => {
     if (tx.get("recaps", id)) tx.update("recaps", id, { collapsed });
   },
 };

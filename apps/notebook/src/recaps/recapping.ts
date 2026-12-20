@@ -1,14 +1,19 @@
 import { useStore } from "@nanostores/react";
-import { postToAi } from "@studio/app/ai";
-import { Err, localDayKey, Ok, orThrow, parseJSON } from "@studio/utils";
+import { createApiClient, ORPCError } from "@studio/contract/client";
+import { Err, localDayKey, Ok } from "@studio/utils";
 import type { DayKey, Result } from "@studio/utils";
 import { map } from "nanostores";
+import { notebookServer } from "../client";
 import type { EntryDay } from "../entries/entry-model";
 import { useRecapActions } from "../use-notebook";
 import type { HabitLane } from "../habits/habit-lanes";
 import type { RecapActions } from "./recap-actions";
 import { weekOutline } from "./recap-week";
-import { parseRecapResponse } from "./recap-response";
+
+// Without the session cookie: the route doesn't need to know who asks.
+const api = createApiClient(notebookServer.url, (input, init) =>
+  notebookServer.fetch(input, { ...init, credentials: "omit" }),
+);
 
 export type Recapping =
   | { readonly kind: "working" }
@@ -63,16 +68,18 @@ async function recapWeek(
 }
 
 async function requestSummary(outline: string): Promise<Result<string, string>> {
-  const reply = await postToAi("recap", { text: outline });
-  if (!reply.ok) return reply;
-  const { ok, status, body } = reply.value;
-  if (!ok) {
-    return Err(
-      status === 400
-        ? "That week has too much written to recap in one go."
-        : "The ai service couldn't recap that week. Try again in a moment.",
-    );
+  try {
+    return Ok((await api.ai.recap({ text: outline })).summary);
+  } catch (error) {
+    if (error instanceof ORPCError) {
+      return Err(
+        error.status === 400
+          ? "That week has too much written to recap in one go."
+          : "The ai service couldn't recap that week. Try again in a moment.",
+      );
+    }
+    // What `fetch` rejects with when it gets no answer; a reply that doesn't fit is another error.
+    if (error instanceof TypeError) return Err("Couldn't reach the ai service. Are you online?");
+    throw error;
   }
-  const json = parseJSON(body, "recap response");
-  return Ok(orThrow(json.ok ? parseRecapResponse(json.value) : json, "recap response"));
 }

@@ -1,5 +1,5 @@
 import { Err, Ok } from "@studio/utils";
-import type { ParseError, Result } from "@studio/utils";
+import type { Result } from "@studio/utils";
 
 /** Namespace prefixes, which each server picks, are dropped: DAV: and CalDAV names never clash. */
 export type XmlElement = {
@@ -13,8 +13,8 @@ export type XmlElement = {
  * Written here rather than with `DOMParser`, which a Web Worker lacks and the tests' DOM
  * (happy-dom) misreads, refusing CDATA.
  */
-export function parseXml(source: string): Result<XmlElement, ParseError> {
-  const invalid = Err<ParseError>({ kind: "invalid", label: "XML" });
+export function parseXml(source: string): Result<XmlElement, string> {
+  const invalid = Err("Invalid XML");
   type Open = XmlElement & { children: XmlElement[]; text: string };
   const stack: Open[] = [{ name: "", attributes: {}, children: [], text: "" }];
   const top = () => stack[stack.length - 1]!;

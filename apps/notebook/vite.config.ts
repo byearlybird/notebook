@@ -93,7 +93,8 @@ export default defineConfig({
   server: {
     port: PORT,
     strictPort: true,
-    proxy: { "/api/": SYNC_IN_DEV },
+    // Names the app, as the notebook's Worker does in production (worker/index.ts).
+    proxy: { "/api/": { target: SYNC_IN_DEV, headers: { "earlybird-app": "notebook" } } },
   },
 
   test: {

@@ -4,24 +4,20 @@ import { createHooks } from "@starlingdb/react";
 import { createClient } from "@starlingdb/worker";
 import { accountSync } from "@studio/app";
 import type { Account } from "@studio/app";
+import { API_PATH } from "@studio/contract";
 import { databases } from "./db";
 import { openAllNotebooks } from "./notebooks/all-notebooks";
 import type { AllNotebooks, NotebookOpeners, NotebookRef } from "./notebooks/all-notebooks";
 import { FIRST_NOTEBOOK, HOME_DATABASE } from "./notebooks/notebook-list";
-
-const asNotebook: typeof fetch = (input, init) => {
-  const headers = new Headers(init?.headers);
-  headers.set("earlybird-app", "notebook");
-  return fetch(input, { ...init, headers });
-};
 
 /**
  * The Worker that serves the page answers this path (worker/index.ts), handing all but its own
  * route to earlybird-sync; `pnpm dev:api` answers it in development.
  */
 export const notebookServer = {
-  url: new URL("/api/", window.location.origin).href,
-  fetch: asNotebook,
+  url: new URL(API_PATH, window.location.origin).href,
+  // Wrapped, as the browser's own refuses to run as another object's method.
+  fetch: ((input, init) => fetch(input, init)) satisfies typeof fetch,
 };
 
 const starling = connect({

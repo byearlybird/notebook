@@ -1,4 +1,4 @@
-import { newDatabaseID } from "@byearlybird/starling-protocol/ids";
+import { newDatabaseID } from "@studio/contract/ids";
 import { createClientInMemory } from "@starlingdb/worker/memory";
 import { beforeEach, expect, test } from "vite-plus/test";
 import { databases } from "../src/db";

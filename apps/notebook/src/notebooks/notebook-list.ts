@@ -1,4 +1,4 @@
-import type { DatabaseID } from "@byearlybird/starling-protocol/ids";
+import type { DatabaseID } from "@studio/contract/ids";
 import type { Tx } from "@starlingdb/core";
 import { defineDatabase } from "@starlingdb/worker";
 import type { Handle, ReadTx } from "@starlingdb/worker";
@@ -44,10 +44,6 @@ export function shownNotebook(
   wanted: NotebookID,
 ): NotebookListing | undefined {
   return listed.find(({ id }) => id === wanted) ?? listed[0];
-}
-
-function deletedNotebooks(tx: HomeRead): NotebookID[] {
-  return tx.deletedIds("notebooks");
 }
 
 /** Writes the first notebook's record, which `listNotebooks` shows before there is one. */
@@ -98,7 +94,7 @@ function addMissing(tx: HomeTx, listings: readonly NotebookListing[]): void {
 export const Home = defineDatabase<HomeSchema>()({
   queries: {
     notebooks: listNotebooks,
-    deletedNotebooks,
+    deletedNotebooks: (tx: HomeRead) => tx.deletedIds("notebooks"),
     /** Holds nothing written, not even a deletion. */
     isEmpty: (tx: HomeRead) =>
       tx.query("notebooks", { limit: 1 }).length === 0 &&

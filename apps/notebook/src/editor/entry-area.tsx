@@ -1,4 +1,4 @@
-import { localDayFromKey, parseDayKey } from "@studio/utils";
+import { DayKeySchema, localDayFromKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { useEffect, useEffectEvent, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
@@ -214,8 +214,8 @@ function useSortableList(
 function dropTarget(list: HTMLElement): MoveTarget | null {
   const { parentId, dayKey } = list.dataset;
   if (parentId !== undefined) return { kind: "child", parentId };
-  const day = parseDayKey(dayKey, "day key");
-  return day.ok ? { kind: "day", date: localDayFromKey(day.value) } : null;
+  const day = DayKeySchema.safeParse(dayKey);
+  return day.success ? { kind: "day", date: localDayFromKey(day.data) } : null;
 }
 
 function entryIds(list: HTMLElement): EntryID[] {

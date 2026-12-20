@@ -11,9 +11,10 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@byearlybird/starling-protocol": "workspace:*",
     "@starlingdb/worker": "^0.2.0",
-    "@studio/utils": "workspace:*"
+    "@studio/contract": "workspace:*",
+    "@studio/utils": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@starlingdb/core": "^0.2.0",

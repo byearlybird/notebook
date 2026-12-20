@@ -5,5 +5,5 @@ export type { AppData, DataHandle, DataTarget } from "./account-data";
 export type { ClientActions, Session } from "./session";
 export type { SignInActions } from "./sign-in";
 export type { PassphraseActions } from "./passphrase";
-export type { User } from "@byearlybird/starling-protocol/account";
+export type { User } from "@studio/contract";
 export { passphraseProblem } from "./account-key";

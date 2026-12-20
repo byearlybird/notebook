@@ -1,6 +1,5 @@
-import { parseDatabaseID } from "@byearlybird/starling-protocol/ids";
+import { DatabaseIDSchema } from "@studio/contract/ids";
 import type { DataTarget } from "@byearlybird/starling-client";
-import { orThrow } from "@studio/utils";
 import type { NotebookHandle } from "../db";
 import { FIRST_NOTEBOOK } from "./notebook-list";
 import type { HomeHandle, NotebookID } from "./notebook-list";
@@ -37,7 +36,7 @@ export type AllNotebooks = {
  */
 function unretired(id: NotebookID, retired: ReadonlySet<NotebookID>): NotebookID {
   let next = id;
-  while (retired.has(next)) next = orThrow(parseDatabaseID(`${next}-copy`), "A copy's notebook ID");
+  while (retired.has(next)) next = DatabaseIDSchema.parse(`${next}-copy`);
   return next;
 }
 

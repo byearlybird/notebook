@@ -39,9 +39,10 @@ Start with the [client README](packages/starling-client/README.md).
 ```mermaid
 graph LR
   apps[notebook] --> app["@studio/app"]
-  app --> client[starling-client] --> protocol[starling-protocol]
+  app --> client[starling-client] --> contract["@studio/contract"]
+  apps --> contract
   app --> ui["@byearlybird/ui, on npm"]
-  api[apps/api Worker] --> protocol
+  api[apps/api Worker] --> contract
 ```
 
 ## Repository layout
@@ -50,7 +51,8 @@ graph LR
 | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`apps/notebook`](apps/notebook/README.md)                                             | The app: a React page that installs to a home screen                                                                                            |
 | [`apps/api`](apps/api/README.md)                                                       | `earlybird-sync`, the Worker every app signs in and syncs through, and that runs the few features needing a model                               |
-| [`packages/starling-*`](packages/starling-client/README.md)                            | Starling: the session, and what it shares with the server                                                                                       |
+| [`packages/starling-client`](packages/starling-client/README.md)                       | Starling in an app's page: the session, the account's key and which files sync                                                                  |
+| [`packages/contract`](packages/contract/README.md)                                     | The API's routes and shapes, which the apps and the Worker share                                                                                |
 | [`packages/app`](packages/app/README.md), [`packages/utils`](packages/utils/README.md) | What the apps share: account screens and saving, and small helpers. The design system is [`@byearlybird/ui`](https://github.com/byearlybird/ui) |
 
 ## Running it

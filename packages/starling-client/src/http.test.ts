@@ -1,31 +1,33 @@
 // @vitest-environment happy-dom
 import { expect, test, vi } from "vite-plus/test";
-import type { User } from "@byearlybird/starling-protocol/account";
+import type { User } from "@studio/contract";
+import { createApiClient } from "@studio/contract/client";
 import { httpAccountClient } from "./accounts";
 import { httpSignIn } from "./sign-in";
-import { httpKeyClient, KeyConflictError, memoryDeviceKeys } from "./keys";
+import { httpKeyClient, memoryDeviceKeys } from "./keys";
 import { accountKeys, ada, fakeData, fakeDevice, waitForEncryption } from "./test-utils";
 import { openSession } from "./session";
 import { memorySessionCache } from "./accounts";
 
 const routes = new URL("https://sync.example/api/");
 
-function serve(respond: (url: URL, init: RequestInit) => Response) {
+function serve(respond: (url: URL) => Response) {
   const calls: { url: string; method: string; body?: unknown }[] = [];
-  const fetch = async (input: RequestInfo | URL, init: RequestInit = {}) => {
-    const url = new URL(input instanceof Request ? input.url : input);
+  const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const body = await request.text();
     calls.push({
-      url: url.href,
-      method: init.method ?? "GET",
-      body: typeof init.body === "string" ? JSON.parse(init.body) : undefined,
+      url: request.url,
+      method: request.method,
+      ...(body === "" ? {} : { body: JSON.parse(body) }),
     });
-    return respond(url, init);
+    return respond(new URL(request.url));
   };
-  return { calls, fetch };
+  return { calls, api: createApiClient(routes, fetch) };
 }
 
 test("accounts sign in under /api/, beside me, which says who the session belongs to", async () => {
-  const { calls, fetch } = serve((url) =>
+  const { calls, api } = serve((url) =>
     url.pathname.endsWith("/me")
       ? Response.json({ me: { ...ada, spaceID: "space-ada" } })
       : Response.json(
@@ -34,9 +36,9 @@ test("accounts sign in under /api/, beside me, which says who the session belong
             : { kind: "sent" },
         ),
   );
-  const accounts = httpAccountClient(routes, fetch);
+  const accounts = httpAccountClient(api);
   const signedInAs = vi.fn(async (_user: User) => {});
-  const signIn = httpSignIn(routes, fetch, signedInAs);
+  const signIn = httpSignIn(api, signedInAs);
   expect(await accounts.current()).toEqual(ada);
   await signIn.requestCode("ada@example.com");
   expect(signedInAs).not.toHaveBeenCalled();
@@ -61,34 +63,39 @@ test("accounts sign in under /api/, beside me, which says who the session belong
   ]);
 });
 
-test("refusals reject with the server's message, and a key that changed elsewhere with KeyConflictError", async () => {
-  const { fetch } = serve((url) =>
+test("refusals reject with the server's message, and a key that changed elsewhere with KEY_CONFLICT", async () => {
+  const refusal = (code: string, status: number, message: string) =>
+    Response.json({ defined: code === "KEY_CONFLICT", code, status, message }, { status });
+  const { api } = serve((url) =>
     url.pathname.endsWith("/keys")
-      ? Response.json({ error: "Your key changed on another device" }, { status: 409 })
-      : Response.json({ error: "That code is wrong or has expired" }, { status: 400 }),
+      ? refusal("KEY_CONFLICT", 409, "Your key changed on another device")
+      : refusal("BAD_REQUEST", 400, "That code is wrong or has expired"),
   );
   const signedInAs = vi.fn(async (_user: User) => {});
-  await expect(
-    httpSignIn(routes, fetch, signedInAs).verifyCode("ada@example.com", "000000"),
-  ).rejects.toThrow("That code is wrong or has expired");
+  await expect(httpSignIn(api, signedInAs).verifyCode("ada@example.com", "000000")).rejects.toThrow(
+    "That code is wrong or has expired",
+  );
   expect(signedInAs).not.toHaveBeenCalled();
   await expect(
-    httpKeyClient(routes, fetch).save(accountKeys[ada.userID]!.bundle, null),
-  ).rejects.toThrow(KeyConflictError);
+    httpKeyClient(api).save(accountKeys[ada.userID]!.bundle, null),
+  ).rejects.toMatchObject({
+    code: "KEY_CONFLICT",
+    message: "Your key changed on another device",
+  });
 });
 
 test("key bundles, and the account a save moves, are parsed on arrival", async () => {
   const { bundle } = accountKeys[ada.userID]!;
-  const keys = (answer: object) => httpKeyClient(routes, serve(() => Response.json(answer)).fetch);
+  const keys = (answer: object) => httpKeyClient(serve(() => Response.json(answer)).api);
   expect(await keys({ bundle }).read()).toEqual(bundle);
   expect(await keys({ account: ada }).save(bundle, null)).toEqual(ada);
   await expect(keys({}).save(bundle, null)).rejects.toThrow();
   await expect(keys({ bundle: { keyID: "k" } }).read()).rejects.toThrow();
 });
 
-test("openSession reaches every route through the server's fetch, at its URL, and never the page's", async () => {
+test("openSession reaches every route through its client, and never the page's fetch", async () => {
   const page = vi.spyOn(globalThis, "fetch");
-  const { calls, fetch } = serve((url) =>
+  const { calls, api } = serve((url) =>
     Response.json(url.pathname.endsWith("/keys") ? { bundle: null } : { me: ada }),
   );
   const session = openSession({
@@ -97,7 +104,7 @@ test("openSession reaches every route through the server's fetch, at its URL, an
     deviceKeys: memoryDeviceKeys(),
     session: memorySessionCache(),
     device: fakeDevice(),
-    server: { url: routes, fetch },
+    api,
   });
   try {
     await waitForEncryption(session, "needs-passphrase");

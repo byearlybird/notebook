@@ -1,10 +1,10 @@
-import type { DatabaseID } from "@byearlybird/starling-protocol/ids";
-import { ROUTES, syncQuery } from "@byearlybird/starling-protocol/routes";
+import type { DatabaseID } from "@studio/contract/ids";
+import { SYNC_PATH, syncQuery } from "@studio/contract";
+import { createApiClient } from "@studio/contract/client";
 import type { OpenOptions } from "@starlingdb/worker";
 import { accountData, dataFile } from "./account-data";
 import type { AppData, DataHandle, DataTarget } from "./account-data";
 import type { StorageNames } from "./device";
-import type { Fetch } from "./http";
 import { openSession } from "./session";
 import type { OpenedSession } from "./session";
 import { httpSignIn } from "./sign-in";
@@ -16,7 +16,7 @@ export type ConnectOptions = {
    * `<name>:space` and `<name>:device`.
    */
   name: string;
-  server: { url: string | URL; fetch: Fetch };
+  server: { url: string | URL; fetch: typeof globalThis.fetch };
   /** Keeps names an app used before. */
   names?: Partial<StorageNames>;
 };
@@ -49,7 +49,7 @@ export type Connection = {
    * StarlingDB's `fetch`. Sync requests go from the worker to the page, which is where a refused
    * session is heard of.
    */
-  readonly fetch: Fetch;
+  readonly fetch: typeof globalThis.fetch;
   openOptions: (target: DataTarget, file: SyncedFile) => OpenOptions;
   /**
    * Opens the account's session over the app's data, once per page. Its `subscribe` also tells of
@@ -69,8 +69,8 @@ function deviceName(storage: Storage, key: string): string {
 }
 
 /** A sync answered 401 is how a device that stays open learns its session ended. */
-export function hearRefusedSyncs(fetch: Fetch): {
-  fetch: Fetch;
+export function hearRefusedSyncs(fetch: typeof globalThis.fetch): {
+  fetch: typeof globalThis.fetch;
   onSessionRefused: (listener: (error: unknown) => void) => () => void;
 } {
   const refused = new Set<(error: unknown) => void>();
@@ -104,7 +104,7 @@ export function connect({ name, server, names }: ConnectOptions): Connection {
       const opened = { file: dataFile(file, target) };
       if (target.kind !== "account-syncing") return opened;
       const query = syncQuery({ spaceID: target.spaceID, database });
-      const url = new URL(`${ROUTES.sync}?${query}`, server.url).href;
+      const url = new URL(`${SYNC_PATH}?${query}`, server.url).href;
       return {
         ...opened,
         secret: target.secret,
@@ -119,7 +119,8 @@ export function connect({ name, server, names }: ConnectOptions): Connection {
         reload: () => window.location.reload(),
         onSessionRefused: syncs.onSessionRefused,
       });
-      const session = openSession({ name, data: data.session, names, server });
+      const api = createApiClient(server.url, server.fetch);
+      const session = openSession({ name, data: data.session, names, api });
       // Once the session knows who the device works as, it has started sync if it is going to.
       function settleOnceStarted() {
         if (session.session.kind !== "starting") data.settle();
@@ -137,7 +138,7 @@ export function connect({ name, server, names }: ConnectOptions): Connection {
           const unsubscribes = [session.subscribe(listener), data.subscribe(listener)];
           return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
         },
-        signIn: httpSignIn(new URL(server.url), server.fetch, session.signedInAs),
+        signIn: httpSignIn(api, session.signedInAs),
         actions: session.actions,
         encryption: session.encryption,
       };

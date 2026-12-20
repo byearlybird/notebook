@@ -1,11 +1,10 @@
 import { env } from "cloudflare:workers";
-import type { User } from "@byearlybird/starling-protocol/account";
+import type { User } from "@studio/contract";
 import { Db, memoryFile } from "@starlingdb/cloudflare";
 import type { SyncRequest } from "@starlingdb/cloudflare";
 import { expect, test } from "vite-plus/test";
 import { DATABASES_PER_SPACE, spaceDatabases } from "./database";
-import { databaseRoutes } from "./database-routes";
-import { serveRoute } from "../route";
+import { serveSync } from "./database-routes";
 
 const identityOf = (email: string, run: string): User => ({
   userID: `user:${email}`,
@@ -15,22 +14,13 @@ const identityOf = (email: string, run: string): User => ({
 
 const databases = () => spaceDatabases({ objects: env.DATABASES, accounts: env.ACCOUNTS });
 
-function post(
-  route: "database/sync",
-  user: User | null,
-  query: string,
-  request?: SyncRequest,
-): Promise<Response> {
-  const http = new Request(`http://localhost/api/${route}?${query}`, {
+function post(user: User | null, query: string, request?: SyncRequest): Promise<Response> {
+  const http = new Request(`http://localhost/api/database/sync?${query}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(request ?? { v: 1 }),
   });
-  return serveRoute(databaseRoutes[route], http, async () => ({
-    request: http,
-    user: async () => user,
-    databases: databases(),
-  }));
+  return serveSync({ request: http, user: async () => user, databases: databases() });
 }
 
 function device(user: User, name: string, database = "main") {
@@ -38,7 +28,7 @@ function device(user: User, name: string, database = "main") {
   const db = new Db<{ meals: { name: string } }>(memoryFile(), name);
   const sync = () =>
     db.sync(async (request) => {
-      const response = await post("database/sync", user, query, request);
+      const response = await post(user, query, request);
       if (!response.ok) throw new Error(`Sync was refused: ${response.status}`);
       return response.json();
     });
@@ -85,11 +75,11 @@ test("only the signed-in account's own space syncs", async () => {
   const grace = identityOf("grace@example.com", run);
 
   const named = `space=${ada.spaceID}&database=main`;
-  expect((await post("database/sync", null, named)).status).toBe(401);
-  expect((await post("database/sync", grace, named)).status).toBe(403);
-  expect((await post("database/sync", ada, "space=&database=main")).status).toBe(400);
-  expect((await post("database/sync", ada, `space=${ada.spaceID}`)).status).toBe(400);
-  expect((await post("database/sync", ada, `space=${ada.spaceID}&database=a/b`)).status).toBe(400);
+  expect((await post(null, named)).status).toBe(401);
+  expect((await post(grace, named)).status).toBe(403);
+  expect((await post(ada, "space=&database=main")).status).toBe(400);
+  expect((await post(ada, `space=${ada.spaceID}`)).status).toBe(400);
+  expect((await post(ada, `space=${ada.spaceID}&database=a/b`)).status).toBe(400);
 });
 
 test("a space may have only so many databases", async () => {
@@ -104,8 +94,8 @@ test("a space may have only so many databases", async () => {
   );
   await env.ACCOUNTS.batch(rows);
 
-  const refused = await post("database/sync", ada, `space=${ada.spaceID}&database=one-more`);
-  const known = await post("database/sync", ada, `space=${ada.spaceID}&database=db-0`);
+  const refused = await post(ada, `space=${ada.spaceID}&database=one-more`);
+  const known = await post(ada, `space=${ada.spaceID}&database=db-0`);
 
   expect(refused.status).toBe(409);
   expect(known.status).toBe(200);
@@ -122,8 +112,6 @@ test("deleting a space deletes every database it has", async () => {
 
   await databases().deleteSpace(ada.spaceID);
 
-  expect((await post("database/sync", ada, `space=${ada.spaceID}&database=first`)).status).toBe(
-    410,
-  );
-  expect((await post("database/sync", ada, `space=${ada.spaceID}&database=work`)).status).toBe(410);
+  expect((await post(ada, `space=${ada.spaceID}&database=first`)).status).toBe(410);
+  expect((await post(ada, `space=${ada.spaceID}&database=work`)).status).toBe(410);
 });

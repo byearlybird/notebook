@@ -1,4 +1,5 @@
-import { absurd, Err, isRecord, Ok, parseJSON } from "@studio/utils";
+import { absurd, Err, Ok } from "@studio/utils";
+import * as z from "zod/mini";
 import type { Result } from "@studio/utils";
 import { descendants, descendantText, parseXml } from "./xml";
 import type { XmlElement } from "./xml";
@@ -87,11 +88,14 @@ export function sendThroughServer(
   };
 }
 
+const RefusalSchema = z.object({ error: z.string() });
+
 function refusalText(text: string): string | null {
-  const body = parseJSON(text, "refusal");
-  return body.ok && isRecord(body.value) && typeof body.value.error === "string"
-    ? body.value.error
-    : null;
+  try {
+    return RefusalSchema.parse(JSON.parse(text)).error;
+  } catch {
+    return null;
+  }
 }
 
 /** UTF-8 first: `btoa` takes only Latin-1, and a password may hold more. */

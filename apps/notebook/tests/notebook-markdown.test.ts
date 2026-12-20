@@ -20,7 +20,7 @@ function entry(
     createdAt: "2026-12-01T09:00:00.000Z",
     date: dayKey(date),
     sortKey,
-    parentId: parentId === null ? null : parentId,
+    parentId,
     pinned: false,
     collapsed: false,
   };

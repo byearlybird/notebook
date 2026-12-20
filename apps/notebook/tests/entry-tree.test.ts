@@ -11,7 +11,7 @@ function entry(id: string, parentId: string | null, date = dayKey("2026-09-01"))
     createdAt: "2026-09-01T10:00:00.000Z",
     date,
     sortKey: "a0",
-    parentId: parentId === null ? null : parentId,
+    parentId,
     pinned: false,
     collapsed: false,
     kind: "note",
