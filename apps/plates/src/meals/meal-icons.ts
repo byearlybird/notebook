@@ -35,7 +35,7 @@ import { TeaBagIcon } from "@phosphor-icons/react/dist/csr/TeaBag";
 import { WineIcon } from "@phosphor-icons/react/dist/csr/Wine";
 import type { Icon } from "@phosphor-icons/react";
 
-/** The keys are the ones the ai Worker picks from (apps/ai/src/meal-icon.ts). */
+/** The keys are the ones the api Worker picks from (apps/api/src/ai/meal-icon.ts). */
 const MEAL_ICONS = {
   fish: FishIcon,
   shrimp: ShrimpIcon,

@@ -17,7 +17,7 @@ const asNotebook: typeof fetch = (input, init) => {
 
 /**
  * The Worker that serves the page answers this path (worker/index.ts), handing all but its own
- * route to earlybird-sync; `pnpm dev:sync` answers it in development.
+ * route to earlybird-sync; `pnpm dev:api` answers it in development.
  */
 export const notebookServer = {
   url: new URL("/api/", window.location.origin).href,

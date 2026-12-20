@@ -41,7 +41,7 @@ function parseIconReply(body: string): Result<MealIconKey, string> {
  */
 const ICON_REQUEST_TIMEOUT_MS = 15_000;
 
-/** The ai Worker refuses a longer name (`MAX_MEAL_NAME_CHARS` in apps/ai/src/meal-icon.ts). */
+/** The api Worker refuses a longer name (`MAX_MEAL_NAME_CHARS` in apps/api/src/ai/meal-icon.ts). */
 const MAX_NAME_CHARS_SENT = 200;
 
 /** Only the name leaves the device. */

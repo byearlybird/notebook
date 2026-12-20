@@ -10,6 +10,8 @@
     // Before the assets, so a navigation to an /api/ route never gets the page instead
     "run_worker_first": ["/api/*"],
   },
+  // The promise is that requests are not logged, and Workers Logs are on by default.
+  "observability": { "enabled": false },
   "services": [{ "binding": "SYNC", "service": "earlybird-sync" }],
   // Cloudflare has recorded these as applied, so a deploy has to keep matching them.
   "migrations": [

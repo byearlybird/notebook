@@ -1,7 +1,7 @@
 /**
  * `POST /api/caldav`: passes one CalDAV request to iCloud or Fastmail for a signed-in notebook
- * user. A browser can't send it itself, since neither host answers CORS
- * (docs/adr/0008-calendars-over-caldav.md). Nothing is stored or logged.
+ * user. A browser can't send it itself, since neither host answers CORS.
+ * Nothing is stored or logged.
  *
  * The request names its target in headers, and its body is the XML to send:
  * - `caldav-method`: `PROPFIND` or `REPORT`

@@ -8,8 +8,7 @@ import {
 } from "@byearlybird/starling-protocol/ids";
 import type { KeyID } from "@byearlybird/starling-protocol/ids";
 
-// The server stores the account's secret only wrapped by a key derived from the user's passphrase
-// (docs/adr/0003-end-to-end-encryption-unlocked-by-a-passphrase.md).
+// The server stores the account's secret only wrapped by a key derived from the user's passphrase.
 
 /** Anyone with the key bundle can guess offline, so length is the defense. */
 const MIN_PASSPHRASE_LENGTH = 12;
@@ -22,7 +21,7 @@ const KEY_BYTES = 32;
 
 /**
  * `secret` is an HKDF key that can only derive keys, never be read out, so it can be stored on a
- * device. StarlingDB takes it as its `secret` (docs/adr/0005-app-records-in-starlingdb.md).
+ * device. StarlingDB takes it as its `secret`.
  */
 export type AccountKey = {
   keyID: KeyID;

@@ -1,25 +1,19 @@
 import { Err, Ok } from "@studio/utils";
 import type { Result } from "@studio/utils";
 
-/**
- * On its own origin, with no account database and no logs, so a request to it can't be tied to
- * anyone (docs/adr/0007-anonymous-stateless-ai-worker.md).
- */
-const AI_URL = import.meta.env.DEV ? "http://localhost:8787/" : "https://ai.byearlybird.com/";
+/** The page's own origin hands this path to the api Worker (apps/api/src/ai), which logs nothing. */
+const AI_PATH = "/api/ai/";
 
 type AiReply = { readonly ok: boolean; readonly status: number; readonly body: string };
 
-/**
- * Deliberately bare: no credentials, so the browser attaches neither cookies nor auth, and no
- * header beyond the content type.
- */
+/** No credentials, so the session cookie stays behind: these routes don't need to know who asks. */
 export async function postToAi(
   route: "recap" | "icon",
   body: object,
   signal?: AbortSignal,
 ): Promise<Result<AiReply, string>> {
   try {
-    const response = await fetch(new URL(route, AI_URL), {
+    const response = await fetch(`${AI_PATH}${route}`, {
       method: "POST",
       credentials: "omit",
       signal,

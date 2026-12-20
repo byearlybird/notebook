@@ -1,9 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.worker.tsbuildinfo",
-    // The Workers runtime types come from worker-configuration.d.ts, not Node's
-    "types": []
-  },
-  "include": ["src", "tests", "worker-configuration.d.ts"]
-}

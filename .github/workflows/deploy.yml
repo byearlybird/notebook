@@ -14,7 +14,7 @@ jobs:
   deploy:
     needs: test
     runs-on: ubuntu-latest
-    # Queue rather than cancel, so deploys of one app land in order, and none stops halfway: sync's
+    # Queue rather than cancel, so deploys of one app land in order, and none stops halfway: api's
     # would leave migrations applied without the Worker that expects them
     concurrency:
       group: deploy-${{ matrix.app }}
@@ -22,11 +22,10 @@ jobs:
     strategy:
       fail-fast: false
       # Every app deploys on every merge, so a failed deploy is repaired by the next one. The pages
-      # have to ship with sync: one left on an older build calls routes the server no longer has.
+      # have to ship with api: one left on an older build calls routes the server no longer has.
       matrix:
         include:
-          - { app: sync, script: release }
-          - { app: ai, script: release }
+          - { app: api, script: release }
           - { app: notebook, script: release }
           - { app: plates, script: release }
     env:

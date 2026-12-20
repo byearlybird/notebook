@@ -7,7 +7,6 @@ export type HabitStripDay = { date: Date; done: boolean };
 
 export type HabitStrip = { habit: Habit; days: HabitStripDay[]; doneCount: number };
 
-/** One strip per habit, in the habits' own order, with a day for each of `dates`. */
 export function habitStrips(byDay: Map<DayKey, DayHabit[]>, dates: Date[]): HabitStrip[] {
   const strips = new Map<HabitID, HabitStrip>();
   for (const date of dates) {

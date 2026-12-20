@@ -1,0 +1,20 @@
+// The Worker the tests run in: wrangler.jsonc's storage, without the models, which only run on
+// Cloudflare, and with sign-in codes printed rather than sent.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "earlybird-api-test",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "durable_objects": {
+    "bindings": [{ "name": "DATABASES", "class_name": "DatabaseObject" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DatabaseObject"] }],
+  "d1_databases": [
+    {
+      "binding": "ACCOUNTS",
+      "database_name": "earlybird-accounts-test",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "vars": { "SIGN_IN_EMAIL": "console" },
+}

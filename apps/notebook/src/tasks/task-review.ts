@@ -11,7 +11,6 @@ export type TaskReview = { queue: readonly ListedTask[]; outcomes: readonly Revi
 
 export type ReviewTally = Record<ReviewOutcome, number>;
 
-/** Takes Past as the page lists it, newest day first, and leaves out what's already done. */
 export function startReview(past: readonly ListedTask[]): TaskReview {
   return { queue: past.filter(({ task }) => task.status === "incomplete"), outcomes: [] };
 }
@@ -25,7 +24,6 @@ export function recordOutcome(review: TaskReview, outcome: ReviewOutcome): TaskR
   return { ...review, outcomes: [...review.outcomes, outcome] };
 }
 
-/** Ends the review by moving every task left that can move; the rest count as skipped. */
 export function moveTheRest(review: TaskReview): { review: TaskReview; moving: TaskEntry[] } {
   const rest = review.queue.slice(review.outcomes.length).map(({ task }) => task);
   return {

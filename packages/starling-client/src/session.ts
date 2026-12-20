@@ -14,7 +14,7 @@ import { openPassphrase } from "./passphrase";
 import type { OpenedPassphrase, PassphraseActions, PassphraseState } from "./passphrase";
 
 // The session knows no database: it drives the app's data through `SessionData`. Local data only
-// ever belongs to the account signed in, or to no account (docs/adr/0004-one-account-and-sync-server-across-apps.md).
+// ever belongs to the account signed in, or to no account.
 
 export type Session =
   /**

@@ -52,11 +52,6 @@ function startsWeek(date: Date, index: number): boolean {
   return index > 0 && date.getDay() === 1;
 }
 
-/**
- * Each habit's days read back: a month as a strip per habit, and the days done in each of the last
- * weeks. Habits are added and edited here, and a habit's icon in the month marks today done, as in
- * Home's day header, where any day is marked.
- */
 export function HabitsView() {
   const today = useToday();
   const [month, setMonth] = useState(() => startOfMonth(today));
@@ -209,7 +204,6 @@ function MonthStrip({
     <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 lg:grid-cols-[11rem_1fr_4rem]">
       <span className="flex min-w-0 items-center gap-2 text-body [&>svg]:size-4 [&>svg]:shrink-0">
         {todayInMonth ? (
-          // Like the habit buttons in Home's day header: the icon fills in once today is done.
           <Button
             intent="ghost"
             size="icon-sm"

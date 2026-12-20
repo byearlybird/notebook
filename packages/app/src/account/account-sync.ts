@@ -2,7 +2,6 @@ import type { OverallStatus } from "@starlingdb/worker";
 import { listeners } from "@studio/utils";
 import type { Account } from "./account";
 
-/** Counts a StarlingDB client's failed syncs in a row, for the account screens to say so. */
 export function accountSync(client: {
   onStatus(listener: (status: OverallStatus) => void): () => void;
 }): Account["sync"] {

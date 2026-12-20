@@ -10,7 +10,6 @@ const CHECKBOX: Record<TaskStatus, string> = {
 
 export type MarkdownTree = Content & { readonly children: readonly MarkdownTree[] };
 
-/** A Markdown list item: tasks get a checkbox, and an entry's later lines continue the item. */
 export function entryLines(entry: Content, depth: number): string[] {
   const indent = INDENT.repeat(depth);
   const checkbox = entry.kind === "task" ? CHECKBOX[entry.status] : "";

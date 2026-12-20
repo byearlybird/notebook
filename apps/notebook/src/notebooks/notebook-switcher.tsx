@@ -25,7 +25,6 @@ import { useState } from "react";
 import { openNotebook } from "./open-notebook";
 import { $manageNotebooksOpen, $newNotebookOpen, useNotebooks } from "./use-notebooks";
 
-/** At the head of the sidebar. */
 export function NotebookMenu() {
   const { listed, open } = useNotebooks();
   return (
@@ -59,7 +58,6 @@ export function NotebookMenu() {
   );
 }
 
-/** Leads the phone's top bar, where the sidebar is hidden. */
 export function NotebookSheetButton() {
   const { listed, open } = useNotebooks();
   const [sheetOpen, setSheetOpen] = useState(false);

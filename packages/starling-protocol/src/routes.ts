@@ -5,7 +5,10 @@ import type { DatabaseID, SpaceID } from "./ids";
 
 export const API_PATH = "/api/";
 
-/** Every route, as its path below `API_PATH`. What each takes and answers is in docs/wire.md. */
+/**
+ * Every route, as its path below `API_PATH`. An installed page can run an old client for a while,
+ * so a change to a route has to keep answering what that client sends.
+ */
 export const ROUTES = {
   requestCode: "auth/code",
   verifyCode: "auth/verify",

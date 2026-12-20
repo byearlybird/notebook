@@ -13,8 +13,7 @@ export type AccountCalendar = {
 };
 
 /**
- * Never in a backup file, which isn't sealed as records are: it holds the app password
- * (docs/adr/0008-calendars-over-caldav.md).
+ * Never in a backup file, which isn't sealed as records are: it holds the app password.
  */
 export type CalendarAccount = {
   id: CalendarAccountID;

@@ -8,7 +8,6 @@ import type { NotebookRef } from "./notebooks/all-notebooks";
 import type { RecapActions } from "./recaps/recap-actions";
 import type { EntryActions } from "./entries/entry-actions";
 
-/** The open notebook, which every read and write below it goes to. */
 export const NotebookContext = createContext<NotebookRef | null>(null);
 
 function useNotebookRef(): NotebookRef {

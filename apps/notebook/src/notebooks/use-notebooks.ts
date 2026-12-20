@@ -12,7 +12,6 @@ export type Notebooks = {
   readonly open: NotebookListing;
 };
 
-/** The account's notebooks and the one open, for the switcher and Settings. */
 export const NotebooksContext = createContext<Notebooks | null>(null);
 
 export function useNotebooks(): Notebooks {
@@ -27,7 +26,7 @@ export const $manageNotebooksOpen = atom(false);
 /**
  * A notebook is deleted from Home alone, which works offline and cannot half fail. Every device
  * that hears of it then destroys its file there. The server keeps its database, sealed, until the
- * account's space is deleted (docs/adr/0010-a-space-holds-several-databases.md).
+ * account's space is deleted.
  *
  * Each is cleaned up once a page load: opening a file that is not here and destroying it costs
  * little. Not while it is shown: destroying closes the handle the page reads, and the list that

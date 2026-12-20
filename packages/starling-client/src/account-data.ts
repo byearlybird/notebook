@@ -5,7 +5,7 @@ import { SpaceMismatchError } from "./session";
 import type { SessionData } from "./session";
 
 // Each account space has a file of its own, so what a device holds is only ever the signed-in
-// account's (docs/adr/0005-app-records-in-starlingdb.md).
+// account's.
 
 /** Without the account's secret, its file opens as it was left and syncs nothing. */
 export type DataTarget =
@@ -26,9 +26,7 @@ export type DataHandle = {
   destroy(): Promise<void>;
 };
 
-/** What only the app knows of its data: how to open all of it, and how it joins an account. */
 export type AppData<Db extends DataHandle> = {
-  /** Everything the app keeps for `target`, as one handle. */
   open: (target: DataTarget) => Db;
   isEmpty: (db: Db) => Promise<boolean>;
   /** Has to leave what `to` holds as it is, so that doing it twice adds nothing. */

@@ -1,9 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "lib": ["ES2023", "ESNext.TypedArrays", "DOM"],
-    "types": ["@cloudflare/vitest-plugin/types"]
-  },
-  // Everything here runs in workerd; vite.config.ts runs on Node.
-  "include": ["src", "worker-configuration.d.ts"]
-}

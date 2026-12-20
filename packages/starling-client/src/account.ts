@@ -10,17 +10,12 @@ import type { OpenedSession } from "./session";
 import { httpSignIn } from "./sign-in";
 import type { SignInActions } from "./sign-in";
 
-// What joins an account's session to the app's StarlingDB files: which file a device shows, when
-// it syncs and with what, and when it leaves the device
-// (docs/adr/0012-starling-opens-the-apps-starlingdb-files.md).
-
 export type ConnectOptions = {
   /**
    * Prefixes what the app keeps on the device besides its records: `<name>:keys`, `<name>:session`,
    * `<name>:space` and `<name>:device`.
    */
   name: string;
-  /** Where the server's routes are, and the app's `fetch` to reach them. */
   server: { url: string | URL; fetch: Fetch };
   /** Keeps names an app used before. */
   names?: Partial<StorageNames>;
@@ -29,7 +24,6 @@ export type ConnectOptions = {
 export type SyncedFile = {
   /** Names the file on the device. An account's file adds its space, so each has its own. */
   file: string;
-  /** Which of the space's databases the file syncs with. */
   database: DatabaseID;
   /**
    * A file syncs when it opens and after each write here. To hear of other devices' writes it
@@ -56,7 +50,6 @@ export type Connection = {
    * session is heard of.
    */
   readonly fetch: Fetch;
-  /** How StarlingDB opens one of the app's files for `target`, for an opener to return. */
   openOptions: (target: DataTarget, file: SyncedFile) => OpenOptions;
   /**
    * Opens the account's session over the app's data, once per page. Its `subscribe` also tells of

@@ -40,7 +40,7 @@ function habitLine({ habit, doneCount }: HabitLane): string {
   return `${habit.name}: done ${plural(doneCount, "day")}`;
 }
 
-/** The ai service's prompt (apps/ai) describes this format; change one with the other. */
+/** The ai service's prompt (apps/api/src/ai/recap.ts) describes this format; change one with the other. */
 export function weekOutline(days: readonly EntryDay[], lanes: readonly HabitLane[]): string {
   if (!hasRecapContent(days, lanes)) return "";
   const lines: string[] = [];

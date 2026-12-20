@@ -11,7 +11,7 @@ description:
 ## Order of importance
 1. **Local understandability:** Can a reader grasp what this does from its name, signature, and body without opening other files? Is data flow one-directional and side effects obvious?
 2. **Justified complexity:** Does every abstraction, generic, option, and dependency have a real caller today?
-3. **Truthful types and data model:** Are impossible states impossible? Are boundaries parsed? Are names precise?
+3. **Truthful types and data model:** Are impossible states impossible? Are public boundaries validated? Are names precise?
 4. **API design:** Is it declarative where it counts? Can it be misused?
 5. **Scope:** Does the change do one thing?
 6. **Failure behavior:** Will it fail loudly and point to the cause?

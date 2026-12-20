@@ -48,7 +48,6 @@ export function App() {
   );
 }
 
-/** Shows the notebook this device opened last, from the list in the home database. */
 function Notebooks({ target }: { target: DataTarget }) {
   const { data: listed, error } = useQuery(["home", target], "notebooks");
   const home = useDatabase(["home", target]);

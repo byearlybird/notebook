@@ -5,11 +5,10 @@ import { defineDatabase } from "@starlingdb/worker";
 import { orThrow } from "@studio/utils";
 import type { Handle, ReadTx } from "@starlingdb/worker";
 
-// The home database: the list of an account's notebooks, each a database of its own
-// (docs/adr/0010-a-space-holds-several-databases.md). Its queries and mutators run in the
+// The home database: the list of an account's notebooks, each a database of its own.
+// Its queries and mutators run in the
 // database's worker, so this file imports nothing of React or the page.
 
-/** A notebook's ID is the ID of its database on the server. */
 export type NotebookID = DatabaseID;
 
 /**
@@ -22,7 +21,6 @@ export const FIRST_NOTEBOOK: NotebookID = orThrow(
 );
 const FIRST_NOTEBOOK_NAME = "Notebook";
 
-/** The home database's own ID on the server. */
 export const HOME_DATABASE: DatabaseID = orThrow(parseDatabaseID("home"), "The home database's ID");
 
 export type NotebookListing = { id: NotebookID; name: string };
@@ -48,7 +46,6 @@ function listNotebooks(tx: HomeRead): NotebookListing[] {
   return listed.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 
-/** The one to show: the one opened last, while it is listed, or else the first listed. */
 export function shownNotebook(
   listed: readonly NotebookListing[],
   wanted: NotebookID,

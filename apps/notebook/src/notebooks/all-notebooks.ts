@@ -5,7 +5,6 @@ import type { NotebookHandle } from "../db";
 import { FIRST_NOTEBOOK } from "./notebook-list";
 import type { HomeHandle, NotebookID } from "./notebook-list";
 
-/** Names one notebook's database on this device, as its opener takes it. */
 export type NotebookRef = { readonly target: DataTarget; readonly notebookID: NotebookID };
 
 export type NotebookOpeners = {

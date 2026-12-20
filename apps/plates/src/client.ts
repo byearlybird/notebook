@@ -18,7 +18,7 @@ const starling = connect({
   name: "plates",
   /**
    * The Worker that serves the page hands this path to earlybird-sync (worker/index.ts); `pnpm
-   * dev:sync` answers it in development.
+   * dev:api` answers it in development.
    */
   server: { url: new URL("/api/", window.location.origin), fetch: appFetch },
   // Not `plates:keys`, where a device may still hold a key without the secret StarlingDB takes.

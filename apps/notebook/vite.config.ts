@@ -13,7 +13,7 @@ const SYNC_IN_DEV = "http://localhost:8788";
 const CALDAV_PATH = "/api/caldav";
 
 /**
- * In development no Worker serves the page: `server.proxy` hands `/api/` to `pnpm dev:sync`, and
+ * In development no Worker serves the page: `server.proxy` hands `/api/` to `pnpm dev:api`, and
  * this runs the notebook's Worker for the one route that is its own.
  */
 function caldavInDev(): Plugin {

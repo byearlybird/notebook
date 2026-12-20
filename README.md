@@ -50,7 +50,7 @@ graph LR
   apps[notebook, plates] --> app["@studio/app"]
   app --> client[starling-client] --> protocol[starling-protocol]
   app --> ui["@byearlybird/ui, on npm"]
-  sync[apps/sync Worker] --> server[starling-server] --> protocol
+  api[apps/api Worker] --> protocol
 ```
 
 ## Repository layout
@@ -58,18 +58,9 @@ graph LR
 | Path                                                                                   | What it is                                                                                                                                      |
 | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`apps/notebook`](apps/notebook/README.md), [`apps/plates`](apps/plates/README.md)     | The apps: React pages that install to a home screen                                                                                             |
-| [`apps/sync`](apps/sync/README.md)                                                     | `earlybird-sync`, the Worker every app signs in and syncs through                                                                               |
-| [`apps/ai`](apps/ai/README.md)                                                         | A stateless Worker for the few features that need a model, built so it can't tell who asked                                                     |
-| [`packages/starling-*`](packages/starling-client/README.md)                            | Starling: the session, the server, and what the two share                                                                                       |
+| [`apps/api`](apps/api/README.md)                                                       | `earlybird-sync`, the Worker every app signs in and syncs through, and that runs the few features needing a model                               |
+| [`packages/starling-*`](packages/starling-client/README.md)                            | Starling: the session, and what it shares with the server                                                                                       |
 | [`packages/app`](packages/app/README.md), [`packages/utils`](packages/utils/README.md) | What the apps share: account screens and saving, and small helpers. The design system is [`@byearlybird/ui`](https://github.com/byearlybird/ui) |
-| [`docs/adr`](docs/adr/README.md)                                                       | Why it's built this way, and what was turned down                                                                                               |
-
-## Stack
-
-TypeScript and React 19, Tailwind CSS v4, Cloudflare
-Workers with Durable Objects and D1, and StarlingDB for the records. pnpm runs the
-workspace; Vite+ builds, tests with Vitest, lints with Oxlint and formats with
-Oxfmt.
 
 ## Running it
 
@@ -77,7 +68,7 @@ Needs Node 24 and pnpm.
 
 ```sh
 pnpm install
-pnpm dev:sync                       # the sync Worker on port 8788
+pnpm dev:api                        # the api Worker on port 8788
 pnpm dev:notebook                   # the notebook in a browser
 pnpm dev:plates                     # Plates in a browser
 ```
@@ -89,13 +80,6 @@ pnpm build
 ```
 
 Each app's README covers its own commands and releasing.
-
-## How it's made
-
-Decisions are written down as ADRs in [`docs/adr`](docs/adr/README.md), and in
-an app's own `docs/adr` when they are local to it. The code is written with
-an AI-assisted workflow; the engineering standards it follows are in
-[`CLAUDE.md`](CLAUDE.md).
 
 ## License
 

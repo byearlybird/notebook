@@ -14,15 +14,9 @@
       "port": 1426
     },
     {
-      "name": "ai",
+      "name": "api",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["run", "dev:ai"],
-      "port": 8787
-    },
-    {
-      "name": "sync",
-      "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["run", "dev:sync"],
+      "runtimeArgs": ["run", "dev:api"],
       "port": 8788
     }
   ]

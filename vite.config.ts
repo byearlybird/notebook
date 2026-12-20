@@ -5,11 +5,7 @@ export default defineConfig({
     "*": "vp check --fix",
   },
   fmt: {
-    ignorePatterns: [
-      ".agents/**",
-      "apps/*/worker-configuration.d.ts",
-      "packages/starling-server/worker-configuration.d.ts",
-    ],
+    ignorePatterns: [".agents/**", "apps/*/worker-configuration.d.ts"],
   },
   lint: {
     plugins: ["react", "typescript", "oxc", "import"],

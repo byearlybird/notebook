@@ -1,0 +1,27 @@
+{
+  "name": "api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply ACCOUNTS --local --env development && wrangler dev --env development --port 8788",
+    "build": "tsc -b",
+    "test": "vp test run",
+    "release": "wrangler d1 migrations apply ACCOUNTS --remote && wrangler deploy",
+    "types": "wrangler types"
+  },
+  "dependencies": {
+    "@byearlybird/starling-protocol": "workspace:*",
+    "@starlingdb/cloudflare": "^0.2.0",
+    "@starlingdb/core": "^0.2.0",
+    "@studio/utils": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.4.0",
+    "@types/node": "^24.13.3",
+    "typescript": "~7.0.2",
+    "vite-plus": "catalog:",
+    "vitest": "catalog:",
+    "wrangler": "catalog:"
+  }
+}
