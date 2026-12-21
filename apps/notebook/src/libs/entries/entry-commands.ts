@@ -1,9 +1,9 @@
 import { absurd, localDayFromKey, localDayKey } from "@studio/utils";
-import type { EntryActions, MoveTarget, SplitKeep, SplitPart } from "../entries/entry-actions";
-import { compareEntries, contentOfKind, edited } from "../entries/entry-model";
-import type { Content, ContentEdit, SiblingPosition } from "../entries/entry-model";
-import type { Entry, EntryID, EntryKind, TaskStatus } from "../entries/entry-schema";
-import type { UnsavedEntry, UnsavedMove } from "../entries/unsaved-entries";
+import type { EntryActions, MoveTarget, SplitKeep, SplitPart } from "./entry-actions";
+import { compareEntries, contentOfKind, edited } from "./entry-model";
+import type { Content, ContentEdit, SiblingPosition } from "./entry-model";
+import type { Entry, EntryID, EntryKind, TaskStatus } from "./entry-schema";
+import type { UnsavedEntry, UnsavedMove } from "./entry-unsaved";
 import type { SplitRow } from "./entry-paste";
 import {
   canDelete,

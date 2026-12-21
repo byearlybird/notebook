@@ -1,7 +1,11 @@
 import { expect, test } from "vite-plus/test";
 import { Err, Ok } from "@studio/utils";
-import { discoverCalendars, readCalendarObjects, sendThroughServer } from "../src/calendar/caldav";
-import type { CalDAVReply, CalDAVRequest, SendCalDAV } from "../src/calendar/caldav";
+import {
+  discoverCalendars,
+  readCalendarObjects,
+  sendThroughServer,
+} from "../src/libs/calendar/caldav";
+import type { CalDAVReply, CalDAVRequest, SendCalDAV } from "../src/libs/calendar/caldav";
 
 function provider(...replies: CalDAVReply[]): { send: SendCalDAV; sent: CalDAVRequest[] } {
   const sent: CalDAVRequest[] = [];

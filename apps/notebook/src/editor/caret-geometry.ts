@@ -1,4 +1,4 @@
-import type { CaretLine } from "./entry-keys";
+import type { CaretLine } from "../libs/entries/entry-keys";
 
 const MIRRORED_STYLES = [
   "boxSizing",

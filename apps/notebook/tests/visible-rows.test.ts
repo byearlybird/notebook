@@ -6,8 +6,8 @@ import {
   neighbour,
   rowsBetween,
   visibleRows,
-} from "../src/editor/visible-rows";
-import type { EntryNode } from "../src/entries/entry-model";
+} from "../src/libs/entries/visible-rows";
+import type { EntryNode } from "../src/libs/entries/entry-model";
 import { dayKey } from "./testing";
 
 function node(id: string, date: string, children: EntryNode[] = [], collapsed = false): EntryNode {

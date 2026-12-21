@@ -3,16 +3,16 @@ import type { DayKey } from "@studio/utils";
 import { useEffect, useEffectEvent, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import Sortable from "sortablejs";
-import type { MoveTarget } from "../entries/entry-actions";
-import { KIND_LABEL, tickedStatus, treeHeight } from "../entries/entry-model";
-import type { Content, EntryNode } from "../entries/entry-model";
-import type { Entry, EntryID } from "../entries/entry-schema";
+import type { MoveTarget } from "../libs/entries/entry-actions";
+import { KIND_LABEL, tickedStatus, treeHeight } from "../libs/entries/entry-model";
+import type { Content, EntryNode } from "../libs/entries/entry-model";
+import type { Entry, EntryID } from "../libs/entries/entry-schema";
 import { FoldBullet, NoteBullet, TaskCheckbox } from "./entry-glyph";
-import { copyEntry } from "./entry-copy";
+import { copyEntry } from "../libs/entries/entry-copy";
 import { EntryRow } from "./entry-row";
 import { EntryToolbar } from "./entry-toolbar";
 import type { EntryTools } from "./entry-toolbar";
-import type { EntryCommand } from "./entry-commands";
+import type { EntryCommand } from "../libs/entries/entry-commands";
 import { useEditingOf, useSelectedOf } from "./use-entry-editor";
 import type { EntryEditor } from "./use-entry-editor";
 import {
@@ -24,7 +24,7 @@ import {
   canNest,
   canPin,
   MAX_NESTING_DEPTH,
-} from "./visible-rows";
+} from "../libs/entries/visible-rows";
 
 const HOLD_TO_DRAG_MS = 300;
 

@@ -1,5 +1,6 @@
 import { DayKeySchema, IDSchema } from "@studio/utils";
 import * as z from "zod/mini";
+import type { Stored } from "../collections";
 
 /**
  * Kept apart from entries so it never shows in Tasks or Pinned and is never sent back in a later
@@ -15,3 +16,5 @@ export const RecapSchema = z.object({
   collapsed: z.boolean(),
 });
 export type Recap = z.infer<typeof RecapSchema>;
+
+export type RecapCollections = Stored<{ recaps: Recap }>;

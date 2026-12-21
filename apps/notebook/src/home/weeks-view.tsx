@@ -4,18 +4,18 @@ import { addDays, dateRange, localDayFromKey, localDayKey, startOfWeek } from "@
 import { cva } from "class-variance-authority";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ScrollPane } from "../shared/scroll-pane";
-import type { EntryDay, EntryNode } from "../entries/entry-model";
+import type { EntryDay, EntryNode } from "../libs/entries/entry-model";
 import { useHomeEntries } from "../entries/use-home-entries";
 import { useNotebookQuery } from "../use-notebook";
 import { HabitIcon } from "../habits/habit-icon";
-import { habitWeeks } from "../habits/habit-lanes";
-import type { HabitLane } from "../habits/habit-lanes";
+import { habitWeeks } from "../libs/habits/habit-lanes";
+import type { HabitLane } from "../libs/habits/habit-lanes";
 import { useDayHabits } from "../habits/use-habits";
 import { useWeekRecaps } from "../recaps/recap-queries";
-import type { Recap } from "../recaps/recap-schema";
+import type { Recap } from "../libs/recaps/recap-schema";
 import { RecapFailure } from "../recaps/recap-slot";
 import { RecapMark, RecapSummary } from "../recaps/recap-text";
-import { canRecap, formatWeek } from "../recaps/recap-week";
+import { canRecap, formatWeek } from "../libs/recaps/recap-week";
 import { useRecapRequest } from "../recaps/recapping";
 
 const WEEKS_PER_PAGE = 8;

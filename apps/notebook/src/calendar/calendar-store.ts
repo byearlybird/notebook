@@ -4,12 +4,17 @@ import { atom } from "nanostores";
 import { useEffect, useMemo } from "react";
 import { notebookServer } from "../client";
 import { useCalendarAccountActions, useNotebookQuery } from "../use-notebook";
-import { describeError, discoverCalendars, readCalendarObjects, sendThroughServer } from "./caldav";
-import type { Discovery } from "./caldav";
-import type { CalendarAccount, CalendarAccountID } from "./calendar-account";
-import type { CalendarAccountActions } from "./calendar-account-actions";
-import type { Calendar, CalendarOccurrence } from "./calendar-event";
-import { expandOccurrences } from "./expand-occurrences";
+import {
+  describeError,
+  discoverCalendars,
+  readCalendarObjects,
+  sendThroughServer,
+} from "../libs/calendar/caldav";
+import type { Discovery } from "../libs/calendar/caldav";
+import type { CalendarAccount, CalendarAccountID } from "../libs/calendar/calendar-account";
+import type { CalendarAccountActions } from "../libs/calendar/calendar-account-actions";
+import type { Calendar, CalendarOccurrence } from "../libs/calendar/calendar-event";
+import { expandOccurrences } from "../libs/calendar/expand-occurrences";
 
 type VisibleCalendars = {
   readonly calendars: readonly Calendar[];

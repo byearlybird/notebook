@@ -1,7 +1,7 @@
-import { entryLines, entryTreeLines } from "../entries/entry-markdown";
-import type { MarkdownTree } from "../entries/entry-markdown";
-import type { Content } from "../entries/entry-model";
-import type { EntryID } from "../entries/entry-schema";
+import { entryLines, entryTreeLines } from "./entry-markdown";
+import type { MarkdownTree } from "./entry-markdown";
+import type { Content } from "./entry-model";
+import type { EntryID } from "./entry-schema";
 
 type SelectableEntry = Content & {
   id: EntryID;

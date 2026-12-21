@@ -1,5 +1,5 @@
-import { tickedStatus } from "../entries/entry-model";
-import type { EntryID, TaskStatus } from "../entries/entry-schema";
+import { tickedStatus } from "./entry-model";
+import type { EntryID, TaskStatus } from "./entry-schema";
 import type { EntryCommand } from "./entry-commands";
 
 /** A DOM keyboard event fits as is; React's, which lacks `isComposing`, does not. */

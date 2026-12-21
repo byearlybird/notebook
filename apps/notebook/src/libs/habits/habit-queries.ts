@@ -1,8 +1,10 @@
+import { compareStrings } from "@studio/utils";
 import type { DayKey, DaySpan } from "@studio/utils";
-import { rows } from "../records";
-import type { NotebookRead } from "../records";
-import { compareStrings } from "../entries/entry-model";
-import type { Habit, HabitCompletion, HabitID } from "./habit-schema";
+import type { ReadTx } from "@starlingdb/worker";
+import { recordsIn } from "../collections";
+import type { Habit, HabitCollections, HabitCompletion, HabitID } from "./habit-schema";
+
+const { rows } = recordsIn<HabitCollections>();
 
 export type DayHabit = { habit: Habit; done: boolean };
 
@@ -34,11 +36,11 @@ export function habitsByDay(
   return byDay;
 }
 
-export function readHabits(tx: NotebookRead): Habit[] {
+export function readHabits(tx: ReadTx<HabitCollections>): Habit[] {
   return rows(tx, "habits").toSorted(compareHabits);
 }
 
-export function readHabitRows(tx: NotebookRead, span: DaySpan | undefined): HabitRows {
+export function readHabitRows(tx: ReadTx<HabitCollections>, span: DaySpan | undefined): HabitRows {
   return {
     habits: readHabits(tx),
     completions: span

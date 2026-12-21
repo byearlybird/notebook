@@ -1,9 +1,9 @@
 import { absurd } from "@studio/utils";
 import { useEffect, useEffectEvent } from "react";
-import type { EntryNode } from "../entries/entry-model";
-import { copiedRows, copyText } from "./entry-copy";
-import { selectionCommandFor } from "./entry-keys";
-import type { SelectionKeyResult } from "./entry-keys";
+import type { EntryNode } from "../libs/entries/entry-model";
+import { copiedRows, copyText } from "../libs/entries/entry-copy";
+import { selectionCommandFor } from "../libs/entries/entry-keys";
+import type { SelectionKeyResult } from "../libs/entries/entry-keys";
 import type { EntryEditor } from "./use-entry-editor";
 
 function showSelectionHead(editor: EntryEditor): void {

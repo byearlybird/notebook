@@ -21,12 +21,12 @@ import {
 import { formatCalendarDate, localDayKey } from "@studio/utils";
 import { useId } from "react";
 import type { ReactNode } from "react";
-import type { EntryDay } from "../entries/entry-model";
-import type { HabitLane } from "../habits/habit-lanes";
+import type { EntryDay } from "../libs/entries/entry-model";
+import type { HabitLane } from "../libs/habits/habit-lanes";
 import { useRecapActions } from "../use-notebook";
-import type { Recap } from "./recap-schema";
+import type { Recap } from "../libs/recaps/recap-schema";
 import { RecapMark, RecapSummary } from "./recap-text";
-import { formatWeek } from "./recap-week";
+import { formatWeek } from "../libs/recaps/recap-week";
 import { useRecapRequest } from "./recapping";
 
 export function RecapSlot({

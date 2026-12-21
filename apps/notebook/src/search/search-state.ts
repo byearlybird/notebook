@@ -1,6 +1,6 @@
 import { atom, onMount } from "nanostores";
-import { matchesShortcut } from "../editor/entry-keys";
-import type { Shortcut } from "../editor/entry-keys";
+import { matchesShortcut } from "../libs/entries/entry-keys";
+import type { Shortcut } from "../libs/entries/entry-keys";
 
 export const SEARCH_SHORTCUT: Shortcut = { key: "k", mod: true, shift: false, alt: false };
 

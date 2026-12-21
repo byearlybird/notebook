@@ -1,10 +1,10 @@
 import { formatCalendarDate, localDayFromKey, localDayKey } from "@studio/utils";
-import { entryLines, entryTreeLines } from "../entries/entry-markdown";
-import { compareEntries } from "../entries/entry-model";
-import { homeDays } from "../entries/entry-queries";
-import type { Entry } from "../entries/entry-schema";
-import { habitsByDay } from "../habits/habit-queries";
-import type { Habit, HabitCompletion } from "../habits/habit-schema";
+import { entryLines, entryTreeLines } from "../libs/entries/entry-markdown";
+import { compareEntries } from "../libs/entries/entry-model";
+import { homeDays } from "../libs/entries/entry-queries";
+import type { Entry } from "../libs/entries/entry-schema";
+import { habitsByDay } from "../libs/habits/habit-queries";
+import type { Habit, HabitCompletion } from "../libs/habits/habit-schema";
 
 export type MarkdownSource = {
   entries: Entry[];

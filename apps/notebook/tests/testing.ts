@@ -4,9 +4,12 @@ import { DayKeySchema } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { databases } from "../src/db";
 import type { NotebookDb } from "../src/db";
-import { insert, rows } from "../src/records";
-import type { CollectionName, NotebookSchema, NotebookTx, Records } from "../src/records";
-import type { Entry, EntryID } from "../src/entries/entry-schema";
+import { recordsIn } from "../src/libs/collections";
+import type { RecordOf } from "../src/libs/collections";
+import type { CollectionName, NotebookSchema, NotebookTx } from "../src/records";
+import type { Entry, EntryID } from "../src/libs/entries/entry-schema";
+
+const { insert, rows } = recordsIn<NotebookSchema>();
 
 export const dayKey = (value: string): DayKey => DayKeySchema.parse(value);
 
@@ -14,15 +17,18 @@ export type TestNotebook = {
   query<C extends CollectionName>(
     collection: C,
     query?: Query<NotebookSchema[C]>,
-  ): Promise<Records[C][]>;
+  ): Promise<RecordOf<NotebookSchema[C]>[]>;
   get<C extends CollectionName>(
     collection: C,
-    id: Records[C]["id"],
-  ): Promise<Records[C] | undefined>;
-  insert<C extends CollectionName>(collection: C, record: Records[C]): Promise<void>;
+    id: string,
+  ): Promise<RecordOf<NotebookSchema[C]> | undefined>;
+  insert<C extends CollectionName>(
+    collection: C,
+    record: RecordOf<NotebookSchema[C]>,
+  ): Promise<void>;
   update<C extends CollectionName>(
     collection: C,
-    id: Records[C]["id"],
+    id: string,
     values: Partial<NotebookSchema[C]>,
   ): Promise<void>;
   delete(collection: CollectionName, id: string): Promise<void>;
@@ -36,7 +42,7 @@ export async function openTestNotebook(): Promise<TestNotebook> {
     query: (collection, query) => db.transaction((tx) => rows(tx, collection, query)),
     get: async (collection, id) => {
       const values = await db.get(collection, id);
-      return values && ({ ...values, id } as Records[typeof collection]);
+      return values && ({ ...values, id } as RecordOf<NotebookSchema[typeof collection]>);
     },
     insert: (collection, record) => db.transaction((tx) => insert(tx, collection, record)),
     update: (collection, id, values) => db.update(collection, id, values),

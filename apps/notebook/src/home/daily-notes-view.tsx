@@ -5,11 +5,11 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react
 import { $homeTodayRequest } from "../app/router";
 import { useHomeEntries } from "../entries/use-home-entries";
 import { useHabitActions } from "../use-notebook";
-import { habitWeeks } from "../habits/habit-lanes";
-import type { HabitLane } from "../habits/habit-lanes";
+import { habitWeeks } from "../libs/habits/habit-lanes";
+import type { HabitLane } from "../libs/habits/habit-lanes";
 import { useDayHabits } from "../habits/use-habits";
-import type { DayHabit } from "../habits/habit-queries";
-import type { HabitID } from "../habits/habit-schema";
+import type { DayHabit } from "../libs/habits/habit-queries";
+import type { HabitID } from "../libs/habits/habit-schema";
 import { useWeekRecaps } from "../recaps/recap-queries";
 import type { HomeMode } from "./home-mode-switch";
 import { HomeSidebar } from "./home-sidebar";

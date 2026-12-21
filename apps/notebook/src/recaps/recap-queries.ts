@@ -3,8 +3,8 @@ import { daySpan } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { useMemo } from "react";
 import { useNotebookQuery } from "../use-notebook";
-import { newestByWeek } from "./recap-week";
-import type { Recap } from "./recap-schema";
+import { newestByWeek } from "../libs/recaps/recap-week";
+import type { Recap } from "../libs/recaps/recap-schema";
 
 const NO_RECAPS = new Map<DayKey, Recap>();
 

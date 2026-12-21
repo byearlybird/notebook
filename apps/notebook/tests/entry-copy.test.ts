@@ -1,8 +1,8 @@
 import { expect, test } from "vite-plus/test";
-import { copiedRows, copiedText } from "../src/editor/entry-copy";
-import { planPaste } from "../src/editor/entry-paste";
-import type { EntryNode } from "../src/entries/entry-model";
-import type { TaskStatus } from "../src/entries/entry-schema";
+import { copiedRows, copiedText } from "../src/libs/entries/entry-copy";
+import { planPaste } from "../src/libs/entries/entry-paste";
+import type { EntryNode } from "../src/libs/entries/entry-model";
+import type { TaskStatus } from "../src/libs/entries/entry-schema";
 import { dayKey } from "./testing";
 
 const note = (text: string) => ({ kind: "note", text, status: null }) as const;

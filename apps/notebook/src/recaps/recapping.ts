@@ -4,11 +4,11 @@ import { Err, localDayKey, Ok } from "@studio/utils";
 import type { DayKey, Result } from "@studio/utils";
 import { map } from "nanostores";
 import { notebookServer } from "../client";
-import type { EntryDay } from "../entries/entry-model";
+import type { EntryDay } from "../libs/entries/entry-model";
 import { useRecapActions } from "../use-notebook";
-import type { HabitLane } from "../habits/habit-lanes";
-import type { RecapActions } from "./recap-actions";
-import { weekOutline } from "./recap-week";
+import type { HabitLane } from "../libs/habits/habit-lanes";
+import type { RecapActions } from "../libs/recaps/recap-actions";
+import { weekOutline } from "../libs/recaps/recap-week";
 
 // Without the session cookie: the route doesn't need to know who asks.
 const api = createApiClient(notebookServer.url, (input, init) =>

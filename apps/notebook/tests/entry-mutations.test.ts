@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
-import { toggleStatus, withContent } from "../src/entries/entry-model";
-import type { Entry } from "../src/entries/entry-schema";
+import { toggleStatus, withContent } from "../src/libs/entries/entry-model";
+import type { Entry } from "../src/libs/entries/entry-schema";
 import { dayKey } from "./testing";
 
 const task: Entry = {

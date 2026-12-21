@@ -1,9 +1,9 @@
 import { useStore } from "@nanostores/react";
 import { useLastRead } from "@studio/app";
-import { homeDays } from "./entry-queries";
-import { keepUnchangedDays } from "./entry-model";
-import type { EntryDay } from "./entry-model";
-import type { Entry } from "./entry-schema";
+import { homeDays } from "../libs/entries/entry-queries";
+import { keepUnchangedDays } from "../libs/entries/entry-model";
+import type { EntryDay } from "../libs/entries/entry-model";
+import type { Entry } from "../libs/entries/entry-schema";
 import { daySpan } from "@studio/utils";
 import { useEffect, useMemo, useState } from "react";
 import { $unsavedEntries, $unsavedMoves, confirmUnsaved, withUnsaved } from "./unsaved-entries";

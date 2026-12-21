@@ -1,12 +1,20 @@
-import type { NotebookDb } from "../db";
-import { insert } from "../records";
-import type { NotebookTx } from "../records";
+import type { Actions } from "../actions";
+import type { Tx } from "@starlingdb/core";
+import { recordsIn } from "../collections";
 import type { CalendarProvider, Discovery } from "./caldav";
-import type { AccountCalendar, CalendarAccountID } from "./calendar-account";
+import type {
+  AccountCalendar,
+  CalendarAccountCollections,
+  CalendarAccountID,
+} from "./calendar-account";
+
+type CalendarAccountTx = Tx<CalendarAccountCollections>;
+
+const { insert } = recordsIn<CalendarAccountCollections>();
 
 export const calendarAccountMutators = {
   addCalendarAccount: (
-    tx: NotebookTx,
+    tx: CalendarAccountTx,
     account: { provider: CalendarProvider; username: string; appPassword: string },
     discovery: Discovery,
   ) => {
@@ -18,11 +26,11 @@ export const calendarAccountMutators = {
     });
   },
 
-  removeCalendarAccount: (tx: NotebookTx, id: CalendarAccountID) => {
+  removeCalendarAccount: (tx: CalendarAccountTx, id: CalendarAccountID) => {
     tx.delete("calendarAccounts", id);
   },
 
-  updateAccountCalendars: (tx: NotebookTx, id: CalendarAccountID, discovery: Discovery) => {
+  updateAccountCalendars: (tx: CalendarAccountTx, id: CalendarAccountID, discovery: Discovery) => {
     const stored = tx.get("calendarAccounts", id);
     if (stored === undefined) return;
     const shown = new Map(stored.calendars.map(({ url, shown }) => [url, shown]));
@@ -34,7 +42,7 @@ export const calendarAccountMutators = {
     tx.update("calendarAccounts", id, { calendars, addresses: [...discovery.addresses] });
   },
 
-  setCalendarShown: (tx: NotebookTx, id: CalendarAccountID, url: string, shown: boolean) => {
+  setCalendarShown: (tx: CalendarAccountTx, id: CalendarAccountID, url: string, shown: boolean) => {
     const stored = tx.get("calendarAccounts", id);
     if (stored === undefined) return;
     const calendars = stored.calendars.map((calendar) =>
@@ -44,7 +52,4 @@ export const calendarAccountMutators = {
   },
 };
 
-export type CalendarAccountActions = Pick<
-  NotebookDb["mutate"],
-  keyof typeof calendarAccountMutators
->;
+export type CalendarAccountActions = Actions<typeof calendarAccountMutators>;

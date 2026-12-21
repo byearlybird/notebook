@@ -15,9 +15,9 @@ import { cva } from "class-variance-authority";
 import { useState } from "react";
 import { useEntryActions } from "../use-notebook";
 import { MonthCalendar } from "../shared/month-calendar";
-import { canMove, filedLabel } from "./task-queries";
-import { currentTask, moveTheRest, recordOutcome, tallyReview } from "./task-review";
-import type { ReviewOutcome, TaskReview } from "./task-review";
+import { canMove, filedLabel } from "../libs/entries/task-queries";
+import { currentTask, moveTheRest, recordOutcome, tallyReview } from "../libs/entries/task-review";
+import type { ReviewOutcome, TaskReview } from "../libs/entries/task-review";
 
 type Screen = "task" | "pickDate";
 

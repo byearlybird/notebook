@@ -30,8 +30,8 @@ import { absurd } from "@studio/utils";
 import { useState } from "react";
 import { useHabitActions, useNotebookQuery } from "../use-notebook";
 import { HabitIcon } from "./habit-icon";
-import { HABIT_ICON_LABEL, HABIT_ICONS } from "./habit-schema";
-import type { Habit, HabitIcon as HabitIconName, HabitID } from "./habit-schema";
+import { HABIT_ICON_LABEL, HABIT_ICONS } from "../libs/habits/habit-schema";
+import type { Habit, HabitIcon as HabitIconName, HabitID } from "../libs/habits/habit-schema";
 
 type HabitScreen =
   | { readonly kind: "list" }

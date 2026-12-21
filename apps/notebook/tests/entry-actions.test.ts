@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import type { EntryActions } from "../src/entries/entry-actions";
-import { compareEntries } from "../src/entries/entry-model";
-import type { Entry } from "../src/entries/entry-schema";
+import type { EntryActions } from "../src/libs/entries/entry-actions";
+import { compareEntries } from "../src/libs/entries/entry-model";
+import type { Entry } from "../src/libs/entries/entry-schema";
 import { dayKey, insertAll, nextEntryID, notebookActions, openTestNotebook } from "./testing";
 import type { TestNotebook } from "./testing";
 

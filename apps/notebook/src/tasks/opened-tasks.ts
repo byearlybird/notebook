@@ -1,6 +1,6 @@
 import { atom } from "nanostores";
 import type { NotebookDb } from "../db";
-import type { ListedTask } from "./task-queries";
+import type { ListedTask } from "../libs/entries/task-queries";
 
 /** Undefined after a reload at `/tasks`, which opens it unread. */
 export const $openedTasks = atom<ListedTask[] | undefined>(undefined);

@@ -38,3 +38,7 @@ Each notebook is a StarlingDB file of its own, and a home database lists them:
   in, signing out and the check for unsent changes.
 - `src/client.ts`: how each file is opened and synced.
 - `src/notebooks/open-notebook.ts`: which notebook this device has open.
+
+Each feature's records, queries, mutators and logic sit in `src/libs/<feature>`,
+which imports nothing of React or the page. The rest of `src/` is the page:
+views, hooks and how the libs are put together.

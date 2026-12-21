@@ -2,7 +2,7 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger, SidebarNavItem } fro
 import { formatCalendarDate, localDayFromKey } from "@studio/utils";
 import { useState } from "react";
 import { TaskStatusIcon } from "../editor/entry-glyph";
-import type { Entry } from "../entries/entry-schema";
+import type { Entry } from "../libs/entries/entry-schema";
 import { usePinnedEntries } from "../entries/use-pinned-entries";
 import { openHomeAt } from "./router";
 

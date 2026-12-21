@@ -1,5 +1,6 @@
 import { DayKeySchema, IDSchema } from "@studio/utils";
 import * as z from "zod/mini";
+import type { Stored } from "../collections";
 
 export type EntryID = string;
 
@@ -24,3 +25,5 @@ export const EntrySchema = z.discriminatedUnion("kind", [
 
 export type Entry = z.infer<typeof EntrySchema>;
 export type EntryKind = Entry["kind"];
+
+export type EntryCollections = Stored<{ entries: Entry }>;

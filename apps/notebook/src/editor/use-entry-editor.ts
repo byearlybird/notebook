@@ -5,15 +5,15 @@ import type { Debounced } from "@studio/utils";
 import { atom, computed } from "nanostores";
 import type { ReadableAtom, WritableAtom } from "nanostores";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { EntryActions } from "../entries/entry-actions";
-import type { EntryNode } from "../entries/entry-model";
-import type { Entry, EntryID } from "../entries/entry-schema";
+import type { EntryActions } from "../libs/entries/entry-actions";
+import type { EntryNode } from "../libs/entries/entry-model";
+import type { Entry, EntryID } from "../libs/entries/entry-schema";
 import { discardUnsaved, showMoveUntilSaved, showUntilSaved } from "../entries/unsaved-entries";
 import { useEntryActions } from "../use-notebook";
-import { applyCommand, IDLE, runWrite, selectedIds } from "./entry-commands";
-import type { Editing, EditorState, Effect, EntryCommand } from "./entry-commands";
-import { visibleRows } from "./visible-rows";
-import type { VisibleRow } from "./visible-rows";
+import { applyCommand, IDLE, runWrite, selectedIds } from "../libs/entries/entry-commands";
+import type { Editing, EditorState, Effect, EntryCommand } from "../libs/entries/entry-commands";
+import { visibleRows } from "../libs/entries/visible-rows";
+import type { VisibleRow } from "../libs/entries/visible-rows";
 
 const SAVE_DELAY_MS = 300;
 

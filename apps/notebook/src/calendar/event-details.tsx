@@ -12,7 +12,12 @@ import {
 import { TextButton } from "@byearlybird/ui";
 import { absurd, addDays, formatDateRange, isSameDay, plural } from "@studio/utils";
 import type { ReactNode } from "react";
-import type { Attendee, AttendeeStatus, CalendarOccurrence, EventDetails } from "./calendar-event";
+import type {
+  Attendee,
+  AttendeeStatus,
+  CalendarOccurrence,
+  EventDetails,
+} from "../libs/calendar/calendar-event";
 
 export function EventFacts({
   occurrence,

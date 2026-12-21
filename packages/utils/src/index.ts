@@ -1,3 +1,4 @@
+export { compareStrings } from "./compare-strings";
 export {
   addDays,
   addMonths,

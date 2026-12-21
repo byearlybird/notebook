@@ -1,8 +1,8 @@
 import { Button, Tooltip } from "@byearlybird/ui";
 import type { ButtonProps } from "@byearlybird/ui";
 import type { ReactElement } from "react";
-import { SHORTCUTS, shortcutLabel } from "./entry-keys";
-import type { ToolName } from "./entry-keys";
+import { SHORTCUTS, shortcutLabel } from "../libs/entries/entry-keys";
+import type { ToolName } from "../libs/entries/entry-keys";
 
 export function ToolTooltip({
   tool,

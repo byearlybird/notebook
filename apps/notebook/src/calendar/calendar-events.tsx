@@ -5,9 +5,9 @@ import { absurd, formatCalendarDate, isSameDay } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useEffect, useMemo, useState } from "react";
 import { QuietButton } from "../shared/quiet-button";
-import { eventsOnDay } from "./calendar-day";
-import type { CalendarEvent, DayEvent } from "./calendar-day";
-import type { CalendarOccurrence } from "./calendar-event";
+import { eventsOnDay } from "../libs/calendar/calendar-day";
+import type { CalendarEvent, DayEvent } from "../libs/calendar/calendar-day";
+import type { CalendarOccurrence } from "../libs/calendar/calendar-event";
 import { useVisibleCalendars } from "./calendar-store";
 import { EventFacts } from "./event-details";
 

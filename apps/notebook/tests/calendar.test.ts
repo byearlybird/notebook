@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
-import { eventsOnDay } from "../src/calendar/calendar-day";
-import type { Occurrence } from "../src/calendar/calendar-day";
-import { eventLink } from "../src/calendar/calendar-event";
+import { eventsOnDay } from "../src/libs/calendar/calendar-day";
+import type { Occurrence } from "../src/libs/calendar/calendar-day";
+import { eventLink } from "../src/libs/calendar/calendar-event";
 
 function allDay(title: string, first: Date, last: Date): Occurrence {
   const endMs = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1).getTime();

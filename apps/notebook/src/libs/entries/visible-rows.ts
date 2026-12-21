@@ -1,7 +1,7 @@
 import type { DayKey } from "@studio/utils";
-import { treeHeight } from "../entries/entry-model";
-import type { EntryNode } from "../entries/entry-model";
-import type { EntryID } from "../entries/entry-schema";
+import { treeHeight } from "./entry-model";
+import type { EntryNode } from "./entry-model";
+import type { EntryID } from "./entry-schema";
 
 export const MAX_NESTING_DEPTH = 3;
 

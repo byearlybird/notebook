@@ -2,17 +2,20 @@ import { defineDatabase } from "@starlingdb/worker";
 import type { Handle } from "@starlingdb/worker";
 import type { DaySpan } from "@studio/utils";
 import { backUpNotebook, deleteAllData, restoreNotebook } from "./backup/backup-actions";
-import { calendarAccountMutators } from "./calendar/calendar-account-actions";
-import { entryMutators } from "./entries/entry-actions";
-import { readEarliestEntryDay, readHomeRows } from "./entries/entry-queries";
-import { habitMutators } from "./habits/habit-actions";
-import { readHabitRows, readHabits } from "./habits/habit-queries";
-import { recapMutators } from "./recaps/recap-actions";
-import { COLLECTIONS, rows } from "./records";
+import { calendarAccountMutators } from "./libs/calendar/calendar-account-actions";
+import { entryMutators } from "./libs/entries/entry-actions";
+import { readEarliestEntryDay, readHomeRows } from "./libs/entries/entry-queries";
+import { habitMutators } from "./libs/habits/habit-actions";
+import { readHabitRows, readHabits } from "./libs/habits/habit-queries";
+import { recapMutators } from "./libs/recaps/recap-actions";
+import { recordsIn } from "./libs/collections";
+import { COLLECTIONS } from "./records";
 import type { CollectionName, NotebookRead, NotebookSchema, NotebookTx } from "./records";
 import { Home } from "./notebooks/notebook-list";
-import { readSearchableEntries } from "./search/entry-search";
-import { readListedTasks } from "./tasks/task-queries";
+import { readSearchableEntries } from "./libs/entries/entry-search";
+import { readListedTasks } from "./libs/entries/task-queries";
+
+const { rows } = recordsIn<NotebookSchema>();
 
 function everyRecord(tx: NotebookRead) {
   return {

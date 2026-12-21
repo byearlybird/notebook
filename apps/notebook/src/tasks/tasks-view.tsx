@@ -18,7 +18,7 @@ import { formatCalendarDate, plural } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import type { EntryID } from "../entries/entry-schema";
+import type { EntryID } from "../libs/entries/entry-schema";
 import { useEntryActions } from "../use-notebook";
 import { TaskCheckbox } from "../editor/entry-glyph";
 import { MoveToDatePicker } from "../editor/move-to-date-picker";
@@ -27,12 +27,12 @@ import { QuietButton } from "../shared/quiet-button";
 import { openHomeAt } from "../app/router";
 import { SectionHeader } from "../shared/section-header";
 import { TabPage } from "../shared/tab-page";
-import { canMove, filedLabel, taskSections } from "./task-queries";
-import { startReview } from "./task-review";
-import type { TaskReview } from "./task-review";
+import { canMove, filedLabel, taskSections } from "../libs/entries/task-queries";
+import { startReview } from "../libs/entries/task-review";
+import type { TaskReview } from "../libs/entries/task-review";
 import { TaskReviewSheet } from "./task-review-sheet";
 import { useListedTasks } from "./use-listed-tasks";
-import type { ListedTask, TaskEntry } from "./task-queries";
+import type { ListedTask, TaskEntry } from "../libs/entries/task-queries";
 
 const taskText = cva("min-w-0 flex-1 wrap-anywhere text-body", {
   variants: {

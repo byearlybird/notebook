@@ -1,14 +1,16 @@
 import type { DayKey } from "@studio/utils";
-import { insert, rows } from "../records";
-import type { NotebookDb } from "../db";
-import type { NotebookTx } from "../records";
-import type { HabitIcon, HabitID } from "./habit-schema";
+import type { Tx } from "@starlingdb/core";
+import { recordsIn } from "../collections";
+import type { Actions } from "../actions";
+import type { HabitCollections, HabitIcon, HabitID } from "./habit-schema";
 
-type Tx = NotebookTx;
+type HabitTx = Tx<HabitCollections>;
+
+const { insert, rows } = recordsIn<HabitCollections>();
 
 /** `name` must already be trimmed and non-empty. */
 export const habitMutators = {
-  addHabit: (tx: Tx, { name, icon }: { name: string; icon: HabitIcon }) =>
+  addHabit: (tx: HabitTx, { name, icon }: { name: string; icon: HabitIcon }) =>
     insert(tx, "habits", {
       id: crypto.randomUUID(),
       name,
@@ -16,17 +18,17 @@ export const habitMutators = {
       createdAt: new Date().toISOString(),
     }),
 
-  updateHabit: (tx: Tx, id: HabitID, { name, icon }: { name: string; icon: HabitIcon }) =>
+  updateHabit: (tx: HabitTx, id: HabitID, { name, icon }: { name: string; icon: HabitIcon }) =>
     tx.update("habits", id, { name, icon }),
 
-  deleteHabit: (tx: Tx, id: HabitID) => {
+  deleteHabit: (tx: HabitTx, id: HabitID) => {
     for (const completion of rows(tx, "habitCompletions", { where: { habitId: id } })) {
       tx.delete("habitCompletions", completion.id);
     }
     tx.delete("habits", id);
   },
 
-  toggleHabit: (tx: Tx, id: HabitID, date: DayKey) => {
+  toggleHabit: (tx: HabitTx, id: HabitID, date: DayKey) => {
     const completions = rows(tx, "habitCompletions", { where: { habitId: id, date } });
     if (completions.length === 0) {
       insert(tx, "habitCompletions", { id: crypto.randomUUID(), habitId: id, date });
@@ -36,4 +38,4 @@ export const habitMutators = {
   },
 };
 
-export type HabitActions = Pick<NotebookDb["mutate"], keyof typeof habitMutators>;
+export type HabitActions = Actions<typeof habitMutators>;

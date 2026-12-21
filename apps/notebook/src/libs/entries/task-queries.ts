@@ -1,21 +1,19 @@
 import {
+  compareStrings,
   formatCalendarDate,
   formatRelativeDay,
   isSameDay,
   localDayFromKey,
   localDayKey,
 } from "@studio/utils";
-import { rows } from "../records";
-import type { NotebookRead } from "../records";
-import {
-  compareEntries,
-  compareStrings,
-  nestEntries,
-  topLevelEntries,
-} from "../entries/entry-model";
-import type { EntryNode } from "../entries/entry-model";
-import { compareRoots } from "../entries/entry-queries";
-import type { Entry, EntryID } from "../entries/entry-schema";
+import type { ReadTx } from "@starlingdb/worker";
+import { recordsIn } from "../collections";
+import { compareEntries, nestEntries, topLevelEntries } from "./entry-model";
+import type { EntryNode } from "./entry-model";
+import { compareRoots } from "./entry-queries";
+import type { Entry, EntryCollections, EntryID } from "./entry-schema";
+
+const { rows } = recordsIn<EntryCollections>();
 
 export type TaskEntry = Extract<Entry, { kind: "task" }>;
 
@@ -70,7 +68,10 @@ export function taskSections(tasks: ListedTask[], today: Date): TaskSections {
   };
 }
 
-export function readListedTasks(tx: NotebookRead, keptIds: readonly EntryID[]): ListedTask[] {
+export function readListedTasks(
+  tx: ReadTx<EntryCollections>,
+  keptIds: readonly EntryID[],
+): ListedTask[] {
   const entries = rows(tx, "entries");
   const kept = new Set(keptIds);
   const tasks: TaskEntry[] = [];

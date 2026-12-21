@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 import { localDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
-import { withContent } from "../src/entries/entry-model";
-import type { Content, EntryDay, EntryNode } from "../src/entries/entry-model";
-import type { HabitLane } from "../src/habits/habit-lanes";
-import type { Habit } from "../src/habits/habit-schema";
-import type { Recap } from "../src/recaps/recap-schema";
-import { canRecap, newestByWeek, weekOutline } from "../src/recaps/recap-week";
+import { withContent } from "../src/libs/entries/entry-model";
+import type { Content, EntryDay, EntryNode } from "../src/libs/entries/entry-model";
+import type { HabitLane } from "../src/libs/habits/habit-lanes";
+import type { Habit } from "../src/libs/habits/habit-schema";
+import type { Recap } from "../src/libs/recaps/recap-schema";
+import { canRecap, newestByWeek, weekOutline } from "../src/libs/recaps/recap-week";
 import { dayKey, notebookActions, openTestNotebook } from "./testing";
 import type { TestNotebook } from "./testing";
 

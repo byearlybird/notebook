@@ -19,9 +19,9 @@ import {
   discoverCalendars,
   PROVIDER_NAMES,
   sendThroughServer,
-} from "./caldav";
-import type { CalendarProvider } from "./caldav";
-import type { CalendarAccount } from "./calendar-account";
+} from "../libs/calendar/caldav";
+import type { CalendarProvider } from "../libs/calendar/caldav";
+import type { CalendarAccount } from "../libs/calendar/calendar-account";
 import { useCalendarErrors } from "./calendar-store";
 
 const APP_PASSWORD_HELP: Record<CalendarProvider, string> = {

@@ -1,9 +1,9 @@
 import { expect, test } from "vite-plus/test";
 import { addDays } from "@studio/utils";
-import { eventsOnDay } from "../src/calendar/calendar-day";
-import type { CalendarEvent } from "../src/calendar/calendar-day";
-import { occurrencesBetween, parseCalendar } from "../src/calendar/calendar-feed";
-import type { ParsedCalendar } from "../src/calendar/calendar-feed";
+import { eventsOnDay } from "../src/libs/calendar/calendar-day";
+import type { CalendarEvent } from "../src/libs/calendar/calendar-day";
+import { occurrencesBetween, parseCalendar } from "../src/libs/calendar/calendar-feed";
+import type { ParsedCalendar } from "../src/libs/calendar/calendar-feed";
 
 const CONTEXT = {
   calendarId: "https://caldav.example.com/home/",

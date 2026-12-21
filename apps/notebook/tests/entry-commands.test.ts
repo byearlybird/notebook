@@ -1,14 +1,14 @@
 import { expect, test } from "vite-plus/test";
-import { applyCommand, IDLE, runWrite } from "../src/editor/entry-commands";
+import { applyCommand, IDLE, runWrite } from "../src/libs/entries/entry-commands";
 import type {
   EditorContext,
   EditorState,
   Effect,
   EntryCommand,
-} from "../src/editor/entry-commands";
-import { visibleRows } from "../src/editor/visible-rows";
-import type { EntryNode } from "../src/entries/entry-model";
-import type { Entry } from "../src/entries/entry-schema";
+} from "../src/libs/entries/entry-commands";
+import { visibleRows } from "../src/libs/entries/visible-rows";
+import type { EntryNode } from "../src/libs/entries/entry-model";
+import type { Entry } from "../src/libs/entries/entry-schema";
 import { dayKey, insertAll, nextEntryID, notebookActions, openTestNotebook } from "./testing";
 
 let made = 0;

@@ -2,7 +2,7 @@ import { CheckCircleIcon, CircleIcon } from "@phosphor-icons/react";
 import type { Icon } from "@phosphor-icons/react";
 import { cva } from "class-variance-authority";
 import type { ComponentPropsWithRef } from "react";
-import type { TaskStatus } from "../entries/entry-schema";
+import type { TaskStatus } from "../libs/entries/entry-schema";
 
 const bullet = cva("size-1.5 rounded-full bg-current", {
   variants: {

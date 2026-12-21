@@ -1,17 +1,19 @@
 import { absurd, localDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { generateKeyBetween, generateNKeysBetween } from "jittered-fractional-indexing";
-import { insert, row, rows } from "../records";
-import type { NotebookDb } from "../db";
-import type { NotebookTx } from "../records";
+import type { Tx } from "@starlingdb/core";
+import { recordsIn } from "../collections";
+import type { Actions } from "../actions";
 import { compareEntries, edited, pinnedAt, withContent } from "./entry-model";
 import type { Content, ContentEdit, SiblingPosition } from "./entry-model";
-import type { Entry, EntryID, TaskStatus } from "./entry-schema";
+import type { Entry, EntryCollections, EntryID, TaskStatus } from "./entry-schema";
 
-type Tx = NotebookTx;
+type EntryTx = Tx<EntryCollections>;
+
+const { insert, row, rows } = recordsIn<EntryCollections>();
 
 /** Writes only the content fields, so an edit never overwrites another device's placement changes. */
-function writeContent(tx: Tx, entry: Entry, content: Content): void {
+function writeContent(tx: EntryTx, entry: Entry, content: Content): void {
   const next = withContent(entry, content);
   const { text } = next;
   tx.update(
@@ -24,7 +26,7 @@ function writeContent(tx: Tx, entry: Entry, content: Content): void {
 }
 
 /** A child moves only with its root, so moving one by itself does nothing. */
-function moveToDay(tx: Tx, id: EntryID, date: Date): void {
+function moveToDay(tx: EntryTx, id: EntryID, date: Date): void {
   const entry = row(tx, "entries", id);
   if (!entry || entry.parentId !== null) return;
   const dayKey = localDayKey(date);
@@ -35,11 +37,11 @@ function moveToDay(tx: Tx, id: EntryID, date: Date): void {
 }
 
 /** parentIds must hold at least one. */
-function childrenOf(tx: Tx, parentIds: EntryID[]): Entry[] {
+function childrenOf(tx: EntryTx, parentIds: EntryID[]): Entry[] {
   return rows(tx, "entries", { where: { parentId: { in: parentIds } } });
 }
 
-function descendantIds(tx: Tx, id: EntryID): EntryID[] {
+function descendantIds(tx: EntryTx, id: EntryID): EntryID[] {
   const ids: EntryID[] = [];
   const visited = new Set([id]);
   for (let level = [id]; level.length > 0;) {
@@ -51,7 +53,7 @@ function descendantIds(tx: Tx, id: EntryID): EntryID[] {
   return ids;
 }
 
-function refileDescendants(tx: Tx, id: EntryID, date: DayKey): void {
+function refileDescendants(tx: EntryTx, id: EntryID, date: DayKey): void {
   for (const descendantId of descendantIds(tx, id)) {
     tx.update("entries", descendantId, { date });
   }
@@ -69,7 +71,7 @@ function groupedBy<Item, Key>(items: Item[], keyOf: (item: Item) => Key): Map<Ke
   return groups;
 }
 
-function storedEntries(tx: Tx, ids: EntryID[]): Entry[] {
+function storedEntries(tx: EntryTx, ids: EntryID[]): Entry[] {
   const stored: Entry[] = [];
   for (const id of ids) {
     const entry = row(tx, "entries", id);
@@ -99,7 +101,7 @@ function makeEntry(
   );
 }
 
-function entriesInScope(tx: Tx, parentId: EntryID | null, date: DayKey): Entry[] {
+function entriesInScope(tx: EntryTx, parentId: EntryID | null, date: DayKey): Entry[] {
   if (parentId !== null) return childrenOf(tx, [parentId]);
   return rows(tx, "entries", {
     where: { date, parentId: null },
@@ -142,7 +144,7 @@ function sortKeyAt(ordered: Entry[], entryId: EntryID): string | null {
  * root.
  */
 function movePlacement(
-  tx: Tx,
+  tx: EntryTx,
   entryId: EntryID,
   target: MoveTarget,
 ): { parentId: EntryID | null; date: DayKey } | null {
@@ -174,7 +176,7 @@ export type MoveTarget = { kind: "day"; date: Date } | { kind: "child"; parentId
  */
 export const entryMutators = {
   createEntry: (
-    tx: Tx,
+    tx: EntryTx,
     { date, content, parentId, position = { kind: "end" }, id = crypto.randomUUID() }: NewEntry,
   ) => {
     const parent = parentId === null ? undefined : row(tx, "entries", parentId);
@@ -184,7 +186,7 @@ export const entryMutators = {
     insert(tx, "entries", entry);
   },
 
-  splitEntry: (tx: Tx, id: EntryID, keep: SplitKeep, parts: SplitPart[]) => {
+  splitEntry: (tx: EntryTx, id: EntryID, keep: SplitKeep, parts: SplitPart[]) => {
     const entry = row(tx, "entries", id);
     if (!entry) return;
     const partsByParent = groupedBy(parts, (part) => part.parentId);
@@ -218,14 +220,14 @@ export const entryMutators = {
   },
 
   /** Children the entry gained from another device meanwhile are left to show at the top level. */
-  mergeEntry: (tx: Tx, id: EntryID, intoId: EntryID, text: string) => {
+  mergeEntry: (tx: EntryTx, id: EntryID, intoId: EntryID, text: string) => {
     const into = row(tx, "entries", intoId);
     if (!into) return;
     writeContent(tx, into, { ...into, text: into.text + text });
     tx.delete("entries", id);
   },
 
-  mergeNextEntry: (tx: Tx, id: EntryID, nextId: EntryID, text: string) => {
+  mergeNextEntry: (tx: EntryTx, id: EntryID, nextId: EntryID, text: string) => {
     const entry = row(tx, "entries", id);
     const next = row(tx, "entries", nextId);
     if (!entry || !next) return;
@@ -237,19 +239,19 @@ export const entryMutators = {
    * Edits are data because a mutator runs in the database's worker, where a function from the page
    * can't go.
    */
-  updateEntry: (tx: Tx, id: EntryID, edits: readonly ContentEdit[]) => {
+  updateEntry: (tx: EntryTx, id: EntryID, edits: readonly ContentEdit[]) => {
     const current = row(tx, "entries", id);
     if (current) writeContent(tx, current, edits.reduce<Content>(edited, current));
   },
 
-  setCollapsed: (tx: Tx, id: EntryID, collapsed: boolean) => {
+  setCollapsed: (tx: EntryTx, id: EntryID, collapsed: boolean) => {
     const current = row(tx, "entries", id);
     if (current && current.collapsed !== collapsed) {
       tx.update("entries", id, { collapsed });
     }
   },
 
-  setPinned: (tx: Tx, id: EntryID, pinned: boolean) => {
+  setPinned: (tx: EntryTx, id: EntryID, pinned: boolean) => {
     const current = row(tx, "entries", id);
     if (current && current.parentId === null && current.pinned !== pinned) {
       tx.update("entries", id, { pinned });
@@ -260,7 +262,7 @@ export const entryMutators = {
    * One with children is kept, empty: clearing a row is too easy a slip to take its children with
    * it.
    */
-  deleteEmptyEntry: (tx: Tx, id: EntryID) => {
+  deleteEmptyEntry: (tx: EntryTx, id: EntryID) => {
     const current = row(tx, "entries", id);
     if (!current) return;
     if (childrenOf(tx, [id]).length === 0) {
@@ -274,12 +276,12 @@ export const entryMutators = {
    * One that has gained children, perhaps from another device, is left alone: there's no undo to
    * bring them back.
    */
-  deleteEntry: (tx: Tx, id: EntryID) => {
+  deleteEntry: (tx: EntryTx, id: EntryID) => {
     if (childrenOf(tx, [id]).length > 0) return;
     tx.delete("entries", id);
   },
 
-  deleteEntries: (tx: Tx, ids: EntryID[]) => {
+  deleteEntries: (tx: EntryTx, ids: EntryID[]) => {
     if (ids.length === 0) return;
     const selected = new Set(ids);
     const childIds = groupedBy(childrenOf(tx, ids), (child) => child.parentId);
@@ -300,7 +302,7 @@ export const entryMutators = {
   },
 
   /** orderedIds is the target list as it reads after the drop, including the moving entry. */
-  moveEntry: (tx: Tx, entryId: EntryID, target: MoveTarget, orderedIds: EntryID[]) => {
+  moveEntry: (tx: EntryTx, entryId: EntryID, target: MoveTarget, orderedIds: EntryID[]) => {
     // The moving entry is always one of the ids the drop reports.
     const stored = storedEntries(tx, orderedIds);
     const moving = stored.find((entry) => entry.id === entryId);
@@ -322,14 +324,14 @@ export const entryMutators = {
     if (refiled) refileDescendants(tx, entryId, date);
   },
 
-  moveEntryToDay: (tx: Tx, id: EntryID, date: Date) => moveToDay(tx, id, date),
+  moveEntryToDay: (tx: EntryTx, id: EntryID, date: Date) => moveToDay(tx, id, date),
 
   /** In the order given, each filed last on the day after the one before it. */
-  moveEntriesToDay: (tx: Tx, ids: EntryID[], date: Date) => {
+  moveEntriesToDay: (tx: EntryTx, ids: EntryID[], date: Date) => {
     for (const id of ids) moveToDay(tx, id, date);
   },
 
-  indentEntry: (tx: Tx, id: EntryID) => {
+  indentEntry: (tx: EntryTx, id: EntryID) => {
     const entry = row(tx, "entries", id);
     if (!entry) return false;
     const siblings = entriesInScope(tx, entry.parentId, entry.date).sort(compareEntries);
@@ -346,7 +348,7 @@ export const entryMutators = {
     return true;
   },
 
-  outdentEntry: (tx: Tx, id: EntryID) => {
+  outdentEntry: (tx: EntryTx, id: EntryID) => {
     const entry = row(tx, "entries", id);
     const parent = entry?.parentId ? row(tx, "entries", entry.parentId) : undefined;
     if (!entry || !parent) return false;
@@ -365,4 +367,4 @@ export const entryMutators = {
   },
 };
 
-export type EntryActions = Pick<NotebookDb["mutate"], keyof typeof entryMutators>;
+export type EntryActions = Actions<typeof entryMutators>;

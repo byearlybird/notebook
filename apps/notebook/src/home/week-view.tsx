@@ -7,16 +7,16 @@ import { ScrollPane } from "../shared/scroll-pane";
 import { DayEventsButton } from "../calendar/calendar-events";
 import { DayHeader } from "./day-header";
 import { EntryArea } from "../editor/entry-area";
-import type { EntryDay } from "../entries/entry-model";
-import type { Entry } from "../entries/entry-schema";
+import type { EntryDay } from "../libs/entries/entry-model";
+import type { Entry } from "../libs/entries/entry-schema";
 import type { EntryEditor } from "../editor/use-entry-editor";
 import { HabitIcon } from "../habits/habit-icon";
-import type { HabitLane } from "../habits/habit-lanes";
-import type { DayHabit } from "../habits/habit-queries";
-import type { HabitID } from "../habits/habit-schema";
+import type { HabitLane } from "../libs/habits/habit-lanes";
+import type { DayHabit } from "../libs/habits/habit-queries";
+import type { HabitID } from "../libs/habits/habit-schema";
 import { RecapSlot } from "../recaps/recap-slot";
-import type { Recap } from "../recaps/recap-schema";
-import { canRecap } from "../recaps/recap-week";
+import type { Recap } from "../libs/recaps/recap-schema";
+import { canRecap } from "../libs/recaps/recap-week";
 
 const NO_HABITS: DayHabit[] = [];
 

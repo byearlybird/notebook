@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
-import { keepUnchangedDays, nestEntries, topLevelEntries } from "../src/entries/entry-model";
-import type { EntryNode } from "../src/entries/entry-model";
-import type { Entry } from "../src/entries/entry-schema";
+import { keepUnchangedDays, nestEntries, topLevelEntries } from "../src/libs/entries/entry-model";
+import type { EntryNode } from "../src/libs/entries/entry-model";
+import type { Entry } from "../src/libs/entries/entry-schema";
 import { dayKey } from "./testing";
 
 function entry(id: string, parentId: string | null, date = dayKey("2026-09-01")): Entry {

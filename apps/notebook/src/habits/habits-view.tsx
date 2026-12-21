@@ -20,13 +20,13 @@ import {
 import { cva } from "class-variance-authority";
 import { useMemo, useState } from "react";
 import { TabPage } from "../shared/tab-page";
-import { doneByWeek, habitStrips } from "./habit-chart";
-import type { HabitStrip } from "./habit-chart";
+import { doneByWeek, habitStrips } from "../libs/habits/habit-chart";
+import type { HabitStrip } from "../libs/habits/habit-chart";
 import { HabitIcon } from "./habit-icon";
 import { HabitSheet } from "./habit-panel";
 import { useDayHabits } from "./use-habits";
 import { useHabitActions } from "../use-notebook";
-import type { HabitID } from "./habit-schema";
+import type { HabitID } from "../libs/habits/habit-schema";
 
 const WEEKS_SHOWN = 12;
 

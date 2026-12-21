@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { descendantText, parseXml } from "../src/calendar/xml";
+import { descendantText, parseXml } from "../src/libs/calendar/xml";
 
 test("a DOCTYPE is skipped and a > inside a quoted attribute stays inside it", () => {
   const root = parseXml(`<?xml version="1.0"?>

@@ -1,7 +1,10 @@
 import { expect, test } from "vite-plus/test";
-import { calendarAccountMutators } from "../src/calendar/calendar-account-actions";
-import { rows } from "../src/records";
+import { calendarAccountMutators } from "../src/libs/calendar/calendar-account-actions";
+import { recordsIn } from "../src/libs/collections";
+import type { NotebookSchema } from "../src/records";
 import { openTestNotebook } from "./testing";
+
+const { rows } = recordsIn<NotebookSchema>();
 
 const { addCalendarAccount, setCalendarShown, updateAccountCalendars } = calendarAccountMutators;
 

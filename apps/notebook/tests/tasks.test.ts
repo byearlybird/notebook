@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 import type { DayKey } from "@studio/utils";
-import type { Entry, EntryID } from "../src/entries/entry-schema";
-import { readListedTasks, taskSections } from "../src/tasks/task-queries";
-import type { ListedTask, TaskEntry } from "../src/tasks/task-queries";
+import type { Entry, EntryID } from "../src/libs/entries/entry-schema";
+import { readListedTasks, taskSections } from "../src/libs/entries/task-queries";
+import type { ListedTask, TaskEntry } from "../src/libs/entries/task-queries";
 import {
   currentTask,
   moveTheRest,
   recordOutcome,
   startReview,
   tallyReview,
-} from "../src/tasks/task-review";
+} from "../src/libs/entries/task-review";
 import { dayKey, insertAll, nextEntryID, openTestNotebook } from "./testing";
 import type { TestNotebook } from "./testing";
 

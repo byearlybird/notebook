@@ -1,11 +1,14 @@
 import type * as z from "zod/mini";
-import { EntrySchema } from "../entries/entry-schema";
-import { HabitCompletionSchema, HabitSchema } from "../habits/habit-schema";
-import { RecapSchema } from "../recaps/recap-schema";
-import { COLLECTIONS, insert, rows } from "../records";
-import type { NotebookRead, NotebookTx } from "../records";
+import { EntrySchema } from "../libs/entries/entry-schema";
+import { HabitCompletionSchema, HabitSchema } from "../libs/habits/habit-schema";
+import { RecapSchema } from "../libs/recaps/recap-schema";
+import { recordsIn } from "../libs/collections";
+import { COLLECTIONS } from "../records";
+import type { NotebookRead, NotebookSchema, NotebookTx } from "../records";
 import { BACKUP_VERSION } from "./backup-schema";
 import type { NotebookBackup } from "./backup-schema";
+
+const { insert, rows } = recordsIn<NotebookSchema>();
 
 /** The calendar account stays: no backup holds one. */
 const BACKED_UP = ["entries", "habits", "habitCompletions", "recaps"] as const;

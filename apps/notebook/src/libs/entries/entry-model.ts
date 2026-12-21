@@ -1,4 +1,4 @@
-import { absurd } from "@studio/utils";
+import { absurd, compareStrings } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import type { Entry, EntryID, EntryKind, TaskStatus } from "./entry-schema";
 
@@ -23,10 +23,6 @@ export const KIND_LABEL = {
   note: "Note",
   task: "Task",
 } as const satisfies Record<EntryKind, string>;
-
-export function compareStrings(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
-}
 
 /** Every write that files an entry goes through this, so nesting one drops its pin. */
 export function pinnedAt(parentId: EntryID | null, pinned: boolean): boolean {

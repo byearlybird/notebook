@@ -1,12 +1,12 @@
 import { expect, test } from "vite-plus/test";
-import type { Entry } from "../src/entries/entry-schema";
+import type { Entry } from "../src/libs/entries/entry-schema";
 import {
   $unsavedMoves,
   confirmUnsaved,
   showMoveUntilSaved,
   withUnsaved,
 } from "../src/entries/unsaved-entries";
-import type { UnsavedMove } from "../src/entries/unsaved-entries";
+import type { UnsavedMove } from "../src/libs/entries/entry-unsaved";
 import { dayKey } from "./testing";
 
 function stored(id: string, sortKey: string): Entry {

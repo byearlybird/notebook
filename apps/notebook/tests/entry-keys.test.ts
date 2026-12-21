@@ -1,12 +1,12 @@
 import { expect, test } from "vite-plus/test";
-import type { EntryCommand } from "../src/editor/entry-commands";
+import type { EntryCommand } from "../src/libs/entries/entry-commands";
 import {
   commandFor,
   selectionCommandFor,
   SHORTCUTS,
   shortcutLabel,
-} from "../src/editor/entry-keys";
-import type { CaretInText, CaretLine, KeyedEntry, KeyPress } from "../src/editor/entry-keys";
+} from "../src/libs/entries/entry-keys";
+import type { CaretInText, CaretLine, KeyedEntry, KeyPress } from "../src/libs/entries/entry-keys";
 
 function press(key: string, modifiers: Partial<KeyPress> = {}): KeyPress {
   return {

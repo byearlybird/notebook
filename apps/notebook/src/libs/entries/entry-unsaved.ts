@@ -1,0 +1,25 @@
+import type { DayKey } from "@studio/utils";
+import type { Content, SiblingPosition } from "./entry-model";
+import type { EntryID } from "./entry-schema";
+
+/**
+ * Live queries re-read only after a write commits, so views lay these over what is stored, and a
+ * new row or a committed edit never blinks out. Typed text is laid over as text alone, so a task
+ * ticked elsewhere while its row is open keeps showing ticked.
+ */
+export type UnsavedEntry =
+  | { kind: "content"; id: EntryID; content: Content; filing?: Filing }
+  | { kind: "text"; id: EntryID; text: string };
+
+type Filing = {
+  date: DayKey;
+  parentId: EntryID | null;
+  position: SiblingPosition;
+};
+
+/** Without it, a key pressed before the write reads back would act on the row's old place. */
+export type UnsavedMove = {
+  id: EntryID;
+  parentId: EntryID | null;
+  position: { kind: "end" } | { kind: "after"; entryId: EntryID };
+};

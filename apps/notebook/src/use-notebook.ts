@@ -1,12 +1,12 @@
 import type { DataTarget } from "@byearlybird/starling-client";
 import { createContext, use } from "react";
 import { useDatabase, useQuery } from "./client";
-import type { CalendarAccountActions } from "./calendar/calendar-account-actions";
+import type { CalendarAccountActions } from "./libs/calendar/calendar-account-actions";
 import type { NotebookDb } from "./db";
-import type { HabitActions } from "./habits/habit-actions";
+import type { HabitActions } from "./libs/habits/habit-actions";
 import type { NotebookRef } from "./notebooks/all-notebooks";
-import type { RecapActions } from "./recaps/recap-actions";
-import type { EntryActions } from "./entries/entry-actions";
+import type { RecapActions } from "./libs/recaps/recap-actions";
+import type { EntryActions } from "./libs/entries/entry-actions";
 
 export const NotebookContext = createContext<NotebookRef | null>(null);
 

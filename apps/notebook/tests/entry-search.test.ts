@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import type { Entry } from "../src/entries/entry-schema";
-import { findMatch, readSearchableEntries, searchEntries } from "../src/search/entry-search";
+import type { Entry } from "../src/libs/entries/entry-schema";
+import { findMatch, readSearchableEntries, searchEntries } from "../src/libs/entries/entry-search";
 import { dayKey, insertAll, nextEntryID, openTestNotebook } from "./testing";
 import type { TestNotebook } from "./testing";
 

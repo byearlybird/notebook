@@ -1,14 +1,12 @@
-import { rows } from "../records";
-import type { NotebookRead } from "../records";
-import {
-  compareEntries,
-  compareStrings,
-  nestEntries,
-  topLevelEntries,
-} from "../entries/entry-model";
-import type { EntryNode } from "../entries/entry-model";
-import { compareRoots } from "../entries/entry-queries";
-import type { Entry } from "../entries/entry-schema";
+import type { ReadTx } from "@starlingdb/worker";
+import { compareStrings } from "@studio/utils";
+import { recordsIn } from "../collections";
+import { compareEntries, nestEntries, topLevelEntries } from "./entry-model";
+import type { EntryNode } from "./entry-model";
+import { compareRoots } from "./entry-queries";
+import type { Entry, EntryCollections } from "./entry-schema";
+
+const { rows } = recordsIn<EntryCollections>();
 
 export type SearchableEntry = { entry: Entry; parentText: string | null };
 
@@ -16,7 +14,7 @@ export type SearchableEntry = { entry: Entry; parentText: string | null };
  * Search reads every entry once and filters here: a notebook's worth is small enough, and
  * JavaScript folds case in every script.
  */
-export function readSearchableEntries(tx: NotebookRead): SearchableEntry[] {
+export function readSearchableEntries(tx: ReadTx<EntryCollections>): SearchableEntry[] {
   const entries = rows(tx, "entries").sort(compareEntries);
   const searchable: SearchableEntry[] = [];
   const visit = (node: EntryNode, parentText: string | null) => {

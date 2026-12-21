@@ -1,3 +1,4 @@
+import type { Stored } from "../collections";
 import type { CalendarProvider } from "./caldav";
 
 export type CalendarAccountID = string;
@@ -19,3 +20,5 @@ export type CalendarAccount = {
   addresses: string[];
   calendars: AccountCalendar[];
 };
+
+export type CalendarAccountCollections = Stored<{ calendarAccounts: CalendarAccount }>;

@@ -17,8 +17,8 @@ import { isCoarsePointer, ToggleGroup, ToggleGroupItem, TooltipProvider } from "
 import { cva } from "class-variance-authority";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
-import type { Content } from "../entries/entry-model";
-import type { EntryKind } from "../entries/entry-schema";
+import type { Content } from "../libs/entries/entry-model";
+import type { EntryKind } from "../libs/entries/entry-schema";
 import { ToolButton, ToolTooltip } from "./tool-button";
 import { $keyboardInsetPx } from "../shared/keyboard-inset";
 

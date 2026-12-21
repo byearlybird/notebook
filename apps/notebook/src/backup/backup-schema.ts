@@ -1,7 +1,7 @@
 import * as z from "zod/mini";
-import { EntrySchema } from "../entries/entry-schema";
-import { HabitCompletionSchema, HabitSchema } from "../habits/habit-schema";
-import { RecapSchema } from "../recaps/recap-schema";
+import { EntrySchema } from "../libs/entries/entry-schema";
+import { HabitCompletionSchema, HabitSchema } from "../libs/habits/habit-schema";
+import { RecapSchema } from "../libs/recaps/recap-schema";
 
 /** Raise for any change an older app couldn't read. */
 export const BACKUP_VERSION = 1;

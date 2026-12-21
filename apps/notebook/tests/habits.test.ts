@@ -1,13 +1,16 @@
 import { dateRange, localDayKey } from "@studio/utils";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import type { HabitActions } from "../src/habits/habit-actions";
-import { doneByWeek, habitStrips } from "../src/habits/habit-chart";
-import { habitWeeks } from "../src/habits/habit-lanes";
-import { habitsByDay } from "../src/habits/habit-queries";
-import type { Habit, HabitCompletion } from "../src/habits/habit-schema";
-import { insert } from "../src/records";
+import type { HabitActions } from "../src/libs/habits/habit-actions";
+import { doneByWeek, habitStrips } from "../src/libs/habits/habit-chart";
+import { habitWeeks } from "../src/libs/habits/habit-lanes";
+import { habitsByDay } from "../src/libs/habits/habit-queries";
+import type { Habit, HabitCompletion } from "../src/libs/habits/habit-schema";
+import { recordsIn } from "../src/libs/collections";
 import { dayKey, notebookActions, openTestNotebook } from "./testing";
 import type { TestNotebook } from "./testing";
+import type { NotebookSchema } from "../src/records";
+
+const { insert } = recordsIn<NotebookSchema>();
 
 let space: TestNotebook;
 let habitActions: HabitActions;

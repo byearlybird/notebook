@@ -1,7 +1,7 @@
 import { useLastRead } from "@studio/app";
 import { useMemo } from "react";
-import { compareRoots } from "./entry-queries";
-import type { Entry } from "./entry-schema";
+import { compareRoots } from "../libs/entries/entry-queries";
+import type { Entry } from "../libs/entries/entry-schema";
 import { useNotebookQuery } from "../use-notebook";
 
 /** Never confirms unsaved entries away; see `useHomeEntries`. */

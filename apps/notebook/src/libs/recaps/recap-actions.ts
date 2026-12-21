@@ -1,11 +1,16 @@
 import type { DayKey } from "@studio/utils";
-import { insert, rows } from "../records";
-import type { NotebookDb } from "../db";
-import type { NotebookTx } from "../records";
+import type { Tx } from "@starlingdb/core";
+import { recordsIn } from "../collections";
+import type { Actions } from "../actions";
+import type { RecapCollections } from "./recap-schema";
 import { newestByWeek } from "./recap-week";
 
+type RecapTx = Tx<RecapCollections>;
+
+const { insert, rows } = recordsIn<RecapCollections>();
+
 export const recapMutators = {
-  saveRecap: (tx: NotebookTx, weekStart: DayKey, summary: string, generatedAt: string) => {
+  saveRecap: (tx: RecapTx, weekStart: DayKey, summary: string, generatedAt: string) => {
     const recaps = rows(tx, "recaps", { where: { weekStart } });
     const shown = newestByWeek(recaps).get(weekStart);
     const fields = { summary, generatedAt, collapsed: false };
@@ -16,15 +21,15 @@ export const recapMutators = {
     insert(tx, "recaps", { id: crypto.randomUUID(), weekStart, ...fields });
   },
 
-  deleteRecap: (tx: NotebookTx, weekStart: DayKey) => {
+  deleteRecap: (tx: RecapTx, weekStart: DayKey) => {
     for (const recap of rows(tx, "recaps", { where: { weekStart } })) {
       tx.delete("recaps", recap.id);
     }
   },
 
-  setRecapCollapsed: (tx: NotebookTx, id: string, collapsed: boolean) => {
+  setRecapCollapsed: (tx: RecapTx, id: string, collapsed: boolean) => {
     if (tx.get("recaps", id)) tx.update("recaps", id, { collapsed });
   },
 };
 
-export type RecapActions = Pick<NotebookDb["mutate"], keyof typeof recapMutators>;
+export type RecapActions = Actions<typeof recapMutators>;

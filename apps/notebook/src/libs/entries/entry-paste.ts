@@ -1,4 +1,4 @@
-import type { TaskStatus } from "../entries/entry-schema";
+import type { TaskStatus } from "./entry-schema";
 
 const LIST_ITEM = /^[-*•]\s+(?:\[([ xX]?)\]\s+)?/;
 

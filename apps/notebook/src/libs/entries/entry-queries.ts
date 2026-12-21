@@ -1,24 +1,26 @@
 import { daySpan, localDayKey } from "@studio/utils";
 import type { DayKey, DaySpan } from "@studio/utils";
-import { rows } from "../records";
-import type { NotebookRead } from "../records";
+import type { ReadTx } from "@starlingdb/worker";
+import { recordsIn } from "../collections";
 import { compareEntries, nestEntries, topLevelEntries } from "./entry-model";
 import type { EntryDay, EntryNode } from "./entry-model";
-import type { Entry } from "./entry-schema";
+import type { Entry, EntryCollections } from "./entry-schema";
+
+const { rows } = recordsIn<EntryCollections>();
 
 export function compareRoots(left: Entry, right: Entry): number {
   if (left.date !== right.date) return left.date < right.date ? -1 : 1;
   return compareEntries(left, right);
 }
 
-export function readHomeRows(tx: NotebookRead, span: DaySpan | undefined): Entry[] {
+export function readHomeRows(tx: ReadTx<EntryCollections>, span: DaySpan | undefined): Entry[] {
   if (!span) return [];
   return rows(tx, "entries", {
     where: { date: { gte: span.first, lte: span.last } },
   }).sort(compareEntries);
 }
 
-export function readEarliestEntryDay(tx: NotebookRead): DayKey | null {
+export function readEarliestEntryDay(tx: ReadTx<EntryCollections>): DayKey | null {
   const [earliest] = rows(tx, "entries", { orderBy: { date: "asc" }, limit: 1 });
   return earliest?.date ?? null;
 }

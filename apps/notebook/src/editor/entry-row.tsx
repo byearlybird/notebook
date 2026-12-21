@@ -4,8 +4,8 @@ import { absurd } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
-import { KIND_LABEL } from "../entries/entry-model";
-import type { Entry } from "../entries/entry-schema";
+import { KIND_LABEL } from "../libs/entries/entry-model";
+import type { Entry } from "../libs/entries/entry-schema";
 import {
   caretLeftPx,
   measureCaretLine,
@@ -13,10 +13,10 @@ import {
   offsetUnderPoint,
   selectedOffsets,
 } from "./caret-geometry";
-import type { Caret, EntryCommand } from "./entry-commands";
-import { commandFor, keyForEdit } from "./entry-keys";
-import type { KeyPress, KeyResult } from "./entry-keys";
-import { planPaste } from "./entry-paste";
+import type { Caret, EntryCommand } from "../libs/entries/entry-commands";
+import { commandFor, keyForEdit } from "../libs/entries/entry-keys";
+import type { KeyPress, KeyResult } from "../libs/entries/entry-keys";
+import { planPaste } from "../libs/entries/entry-paste";
 
 /**
  * Shared by the input and the display so the text keeps its metrics -- and a

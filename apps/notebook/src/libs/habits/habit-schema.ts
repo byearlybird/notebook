@@ -1,5 +1,6 @@
 import { DayKeySchema, IDSchema } from "@studio/utils";
 import * as z from "zod/mini";
+import type { Stored } from "../collections";
 
 export type HabitID = string;
 
@@ -54,3 +55,5 @@ export const HabitCompletionSchema = z.object({
   date: DayKeySchema,
 });
 export type HabitCompletion = z.infer<typeof HabitCompletionSchema>;
+
+export type HabitCollections = Stored<{ habits: Habit; habitCompletions: HabitCompletion }>;

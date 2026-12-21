@@ -1,9 +1,9 @@
 import { expect, test } from "vite-plus/test";
 import { notebookMarkdown } from "../src/backup/notebook-markdown";
-import { withContent } from "../src/entries/entry-model";
-import type { Content } from "../src/entries/entry-model";
-import type { Entry } from "../src/entries/entry-schema";
-import type { Habit, HabitCompletion } from "../src/habits/habit-schema";
+import { withContent } from "../src/libs/entries/entry-model";
+import type { Content } from "../src/libs/entries/entry-model";
+import type { Entry } from "../src/libs/entries/entry-schema";
+import type { Habit, HabitCompletion } from "../src/libs/habits/habit-schema";
 import { dayKey } from "./testing";
 
 const now = new Date(2026, 11, 18, 12);

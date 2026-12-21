@@ -2,7 +2,7 @@ import { GearIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { ResizeHandle, SidebarNav, SidebarNavItem } from "@byearlybird/ui";
 import { useState } from "react";
 import { useTabNav, VIEW_TABS } from "./tabs";
-import { shortcutLabel } from "../editor/entry-keys";
+import { shortcutLabel } from "../libs/entries/entry-keys";
 import { NavPinned } from "./nav-pinned";
 import { NotebookMenu } from "../notebooks/notebook-switcher";
 import { openSearch, SEARCH_SHORTCUT } from "../search/search-state";

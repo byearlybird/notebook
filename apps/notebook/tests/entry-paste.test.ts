@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { planPaste } from "../src/editor/entry-paste";
+import { planPaste } from "../src/libs/entries/entry-paste";
 
 /** `|` marks the caret. */
 function row(marked: string) {

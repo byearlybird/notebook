@@ -12,7 +12,7 @@ import {
 } from "@studio/utils";
 import { cva } from "class-variance-authority";
 import { useMemo, useState } from "react";
-import { formatWeek } from "../recaps/recap-week";
+import { formatWeek } from "../libs/recaps/recap-week";
 
 const weekdayInitials = ["M", "T", "W", "T", "F", "S", "S"] as const;
 

@@ -1,7 +1,7 @@
 import type { DayKey } from "@studio/utils";
 import { useCallback, useState } from "react";
-import type { Entry, EntryID } from "../entries/entry-schema";
-import type { EntryCommand } from "./entry-commands";
+import type { Entry, EntryID } from "../libs/entries/entry-schema";
+import type { EntryCommand } from "../libs/entries/entry-commands";
 
 export type DatePick = {
   dayKey: DayKey;
