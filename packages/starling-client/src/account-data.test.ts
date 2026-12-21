@@ -4,7 +4,8 @@ import { createClientInMemory } from "@starlingdb/worker/memory";
 import { expect, test, vi } from "vite-plus/test";
 import { accountData, dataFile, LOCAL } from "./account-data";
 import type { DataTarget } from "./account-data";
-import { SpaceMismatchError } from "./session";
+import { memoryBinding } from "./binding";
+import type { BindingStore } from "./binding";
 
 // Run against StarlingDB itself, in memory, since which file holds what is the point.
 const Plates = defineDatabase<{ meals: { name: string } }>()({
@@ -22,16 +23,12 @@ const Plates = defineDatabase<{ meals: { name: string } }>()({
 });
 const databases = { plates: Plates };
 
-function memoryStorage(initial: Record<string, string> = {}) {
-  const items = new Map(Object.entries(initial));
-  return {
-    getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => void items.set(key, value),
-    removeItem: (key: string) => void items.delete(key),
-  };
-}
+const ada = { userID: "user-ada", email: "ada@example.com", spaceID: "ada" };
 
-function device(storage = memoryStorage()) {
+/** Signed in as Ada, as the session leaves a device before it starts sync. */
+const signedIn = () => memoryBinding({ account: ada, key: null, spaceID: null });
+
+function device(binding: BindingStore = signedIn()) {
   const client = createClientInMemory(databases, {
     device: crypto.randomUUID(),
     open: {
@@ -43,11 +40,10 @@ function device(storage = memoryStorage()) {
   });
   const reload = vi.fn();
   const data = accountData({
-    name: "plates",
     open: (target) => client.open("plates", target),
     isEmpty: async (db) => (await db.query.meals()).length === 0,
     copy: async (from, to) => to.mutate.addMissing(await from.query.meals()),
-    storage,
+    binding,
     reload,
     onSessionRefused: () => () => {},
   });
@@ -64,14 +60,14 @@ function device(storage = memoryStorage()) {
     await db.mutate.add(name);
     await db.close();
   };
-  return { data, storage, reload, meals, add };
+  return { data, binding, reload, meals, add };
 }
 
 const secret = () => importSecret(generateSecret());
 
 test("what a device made signed out joins the account on signing in", async () => {
-  const { data, storage, meals, add } = device();
-  expect(data.target).toEqual(LOCAL);
+  const { data, binding, meals, add } = device();
+  await vi.waitFor(() => expect(data.target).toEqual(LOCAL));
   await add(LOCAL, "Apple");
 
   await data.start(await secret(), "ada");
@@ -79,7 +75,7 @@ test("what a device made signed out joins the account on signing in", async () =
   expect(data.target).toMatchObject({ kind: "account-syncing", spaceID: "ada" });
   expect(await meals(data.target!)).toEqual(["Apple"]);
   expect(await meals(LOCAL)).toEqual([]);
-  expect(storage.getItem("plates:space")).toBe("ada");
+  expect((await binding.read())?.spaceID).toBe("ada");
 });
 
 test("a device waits for the session before showing an account's file", async () => {
@@ -87,34 +83,43 @@ test("a device waits for the session before showing an account's file", async ()
   const first = device();
   await first.data.start(key, "ada");
 
-  const syncing = device(first.storage);
+  const syncing = device(first.binding);
   expect(syncing.data.target).toBeUndefined();
   await syncing.data.start(key, "ada");
   expect(syncing.data.target).toMatchObject({ kind: "account-syncing", secret: key });
 
-  const ended = device(first.storage);
+  const ended = device(first.binding);
   ended.data.settle();
-  expect(ended.data.target).toEqual({ kind: "account-unsynced", spaceID: "ada" });
+  await vi.waitFor(() =>
+    expect(ended.data.target).toEqual({ kind: "account-unsynced", spaceID: "ada" }),
+  );
   await ended.data.start(key, "ada");
   expect(ended.reload).toHaveBeenCalledOnce();
+});
+
+test("data starts syncing only once signed in", async () => {
+  const { data } = device(memoryBinding());
+  await expect(data.start(await secret(), "ada")).rejects.toThrow("Sign in first");
 });
 
 test("a file never syncs with another space than its own", async () => {
   const { data } = device();
   await data.start(await secret(), "ada");
 
-  await expect(data.start(await secret(), "grace")).rejects.toThrow(SpaceMismatchError);
+  await expect(data.start(await secret(), "grace")).rejects.toThrow(
+    "syncs with space ada, not grace",
+  );
 });
 
 test("deleting removes the account's meals and forgets its space", async () => {
-  const { data, storage, meals, add } = device();
+  const { data, binding, meals, add } = device();
   await data.start(await secret(), "ada");
   const account = data.target!;
   await add(account, "Salmon");
 
   await data.session.delete();
 
-  expect(storage.getItem("plates:space")).toBeNull();
+  expect(await binding.read()).toMatchObject({ account: ada, spaceID: null });
   expect(await meals(account)).toEqual([]);
 });
 

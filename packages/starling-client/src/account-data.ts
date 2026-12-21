@@ -1,6 +1,6 @@
 import type { SpaceID } from "@studio/contract/ids";
 import { listeners } from "@studio/utils";
-import { SpaceMismatchError } from "./session";
+import type { Binding, BindingStore } from "./binding";
 import type { SessionData } from "./session";
 
 // Each account space has a file of its own, so what a device holds is only ever the signed-in
@@ -33,9 +33,7 @@ export type AppData<Db extends DataHandle> = {
 };
 
 export type AccountDataOptions<Db extends DataHandle> = AppData<Db> & {
-  /** Prefixes `<name>:space`, where the device remembers the space its data syncs with. */
-  name: string;
-  storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
+  binding: BindingStore;
   reload: () => void;
   onSessionRefused: SessionData["onSessionRefused"];
 };
@@ -49,39 +47,40 @@ export type AccountData = {
    * it once the session knows who the device works as.
    */
   settle(): void;
+  /** Needs a binding, which signing in writes. */
   start(secret: CryptoKey, spaceID: SpaceID): Promise<void>;
   readonly session: SessionData;
 };
 
+const targetOf = (binding: Binding | null): DataTarget =>
+  binding?.spaceID ? { kind: "account-unsynced", spaceID: binding.spaceID } : LOCAL;
+
 export function accountData<Db extends DataHandle>({
-  name,
   open,
   isEmpty,
   copy,
-  storage,
+  binding,
   reload,
   onSessionRefused,
 }: AccountDataOptions<Db>): AccountData {
-  const spaceKey = `${name}:space`;
   const changes = listeners();
 
-  function boundSpace(): SpaceID | undefined {
-    return storage.getItem(spaceKey) ?? undefined;
-  }
-
-  // With a space remembered, the file to show waits on the session: opened without its sync
+  // With a space bound, the file to show waits on the session: opened without its sync
   // options, a file would not sync until the page loaded again.
-  let target: DataTarget | undefined = boundSpace() === undefined ? LOCAL : undefined;
+  let target: DataTarget | undefined;
   function show(next: DataTarget) {
     target = next;
     changes.notify();
   }
-
-  function held(): DataTarget {
-    if (target) return target;
-    const spaceID = boundSpace();
-    return spaceID === undefined ? LOCAL : { kind: "account-unsynced", spaceID };
+  async function held(): Promise<DataTarget> {
+    return target ?? targetOf(await binding.read());
   }
+  void binding.read().then(
+    (saved) => {
+      if (!target && !saved?.spaceID) show(LOCAL);
+    },
+    (error: unknown) => console.error("Could not read whose data this device holds", error),
+  );
 
   async function joinAccount(account: DataTarget): Promise<void> {
     const local = open(LOCAL);
@@ -97,8 +96,12 @@ export function accountData<Db extends DataHandle>({
   }
 
   async function start(secret: CryptoKey, spaceID: SpaceID): Promise<void> {
-    const bound = boundSpace();
-    if (bound !== undefined && bound !== spaceID) throw new SpaceMismatchError(bound, spaceID);
+    const saved = await binding.read();
+    if (!saved) throw new Error("Sign in first");
+    const bound = saved.spaceID;
+    if (bound !== null && bound !== spaceID) {
+      throw new Error(`This device's data syncs with space ${bound}, not ${spaceID}`);
+    }
     if (target?.kind === "account-syncing") return;
     if (target?.kind === "account-unsynced") {
       // The file is open without sync, and its options hold for as long as it is open.
@@ -106,9 +109,9 @@ export function accountData<Db extends DataHandle>({
       return;
     }
     const account: DataTarget = { kind: "account-syncing", spaceID, secret };
-    if (bound === undefined) {
+    if (bound === null) {
       await joinAccount(account);
-      storage.setItem(spaceKey, spaceID);
+      await binding.update((current) => current && { ...current, spaceID });
     }
     show(account);
   }
@@ -119,13 +122,15 @@ export function accountData<Db extends DataHandle>({
     },
     subscribe: changes.subscribe,
     settle() {
-      if (!target) show(held());
+      void held().then((next) => {
+        if (!target) show(next);
+      });
     },
     start,
     session: {
       startSync: (key, spaceID) => start(key.secret, spaceID),
       async hasPendingChanges() {
-        const current = held();
+        const current = await held();
         const db = open(current);
         try {
           if (current.kind !== "account-syncing") return !(await isEmpty(db));
@@ -140,12 +145,12 @@ export function accountData<Db extends DataHandle>({
       },
       onSessionRefused,
       async delete() {
-        const current = held();
+        const bound = targetOf(await binding.read());
         await Promise.all([
           open(LOCAL).destroy(),
-          current.kind === "local" ? undefined : open(current).destroy(),
+          bound.kind === "local" ? undefined : open(bound).destroy(),
         ]);
-        storage.removeItem(spaceKey);
+        await binding.update((saved) => saved && { ...saved, spaceID: null });
       },
     },
   };

@@ -1,20 +1,34 @@
-import type { AccountKey } from "./account-key";
+import { changePassphrase, createAccountKey, unlockAccountKey } from "./account-key";
+import type { AccountKey, KeyBundle } from "./account-key";
 import type { User } from "@studio/contract";
+import { ORPCError } from "@studio/contract/client";
 import type { ApiClient } from "@studio/contract/client";
-import type { SpaceID } from "@studio/contract/ids";
+import type { KeyID, SpaceID } from "@studio/contract/ids";
 import { absurd, listeners } from "@studio/utils";
 import { retryDelayMs } from "./retry";
-import { httpAccountClient, localSessionCache } from "./accounts";
-import type { AccountClient, SavedSession, SessionCache } from "./accounts";
-import { webviewDevice } from "./device";
-import type { Device, StorageNames } from "./device";
-import { httpKeyClient, indexedDBDeviceKeys } from "./keys";
-import type { DeviceKeys, KeyClient } from "./keys";
-import { openPassphrase } from "./passphrase";
-import type { OpenedPassphrase, PassphraseActions, PassphraseState } from "./passphrase";
+import { httpAccountClient } from "./accounts";
+import type { AccountClient } from "./accounts";
+import type { Binding, BindingStore } from "./binding";
+import type { Device } from "./device";
+import { httpKeyClient } from "./keys";
+import type { KeyClient } from "./keys";
+import { reconcile } from "./reconcile";
+import type { DataAction, Server, SyncTarget } from "./reconcile";
 
 // The session knows no database: it drives the app's data through `SessionData`. Local data only
-// ever belongs to the account signed in, or to no account.
+// ever belongs to the account signed in, or to no account. What it shows and does is `reconcile`'s
+// verdict; everything here gathers that function's inputs and carries the verdict out.
+
+export type PassphraseState =
+  | { readonly kind: "ready" }
+  | { readonly kind: "needs-passphrase" }
+  /**
+   * `resetElsewhere` means another device reset the key, which deleted everything synced; unlocking
+   * then removes this device's data too.
+   */
+  | { readonly kind: "locked"; readonly resetElsewhere: boolean }
+  /** The device holds no key and the server cannot be reached to unlock one. */
+  | { readonly kind: "unavailable" };
 
 export type Session =
   /**
@@ -51,23 +65,25 @@ export type ClientActions = {
   removeLocalData: () => Promise<void>;
 };
 
-export class SpaceMismatchError extends Error {
-  readonly boundSpaceID: SpaceID;
-  readonly spaceID: SpaceID;
-
-  constructor(boundSpaceID: SpaceID, spaceID: SpaceID) {
-    super(`This database syncs with space ${boundSpaceID}, not ${spaceID}`);
-    this.boundSpaceID = boundSpaceID;
-    this.spaceID = spaceID;
-    this.name = "SpaceMismatchError";
-  }
-}
+export type PassphraseActions = {
+  /**
+   * In `needs-passphrase`. Rejects with a RangeError for a passphrase shorter than
+   * MIN_PASSPHRASE_LENGTH.
+   */
+  setUpPassphrase: (passphrase: string) => Promise<void>;
+  /** In `locked`. Rejects with WrongPassphraseError. */
+  unlock: (passphrase: string) => Promise<void>;
+  /**
+   * In `locked`, when the passphrase is forgotten. The server deletes everything synced, on every
+   * device, and this device deletes its data and reloads.
+   */
+  resetPassphrase: (passphrase: string) => Promise<void>;
+  /** In `ready`. The key stays the same, so nothing synced changes. */
+  changePassphrase: (currentPassphrase: string, newPassphrase: string) => Promise<void>;
+};
 
 export type SessionData = {
-  /**
-   * Resolves once sync has started. Rejects with a `SpaceMismatchError` if this device's data
-   * synced with another space.
-   */
+  /** Resolves once sync has started. */
   startSync(key: AccountKey, spaceID: SpaceID): Promise<void>;
   hasPendingChanges(): Promise<boolean>;
   /**
@@ -79,20 +95,14 @@ export type SessionData = {
 };
 
 export type SessionOptions = {
-  /**
-   * Prefixes what the app keeps on the device besides its records: `<name>:keys` and
-   * `<name>:session`.
-   */
-  name: string;
   data: SessionData;
-  names?: Partial<StorageNames>;
+  /** Shared with the data, which binds it to a space. */
+  binding: BindingStore;
+  device: Device;
   api: ApiClient;
-  // The parts below default to the webview's and the server's. Tests replace them.
+  // The parts below default to the server's. Tests replace them.
   accounts?: AccountClient;
-  session?: SessionCache;
-  device?: Device;
   keys?: KeyClient;
-  deviceKeys?: DeviceKeys;
 };
 
 export type OpenedSession = {
@@ -109,76 +119,24 @@ export type OpenedSession = {
   close(): void;
 };
 
-type AccountState =
-  | { readonly kind: "unconfirmed"; readonly saved: SavedSession | null }
-  | { readonly kind: "signed-out" }
-  | { readonly kind: "ended"; readonly saved: SavedSession; readonly unsynced: boolean }
-  | { readonly kind: "signed-in"; readonly account: User };
+const RETRY = { baseMs: 5_000, maxMs: 60_000 };
 
-type SyncTarget = { readonly spaceID: SpaceID; readonly key: AccountKey };
+const logFailure = (what: string) => (error: unknown) => console.error(`Could not ${what}`, error);
 
-const CONFIRM_RETRY = { baseMs: 5_000, maxMs: 60_000 };
-
-type Confirming =
-  | { readonly kind: "idle" }
-  | {
-      readonly kind: "waiting";
-      readonly timer: ReturnType<typeof setTimeout>;
-      readonly failures: number;
-    };
-
-function answeredAccount(
-  current: User | null,
-  saved: SavedSession | null,
-): Exclude<AccountState, { kind: "unconfirmed" }> {
-  if (current) return { kind: "signed-in", account: current };
-  if (saved) return { kind: "ended", saved, unsynced: false };
-  return { kind: "signed-out" };
-}
-
-function accountOf(state: AccountState): User | null {
-  switch (state.kind) {
-    case "signed-out":
-      return null;
-    case "signed-in":
-      return state.account;
-    case "unconfirmed":
-      return state.saved?.account ?? null;
-    case "ended":
-      return state.saved.account;
-    default:
-      return absurd(state);
+/** Who is signed in and, if anyone, the account's key bundle: asked together, as one answer. */
+async function askServer(accounts: AccountClient, keys: KeyClient): Promise<Server> {
+  const [current, bundle] = await Promise.allSettled([accounts.current(), keys.read()]);
+  if (current.status === "rejected") {
+    console.warn("Could not reach the server to check the session", current.reason);
+    return { kind: "unknown" };
   }
-}
-
-function derive(
-  account: AccountState,
-  encryption: Pick<OpenedPassphrase, "state" | "key">,
-): Session {
-  switch (account.kind) {
-    case "signed-out":
-      return { kind: "signed-out" };
-    case "ended":
-      return account.unsynced
-        ? { kind: "ended", account: account.saved.account }
-        : { kind: "starting", account: account.saved.account };
-    case "unconfirmed": {
-      const saved = account.saved?.account ?? null;
-      const { state } = encryption;
-      // Offline, the device works as the saved account only once it holds a key to sync with.
-      return saved && encryption.key && state.kind !== "checking"
-        ? { kind: "signed-in", account: saved, confirmed: false, encryption: state }
-        : { kind: "starting", account: saved };
-    }
-    case "signed-in": {
-      const { state } = encryption;
-      return state.kind !== "checking"
-        ? { kind: "signed-in", account: account.account, confirmed: true, encryption: state }
-        : { kind: "starting", account: account.account };
-    }
-    default:
-      return absurd(account);
-  }
+  const account = current.value;
+  if (!account) return { kind: "signed-out" };
+  if (bundle.status === "fulfilled") return { kind: "signed-in", account, bundle: bundle.value };
+  console.warn("Could not read the account's key", bundle.reason);
+  // Refused, the session ended between the two requests.
+  const refused = bundle.reason instanceof ORPCError && bundle.reason.status === 401;
+  return refused ? { kind: "signed-out" } : { kind: "signed-in", account, bundle: "unreachable" };
 }
 
 const sameSession = (a: Session, b: Session) => JSON.stringify(a) === JSON.stringify(b);
@@ -186,184 +144,212 @@ const sameTarget = (a: SyncTarget | null, b: SyncTarget | null) =>
   a === b || (a !== null && b !== null && a.spaceID === b.spaceID && a.key.keyID === b.key.keyID);
 
 export function openSession(options: SessionOptions): OpenedSession {
-  const { name, data, api } = options;
-  const names: StorageNames = {
-    keys: `${name}:keys`,
-    session: `${name}:session`,
-    ...options.names,
-  };
+  const { data, binding, device, api } = options;
   const accounts = options.accounts ?? httpAccountClient(api);
-  const sessionCache = options.session ?? localSessionCache(localStorage, names.session);
-  const device = options.device ?? webviewDevice(names, data, sessionCache);
+  const keys = options.keys ?? httpKeyClient(api);
 
-  let account: AccountState = { kind: "unconfirmed", saved: sessionCache.read() };
+  // `reconcile`'s inputs.
+  let bound: Binding | null | undefined;
+  let server: Server = { kind: "unknown" };
+  let pending: boolean | undefined;
+
   let closed = false;
-  const sessionListeners = listeners();
-
+  // Raised by each change to `server`, so an answer to an earlier question is dropped.
+  let asked = 0;
+  let failures = 0;
+  let retry: ReturnType<typeof setTimeout> | undefined;
   let syncingWith: SyncTarget | null = null;
-  let spaceMismatch = false;
-  let otherAccountsData = false;
-  let removingResetData = false;
-
-  const encryption = openPassphrase({
-    device,
-    reconfirm,
-    signedIn: signedInIfCurrent,
-    keys: options.keys ?? httpKeyClient(api),
-    deviceKeys: options.deviceKeys ?? indexedDBDeviceKeys(names.keys),
-  });
-  const unsubscribeEncryption = encryption.subscribe(() => update());
-
-  let session = derive(account, encryption);
+  let carriedOut: DataAction = "keep";
+  const sessionListeners = listeners();
+  let session = reconcile(bound, server, pending).session;
 
   function update() {
     if (closed) return;
-    const current = accountOf(account);
-    const confirmed = account.kind === "signed-in";
-    encryption.setAccount(current?.userID ?? null, confirmed);
-    syncOnChange(current);
-    removeOtherAccountsData(confirmed);
-    removeDataFromBeforeReset(confirmed);
-
-    const next = derive(account, encryption);
-    if (sameSession(next, session)) return;
-    session = next;
+    if (server.kind === "signed-out" && bound && pending === undefined) askPending(server);
+    const verdict = reconcile(bound, server, pending);
+    syncWith(verdict.sync);
+    carryOut(verdict.data);
+    if (sameSession(verdict.session, session)) return;
+    session = verdict.session;
     sessionListeners.notify();
   }
 
-  /**
-   * Nothing here stops sync: the server refuses an ended session and a key that was reset, and the
-   * data leaves the device on signing out.
-   */
-  function syncOnChange(current: User | null) {
-    const { key } = encryption;
-    const unchecked =
-      account.kind === "signed-in" &&
-      !encryption.confirmed &&
-      current?.spaceID !== syncingWith?.spaceID;
-    const target =
-      current !== null && account.kind !== "ended" && key && !unchecked
-        ? { spaceID: current.spaceID, key }
-        : null;
+  const unsubscribeBinding = binding.subscribe((next) => {
+    bound = next;
+    update();
+  });
+  binding.read().then((saved) => {
+    // An update on this page may have answered first, and more recently.
+    if (bound !== undefined) return;
+    bound = saved;
+    update();
+  }, logFailure("read whose data this device holds"));
+
+  function hear(next: Server) {
+    asked++;
+    server = next;
+    pending = undefined;
+    update();
+  }
+
+  // Asked once per answer from the server, and only once the device knows it holds data.
+  let pendingAskedFor: Server | undefined;
+  function askPending(signedOut: Server) {
+    if (pendingAskedFor === signedOut) return;
+    pendingAskedFor = signedOut;
+    void data
+      .hasPendingChanges()
+      .catch((error: unknown) => {
+        logFailure("check for unsynced changes")(error);
+        return true;
+      })
+      .then((answer) => {
+        if (server !== signedOut) return;
+        pending = answer;
+        update();
+      });
+  }
+
+  function syncWith(target: SyncTarget | null) {
     if (sameTarget(target, syncingWith)) return;
     syncingWith = target;
-    spaceMismatch = false;
     if (!target) return;
     data.startSync(target.key, target.spaceID).catch((error: unknown) => {
-      if (syncingWith !== target) return;
-      if (error instanceof SpaceMismatchError) {
-        spaceMismatch = true;
-        update();
-        return;
-      }
-      console.error("Could not start syncing", error);
-      // Starting again on the next change, such as the server confirming the session, rather than never.
-      syncingWith = null;
+      logFailure("start syncing")(error);
+      // Starting again on the next change rather than never.
+      if (syncingWith === target) syncingWith = null;
     });
   }
 
-  /**
-   * Data that syncs with another account's space was left by a session that
-   * ended without the device noticing. Only once the server confirms who is
-   * signed in does it leave, as on signing out. The key the device holds tells
-   * whose data it is as soon as the session is confirmed, before the user
-   * unlocks anything.
-   */
-  function removeOtherAccountsData(confirmed: boolean) {
-    const { owner } = encryption;
-    const others = confirmed && (owner === "other" || (spaceMismatch && owner !== "this"));
-    if (others && !otherAccountsData)
-      void device
-        .resetLocalData()
-        .catch((error: unknown) => console.error("Could not remove another account's data", error));
-    otherAccountsData = others;
-  }
-
-  /**
-   * This account's data from a space it left: its encryption was reset
-   * elsewhere, which deleted everything synced, so this device's copy goes
-   * too, keeping the session and the new key it just unlocked.
-   */
-  function removeDataFromBeforeReset(confirmed: boolean) {
-    const elsewhere = confirmed && spaceMismatch && encryption.owner === "this";
-    if (elsewhere && !removingResetData)
-      void device
-        .clearData()
-        .catch((error: unknown) =>
-          console.error("Could not remove data from before a reset", error),
-        );
-    removingResetData = elsewhere;
-  }
-
-  async function reconfirm() {
-    let current: User | null;
-    try {
-      current = await accounts.current();
-    } catch (error) {
-      console.warn("Could not reach the server to check the session", error);
-      return;
+  /** Each action runs once, when the verdict turns to it, and reloads the app. */
+  function carryOut(action: DataAction) {
+    if (action === carriedOut) return;
+    carriedOut = action;
+    switch (action) {
+      case "keep":
+        return;
+      case "wipe":
+        void device.resetLocalData().catch(logFailure("remove the data"));
+        return;
+      case "clear":
+        void device.clearData().catch(logFailure("remove data from before a reset"));
+        return;
+      default:
+        return absurd(action);
     }
-    if (current) signedInIfCurrent(current);
-    else sessionEnded();
   }
 
-  function sessionEnded() {
-    if (closed || account.kind !== "signed-in") return;
-    account = { kind: "ended", saved: { account: account.account }, unsynced: false };
-    update();
-    void checkEnded();
+  /**
+   * Saved before anything syncs with the account, so every device that may hold its data is bound
+   * to it. A binding stays as it is: its account goes with its key, and another account's data
+   * leaves.
+   */
+  async function bind(account: User) {
+    await binding.update((saved) => saved ?? { account, key: null, spaceID: null });
   }
 
-  // Each refusal asks the server who is signed in once, rather than retrying a sync that cannot
-  // succeed: the data may tell of the same refusal again.
+  async function check() {
+    const question = ++asked;
+    clearTimeout(retry);
+    retry = undefined;
+    const answer = await askServer(accounts, keys);
+    if (closed || question !== asked) return;
+    const reached =
+      answer.kind !== "unknown" &&
+      !(answer.kind === "signed-in" && answer.bundle === "unreachable");
+    if (reached) failures = 0;
+    else retry = setTimeout(() => void check(), retryDelayMs(failures++, RETRY));
+    if (answer.kind === "unknown") return;
+    hear(answer);
+    if (answer.kind === "signed-in") await bind(answer.account);
+  }
+
+  function checkAgainNow() {
+    if (retry !== undefined) void check();
+  }
+  globalThis.addEventListener?.("online", checkAgainNow);
+
+  // Each refusal asks the server once, rather than retrying a sync that cannot succeed: the data
+  // may tell of the same refusal again.
   let askedAbout: unknown;
   const unsubscribeRefused = data.onSessionRefused((error) => {
-    if (error === askedAbout || account.kind !== "signed-in") return;
+    if (error === askedAbout || server.kind !== "signed-in") return;
     askedAbout = error;
-    void reconfirm();
+    void check();
   });
 
-  function signedInIfCurrent(current: User) {
-    if (closed || account.kind !== "signed-in") return;
-    if (current.userID !== account.account.userID) return;
-    signedIn(current);
+  async function signInAs(user: User) {
+    const last = (await binding.read())?.account;
+    // Another account's data goes first, as on signing out.
+    if (last && last.userID !== user.userID) return device.resetLocalData();
+    // The server's last answer goes first, so the new binding never meets a signed-out answer.
+    hear({ kind: "unknown" });
+    await bind(user);
+    void check();
   }
 
-  async function checkEnded() {
-    const unsynced = await data.hasPendingChanges().catch((error: unknown) => {
-      console.error("Could not check for unsynced changes", error);
-      return true;
-    });
-    if (closed || account.kind !== "ended") return;
-    if (unsynced) {
-      account = { ...account, unsynced: true };
-      update();
-    } else {
-      await device
-        .resetLocalData()
-        .catch((error: unknown) =>
-          console.error("Could not remove an ended session's data", error),
-        );
+  /** The server's answer, while the session shows `encryption` of `kind`. */
+  function signedInWith(kind: PassphraseState["kind"], problem: string) {
+    if (server.kind !== "signed-in") throw new Error("Sign in first");
+    if (session.kind !== "signed-in" || session.encryption.kind !== kind) throw new Error(problem);
+    return server;
+  }
+
+  function lockedBundle(problem: string): { account: User; bundle: KeyBundle } {
+    const { account, bundle } = signedInWith("locked", problem);
+    if (bundle === null || bundle === "unreachable") throw new Error("Locked without a bundle");
+    return { account, bundle };
+  }
+
+  async function saveBundle(bundle: KeyBundle, replaces: KeyID | null): Promise<User> {
+    try {
+      return await keys.save(bundle, replaces);
+    } catch (error) {
+      if (error instanceof ORPCError && error.code === "KEY_CONFLICT") void check();
+      throw error;
     }
   }
 
-  /**
-   * Signs in as `user`, unless the device last worked as another account,
-   * whose data then goes first, as on signing out. That data may be bound to
-   * no space and the device may hold no key, so nothing else would tell it
-   * is another account's.
-   */
-  async function signInAs(user: User, last: User | null) {
-    if (last && last.userID !== user.userID) return device.resetLocalData();
-    signedIn(user);
+  /** Keeps `key` on this device, with the account as the server saved it. */
+  async function keepKey(account: User, key: AccountKey) {
+    await binding.update((saved) =>
+      saved?.account.userID === account.userID ? { ...saved, account, key } : saved,
+    );
   }
 
-  function signedIn(signedInAccount: User) {
-    // Saved before anything syncs with the account, so a saved session marks every device that may hold its data.
-    sessionCache.write({ account: signedInAccount });
-    account = { kind: "signed-in", account: signedInAccount };
-    update();
-  }
+  const encryption: PassphraseActions = {
+    async setUpPassphrase(passphrase) {
+      const { account } = signedInWith("needs-passphrase", "This account already has a passphrase");
+      const created = await createAccountKey(passphrase, account.userID);
+      const saved = await saveBundle(created.bundle, null);
+      await keepKey(saved, created.key);
+      hear({ kind: "signed-in", account: saved, bundle: created.bundle });
+    },
+    async unlock(passphrase) {
+      const { account, bundle } = lockedBundle("There is no passphrase to unlock");
+      await keepKey(account, await unlockAccountKey(bundle, passphrase, account.userID));
+    },
+    async resetPassphrase(passphrase) {
+      const { account, bundle } = lockedBundle("There is no passphrase to reset");
+      const created = await createAccountKey(passphrase, account.userID);
+      const saved = await saveBundle(created.bundle, bundle.keyID);
+      // The new key stays, so the reloaded app syncs the account's new, empty space.
+      await keepKey(saved, created.key);
+      await device.clearData();
+    },
+    async changePassphrase(currentPassphrase, newPassphrase) {
+      const { account } = signedInWith("ready", "This account has no passphrase yet");
+      const bundle = await keys.read();
+      if (!bundle) throw new Error("This account has no passphrase yet");
+      const changed = await changePassphrase(bundle, {
+        userID: account.userID,
+        currentPassphrase,
+        newPassphrase,
+      });
+      const saved = await saveBundle(changed, bundle.keyID);
+      hear({ kind: "signed-in", account: saved, bundle: changed });
+    },
+  };
 
   const actions: ClientActions = {
     hasUnsyncedChanges: () => data.hasPendingChanges(),
@@ -378,65 +364,24 @@ export function openSession(options: SessionOptions): OpenedSession {
     removeLocalData: () => device.resetLocalData(),
   };
 
-  let confirming: Confirming = { kind: "idle" };
-  function confirm(asking: Promise<User | null>, failures: number) {
-    confirming = { kind: "idle" };
-    asking.then(
-      (current) => {
-        if (closed || account.kind !== "unconfirmed") return;
-        const saved = sessionCache.read();
-        const next = answeredAccount(current, saved);
-        if (next.kind === "signed-in") {
-          signInAs(next.account, saved?.account ?? null).catch((error: unknown) =>
-            console.error("Could not remove another account's data", error),
-          );
-          return;
-        }
-        account = next;
-        update();
-        if (next.kind === "ended") void checkEnded();
-      },
-      (error: unknown) => {
-        if (closed) return;
-        if (!failures) console.warn("Could not reach the server to check the session", error);
-        confirming = {
-          kind: "waiting",
-          timer: setTimeout(confirmAgain, retryDelayMs(failures, CONFIRM_RETRY)),
-          failures: failures + 1,
-        };
-      },
-    );
-  }
-  function confirmAgain() {
-    if (confirming.kind !== "waiting") return;
-    clearTimeout(confirming.timer);
-    if (closed || account.kind !== "unconfirmed") {
-      confirming = { kind: "idle" };
-      return;
-    }
-    confirm(accounts.current(), confirming.failures);
-  }
-  globalThis.addEventListener?.("online", confirmAgain);
-  confirm(accounts.current(), 0);
-  update();
+  void check();
 
   return {
     get session() {
       return session;
     },
     subscribe: sessionListeners.subscribe,
-    signedInAs: (user) => signInAs(user, accountOf(account)),
+    signedInAs: signInAs,
     actions,
-    encryption: encryption.actions,
+    encryption,
     close() {
       if (closed) return;
       closed = true;
-      if (confirming.kind === "waiting") clearTimeout(confirming.timer);
-      globalThis.removeEventListener?.("online", confirmAgain);
+      clearTimeout(retry);
+      globalThis.removeEventListener?.("online", checkAgainNow);
       sessionListeners.clear();
-      unsubscribeEncryption();
       unsubscribeRefused();
-      encryption.close();
+      unsubscribeBinding();
     },
   };
 }

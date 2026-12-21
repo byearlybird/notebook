@@ -3,7 +3,7 @@ import { generateSecret, importSecret } from "@starlingdb/core";
 import { createClientInMemory } from "@starlingdb/worker/memory";
 import { dataFile, LOCAL } from "@byearlybird/starling-client";
 import type { DataTarget } from "@byearlybird/starling-client";
-import { accountData } from "@byearlybird/starling-client/testing";
+import { accountData, memoryBinding } from "@byearlybird/starling-client/testing";
 import { expect, test } from "vite-plus/test";
 import { databases } from "../src/db";
 import { openAllNotebooks } from "../src/notebooks/all-notebooks";
@@ -32,17 +32,16 @@ function setUp() {
     home: (target) => client.open("home", target),
     notebook: (ref) => client.open("notebook", ref),
   };
-  const items = new Map<string, string>();
   const data = accountData<AllNotebooks>({
-    name: "notebook",
     open: (target) => openAllNotebooks(openers, target),
     isEmpty: (all) => all.isEmpty(),
     copy: (from, to) => from.copyInto(to),
-    storage: {
-      getItem: (key) => items.get(key) ?? null,
-      setItem: (key, value) => void items.set(key, value),
-      removeItem: (key) => void items.delete(key),
-    },
+    // Signed in, as the session leaves a device before it starts sync.
+    binding: memoryBinding({
+      account: { userID: "user-ada", email: "ada@example.com", spaceID: "ada" },
+      key: null,
+      spaceID: null,
+    }),
     reload: () => {},
     onSessionRefused: () => () => {},
   });

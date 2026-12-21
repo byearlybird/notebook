@@ -1,5 +1,3 @@
-import * as z from "zod/mini";
-import { UserSchema } from "@studio/contract";
 import type { User } from "@studio/contract";
 import type { ApiClient } from "@studio/contract/client";
 
@@ -21,44 +19,6 @@ export function httpAccountClient(api: ApiClient): AccountClient {
     },
     async deleteAccount() {
       await api.auth.deleteAccount();
-    },
-  };
-}
-
-const SavedSessionSchema = z.object({ account: UserSchema });
-export type SavedSession = z.infer<typeof SavedSessionSchema>;
-
-export interface SessionCache {
-  read(): SavedSession | null;
-  write(session: SavedSession | null): void;
-}
-
-export function localSessionCache(storage: Storage, key: string): SessionCache {
-  return {
-    read() {
-      const saved = storage.getItem(key);
-      if (saved === null) return null;
-      // Only an offline start reads it, and the next session the server confirms replaces it.
-      try {
-        return SavedSessionSchema.parse(JSON.parse(saved));
-      } catch (error) {
-        console.warn("Ignored an unreadable saved session", error);
-        return null;
-      }
-    },
-    write(session) {
-      if (session) storage.setItem(key, JSON.stringify(session));
-      else storage.removeItem(key);
-    },
-  };
-}
-
-export function memorySessionCache(initial: SavedSession | null = null): SessionCache {
-  let saved = initial;
-  return {
-    read: () => saved,
-    write: (session) => {
-      saved = session;
     },
   };
 }

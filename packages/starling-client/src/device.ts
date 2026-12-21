@@ -1,5 +1,3 @@
-import type { SessionCache } from "./accounts";
-
 /** Both methods reload the app, so they may never resolve. */
 export interface Device {
   /** Keeps the session and key. */
@@ -7,13 +5,6 @@ export interface Device {
   /** Deletes the key and saved session too. */
   resetLocalData(): Promise<void>;
 }
-
-export type StorageNames = {
-  /** An IndexedDB database. */
-  keys: string;
-  /** A `localStorage` key. */
-  session: string;
-};
 
 function deleteDatabase(name: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -24,10 +15,10 @@ function deleteDatabase(name: string): Promise<void> {
   });
 }
 
+/** `bindingDatabase` is the IndexedDB database that holds the binding. */
 export function webviewDevice(
-  names: StorageNames,
+  bindingDatabase: string,
   records: { delete(): Promise<void> },
-  session: SessionCache,
 ): Device {
   const reload = () => window.location.reload();
   return {
@@ -36,9 +27,9 @@ export function webviewDevice(
       reload();
     },
     async resetLocalData() {
-      await Promise.all([records.delete(), deleteDatabase(names.keys)]);
-      // Last, since a saved session is how the next start knows data is left to remove if a deletion failed.
-      session.write(null);
+      await records.delete();
+      // Last, since the binding is how the next start knows data is left to remove if a deletion failed.
+      await deleteDatabase(bindingDatabase);
       reload();
     },
   };

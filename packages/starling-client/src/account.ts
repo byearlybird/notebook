@@ -4,7 +4,8 @@ import { createApiClient } from "@studio/contract/client";
 import type { OpenOptions } from "@starlingdb/worker";
 import { accountData, dataFile } from "./account-data";
 import type { AppData, DataHandle, DataTarget } from "./account-data";
-import type { StorageNames } from "./device";
+import { indexedDBBinding } from "./binding";
+import { webviewDevice } from "./device";
 import { openSession } from "./session";
 import type { OpenedSession } from "./session";
 import { httpSignIn } from "./sign-in";
@@ -12,13 +13,13 @@ import type { SignInActions } from "./sign-in";
 
 export type ConnectOptions = {
   /**
-   * Prefixes what the app keeps on the device besides its records: `<name>:keys`, `<name>:session`,
-   * `<name>:space` and `<name>:device`.
+   * Prefixes what the app keeps on the device besides its records: `<name>:keys`, the IndexedDB
+   * database that holds the binding, and `<name>:device` in localStorage.
    */
   name: string;
   server: { url: string | URL; fetch: typeof globalThis.fetch };
-  /** Keeps names an app used before. */
-  names?: Partial<StorageNames>;
+  /** Keeps names an app used before. `keys` names the binding's database. */
+  names?: { keys?: string };
 };
 
 export type SyncedFile = {
@@ -112,15 +113,20 @@ export function connect({ name, server, names }: ConnectOptions): Connection {
       };
     },
     openAccount(appData) {
+      const database = names?.keys ?? `${name}:keys`;
+      const binding = indexedDBBinding(database, {
+        session: `${name}:session`,
+        space: `${name}:space`,
+      });
       const data = accountData({
         ...appData,
-        name,
-        storage: localStorage,
+        binding,
         reload: () => window.location.reload(),
         onSessionRefused: syncs.onSessionRefused,
       });
       const api = createApiClient(server.url, server.fetch);
-      const session = openSession({ name, data: data.session, names, api });
+      const device = webviewDevice(database, data.session);
+      const session = openSession({ data: data.session, binding, device, api });
       // Once the session knows who the device works as, it has started sync if it is going to.
       function settleOnceStarted() {
         if (session.session.kind !== "starting") data.settle();

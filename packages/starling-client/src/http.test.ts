@@ -4,10 +4,10 @@ import type { User } from "@studio/contract";
 import { createApiClient } from "@studio/contract/client";
 import { httpAccountClient } from "./accounts";
 import { httpSignIn } from "./sign-in";
-import { httpKeyClient, memoryDeviceKeys } from "./keys";
+import { httpKeyClient } from "./keys";
+import { memoryBinding } from "./binding";
 import { accountKeys, ada, fakeData, fakeDevice, waitForEncryption } from "./test-utils";
 import { openSession } from "./session";
-import { memorySessionCache } from "./accounts";
 
 const routes = new URL("https://sync.example/api/");
 
@@ -98,11 +98,10 @@ test("openSession reaches every route through its client, and never the page's f
   const { calls, api } = serve((url) =>
     Response.json(url.pathname.endsWith("/keys") ? { bundle: null } : { me: ada }),
   );
+  const binding = memoryBinding();
   const session = openSession({
-    name: "shelled",
-    data: fakeData().data,
-    deviceKeys: memoryDeviceKeys(),
-    session: memorySessionCache(),
+    data: fakeData(binding).data,
+    binding,
     device: fakeDevice(),
     api,
   });

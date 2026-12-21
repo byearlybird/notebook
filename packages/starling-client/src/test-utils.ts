@@ -4,14 +4,13 @@ import type { AccountKey, KeyBundle } from "./account-key";
 import type { User } from "@studio/contract";
 import { createApiClient, ORPCError } from "@studio/contract/client";
 import type { KeyID, SpaceID } from "@studio/contract/ids";
-import { memorySessionCache } from "./accounts";
-import type { AccountClient, SessionCache } from "./accounts";
+import type { AccountClient } from "./accounts";
+import { memoryBinding } from "./binding";
+import type { Binding, BindingStore } from "./binding";
 import type { Device } from "./device";
-import { memoryDeviceKeys } from "./keys";
-import type { DeviceKeys, KeyClient } from "./keys";
-import { openSession, SpaceMismatchError } from "./session";
-import type { OpenedSession, Session, SessionData } from "./session";
-import type { PassphraseState } from "./passphrase";
+import type { KeyClient } from "./keys";
+import { openSession } from "./session";
+import type { OpenedSession, PassphraseState, Session, SessionData } from "./session";
 
 export const ada: User = {
   userID: "user-ada",
@@ -47,8 +46,9 @@ export const accountKeys = Object.fromEntries(
     ),
   ),
 );
-export const unlockedFor = (account: User) =>
-  memoryDeviceKeys({ userID: account.userID, key: accountKeys[account.userID]!.key });
+/** A device bound to `account`, holding its key unless `key` says otherwise. */
+export const boundTo = (account: User, binding: Partial<Binding> = {}): BindingStore =>
+  memoryBinding({ account, key: accountKeys[account.userID]!.key, spaceID: null, ...binding });
 
 /** `undefined` stands for an unreachable server. */
 export function fakeKeys(
@@ -101,12 +101,11 @@ export function fakeAccounts(session: User | null | undefined, account = ada) {
 }
 
 /**
- * Syncs with one space once started, as a database file does, and refuses any other; `boundTo` is a
- * space it synced with before.
+ * Syncs with one space once started, as a database file does, and refuses any other than the one
+ * the binding names.
  */
-export function fakeData(initial: { boundTo?: SpaceID; pending?: boolean } = {}) {
+export function fakeData(binding: BindingStore, initial: { pending?: boolean } = {}) {
   const state = {
-    boundTo: initial.boundTo ?? null,
     pending: initial.pending ?? false,
     syncing: null as SpaceID | null,
     synced: new Set<string>(),
@@ -114,9 +113,11 @@ export function fakeData(initial: { boundTo?: SpaceID; pending?: boolean } = {})
   const refused = new Set<(error: unknown) => void>();
   const data = {
     startSync: vi.fn(async (_key: AccountKey, spaceID: SpaceID) => {
-      if (state.boundTo !== null && state.boundTo !== spaceID)
-        throw new SpaceMismatchError(state.boundTo, spaceID);
-      state.boundTo = spaceID;
+      const saved = await binding.read();
+      if (!saved) throw new Error("Sign in first");
+      if (saved.spaceID !== null && saved.spaceID !== spaceID)
+        throw new Error(`Bound to ${saved.spaceID}, not ${spaceID}`);
+      await binding.update((current) => current && { ...current, spaceID });
       state.syncing = spaceID;
       state.synced.add(spaceID);
     }),
@@ -143,10 +144,10 @@ export function fakeDevice() {
 
 export type TestOptions = {
   accounts: ReturnType<typeof fakeAccounts>;
+  /** Defaults to none: a device that never signed in. */
+  binding?: BindingStore;
   keys?: KeyClient;
-  deviceKeys?: DeviceKeys;
   data?: SessionData;
-  saved?: SessionCache;
 };
 
 const unreachableApi = createApiClient("https://server.test/api/", () =>
@@ -155,18 +156,16 @@ const unreachableApi = createApiClient("https://server.test/api/", () =>
 
 export function openTestSession(options: TestOptions) {
   const device = fakeDevice();
-  const saved = options.saved ?? memorySessionCache();
+  const binding = options.binding ?? memoryBinding();
   const session = openSession({
-    name: "test",
-    data: options.data ?? fakeData().data,
+    data: options.data ?? fakeData(binding).data,
+    binding,
+    device,
     api: unreachableApi,
     accounts: options.accounts,
-    session: saved,
-    device,
     keys: options.keys ?? fakeKeys(options.accounts.who),
-    deviceKeys: options.deviceKeys ?? unlockedFor(ada),
   });
-  return { session, device, saved };
+  return { session, device, binding };
 }
 
 export async function waitFor(condition: () => boolean, timeoutMs = 10_000) {

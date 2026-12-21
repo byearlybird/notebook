@@ -1,12 +1,11 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { createAccountKey, unlockAccountKey, WrongPassphraseError } from "./account-key";
-import { memorySessionCache } from "./accounts";
-import type { SavedSession } from "./accounts";
-import { memoryDeviceKeys } from "./keys";
+import { memoryBinding } from "./binding";
 import {
   accountKeys,
   ada,
+  boundTo,
   fakeAccounts,
   fakeData,
   fakeKeys,
@@ -14,7 +13,6 @@ import {
   openTestSession,
   passphrases,
   resetSpaces,
-  unlockedFor,
   waitFor,
   waitForEncryption,
   waitForSession,
@@ -24,9 +22,10 @@ import {
 beforeEach(resetSpaces);
 
 test("a signed-in device holding the account's key syncs its personal space with that key", async () => {
-  const { data, state } = fakeData();
+  const binding = boundTo(ada);
+  const { data, state } = fakeData(binding);
   const accounts = fakeAccounts(ada);
-  const { session, saved } = openTestSession({ accounts, data });
+  const { session } = openTestSession({ accounts, binding, data });
   try {
     expect(await waitForSyncing(session)).toEqual({
       kind: "signed-in",
@@ -35,7 +34,7 @@ test("a signed-in device holding the account's key syncs its personal space with
       encryption: { kind: "ready" },
     });
     await waitFor(() => state.synced.has("space-ada"));
-    expect(saved.read()).toEqual({ account: ada });
+    expect((await binding.read())?.account).toEqual(ada);
     expect(accounts.current).toHaveBeenCalledTimes(1);
     expect(data.startSync).toHaveBeenCalledWith(accountKeys[ada.userID]!.key, ada.spaceID);
   } finally {
@@ -44,9 +43,9 @@ test("a signed-in device holding the account's key syncs its personal space with
 });
 
 test("a device without the account's key is locked until it unlocks with the passphrase", async () => {
-  const { data, state } = fakeData();
-  const deviceKeys = memoryDeviceKeys();
-  const { session } = openTestSession({ accounts: fakeAccounts(ada), data, deviceKeys });
+  const binding = memoryBinding();
+  const { data, state } = fakeData(binding);
+  const { session } = openTestSession({ accounts: fakeAccounts(ada), binding, data });
   try {
     expect(await waitForEncryption(session, "locked")).toEqual({
       kind: "signed-in",
@@ -62,7 +61,7 @@ test("a device without the account's key is locked until it unlocks with the pas
     await session.encryption.unlock(passphrases[ada.userID]!);
     expect(session.session).toMatchObject({ kind: "signed-in", encryption: { kind: "ready" } });
     await waitFor(() => state.synced.has("space-ada"));
-    expect((await deviceKeys.read())?.key.keyID).toBe(accountKeys[ada.userID]!.key.keyID);
+    expect((await binding.read())?.key?.keyID).toBe(accountKeys[ada.userID]!.key.keyID);
   } finally {
     session.close();
   }
@@ -71,9 +70,9 @@ test("a device without the account's key is locked until it unlocks with the pas
 test("an account without a key sets one up with a passphrase, and syncs the new space it starts", async () => {
   const accounts = fakeAccounts(ada);
   const keys = fakeKeys(accounts.who, {});
-  const { data, state } = fakeData();
-  const deviceKeys = memoryDeviceKeys();
-  const { session } = openTestSession({ accounts, keys, data, deviceKeys });
+  const binding = memoryBinding();
+  const { data, state } = fakeData(binding);
+  const { session } = openTestSession({ accounts, keys, binding, data });
   try {
     await waitForEncryption(session, "needs-passphrase");
     await expect(session.encryption.setUpPassphrase("short")).rejects.toThrow(
@@ -81,13 +80,12 @@ test("an account without a key sets one up with a passphrase, and syncs the new 
     );
     expect(keys.save).not.toHaveBeenCalled();
 
-    accounts.current.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     await session.encryption.setUpPassphrase("a long new passphrase");
     const [bundle, replaces] = keys.save.mock.calls[0]!;
     expect(replaces).toBeNull();
     await waitFor(() => state.synced.has(`space-ada+${bundle.keyID}`));
     expect(state.synced.has("space-ada")).toBe(false);
-    expect((await deviceKeys.read())?.key.keyID).toBe(bundle.keyID);
+    expect((await binding.read())?.key?.keyID).toBe(bundle.keyID);
   } finally {
     session.close();
   }
@@ -96,7 +94,7 @@ test("an account without a key sets one up with a passphrase, and syncs the new 
 test("setting up loses to another device that set up first, and then asks for that device's passphrase", async () => {
   const accounts = fakeAccounts(ada);
   const keys = fakeKeys(accounts.who, {});
-  const { session } = openTestSession({ accounts, keys, deviceKeys: memoryDeviceKeys() });
+  const { session } = openTestSession({ accounts, keys });
   try {
     await waitForEncryption(session, "needs-passphrase");
     keys.bundles[ada.userID] = accountKeys[ada.userID]!.bundle;
@@ -110,19 +108,19 @@ test("setting up loses to another device that set up first, and then asks for th
 });
 
 test("a forgotten passphrase starts over with a new key, deleting this device's data but keeping the key", async () => {
-  const { data, state } = fakeData({ boundTo: ada.spaceID, pending: true });
+  const binding = boundTo(ada, { key: null, spaceID: ada.spaceID });
+  const { data, state } = fakeData(binding, { pending: true });
   const accounts = fakeAccounts(ada);
   const keys = fakeKeys(accounts.who);
-  const deviceKeys = memoryDeviceKeys();
-  const { session, device } = openTestSession({ accounts, keys, data, deviceKeys });
+  const { session, device } = openTestSession({ accounts, keys, binding, data });
   try {
     await waitForEncryption(session, "locked");
     await session.encryption.resetPassphrase("a long new passphrase");
     expect(device.clearData).toHaveBeenCalledTimes(1);
     const [bundle, replaces] = keys.save.mock.calls[0]!;
     expect(replaces).toBe(accountKeys[ada.userID]!.bundle.keyID);
-    expect(await deviceKeys.read()).toMatchObject({
-      userID: ada.userID,
+    expect(await binding.read()).toMatchObject({
+      account: { userID: ada.userID },
       key: { keyID: bundle.keyID },
     });
     expect(device.resetLocalData).not.toHaveBeenCalled();
@@ -132,36 +130,9 @@ test("a forgotten passphrase starts over with a new key, deleting this device's 
   }
 });
 
-test("after a reset on another device, this one never syncs the old key, and unlocking the new one removes its data", async () => {
-  const { data, state } = fakeData({ boundTo: ada.spaceID, pending: true });
-  const accounts = fakeAccounts(ada);
-  const keys = fakeKeys(accounts.who);
-  const { bundle } = await createAccountKey("the reset passphrase", ada.userID, {
-    iterations: 1000,
-  });
-  await keys.save(bundle, keys.bundles[ada.userID]!.keyID);
-  const { session, device } = openTestSession({
-    accounts,
-    keys,
-    data,
-    deviceKeys: unlockedFor(ada),
-  });
-  try {
-    expect(await waitForEncryption(session, "locked")).toMatchObject({
-      encryption: { resetElsewhere: true },
-    });
-    expect(state.synced.size).toBe(0);
-    await session.encryption.unlock("the reset passphrase");
-    await waitFor(() => device.clearData.mock.calls.length > 0);
-    expect(device.resetLocalData).not.toHaveBeenCalled();
-    expect(state.synced.size).toBe(0);
-  } finally {
-    session.close();
-  }
-});
-
 test("after a reset on another device, a key the server could not be asked about stays unchecked until it can", async () => {
-  const { data } = fakeData({ boundTo: ada.spaceID, pending: true });
+  const binding = boundTo(ada, { spaceID: ada.spaceID });
+  const { data } = fakeData(binding, { pending: true });
   const accounts = fakeAccounts(ada);
   const keys = fakeKeys(accounts.who);
   const { bundle } = await createAccountKey("the reset passphrase", ada.userID, {
@@ -169,13 +140,7 @@ test("after a reset on another device, a key the server could not be asked about
   });
   await keys.save(bundle, keys.bundles[ada.userID]!.keyID);
   keys.read.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-  const { session, device } = openTestSession({
-    accounts,
-    keys,
-    data,
-    deviceKeys: unlockedFor(ada),
-    saved: memorySessionCache({ account: ada }),
-  });
+  const { session, device } = openTestSession({ accounts, keys, binding, data });
   try {
     await waitFor(() => keys.read.mock.calls.length > 0);
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -192,7 +157,8 @@ test("after a reset on another device, a key the server could not be asked about
 });
 
 test("after a reset on another device, a saved session asks for the new passphrase before removing its data", async () => {
-  const { data, state } = fakeData({ boundTo: ada.spaceID, pending: true });
+  const binding = boundTo(ada, { spaceID: ada.spaceID });
+  const { data, state } = fakeData(binding, { pending: true });
   const accounts = fakeAccounts(ada);
   const keys = fakeKeys(accounts.who);
   const { bundle } = await createAccountKey("the reset passphrase", ada.userID, {
@@ -205,13 +171,7 @@ test("after a reset on another device, a saved session asks for the new passphra
     await new Promise((resolve) => setTimeout(resolve, 50));
     return answered();
   });
-  const { session, device } = openTestSession({
-    accounts,
-    keys,
-    data,
-    deviceKeys: unlockedFor(ada),
-    saved: memorySessionCache({ account: ada }),
-  });
+  const { session, device } = openTestSession({ accounts, keys, binding, data });
   try {
     expect(await waitForEncryption(session, "locked")).toMatchObject({
       encryption: { resetElsewhere: true },
@@ -230,7 +190,7 @@ test("after a reset on another device, a saved session asks for the new passphra
 test("changing the passphrase keeps the key", async () => {
   const accounts = fakeAccounts(ada);
   const keys = fakeKeys(accounts.who);
-  const { session } = openTestSession({ accounts, keys });
+  const { session } = openTestSession({ accounts, keys, binding: boundTo(ada) });
   try {
     await waitForSyncing(session);
     await expect(
@@ -250,42 +210,45 @@ test("changing the passphrase keeps the key", async () => {
 });
 
 test("signed-out devices sync nothing, and once signed in their data joins the account", async () => {
-  const { data, state } = fakeData({ pending: true });
+  const binding = memoryBinding();
+  const { data, state } = fakeData(binding, { pending: true });
   const accounts = fakeAccounts(null);
-  const { session, saved } = openTestSession({ accounts, data });
+  const { session } = openTestSession({ accounts, binding, data });
   const states: string[] = [];
   try {
     await waitForSession(session, "signed-out");
-    session.subscribe(() => states.push(session.session.kind));
+    session.subscribe(() => {
+      if (states.at(-1) !== session.session.kind) states.push(session.session.kind);
+    });
     expect(data.startSync).not.toHaveBeenCalled();
     await session.signedInAs(accounts.signIn());
-    expect(saved.read()).toEqual({ account: ada });
-    await waitFor(() => state.synced.has("space-ada"));
+    expect((await binding.read())?.account).toEqual(ada);
+    await waitForEncryption(session, "locked");
     expect(states).toEqual(["starting", "signed-in"]);
+    await session.encryption.unlock(passphrases[ada.userID]!);
+    await waitFor(() => state.synced.has("space-ada"));
   } finally {
     session.close();
   }
 });
 
-test("data left by another account leaves the device when someone else signs in, before anything syncs", async () => {
-  const { data, state } = fakeData({ boundTo: ada.spaceID, pending: true });
-  const { session, device } = openTestSession({ accounts: fakeAccounts(grace), data });
+test("data left by another account leaves the device when the server confirms someone else", async () => {
+  const binding = boundTo(ada, { spaceID: ada.spaceID });
+  const { data } = fakeData(binding, { pending: true });
+  const { session, device } = openTestSession({ accounts: fakeAccounts(grace), binding, data });
   try {
     await waitFor(() => device.resetLocalData.mock.calls.length === 1);
-    expect(state.synced.size).toBe(0);
+    expect(device.clearData).not.toHaveBeenCalled();
   } finally {
     session.close();
   }
 });
 
 test("data bound to another space leaves before anything syncs, even when this device holds the signed-in account's key", async () => {
-  const { data, state } = fakeData({ boundTo: ada.spaceID, pending: true });
-  // Grace's key on a device whose data synced with Ada's space, as a deletion that failed partway would leave it.
-  const { session, device } = openTestSession({
-    accounts: fakeAccounts(grace),
-    data,
-    deviceKeys: unlockedFor(grace),
-  });
+  // A binding no device writes, so it stands for any whose space and account disagree.
+  const binding = boundTo(grace, { spaceID: ada.spaceID });
+  const { data, state } = fakeData(binding, { pending: true });
+  const { session, device } = openTestSession({ accounts: fakeAccounts(grace), binding, data });
   try {
     await waitFor(() => device.clearData.mock.calls.length === 1);
     expect(state.synced.size).toBe(0);
@@ -295,14 +258,10 @@ test("data bound to another space leaves before anything syncs, even when this d
 });
 
 test("data that never synced leaves when another account signs in after the session ended, though the device holds no key", async () => {
-  const { data, state } = fakeData({ pending: true });
+  const binding = boundTo(ada, { key: null });
+  const { data, state } = fakeData(binding, { pending: true });
   const accounts = fakeAccounts(null, grace);
-  const { session, device } = openTestSession({
-    accounts,
-    data,
-    saved: memorySessionCache({ account: ada }),
-    deviceKeys: memoryDeviceKeys(),
-  });
+  const { session, device } = openTestSession({ accounts, binding, data });
   try {
     await waitForSession(session, "ended");
     await session.signedInAs(accounts.signIn());
@@ -315,30 +274,22 @@ test("data that never synced leaves when another account signs in after the sess
 });
 
 test("data that never synced leaves when the server confirms another account than the saved session's", async () => {
-  const { data, state } = fakeData({ pending: true });
-  const { session, device, saved } = openTestSession({
-    accounts: fakeAccounts(grace),
-    data,
-    saved: memorySessionCache({ account: ada }),
-    deviceKeys: memoryDeviceKeys(),
-  });
+  const binding = boundTo(ada, { key: null });
+  const { data, state } = fakeData(binding, { pending: true });
+  const { session, device } = openTestSession({ accounts: fakeAccounts(grace), binding, data });
   try {
     await waitFor(() => device.resetLocalData.mock.calls.length === 1);
-    expect(saved.read()).toEqual({ account: ada });
+    expect((await binding.read())?.account).toEqual(ada);
     expect(state.synced.size).toBe(0);
   } finally {
     session.close();
   }
 });
 
-test("data bound to another account stays while the server cannot confirm who is signed in", async () => {
-  const { data } = fakeData({ boundTo: ada.spaceID, pending: true });
-  const { session, device } = openTestSession({
-    accounts: fakeAccounts(undefined),
-    data,
-    saved: memorySessionCache({ account: grace }),
-    deviceKeys: unlockedFor(grace),
-  });
+test("data bound to another account stays, and never syncs, while the server cannot confirm who is signed in", async () => {
+  const binding = boundTo(grace, { spaceID: ada.spaceID });
+  const { data } = fakeData(binding, { pending: true });
+  const { session, device } = openTestSession({ accounts: fakeAccounts(undefined), binding, data });
   try {
     expect(await waitForSyncing(session)).toEqual({
       kind: "signed-in",
@@ -346,27 +297,10 @@ test("data bound to another account stays while the server cannot confirm who is
       confirmed: false,
       encryption: { kind: "ready" },
     });
-    // Long enough for the start to find the data bound to Ada's space.
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(data.startSync).toHaveBeenCalled();
+    expect(data.startSync).not.toHaveBeenCalled();
     expect(device.resetLocalData).not.toHaveBeenCalled();
     expect(device.clearData).not.toHaveBeenCalled();
-  } finally {
-    session.close();
-  }
-});
-
-test("signing in saves the session before data syncs, so the device knows it holds the account's data", async () => {
-  const { data } = fakeData();
-  const saved = memorySessionCache();
-  let savedAtStart: SavedSession | null | undefined;
-  data.startSync.mockImplementationOnce(async () => {
-    savedAtStart = saved.read();
-  });
-  const { session } = openTestSession({ accounts: fakeAccounts(ada), data, saved });
-  try {
-    await waitFor(() => savedAtStart !== undefined);
-    expect(savedAtStart).toEqual({ account: ada });
   } finally {
     session.close();
   }
@@ -375,7 +309,7 @@ test("signing in saves the session before data syncs, so the device knows it hol
 test("a session the server ended removes this device's data, as signing out does, when nothing is unsynced", async () => {
   const { session, device } = openTestSession({
     accounts: fakeAccounts(null),
-    saved: memorySessionCache({ account: ada }),
+    binding: boundTo(ada),
   });
   try {
     await waitFor(() => device.resetLocalData.mock.calls.length > 0);
@@ -386,12 +320,11 @@ test("a session the server ended removes this device's data, as signing out does
 });
 
 test("a session that ended before changes synced keeps them until the user signs in again to sync them, or removes them", async () => {
-  const saved: SavedSession = { account: ada };
-
+  const removingBinding = boundTo(ada, { spaceID: ada.spaceID });
   const removing = openTestSession({
     accounts: fakeAccounts(null),
-    data: fakeData({ boundTo: ada.spaceID, pending: true }).data,
-    saved: memorySessionCache(saved),
+    binding: removingBinding,
+    data: fakeData(removingBinding, { pending: true }).data,
   });
   try {
     expect(await waitForSession(removing.session, "ended")).toEqual({
@@ -406,18 +339,15 @@ test("a session that ended before changes synced keeps them until the user signs
     removing.session.close();
   }
 
-  const { data, state } = fakeData({ boundTo: ada.spaceID, pending: true });
+  const binding = boundTo(ada, { spaceID: ada.spaceID });
+  const { data } = fakeData(binding, { pending: true });
   const accounts = fakeAccounts(null);
-  const { session, device } = openTestSession({
-    accounts,
-    data,
-    saved: memorySessionCache(saved),
-  });
+  const { session, device } = openTestSession({ accounts, binding, data });
   try {
     await waitForSession(session, "ended");
-    expect(state.synced.size).toBe(0);
+    const starts = data.startSync.mock.calls.length;
     await session.signedInAs(accounts.signIn());
-    await waitFor(() => state.synced.has("space-ada"));
+    await waitFor(() => data.startSync.mock.calls.length > starts);
     expect(device.resetLocalData).not.toHaveBeenCalled();
   } finally {
     session.close();
@@ -425,9 +355,10 @@ test("a session that ended before changes synced keeps them until the user signs
 });
 
 test("a session that ends while the app is open is noticed when the server refuses a sync, and its data leaves when nothing is unsynced", async () => {
-  const { data, state, refuse } = fakeData();
+  const binding = boundTo(ada);
+  const { data, state, refuse } = fakeData(binding);
   const accounts = fakeAccounts(ada);
-  const { session, device } = openTestSession({ accounts, data });
+  const { session, device } = openTestSession({ accounts, binding, data });
   try {
     await waitForSyncing(session);
     await waitFor(() => state.syncing === ada.spaceID);
@@ -440,9 +371,10 @@ test("a session that ends while the app is open is noticed when the server refus
 });
 
 test("a session that ends while the app is open keeps changes that have not synced", async () => {
-  const { data, state, refuse } = fakeData();
+  const binding = boundTo(ada);
+  const { data, state, refuse } = fakeData(binding);
   const accounts = fakeAccounts(ada);
-  const { session, device } = openTestSession({ accounts, data });
+  const { session, device } = openTestSession({ accounts, binding, data });
   try {
     await waitForSyncing(session);
     await accounts.signOut();
@@ -456,9 +388,10 @@ test("a session that ends while the app is open keeps changes that have not sync
 });
 
 test("a sync refused for a session the server still knows changes nothing", async () => {
-  const { data, state, refuse } = fakeData();
+  const binding = boundTo(ada);
+  const { data, state, refuse } = fakeData(binding);
   const accounts = fakeAccounts(ada);
-  const { session, device } = openTestSession({ accounts, data });
+  const { session, device } = openTestSession({ accounts, binding, data });
   try {
     await waitForSyncing(session);
     state.pending = true;
@@ -471,32 +404,29 @@ test("a sync refused for a session the server still knows changes nothing", asyn
   }
 });
 
-test("a device without a key whose session ended finds out when it asks for the account's key", async () => {
+test("a session that ends before the account's key is read leaves the device signed out", async () => {
   // The server knows the session when first asked who is signed in, and not by the time the key is read.
   const accounts = fakeAccounts(null);
   accounts.current.mockResolvedValueOnce(ada);
-  const { session, device } = openTestSession({ accounts, deviceKeys: memoryDeviceKeys() });
+  const { session, binding } = openTestSession({ accounts });
   try {
-    await waitFor(() => device.resetLocalData.mock.calls.length > 0);
-    expect(accounts.current).toHaveBeenCalledTimes(2);
+    await waitForSession(session, "signed-out");
+    expect(accounts.current).toHaveBeenCalledTimes(1);
+    expect(await binding.read()).toBeNull();
   } finally {
     session.close();
   }
 });
 
 test("offline devices with a saved session keep syncing its space, and fresh ones sync nothing", async () => {
-  const kept = fakeData({ boundTo: ada.spaceID, pending: true });
-  const saved: SavedSession = { account: ada };
-  const offline = openTestSession({
-    accounts: fakeAccounts(undefined),
-    data: kept.data,
-    saved: memorySessionCache(saved),
-  });
-  const fresh = fakeData();
+  const binding = boundTo(ada, { spaceID: ada.spaceID });
+  const kept = fakeData(binding, { pending: true });
+  const offline = openTestSession({ accounts: fakeAccounts(undefined), binding, data: kept.data });
+  const fresh = fakeData(memoryBinding());
   const freshDevice = openTestSession({ accounts: fakeAccounts(undefined), data: fresh.data });
   try {
     await waitFor(() => kept.state.syncing === ada.spaceID);
-    expect(offline.saved.read()).toEqual(saved);
+    expect((await binding.read())?.account).toEqual(ada);
     expect(freshDevice.session.session).toEqual({ kind: "starting", account: null });
     expect(fresh.data.startSync).not.toHaveBeenCalled();
   } finally {
@@ -508,12 +438,11 @@ test("offline devices with a saved session keep syncing its space, and fresh one
 test("a session the server could not confirm at start is confirmed once the server is reachable", async () => {
   const accounts = fakeAccounts(ada);
   accounts.current.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-  const { session } = openTestSession({ accounts, deviceKeys: unlockedFor(ada) });
+  const { session } = openTestSession({ accounts, binding: boundTo(ada) });
   try {
-    await waitFor(() => accounts.current.mock.calls.length === 1);
-    expect(session.session).toMatchObject({ kind: "starting", account: null });
+    expect(await waitForSyncing(session)).toMatchObject({ confirmed: false });
     globalThis.dispatchEvent(new Event("online"));
-    expect(await waitForSyncing(session)).toMatchObject({ confirmed: true });
+    await waitFor(() => session.session.kind === "signed-in" && session.session.confirmed);
   } finally {
     session.close();
   }
@@ -521,7 +450,7 @@ test("a session the server could not confirm at start is confirmed once the serv
 
 test("signing out ends the session, then removes this device's data", async () => {
   const accounts = fakeAccounts(ada);
-  const { session, device } = openTestSession({ accounts });
+  const { session, device } = openTestSession({ accounts, binding: boundTo(ada) });
   try {
     await waitForSyncing(session);
     await session.actions.signOut();
@@ -535,7 +464,7 @@ test("signing out ends the session, then removes this device's data", async () =
 test("a session that cannot reach the server keeps its data when signing out fails", async () => {
   const accounts = fakeAccounts(ada);
   accounts.signOut.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-  const { session, device } = openTestSession({ accounts });
+  const { session, device } = openTestSession({ accounts, binding: boundTo(ada) });
   try {
     await waitForSyncing(session);
     await expect(session.actions.signOut()).rejects.toThrow("Failed to fetch");
@@ -548,7 +477,7 @@ test("a session that cannot reach the server keeps its data when signing out fai
 test("deleting the account removes this device's data only once the server has deleted it", async () => {
   const accounts = fakeAccounts(ada);
   accounts.deleteAccount.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-  const { session, device } = openTestSession({ accounts });
+  const { session, device } = openTestSession({ accounts, binding: boundTo(ada) });
   try {
     await waitForSyncing(session);
     await expect(session.actions.deleteAccount()).rejects.toThrow("Failed to fetch");
@@ -562,8 +491,9 @@ test("deleting the account removes this device's data only once the server has d
 });
 
 test("actions refuse the states they do not belong to, and a closed session stops notifying", async () => {
-  const { data, refuse } = fakeData();
-  const { session } = openTestSession({ accounts: fakeAccounts(null), data });
+  const binding = memoryBinding();
+  const { data, refuse } = fakeData(binding);
+  const { session } = openTestSession({ accounts: fakeAccounts(null), binding, data });
   const listener = vi.fn();
   session.subscribe(listener);
   await waitForSession(session, "signed-out");
@@ -579,18 +509,15 @@ test("actions refuse the states they do not belong to, and a closed session stop
 });
 
 test("a device that never synced starts syncing its saved session's space before the server confirms it", async () => {
-  const { data, state } = fakeData();
+  const binding = boundTo(ada);
+  const { data, state } = fakeData(binding);
   let reachable = false;
   const accounts = fakeAccounts(ada);
   accounts.current.mockImplementation(async () => {
     await waitFor(() => reachable);
     return ada;
   });
-  const { session } = openTestSession({
-    accounts,
-    data,
-    saved: memorySessionCache({ account: ada }),
-  });
+  const { session } = openTestSession({ accounts, binding, data });
   try {
     await waitFor(() => state.syncing === ada.spaceID);
     expect(session.session).toEqual({
