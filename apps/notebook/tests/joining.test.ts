@@ -6,7 +6,8 @@ import type { DataTarget } from "@byearlybird/starling-client";
 import { accountData, memoryBinding } from "@byearlybird/starling-client/testing";
 import { expect, test } from "vite-plus/test";
 import { databases } from "../src/db";
-import { openAllNotebooks } from "../src/notebooks/all-notebooks";
+import { setFieldKey } from "../src/libs/encryption";
+import { homeOf, notebookOf, openAllNotebooks } from "../src/notebooks/all-notebooks";
 import type { AllNotebooks, NotebookOpeners, NotebookRef } from "../src/notebooks/all-notebooks";
 import { FIRST_NOTEBOOK } from "../src/notebooks/notebook-list";
 import { dayKey } from "./testing";
@@ -14,23 +15,22 @@ import { dayKey } from "./testing";
 // The file logic is Starling's, tested there. This is the notebook's part of it, run
 // through the database's client as the page runs it.
 
+// The page derives this from the secret and sends it to the worker (client.ts).
+const fieldKey = new Uint8Array(32).fill(1);
+setFieldKey(fieldKey);
+
 function setUp() {
+  const home = (target: DataTarget) => ({ file: dataFile("notebook-home", target) });
+  const notebook = ({ target, notebookID }: NotebookRef) => ({
+    file: dataFile(`notebook-${notebookID}`, target),
+  });
   const client = createClientInMemory(databases, {
     device: "test",
-    open: {
-      home: (target: DataTarget) => ({
-        file: dataFile("notebook-home", target),
-        secret: target.kind === "account-syncing" ? target.secret : undefined,
-      }),
-      notebook: ({ target, notebookID }: NotebookRef) => ({
-        file: dataFile(`notebook-${notebookID}`, target),
-        secret: target.kind === "account-syncing" ? target.secret : undefined,
-      }),
-    },
+    open: { home, notebook, accountHome: home, accountNotebook: notebook },
   });
   const openers: NotebookOpeners = {
-    home: (target) => client.open("home", target),
-    notebook: (ref) => client.open("notebook", ref),
+    home: (target) => client.open(...homeOf(target)),
+    notebook: (ref) => client.open(...notebookOf(ref)),
   };
   const data = accountData<AllNotebooks>({
     open: (target) => openAllNotebooks(openers, target),
@@ -90,8 +90,7 @@ test("what a device wrote signed out joins the account on signing in, every note
 
 test("a notebook the account deleted joins it as a new notebook, as its ID is retired there", async () => {
   const { openers, data } = setUp();
-  const secret = await importSecret(generateSecret());
-  const account: DataTarget = { kind: "account-syncing", spaceID: "ada", secret };
+  const account: DataTarget = { kind: "account-syncing", spaceID: "ada", fieldKey };
   const accountHome = openers.home(account);
   await accountHome.mutate.addNotebook(newDatabaseID(), "Work");
   await accountHome.mutate.deleteNotebook(FIRST_NOTEBOOK);
@@ -100,7 +99,7 @@ test("a notebook the account deleted joins it as a new notebook, as its ID is re
     icon: "book",
   });
 
-  await data.start(secret, "ada");
+  await data.start(await importSecret(generateSecret()), "ada");
 
   const listed = await accountHome.query.notebooks();
   expect(listed.map(({ name }) => name)).toEqual(["Notebook", "Work"]);
@@ -111,8 +110,7 @@ test("a notebook the account deleted joins it as a new notebook, as its ID is re
 
 test("copying a notebook the account deleted twice makes one copy", async () => {
   const { openers } = setUp();
-  const secret = await importSecret(generateSecret());
-  const account: DataTarget = { kind: "account-syncing", spaceID: "ada", secret };
+  const account: DataTarget = { kind: "account-syncing", spaceID: "ada", fieldKey };
   const accountHome = openers.home(account);
   await accountHome.mutate.addNotebook(newDatabaseID(), "Work");
   await accountHome.mutate.deleteNotebook(FIRST_NOTEBOOK);

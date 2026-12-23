@@ -13,7 +13,7 @@ import type { EntryNode } from "./entry-model";
 import { compareRoots } from "./entry-queries";
 import type { Entry, EntryCollections, EntryID } from "./entry-schema";
 
-const { rows } = recordsIn<EntryCollections>();
+const { row, rows } = recordsIn<EntryCollections>();
 
 export type TaskEntry = Extract<Entry, { kind: "task" }>;
 
@@ -68,25 +68,33 @@ export function taskSections(tasks: ListedTask[], today: Date): TaskSections {
   };
 }
 
+/**
+ * StarlingDB tests each entry against every date in turn, so past about a hundred that takes longer
+ * than decrypting every entry.
+ */
+const MAX_DATES_IN_QUERY = 50;
+
 export function readListedTasks(
   tx: ReadTx<EntryCollections>,
   keptIds: readonly EntryID[],
 ): ListedTask[] {
-  const entries = rows(tx, "entries");
-  const kept = new Set(keptIds);
-  const tasks: TaskEntry[] = [];
-  for (const entry of entries) {
-    if (entry.kind !== "task") continue;
-    if (entry.status === "incomplete" || kept.has(entry.id)) tasks.push(entry);
+  // Filtered by StarlingDB, as reading an account's entry decrypts its text.
+  const listed = rows(tx, "entries", { where: { kind: "task", status: "incomplete" } });
+  for (const id of keptIds) {
+    const entry = row(tx, "entries", id);
+    if (entry?.kind === "task") listed.push(entry);
   }
-  if (tasks.length === 0) return [];
-  // A child is filed with its root, so keeping each day that holds a task
-  // keeps whole trees: the task's place among its siblings, and the entry it
+  if (listed.length === 0) return [];
+  // A child is filed with its root, so reading each day that holds a task
+  // reads whole trees: the task's place among its siblings, and the entry it
   // sits under.
-  const dates = new Set(tasks.map((task) => task.date));
-  const shown = entries.filter((entry) => dates.has(entry.date)).sort(compareEntries);
+  const dates = new Set(listed.map((task) => task.date));
+  const query = dates.size <= MAX_DATES_IN_QUERY ? { where: { date: { in: [...dates] } } } : {};
+  const shown = rows(tx, "entries", query)
+    .filter((entry) => dates.has(entry.date))
+    .sort(compareEntries);
   return collectTasks(
     nestEntries(shown, topLevelEntries(shown).toSorted(compareRoots)),
-    new Set(tasks.map((task) => task.id)),
+    new Set(listed.map((task) => task.id)),
   );
 }

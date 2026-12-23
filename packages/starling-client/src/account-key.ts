@@ -15,7 +15,7 @@ const KEY_BYTES = 32;
 
 /**
  * `secret` is an HKDF key that can only derive keys, never be read out, so it can be stored on a
- * device. StarlingDB takes it as its `secret`.
+ * device. `deriveFieldKey` makes the key that records are encrypted with.
  */
 export type AccountKey = {
   keyID: KeyID;
@@ -88,6 +88,19 @@ const wrapAAD = (userID: string, keyID: KeyID) =>
 async function importAccountKey(keyID: KeyID, raw: Uint8Array<ArrayBuffer>): Promise<AccountKey> {
   const secret = await crypto.subtle.importKey("raw", raw, "HKDF", false, ["deriveKey"]);
   return { keyID, secret };
+}
+
+/** The 32 bytes an app encrypts its records' private fields with. */
+export async function deriveFieldKey(secret: CryptoKey): Promise<Uint8Array> {
+  const key = await crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: utf8.encode("starling-fields") },
+    secret,
+    // Only a way to 256 bits, as `secret` can't derive bits: Web Crypto never uses the key itself.
+    { name: "AES-GCM", length: 256 },
+    true,
+    ["encrypt"],
+  );
+  return new Uint8Array(await crypto.subtle.exportKey("raw", key));
 }
 
 async function wrap(

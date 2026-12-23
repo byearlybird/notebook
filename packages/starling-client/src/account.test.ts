@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { generateSecret, importSecret } from "@starlingdb/core";
 import { expect, test, vi } from "vite-plus/test";
 import { connect, hearRefusedSyncs } from "./account";
 import { LOCAL } from "./account-data";
@@ -9,22 +8,23 @@ const server = { url: "https://app.example.com/api/", fetch: vi.fn<typeof fetch>
 test("a signed-out or unsynced file opens with no sync, and an account's own file syncs its database", async () => {
   const { openOptions } = connect({ name: "app", server });
   const file = { file: "notes", database: "work" };
-  const secret = await importSecret(generateSecret());
+  const fieldKey = new Uint8Array(32);
   const ada = "space-ada";
 
   expect(openOptions(LOCAL, file)).toEqual({ file: "notes.starling" });
-  expect(openOptions({ kind: "account-unsynced", spaceID: ada }, file)).toEqual({
-    file: "notes-space-ada.starling",
+  expect(openOptions({ kind: "account-unsynced", spaceID: ada, fieldKey }, file)).toEqual({
+    file: "notes-encrypted-space-ada.starling",
   });
   const url = "https://app.example.com/api/database/sync?space=space-ada&database=work";
-  expect(openOptions({ kind: "account-syncing", spaceID: ada, secret }, file)).toEqual({
-    file: "notes-space-ada.starling",
-    secret,
+  expect(openOptions({ kind: "account-syncing", spaceID: ada, fieldKey }, file)).toEqual({
+    file: "notes-encrypted-space-ada.starling",
     sync: { url, pollMs: 5_000 },
   });
   expect(
-    openOptions({ kind: "account-syncing", spaceID: ada, secret }, { ...file, syncs: "on-demand" })
-      .sync,
+    openOptions(
+      { kind: "account-syncing", spaceID: ada, fieldKey },
+      { ...file, syncs: "on-demand" },
+    ).sync,
   ).toEqual({ url });
 });
 

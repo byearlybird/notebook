@@ -273,6 +273,9 @@ importers:
       '@nanostores/router':
         specifier: ^2.0.1
         version: 2.0.1(nanostores@1.5.5)
+      '@noble/ciphers':
+        specifier: ^2.5.0
+        version: 2.5.0
       '@phosphor-icons/react':
         specifier: ^2.1.10
         version: 2.1.10(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -454,9 +457,6 @@ importers:
         specifier: 'catalog:'
         version: 4.6.5
     devDependencies:
-      '@starlingdb/core':
-        specifier: ^0.2.0
-        version: 0.2.0
       happy-dom:
         specifier: ^20.14.5
         version: 20.14.6
@@ -1548,6 +1548,10 @@ packages:
     engines: {node: ^22.0.0 || ^24.0.0 || >=26.0.0}
     peerDependencies:
       nanostores: ^0.9.0 || ^0.10.0 || ^0.11.0 || ^1.0.0
+
+  '@noble/ciphers@2.5.0':
+    resolution: {integrity: sha512-8GB6VZwFrAex77/Mu3UBHhoTKxod8lc0yXxoGyhhyp9uXDLBVE4LoIQCJyOcQInmU7s7GcT0jqa3Vm7aTu7Xww==}
+    engines: {node: '>= 20.19.0'}
 
   '@orpc/client@1.17.4':
     resolution: {integrity: sha512-NHsKH2VayAGHm5WOHpKAj7qZ2SGnn0tT5FamKY2sDKWigbxkB4KsQ9mdKJjDBEnaXWzQz9KVGSO/hRE/94/Qiw==}
@@ -5371,6 +5375,8 @@ snapshots:
   '@nanostores/router@2.0.1(nanostores@1.5.5)':
     dependencies:
       nanostores: 1.5.5
+
+  '@noble/ciphers@2.5.0': {}
 
   '@orpc/client@1.17.4':
     dependencies:

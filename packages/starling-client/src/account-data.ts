@@ -1,21 +1,29 @@
 import type { SpaceID } from "@studio/contract/ids";
 import { listeners } from "@studio/utils";
+import { deriveFieldKey } from "./account-key";
 import type { Binding, BindingStore } from "./binding";
 import type { SessionData } from "./session";
 
 // Each account space has a file of its own, so what a device holds is only ever the signed-in
 // account's.
 
-/** Without the account's secret, its file opens as it was left and syncs nothing. */
+/** An account's file holds ciphertext, so it opens only with `fieldKey`, whether or not it syncs. */
 export type DataTarget =
   | { readonly kind: "local" }
-  | { readonly kind: "account-unsynced"; readonly spaceID: SpaceID }
-  | { readonly kind: "account-syncing"; readonly spaceID: SpaceID; readonly secret: CryptoKey };
+  | {
+      readonly kind: "account-unsynced" | "account-syncing";
+      readonly spaceID: SpaceID;
+      readonly fieldKey: Uint8Array;
+    };
 
 export const LOCAL: DataTarget = { kind: "local" };
 
 export function dataFile(name: string, target: DataTarget): string {
-  return target.kind === "local" ? `${name}.starling` : `${name}-${target.spaceID}.starling`;
+  // Not `<name>-<space>.starling`, where a device may still hold records from before they were
+  // encrypted field by field.
+  return target.kind === "local"
+    ? `${name}.starling`
+    : `${name}-encrypted-${target.spaceID}.starling`;
 }
 
 /** One StarlingDB handle, or an app's own over several, such as one per document. */
@@ -52,8 +60,15 @@ export type AccountData = {
   readonly session: SessionData;
 };
 
-const targetOf = (binding: Binding | null): DataTarget =>
-  binding?.spaceID ? { kind: "account-unsynced", spaceID: binding.spaceID } : LOCAL;
+/** Null without the key too: nothing in the space's file can be read or written then. */
+const boundSpace = (binding: Binding | null): SpaceID | null =>
+  binding?.key ? binding.spaceID : null;
+
+async function targetOf(binding: Binding | null): Promise<DataTarget> {
+  if (!binding?.key || !binding.spaceID) return LOCAL;
+  const fieldKey = await deriveFieldKey(binding.key.secret);
+  return { kind: "account-unsynced", spaceID: binding.spaceID, fieldKey };
+}
 
 export function accountData<Db extends DataHandle>({
   open,
@@ -77,7 +92,7 @@ export function accountData<Db extends DataHandle>({
   }
   void binding.read().then(
     (saved) => {
-      if (!target && !saved?.spaceID) show(LOCAL);
+      if (!target && !boundSpace(saved)) show(LOCAL);
     },
     (error: unknown) => console.error("Could not read whose data this device holds", error),
   );
@@ -95,10 +110,18 @@ export function accountData<Db extends DataHandle>({
     await local.destroy();
   }
 
-  async function start(secret: CryptoKey, spaceID: SpaceID): Promise<void> {
+  // The last start, which `settle` waits out: it takes a moment to derive the key, and showing the
+  // file unsynced in that moment would open it without its sync options.
+  let starting: Promise<void> | undefined;
+  function start(secret: CryptoKey, spaceID: SpaceID): Promise<void> {
+    starting = showSyncing(secret, spaceID);
+    return starting;
+  }
+
+  async function showSyncing(secret: CryptoKey, spaceID: SpaceID): Promise<void> {
     const saved = await binding.read();
     if (!saved) throw new Error("Sign in first");
-    const bound = saved.spaceID;
+    const bound = boundSpace(saved);
     if (bound !== null && bound !== spaceID) {
       throw new Error(`This device's data syncs with space ${bound}, not ${spaceID}`);
     }
@@ -108,7 +131,11 @@ export function accountData<Db extends DataHandle>({
       reload();
       return;
     }
-    const account: DataTarget = { kind: "account-syncing", spaceID, secret };
+    const account: DataTarget = {
+      kind: "account-syncing",
+      spaceID,
+      fieldKey: await deriveFieldKey(secret),
+    };
     if (bound === null) {
       await joinAccount(account);
       await binding.update((current) => current && { ...current, spaceID });
@@ -122,9 +149,12 @@ export function accountData<Db extends DataHandle>({
     },
     subscribe: changes.subscribe,
     settle() {
-      void held().then((next) => {
-        if (!target) show(next);
-      });
+      // A start that failed has told its caller, and the file then shows unsynced.
+      void Promise.allSettled([starting])
+        .then(held)
+        .then((next) => {
+          if (!target) show(next);
+        });
     },
     start,
     session: {
@@ -145,7 +175,7 @@ export function accountData<Db extends DataHandle>({
       },
       onSessionRefused,
       async delete() {
-        const bound = targetOf(await binding.read());
+        const bound = await targetOf(await binding.read());
         await Promise.all([
           open(LOCAL).destroy(),
           bound.kind === "local" ? undefined : open(bound).destroy(),

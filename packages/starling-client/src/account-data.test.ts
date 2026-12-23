@@ -1,8 +1,8 @@
-import { generateSecret, importSecret } from "@starlingdb/core";
 import { defineDatabase } from "@starlingdb/worker";
 import { createClientInMemory } from "@starlingdb/worker/memory";
 import { expect, test, vi } from "vite-plus/test";
 import { accountData, dataFile, LOCAL } from "./account-data";
+import { createAccountKey } from "./account-key";
 import type { DataTarget } from "./account-data";
 import { memoryBinding } from "./binding";
 import type { BindingStore } from "./binding";
@@ -23,10 +23,11 @@ const Plates = defineDatabase<{ meals: { name: string } }>()({
 });
 const databases = { plates: Plates };
 
+const { key } = await createAccountKey("ada's long passphrase", "user-ada", { iterations: 1000 });
 const ada = { userID: "user-ada", email: "ada@example.com", spaceID: "ada" };
 
 /** Signed in as Ada, as the session leaves a device before it starts sync. */
-const signedIn = () => memoryBinding({ account: ada, key: null, spaceID: null });
+const signedIn = () => memoryBinding({ account: ada, key, spaceID: null });
 
 function device(binding: BindingStore = signedIn()) {
   const client = createClientInMemory(databases, {
@@ -34,7 +35,6 @@ function device(binding: BindingStore = signedIn()) {
     open: {
       plates: (target: DataTarget) => ({
         file: dataFile("plates", target),
-        secret: target.kind === "account-syncing" ? target.secret : undefined,
       }),
     },
   });
@@ -63,14 +63,12 @@ function device(binding: BindingStore = signedIn()) {
   return { data, binding, reload, meals, add };
 }
 
-const secret = () => importSecret(generateSecret());
-
 test("what a device made signed out joins the account on signing in", async () => {
   const { data, binding, meals, add } = device();
   await vi.waitFor(() => expect(data.target).toEqual(LOCAL));
   await add(LOCAL, "Apple");
 
-  await data.start(await secret(), "ada");
+  await data.start(key.secret, "ada");
 
   expect(data.target).toMatchObject({ kind: "account-syncing", spaceID: "ada" });
   expect(await meals(data.target!)).toEqual(["Apple"]);
@@ -79,41 +77,61 @@ test("what a device made signed out joins the account on signing in", async () =
 });
 
 test("a device waits for the session before showing an account's file", async () => {
-  const key = await secret();
   const first = device();
-  await first.data.start(key, "ada");
+  await first.data.start(key.secret, "ada");
 
   const syncing = device(first.binding);
   expect(syncing.data.target).toBeUndefined();
-  await syncing.data.start(key, "ada");
-  expect(syncing.data.target).toMatchObject({ kind: "account-syncing", secret: key });
+  await syncing.data.start(key.secret, "ada");
+  expect(syncing.data.target).toEqual({
+    ...first.data.target,
+    kind: "account-syncing",
+  });
 
   const ended = device(first.binding);
   ended.data.settle();
   await vi.waitFor(() =>
-    expect(ended.data.target).toEqual({ kind: "account-unsynced", spaceID: "ada" }),
+    expect(ended.data.target).toEqual({ ...first.data.target, kind: "account-unsynced" }),
   );
-  await ended.data.start(key, "ada");
+  await ended.data.start(key.secret, "ada");
   expect(ended.reload).toHaveBeenCalledOnce();
+});
+
+test("an account's file never shows unsynced while its sync starts", async () => {
+  const first = device();
+  await first.data.start(key.secret, "ada");
+
+  const { data } = device(first.binding);
+  const shown: unknown[] = [];
+  data.subscribe(() => shown.push(data.target?.kind));
+  const deriveKey = crypto.subtle.deriveKey.bind(crypto.subtle);
+  vi.spyOn(crypto.subtle, "deriveKey").mockImplementationOnce(async (...args) => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return deriveKey(...args);
+  });
+  // As the session does: it starts sync, then says who the device works as.
+  const started = data.start(key.secret, "ada");
+  data.settle();
+  await started;
+
+  expect(shown).toEqual(["account-syncing"]);
 });
 
 test("data starts syncing only once signed in", async () => {
   const { data } = device(memoryBinding());
-  await expect(data.start(await secret(), "ada")).rejects.toThrow("Sign in first");
+  await expect(data.start(key.secret, "ada")).rejects.toThrow("Sign in first");
 });
 
 test("a file never syncs with another space than its own", async () => {
   const { data } = device();
-  await data.start(await secret(), "ada");
+  await data.start(key.secret, "ada");
 
-  await expect(data.start(await secret(), "grace")).rejects.toThrow(
-    "syncs with space ada, not grace",
-  );
+  await expect(data.start(key.secret, "grace")).rejects.toThrow("syncs with space ada, not grace");
 });
 
 test("deleting removes the account's meals and forgets its space", async () => {
   const { data, binding, meals, add } = device();
-  await data.start(await secret(), "ada");
+  await data.start(key.secret, "ada");
   const account = data.target!;
   await add(account, "Salmon");
 

@@ -8,10 +8,13 @@ import type { HomeHandle } from "../src/notebooks/notebook-list";
 let home: HomeHandle;
 
 beforeEach(() => {
-  const client = createClientInMemory(databases, {
-    device: "test",
-    open: { home: () => ({ file: "home.starling" }), notebook: () => ({ file: "n.starling" }) },
-  });
+  const client = createClientInMemory(
+    { home: databases.home },
+    {
+      device: "test",
+      open: { home: () => ({ file: "home.starling" }) },
+    },
+  );
   home = client.open("home");
 });
 

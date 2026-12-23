@@ -1,9 +1,10 @@
 # API
 
 `earlybird-sync`: the Worker every early bird app signs in and syncs through,
-and that runs the few features needing a model. Everything an account syncs is
-sealed on the device, so the server stores records it can't read, and no Worker
-a request passes through keeps logs.
+and that runs the few features needing a model. What a person
+writes is encrypted on the device, so the server stores fields it can't read
+among ones it can, such as dates, and no Worker a request passes through keeps
+logs.
 
 Each app's Worker forwards its origin's `/api/` here, naming the app in the
 `earlybird-app` header.

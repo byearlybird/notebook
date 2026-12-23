@@ -108,7 +108,6 @@ export function connect({ name, server, names }: ConnectOptions): Connection {
       const url = new URL(`${SYNC_PATH}?${query}`, server.url).href;
       return {
         ...opened,
-        secret: target.secret,
         sync: when === "polling" ? { url, pollMs: POLL_MS } : { url },
       };
     },

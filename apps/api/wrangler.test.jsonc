@@ -6,9 +6,9 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-10-01",
   "durable_objects": {
-    "bindings": [{ "name": "DATABASES", "class_name": "DatabaseObject" }],
+    "bindings": [{ "name": "DATABASES", "class_name": "SyncedDatabase" }],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DatabaseObject"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncedDatabase"] }],
   "d1_databases": [
     {
       "binding": "ACCOUNTS",

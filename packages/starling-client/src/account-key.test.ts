@@ -2,6 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import {
   changePassphrase,
   createAccountKey,
+  deriveFieldKey,
   KeyBundleSchema,
   PBKDF2_ITERATIONS,
   unlockAccountKey,
@@ -31,6 +32,16 @@ const opens = async (key: AccountKey, sealedBy: AccountKey): Promise<boolean> =>
   );
 
 describe("account keys", () => {
+  test("every device that unlocks a key encrypts fields with the same 32 bytes", async () => {
+    const { key, bundle } = await createAccountKey(passphrase, "user-1", fast);
+    const other = await createAccountKey(passphrase, "user-1", fast);
+    const fieldKey = await deriveFieldKey(key.secret);
+    expect(fieldKey).toHaveLength(32);
+    const unlocked = await unlockAccountKey(bundle, passphrase, "user-1");
+    expect(await deriveFieldKey(unlocked.secret)).toEqual(fieldKey);
+    expect(await deriveFieldKey(other.key.secret)).not.toEqual(fieldKey);
+  });
+
   test("a new key comes with a bundle that unlocks it with the passphrase", async () => {
     const { key, bundle } = await createAccountKey(passphrase, "user-1");
     expect(bundle).toMatchObject({

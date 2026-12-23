@@ -2,11 +2,11 @@ import { SyncedObject } from "@starlingdb/cloudflare";
 import type { DatabaseID, SpaceID } from "@studio/contract/ids";
 
 /**
- * Records arrive sealed with the account's key, and a merge compares only their stamps, so the
- * object needs no key and can read none of them. `destroy` deletes it for good: every sync is
+ * An app encrypts each record's private fields before StarlingDB sees them, and a merge compares
+ * only stamps, so the object needs no key and can't read those fields. `destroy` deletes it for good: every sync is
  * answered 410 from then on.
  */
-export class DatabaseObject extends SyncedObject {}
+export class SyncedDatabase extends SyncedObject {}
 
 /**
  * Enough for any app's lists, and a bound on the objects one account can make. Databases an app
@@ -14,7 +14,7 @@ export class DatabaseObject extends SyncedObject {}
  */
 export const DATABASES_PER_SPACE = 1000;
 
-type Listed = { kind: "listed"; object: DurableObjectStub<DatabaseObject> };
+type Listed = { kind: "listed"; object: DurableObjectStub<SyncedDatabase> };
 
 export type SpaceDatabases = {
   listed(spaceID: SpaceID, database: DatabaseID): Promise<Listed | { kind: "unlisted" }>;
@@ -29,7 +29,7 @@ export function spaceDatabases({
   objects,
   accounts,
 }: {
-  objects: DurableObjectNamespace<DatabaseObject>;
+  objects: DurableObjectNamespace<SyncedDatabase>;
   accounts: D1Database;
 }): SpaceDatabases {
   const stub = (spaceID: SpaceID, database: DatabaseID) =>

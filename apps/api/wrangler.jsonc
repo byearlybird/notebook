@@ -12,13 +12,19 @@
   // turn them off too.
   "observability": { "enabled": false },
   "durable_objects": {
-    "bindings": [{ "name": "DATABASES", "class_name": "DatabaseObject" }],
+    "bindings": [{ "name": "DATABASES", "class_name": "SyncedDatabase" }],
   },
   // Cloudflare has recorded these as applied, so a deploy has to keep matching them.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["SpaceObject"] },
     { "tag": "v2", "new_sqlite_classes": ["DatabaseObject"] },
     { "tag": "v3", "deleted_classes": ["SpaceObject"] },
+    // Records from before the apps encrypted their own fields, which StarlingDB had sealed whole.
+    {
+      "tag": "v4",
+      "new_sqlite_classes": ["SyncedDatabase"],
+      "deleted_classes": ["DatabaseObject"],
+    },
   ],
   "d1_databases": [
     {
@@ -38,7 +44,7 @@
     "development": {
       "name": "earlybird-sync-development",
       "durable_objects": {
-        "bindings": [{ "name": "DATABASES", "class_name": "DatabaseObject" }],
+        "bindings": [{ "name": "DATABASES", "class_name": "SyncedDatabase" }],
       },
       "d1_databases": [
         {

@@ -3,6 +3,7 @@ import type { DataTarget } from "@byearlybird/starling-client";
 import { atom } from "nanostores";
 import { createContext, use, useEffect } from "react";
 import { openers, useDatabase, useQuery } from "../client";
+import { homeOf } from "./all-notebooks";
 import type { NotebookID, NotebookListing } from "./notebook-list";
 import { openNotebook } from "./open-notebook";
 
@@ -25,7 +26,7 @@ export const $manageNotebooksOpen = atom(false);
 
 /**
  * A notebook is deleted from Home alone, which works offline and cannot half fail. Every device
- * that hears of it then destroys its file there. The server keeps its database, sealed, until the
+ * that hears of it then destroys its file there. The server keeps its database until the
  * account's space is deleted.
  *
  * Each is cleaned up once a page load: opening a file that is not here and destroying it costs
@@ -35,7 +36,7 @@ export const $manageNotebooksOpen = atom(false);
 const cleanedUp = new Set<string>();
 
 export function useDeletedNotebookCleanup(target: DataTarget, shownID: NotebookID | undefined) {
-  const deleted = useQuery(["home", target], "deletedNotebooks").data;
+  const deleted = useQuery(homeOf(target), "deletedNotebooks").data;
   useEffect(() => {
     for (const notebookID of deleted ?? []) {
       const key = `${target.kind}:${notebookID}`;
@@ -55,7 +56,7 @@ export function useDeletedNotebookCleanup(target: DataTarget, shownID: NotebookI
  * devices when it opens and whenever the page comes back: focused, shown again or back online.
  */
 export function useHomeSync(target: DataTarget) {
-  const home = useDatabase(["home", target]);
+  const home = useDatabase(homeOf(target));
   useEffect(() => {
     // A return usually fires focus and visibilitychange together, and a sync asked for while one
     // runs runs again after it, so the second is dropped.
@@ -82,7 +83,7 @@ export function useHomeSync(target: DataTarget) {
 
 export function useNotebookListActions() {
   const { target, listed, open } = useNotebooks();
-  const home = useDatabase(["home", target]);
+  const home = useDatabase(homeOf(target));
   return {
     async add(name: string): Promise<void> {
       const id = newDatabaseID();

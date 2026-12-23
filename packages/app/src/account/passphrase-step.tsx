@@ -33,7 +33,7 @@ export function PassphraseStep({
       return (
         <DialogForm
           title="Set up sync"
-          description={`Your passphrase encrypts your ${app.data}: only devices you unlock with it can read what syncs, and the server can't. ${noRecovery(app)}`}
+          description={`Your passphrase encrypts what you write in your ${app.data}: only devices you unlock with it can read it. The server can see dates and how things are arranged, but not what they say. ${noRecovery(app)}`}
           submitLabel="Start syncing"
           secondaryAction={<DialogCancel>Not now</DialogCancel>}
           onSubmit={async (form) => {

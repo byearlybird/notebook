@@ -10,7 +10,7 @@ export type AccountCalendar = {
 };
 
 /**
- * Never in a backup file, which isn't sealed as records are: it holds the app password.
+ * Never in a backup file, which isn't encrypted as this is: it holds the app password.
  */
 export type CalendarAccount = {
   id: CalendarAccountID;

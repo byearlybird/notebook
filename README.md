@@ -4,9 +4,9 @@
 [![License: MPL 2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 
 A small suite of calm, private apps for Apple devices and the web, and the
-accounts and sync they share. Everything a person writes stays on their
-device and syncs between their devices end-to-end encrypted; the server only
-ever holds ciphertext.
+accounts and sync they share. What a person writes stays on their device and
+syncs between their devices end-to-end encrypted. The server can see dates and
+how entries are arranged, but not what they say.
 
 ## The apps
 
@@ -27,9 +27,11 @@ local-first database, and sign in and sync through Starling, written for them:
 
 - **Local first.** Reads and writes go to a StarlingDB file on the device, so
   the apps work offline and signed out.
-- **End-to-end encrypted.** Records are sealed on the device with the account's
-  key, which a new device unlocks with the user's passphrase. The server never
-  holds the key or the passphrase.
+- **End-to-end encrypted.** Each app encrypts its private fields on the device,
+  before StarlingDB stores them, with the account's key, which a new device
+  unlocks with the user's passphrase. The server never holds the key or the
+  passphrase. It can read the fields an app leaves out, which the notebook lists
+  in [`records.ts`](apps/notebook/src/records.ts).
 - **On the edge.** The server is a Cloudflare Worker with one SQLite-backed
   Durable Object per account's space, and accounts in D1. Sign-in is a code sent
   by email.

@@ -14,6 +14,7 @@ import { absurd, DayKeySchema, localDayFromKey } from "@studio/utils";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { account, useDatabase, useQuery } from "../client";
 import { NotebookContext } from "../use-notebook";
+import { homeOf } from "../notebooks/all-notebooks";
 import { ManageNotebooksSheet, NewNotebookDialog } from "../notebooks/manage-notebooks";
 import { shownNotebook } from "../notebooks/notebook-list";
 import type { NotebookListing } from "../notebooks/notebook-list";
@@ -49,8 +50,8 @@ export function App() {
 }
 
 function Notebooks({ target }: { target: DataTarget }) {
-  const { data: listed, error } = useQuery(["home", target], "notebooks");
-  const home = useDatabase(["home", target]);
+  const { data: listed, error } = useQuery(homeOf(target), "notebooks");
+  const home = useDatabase(homeOf(target));
   const wanted = useStore($openNotebook);
   const shown = listed && shownNotebook(listed, wanted);
   const [replaceFailed, setReplaceFailed] = useState<unknown>();

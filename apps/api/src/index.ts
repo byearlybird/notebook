@@ -10,7 +10,7 @@ import { os } from "./orpc";
 import { serveSync } from "./sync/database-routes";
 import { keys } from "./sync/key-routes";
 
-export { DatabaseObject } from "./sync/database";
+export { SyncedDatabase } from "./sync/database";
 
 // Each app's own Worker sets this as it forwards `/api/` (apps/<app>/worker/index.ts). Trusting the
 // caller is safe, since the app only chooses which of the session's own spaces a request reaches,

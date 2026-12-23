@@ -9,9 +9,10 @@ import { habitMutators } from "./libs/habits/habit-actions";
 import { readHabitRows, readHabits } from "./libs/habits/habit-queries";
 import { recapMutators } from "./libs/recaps/recap-actions";
 import { recordsIn } from "./libs/collections";
-import { COLLECTIONS } from "./records";
+import { encryptedDatabase } from "./libs/encryption";
+import { COLLECTIONS, PRIVATE_FIELDS } from "./records";
 import type { CollectionName, NotebookRead, NotebookSchema, NotebookTx } from "./records";
-import { Home } from "./notebooks/notebook-list";
+import { Home, HOME_PRIVATE_FIELDS } from "./notebooks/notebook-list";
 import { readSearchableEntries } from "./libs/entries/entry-search";
 import { readListedTasks } from "./libs/entries/task-queries";
 
@@ -85,7 +86,13 @@ const Notebook = defineDatabase<NotebookSchema>()({
   },
 });
 
-export const databases = { home: Home, notebook: Notebook };
+/** Signed out there is no key, so a device's own databases are kept as they are. */
+export const databases = {
+  home: Home,
+  notebook: Notebook,
+  accountHome: encryptedDatabase(Home, HOME_PRIVATE_FIELDS),
+  accountNotebook: encryptedDatabase(Notebook, PRIVATE_FIELDS),
+};
 
 export type NotebookDb = Pick<NotebookHandle, "query" | "mutate">;
 

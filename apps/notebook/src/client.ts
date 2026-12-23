@@ -1,12 +1,14 @@
 import { connect } from "@byearlybird/starling-client";
-import type { DataTarget } from "@byearlybird/starling-client";
+import type { DataTarget, SyncedFile } from "@byearlybird/starling-client";
 import { createHooks } from "@starlingdb/react";
 import { createClient } from "@starlingdb/worker";
+import type { OpenOptions } from "@starlingdb/worker";
 import { accountSync } from "@studio/app";
 import type { Account } from "@studio/app";
 import { API_PATH } from "@studio/contract";
 import { databases } from "./db";
-import { openAllNotebooks } from "./notebooks/all-notebooks";
+import type { FieldKeyMessage } from "./db.worker";
+import { homeOf, notebookOf, openAllNotebooks } from "./notebooks/all-notebooks";
 import type { AllNotebooks, NotebookOpeners, NotebookRef } from "./notebooks/all-notebooks";
 import { FIRST_NOTEBOOK, HOME_DATABASE } from "./notebooks/notebook-list";
 
@@ -23,36 +25,56 @@ export const notebookServer = {
 const starling = connect({
   name: "notebook",
   server: notebookServer,
-  // Not `notebook:keys`, where a device may still hold a key without the secret StarlingDB takes.
+  // Not `notebook:keys`, where a device may still hold a key from before the account's secret.
   names: { keys: "notebook:account-key" },
 });
 
+// Written out here because Vite finds a worker only by this form.
+const worker = new Worker(new URL("./db.worker.ts", import.meta.url), { type: "module" });
+
+let sentKey: Uint8Array | undefined;
+
+/**
+ * Sends the key an account's file needs ahead of opening it, as the worker takes messages in order.
+ * Every way to open a file comes through its opener, the hooks' own included.
+ */
+function openOptions(target: DataTarget, file: SyncedFile): OpenOptions {
+  if (target.kind !== "local" && target.fieldKey !== sentKey) {
+    sentKey = target.fieldKey;
+    worker.postMessage({ type: "field-key", key: sentKey } satisfies FieldKeyMessage);
+  }
+  return starling.openOptions(target, file);
+}
+
+// The list changes rarely, so it syncs when the page asks (useHomeSync), not every few seconds.
+const openHome = (target: DataTarget) =>
+  openOptions(target, {
+    file: "notebook-home",
+    database: HOME_DATABASE,
+    syncs: "on-demand",
+  });
+// The first notebook keeps the file the only notebook had, so a signed-out device still finds it.
+const openNotebook = ({ target, notebookID }: NotebookRef) =>
+  openOptions(target, {
+    file: notebookID === FIRST_NOTEBOOK ? "notebook" : `notebook-${notebookID}`,
+    database: notebookID,
+  });
+
 const client = createClient(databases, {
-  // Written out here because Vite finds a worker only by this form.
-  worker: () => new Worker(new URL("./db.worker.ts", import.meta.url), { type: "module" }),
+  worker: () => worker,
   device: starling.device,
   fetch: starling.fetch,
   open: {
-    // The list changes rarely, so it syncs when the page asks (useHomeSync), not every few seconds.
-    home: (target: DataTarget) =>
-      starling.openOptions(target, {
-        file: "notebook-home",
-        database: HOME_DATABASE,
-        syncs: "on-demand",
-      }),
-    // The first notebook keeps the file the only notebook had, so its records stay on the device
-    // and fill its database on the server again.
-    notebook: ({ target, notebookID }: NotebookRef) =>
-      starling.openOptions(target, {
-        file: notebookID === FIRST_NOTEBOOK ? "notebook" : `notebook-${notebookID}`,
-        database: notebookID,
-      }),
+    home: openHome,
+    notebook: openNotebook,
+    accountHome: openHome,
+    accountNotebook: openNotebook,
   },
 });
 
 export const openers: NotebookOpeners = {
-  home: (target) => client.open("home", target),
-  notebook: (ref) => client.open("notebook", ref),
+  home: (target) => client.open(...homeOf(target)),
+  notebook: (ref) => client.open(...notebookOf(ref)),
 };
 
 export const account: Account = {
@@ -70,7 +92,7 @@ export const account: Account = {
  */
 export function openAtLaunch(): void {
   const { session } = account;
-  const open = (target: DataTarget) => void client.open("home", target);
+  const open = (target: DataTarget) => void openers.home(target);
   if (session.target) {
     open(session.target);
     return;
