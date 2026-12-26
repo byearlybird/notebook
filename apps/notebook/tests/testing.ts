@@ -1,4 +1,4 @@
-import { openInMemory } from "@starlingdb/core";
+import { memory, open } from "@starlingdb/core";
 import type { NotAsync, Query } from "@starlingdb/core";
 import { DayKeySchema } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
@@ -37,17 +37,24 @@ export type TestNotebook = {
 };
 
 export async function openTestNotebook(): Promise<TestNotebook> {
-  const db = await openInMemory<NotebookSchema>({ device: "test" });
+  const db = await open<NotebookSchema>("test", { adapter: memory() });
   return {
-    query: (collection, query) => db.transaction((tx) => rows(tx, collection, query)),
+    query: (collection, query) =>
+      db.use((held) => held.transaction((tx) => rows(tx, collection, query))),
     get: async (collection, id) => {
-      const values = await db.get(collection, id);
-      return values && ({ ...values, id } as RecordOf<NotebookSchema[typeof collection]>);
+      const found = await db.use((held) => ({ values: held.get(collection, id) }));
+      return (
+        found.values && ({ ...found.values, id } as RecordOf<NotebookSchema[typeof collection]>)
+      );
     },
-    insert: (collection, record) => db.transaction((tx) => insert(tx, collection, record)),
-    update: (collection, id, values) => db.update(collection, id, values),
-    delete: (collection, id) => db.delete(collection, id),
-    transaction: (run) => db.transaction(run),
+    insert: (collection, record) =>
+      db.use((held) => held.transaction((tx) => insert(tx, collection, record))),
+    update: (collection, id, values) => db.use((held) => held.update(collection, id, values)),
+    delete: (collection, id) => db.use((held) => held.delete(collection, id)),
+    transaction: async (run) => {
+      const { result } = await db.use((held) => ({ result: held.transaction(run) }));
+      return result;
+    },
     close: () => db.close(),
   };
 }

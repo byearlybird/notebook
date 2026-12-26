@@ -13,7 +13,6 @@
     "check": "vp check",
     "lint": "vp lint",
     "fmt": "vp fmt",
-    "typecheck": "vp run -r typecheck",
     "types": "vp run -r types"
   },
   "devDependencies": {

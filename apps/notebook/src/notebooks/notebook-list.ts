@@ -11,8 +11,8 @@ import type { PrivateFields } from "../libs/encryption";
 export type NotebookID = DatabaseID;
 
 /**
- * The notebook every account had before it could have several. Its file on each device is the one
- * that held the only notebook, so what a device holds carries over.
+ * The notebook every account starts with, under the same ID on each device, so that devices which
+ * have not synced yet write to the same one.
  */
 export const FIRST_NOTEBOOK: NotebookID = "first";
 const FIRST_NOTEBOOK_NAME = "Notebook";
@@ -29,6 +29,11 @@ export const HOME_PRIVATE_FIELDS = {
 type HomeRead = ReadTx<HomeSchema>;
 type HomeTx = Tx<HomeSchema>;
 
+/** Neither listed nor deleted: StarlingDB refuses an insert under an ID that was ever used. */
+function isUnused(tx: HomeRead, id: NotebookID): boolean {
+  return !tx.get("notebooks", id) && !tx.deletedIds("notebooks").includes(id);
+}
+
 /**
  * In order, with the first notebook until it is deleted. The first is listed before it has a
  * record: writing a default record on a device that has not synced yet would overwrite a name
@@ -38,8 +43,7 @@ function listNotebooks(tx: HomeRead): NotebookListing[] {
   const listed: NotebookListing[] = tx
     .query("notebooks")
     .map(({ id, values }) => ({ ...values, id }));
-  if (tx.state("notebooks", FIRST_NOTEBOOK).kind === "absent")
-    listed.push({ id: FIRST_NOTEBOOK, name: FIRST_NOTEBOOK_NAME });
+  if (isUnused(tx, FIRST_NOTEBOOK)) listed.push({ id: FIRST_NOTEBOOK, name: FIRST_NOTEBOOK_NAME });
   // By name, so there is no order to keep; the ID orders two of one name the same way everywhere.
   return listed.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
@@ -53,8 +57,7 @@ export function shownNotebook(
 
 /** Writes the first notebook's record, which `listNotebooks` shows before there is one. */
 function ensureRecord(tx: HomeTx, listing: NotebookListing): void {
-  if (tx.state("notebooks", listing.id).kind === "absent")
-    tx.insert("notebooks", listing.id, { name: listing.name });
+  if (isUnused(tx, listing.id)) tx.insert("notebooks", listing.id, { name: listing.name });
 }
 
 function addNotebook(tx: HomeTx, id: NotebookID, name: string): void {
@@ -87,13 +90,12 @@ function replaceEmptyList(tx: HomeTx, id: NotebookID): void {
 }
 
 function everyListing(tx: HomeRead): NotebookListing[] {
-  return listNotebooks(tx).filter(({ id }) => tx.state("notebooks", id).kind === "live");
+  return listNotebooks(tx).filter(({ id }) => tx.get("notebooks", id) !== undefined);
 }
 
 /** Leaves what the database holds as it is, so copying twice adds nothing. */
 function addMissing(tx: HomeTx, listings: readonly NotebookListing[]): void {
-  for (const { id, name } of listings)
-    if (tx.state("notebooks", id).kind === "absent") tx.insert("notebooks", id, { name });
+  for (const { id, name } of listings) if (isUnused(tx, id)) tx.insert("notebooks", id, { name });
 }
 
 export const Home = defineDatabase<HomeSchema>()({

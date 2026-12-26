@@ -19,12 +19,8 @@
     { "tag": "v1", "new_sqlite_classes": ["SpaceObject"] },
     { "tag": "v2", "new_sqlite_classes": ["DatabaseObject"] },
     { "tag": "v3", "deleted_classes": ["SpaceObject"] },
-    // Records from before the apps encrypted their own fields, which StarlingDB had sealed whole.
-    {
-      "tag": "v4",
-      "new_sqlite_classes": ["SyncedDatabase"],
-      "deleted_classes": ["DatabaseObject"],
-    },
+    { "tag": "v4", "new_sqlite_classes": ["SyncedDatabase"] },
+    { "tag": "v5", "deleted_classes": ["DatabaseObject"] },
   ],
   "d1_databases": [
     {

@@ -10,7 +10,7 @@ import { databases } from "./db";
 import type { FieldKeyMessage } from "./db.worker";
 import { homeOf, notebookOf, openAllNotebooks } from "./notebooks/all-notebooks";
 import type { AllNotebooks, NotebookOpeners, NotebookRef } from "./notebooks/all-notebooks";
-import { FIRST_NOTEBOOK, HOME_DATABASE } from "./notebooks/notebook-list";
+import { HOME_DATABASE } from "./notebooks/notebook-list";
 
 /**
  * The Worker that serves the page answers this path (worker/index.ts), handing all but its own
@@ -53,10 +53,9 @@ const openHome = (target: DataTarget) =>
     database: HOME_DATABASE,
     syncs: "on-demand",
   });
-// The first notebook keeps the file the only notebook had, so a signed-out device still finds it.
 const openNotebook = ({ target, notebookID }: NotebookRef) =>
   openOptions(target, {
-    file: notebookID === FIRST_NOTEBOOK ? "notebook" : `notebook-${notebookID}`,
+    file: `notebook-${notebookID}`,
     database: notebookID,
   });
 

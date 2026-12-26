@@ -10,7 +10,7 @@ Code is a liability. Before adding an abstraction, dependency, option, or test, 
 - Node (24 or later) runs the tooling. Vite+ (`vite-plus`, its CLI `vp`) builds, runs tests with Vitest, lints with Oxlint and formats with Oxfmt. Scripts run as `node <file>.ts`.
 - pnpm manages the workspace. Run commands from the root: `pnpm test`, `pnpm <script>` (or `pnpm exec vp run --filter <package> <script>`), `pnpm --filter <package> add`, `pnpm dlx`. No npm, Bun, Jest, ESLint, Prettier or dotenv.
 - `pnpm check` runs format, lint and type checks; `pnpm check --fix` fixes what it can. The pre-commit hook runs `vp check --fix` on staged files; `VP_GIT_HOOKS=0` skips it.
-- Before committing: `pnpm check`, `pnpm test`, `pnpm typecheck` and `pnpm build` all pass.
+- Before committing: `pnpm check`, `pnpm test` and `pnpm build` all pass.
 
 ## Skills
 

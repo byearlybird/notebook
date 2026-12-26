@@ -1,7 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.tsbuildinfo",
     // For the host timer globals `timing.ts` needs. `DOM` and Node both declare
     // `setTimeout`; `ReturnType<typeof setTimeout>` keeps the handle portable
     // between them rather than assuming either one's return type.

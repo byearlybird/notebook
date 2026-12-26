@@ -1,5 +1,4 @@
 import { newDatabaseID } from "@studio/contract/ids";
-import { generateSecret, importSecret } from "@starlingdb/core";
 import { createClientInMemory } from "@starlingdb/worker/memory";
 import { dataFile, LOCAL } from "@byearlybird/starling-client";
 import type { DataTarget } from "@byearlybird/starling-client";
@@ -18,6 +17,9 @@ import { dayKey } from "./testing";
 // The page derives this from the secret and sends it to the worker (client.ts).
 const fieldKey = new Uint8Array(32).fill(1);
 setFieldKey(fieldKey);
+
+const accountSecret = () =>
+  crypto.subtle.importKey("raw", new Uint8Array(32).fill(2), "HKDF", false, ["deriveKey"]);
 
 function setUp() {
   const home = (target: DataTarget) => ({ file: dataFile("notebook-home", target) });
@@ -69,7 +71,7 @@ test("what a device wrote signed out joins the account on signing in, every note
   const writtenFirst = await first.query.homeRows(span);
   expect(await data.session.hasPendingChanges()).toBe(true);
 
-  await data.start(await importSecret(generateSecret()), "ada");
+  await data.start(await accountSecret(), "ada");
 
   const target = data.target!;
   const home = openers.home(target);
@@ -99,7 +101,7 @@ test("a notebook the account deleted joins it as a new notebook, as its ID is re
     icon: "book",
   });
 
-  await data.start(await importSecret(generateSecret()), "ada");
+  await data.start(await accountSecret(), "ada");
 
   const listed = await accountHome.query.notebooks();
   expect(listed.map(({ name }) => name)).toEqual(["Notebook", "Work"]);

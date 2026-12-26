@@ -11,13 +11,13 @@ test("a signed-out or unsynced file opens with no sync, and an account's own fil
   const fieldKey = new Uint8Array(32);
   const ada = "space-ada";
 
-  expect(openOptions(LOCAL, file)).toEqual({ file: "notes.starling" });
+  expect(openOptions(LOCAL, file)).toEqual({ file: "notes-v2.starling" });
   expect(openOptions({ kind: "account-unsynced", spaceID: ada, fieldKey }, file)).toEqual({
-    file: "notes-encrypted-space-ada.starling",
+    file: "notes-v2-space-ada.starling",
   });
   const url = "https://app.example.com/api/database/sync?space=space-ada&database=work";
   expect(openOptions({ kind: "account-syncing", spaceID: ada, fieldKey }, file)).toEqual({
-    file: "notes-encrypted-space-ada.starling",
+    file: "notes-v2-space-ada.starling",
     sync: { url, pollMs: 5_000 },
   });
   expect(

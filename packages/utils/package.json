@@ -8,14 +8,12 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "build": "tsc -b",
     "test": "vp test run"
   },
   "dependencies": {
     "zod": "catalog:"
   },
   "devDependencies": {
-    "typescript": "~7.0.2",
     "vite-plus": "catalog:"
   }
 }

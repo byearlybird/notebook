@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import type { User } from "@studio/contract";
 import { Db, memoryFile } from "@starlingdb/cloudflare";
 import type { SyncRequest } from "@starlingdb/cloudflare";
+import { sync as syncDb } from "@starlingdb/core";
 import { expect, test } from "vite-plus/test";
 import { DATABASES_PER_SPACE, spaceDatabases } from "./database";
 import { serveSync } from "./database-routes";
@@ -18,7 +19,7 @@ function post(user: User | null, query: string, request?: SyncRequest): Promise<
   const http = new Request(`http://localhost/api/database/sync?${query}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(request ?? { v: 1 }),
+    body: JSON.stringify(request ?? { v: 2 }),
   });
   return serveSync({ request: http, user: async () => user, databases: databases() });
 }
@@ -27,7 +28,7 @@ function device(user: User, name: string, database = "main") {
   const query = `space=${user.spaceID}&database=${database}`;
   const db = new Db<{ meals: { name: string } }>(memoryFile(), name);
   const sync = () =>
-    db.sync(async (request) => {
+    syncDb(db, async (request) => {
       const response = await post(user, query, request);
       if (!response.ok) throw new Error(`Sync was refused: ${response.status}`);
       return response.json();

@@ -19,11 +19,9 @@ export type DataTarget =
 export const LOCAL: DataTarget = { kind: "local" };
 
 export function dataFile(name: string, target: DataTarget): string {
-  // Not `<name>-<space>.starling`, where a device may still hold records from before they were
-  // encrypted field by field.
-  return target.kind === "local"
-    ? `${name}.starling`
-    : `${name}-encrypted-${target.spaceID}.starling`;
+  // Not `<name>.starling` or `<name>-encrypted-<space>.starling`, where a device may still hold a
+  // file that StarlingDB 0.2 wrote, which later versions refuse to open.
+  return target.kind === "local" ? `${name}-v2.starling` : `${name}-v2-${target.spaceID}.starling`;
 }
 
 /** One StarlingDB handle, or an app's own over several, such as one per document. */

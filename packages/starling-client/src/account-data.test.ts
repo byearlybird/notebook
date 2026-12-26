@@ -16,7 +16,8 @@ const Plates = defineDatabase<{ meals: { name: string } }>()({
     add: (tx, name: string) => tx.insert("meals", crypto.randomUUID(), { name }),
     addMissing: (tx, meals: readonly { id: string; name: string }[]) => {
       for (const { id, name } of meals) {
-        if (tx.state("meals", id).kind === "absent") tx.insert("meals", id, { name });
+        if (!tx.get("meals", id) && !tx.deletedIds("meals").includes(id))
+          tx.insert("meals", id, { name });
       }
     },
   },

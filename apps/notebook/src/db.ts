@@ -33,8 +33,9 @@ function addAbsent<C extends CollectionName>(
   collection: C,
   records: readonly { id: string; values: NotebookSchema[C] }[],
 ): void {
+  const deleted = new Set(tx.deletedIds(collection));
   for (const { id, values } of records) {
-    if (tx.state(collection, id).kind === "absent") tx.insert(collection, id, values);
+    if (!deleted.has(id) && !tx.get(collection, id)) tx.insert(collection, id, values);
   }
 }
 

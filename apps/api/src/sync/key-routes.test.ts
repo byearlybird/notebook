@@ -48,7 +48,7 @@ async function signedIn(email: string) {
 async function databaseStatus(spaceID: string) {
   const answer = await env.DATABASES.getByName(spaceID).fetch("http://localhost/", {
     method: "POST",
-    body: JSON.stringify({ v: 1 }),
+    body: JSON.stringify({ v: 2 }),
   });
   return answer.status;
 }

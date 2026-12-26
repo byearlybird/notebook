@@ -54,7 +54,7 @@ function testWorker() {
   };
 }
 
-const SYNC = { v: 1 };
+const SYNC = { v: 2 };
 
 test("signing in with an emailed code opens the account's own space and nothing else", async () => {
   const { request, post, signIn, restore } = testWorker();

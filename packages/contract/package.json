@@ -9,7 +9,6 @@
     "./ids": "./src/ids.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
     "test": "vp test run"
   },
   "dependencies": {
@@ -20,6 +19,6 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "typescript": "~7.0.2"
+    "vite-plus": "catalog:"
   }
 }

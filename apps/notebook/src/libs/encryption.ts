@@ -90,20 +90,13 @@ function encryptedTx(tx: Tx, privateFields: FieldNames): Tx {
       const values = tx.get(collection, id);
       return values && decrypted(collection, id, values);
     },
-    state(collection, id) {
-      const state = tx.state(collection, id);
-      if (state.kind !== "live") return state;
-      return { kind: "live", values: decrypted(collection, id, state.values) };
-    },
     query: (collection, options) =>
       tx
         .query(collection, options)
         .map(({ id, values }) => ({ id, values: decrypted(collection, id, values) })),
     count: (collection, options) => tx.count(collection, options),
-    countBy: (collection, field, options) => tx.countBy(collection, field, options),
     collections: () => tx.collections(),
     stamps: (collection, id) => tx.stamps(collection, id),
     deletedIds: (collection, limit) => tx.deletedIds(collection, limit),
-    deletedCount: (collection) => tx.deletedCount(collection),
   } satisfies Tx<Untyped>;
 }

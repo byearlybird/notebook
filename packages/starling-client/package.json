@@ -7,18 +7,16 @@
     "./testing": "./src/testing.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
     "test": "vp test run"
   },
   "dependencies": {
-    "@starlingdb/worker": "^0.2.0",
+    "@starlingdb/worker": "^0.4.1",
     "@studio/contract": "workspace:*",
     "@studio/utils": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
     "happy-dom": "^20.14.5",
-    "typescript": "~7.0.2",
     "vite-plus": "catalog:"
   }
 }
