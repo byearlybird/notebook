@@ -9,4 +9,6 @@ export const RECAP_SCHEMA = {
   type: "object",
   properties: { summary: { type: "string" } },
   required: ["summary"],
-} as const;
+  // OpenAI refuses a strict schema without this
+  additionalProperties: false,
+};

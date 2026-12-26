@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "earlybird-ai",
+  "main": "./src/index.ts",
+  "upload_source_maps": true,
+  "compatibility_date": "2026-10-01",
+  // Reached only through each app's own Worker, over a service binding
+  "workers_dev": false,
+  "preview_urls": false,
+  // The promise is that requests are not logged, and Workers Logs are on by default.
+  "observability": { "enabled": false },
+  // Recaps run on OpenAI. A deploy fails until `wrangler secret put OPENAI_API_KEY` has run.
+  "secrets": { "required": ["OPENAI_API_KEY"] },
+  // Per IP, and counted separately in each Cloudflare location
+  "ratelimits": [
+    { "name": "RECAP_LIMIT", "namespace_id": "1", "simple": { "limit": 5, "period": 60 } },
+  ],
+}

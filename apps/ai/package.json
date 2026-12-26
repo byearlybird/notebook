@@ -1,0 +1,21 @@
+{
+  "name": "ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8789",
+    "release": "wrangler deploy",
+    "types": "wrangler types"
+  },
+  "dependencies": {
+    "@orpc/openapi": "catalog:",
+    "@orpc/server": "catalog:",
+    "@studio/contract": "workspace:*",
+    "@studio/utils": "workspace:*",
+    "openai": "^7.82.1"
+  },
+  "devDependencies": {
+    "wrangler": "catalog:"
+  }
+}

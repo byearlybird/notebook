@@ -22,10 +22,11 @@ jobs:
     strategy:
       fail-fast: false
       # Every app deploys on every merge, so a failed deploy is repaired by the next one. The pages
-      # have to ship with api: one left on an older build calls routes the server no longer has.
+      # have to ship with api and ai: one left on an older build calls routes they no longer have.
       matrix:
         include:
           - { app: api, script: release }
+          - { app: ai, script: release }
           - { app: notebook, script: release }
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

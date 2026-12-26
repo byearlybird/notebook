@@ -115,8 +115,15 @@ test("a provider that can't be reached is refused as one, not thrown", async () 
   expect(await answer.json()).toEqual({ error: "Couldn't reach caldav.icloud.com" });
 });
 
-test("the Worker asks earlybird-sync who is signed in, and hands it every other route", async () => {
+test("the Worker asks earlybird-sync who is signed in, and hands on every other route", async () => {
   const asked: Request[] = [];
+  const askedAI: Request[] = [];
+  const AI = {
+    async fetch(request: Request) {
+      askedAI.push(request);
+      return Response.json({ summary: "A week" });
+    },
+  };
   const sync = (me: object | null) => ({
     async fetch(request: Request) {
       asked.push(request);
@@ -124,7 +131,7 @@ test("the Worker asks earlybird-sync who is signed in, and hands it every other 
     },
   });
   const signedOut = caldavRequest({ ...PROPFIND, cookie: "session=ended" });
-  expect((await worker.fetch(signedOut, { SYNC: sync(null) })).status).toBe(401);
+  expect((await worker.fetch(signedOut, { SYNC: sync(null), AI })).status).toBe(401);
   expect(asked.map(({ url, headers }) => [url, headers.get("cookie")])).toEqual([
     ["https://notebook.byearlybird.com/api/me", "session=ended"],
   ]);
@@ -135,12 +142,19 @@ test("the Worker asks earlybird-sync who is signed in, and hands it every other 
     (
       await worker.fetch(signedIn, {
         SYNC: sync({ userID: "ada", email: "ada@example.com", spaceID: "space-ada" }),
+        AI,
       })
     ).status,
   ).toBe(400);
 
   const keys = new Request("https://notebook.byearlybird.com/api/keys");
-  await worker.fetch(keys, { SYNC: sync(null) });
+  await worker.fetch(keys, { SYNC: sync(null), AI });
   expect(asked.at(-1)?.url).toBe(keys.url);
   expect(asked.every(({ headers }) => headers.get("earlybird-app") === "notebook")).toBe(true);
+
+  expect(askedAI).toEqual([]);
+  const recap = new Request("https://notebook.byearlybird.com/api/ai/recap", { method: "POST" });
+  await worker.fetch(recap, { SYNC: sync(null), AI });
+  expect(askedAI.map(({ url }) => url)).toEqual([recap.url]);
+  expect(asked.at(-1)?.url).toBe(keys.url);
 });

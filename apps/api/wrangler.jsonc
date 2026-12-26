@@ -32,9 +32,6 @@
   ],
   // The sending domain has to be onboarded: `wrangler email sending enable byearlybird.com`
   "send_email": [{ "name": "EMAIL" }],
-  // Models only run on Cloudflare, so `wrangler dev` uses the account's Workers AI, and its
-  // neurons, too.
-  "ai": { "binding": "AI", "remote": true },
   "vars": { "SIGN_IN_EMAIL": "email-service" },
   "env": {
     "development": {
@@ -50,7 +47,6 @@
         },
       ],
       "send_email": [{ "name": "EMAIL" }],
-      "ai": { "binding": "AI", "remote": true },
       "vars": { "SIGN_IN_EMAIL": "console", "CODE_REQUEST_LIMITS": "off" },
     },
   },

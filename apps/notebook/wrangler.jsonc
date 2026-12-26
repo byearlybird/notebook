@@ -12,7 +12,10 @@
   },
   // The promise is that requests are not logged, and Workers Logs are on by default.
   "observability": { "enabled": false },
-  "services": [{ "binding": "SYNC", "service": "earlybird-sync" }],
+  "services": [
+    { "binding": "SYNC", "service": "earlybird-sync" },
+    { "binding": "AI", "service": "earlybird-ai" },
+  ],
   // Cloudflare has recorded these as applied, so a deploy has to keep matching them.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["SpaceObject"] },
@@ -24,8 +27,8 @@
   // Gives Workers Previews (.github/workflows/preview.yml) their workers.dev URLs. It also gives
   // each deployed version one, where sign-in works as on the custom domain.
   "preview_urls": true,
-  // A Preview doesn't inherit `services`, so it has no SYNC and a PR's build never reaches an
-  // account. The workflow ignores the dashboard's Preview base config, so a binding can't be added
-  // there either.
+  // A Preview doesn't inherit `services`, so it has no SYNC or AI, and a PR's build never reaches an
+  // account or spends the model. The workflow ignores the dashboard's Preview base config, so a
+  // binding can't be added there either.
   "previews": {},
 }

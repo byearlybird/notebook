@@ -14,7 +14,7 @@ import { HOME_DATABASE } from "./notebooks/notebook-list";
 
 /**
  * The Worker that serves the page answers this path (worker/index.ts), handing all but its own
- * route to earlybird-sync; `bun dev:api` answers it in development.
+ * route to earlybird-sync and earlybird-ai; `bun dev:api` and `bun dev:ai` answer in development.
  */
 export const notebookServer = {
   url: new URL(API_PATH, window.location.origin).href,

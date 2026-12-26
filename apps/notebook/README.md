@@ -22,12 +22,13 @@ bun test apps/notebook   # unit tests
 bun run build            # build to dist/
 ```
 
-One optional Worker adds features; without it the page still works, signed
+Two optional Workers add features; without them the page still works, signed
 out:
 
-| Run beside it | Port | Adds                                                                                 |
-| ------------- | ---- | ------------------------------------------------------------------------------------ |
-| `bun dev:api` | 8788 | Sign-in, sync and weekly recaps. Codes print in its terminal. Needs `wrangler login` |
+| Run beside it | Port | Adds                                          |
+| ------------- | ---- | --------------------------------------------- |
+| `bun dev:api` | 8788 | Sign-in and sync. Codes print in its terminal |
+| `bun dev:ai`  | 8789 | Weekly recaps, given an OpenAI key            |
 
 Merging to `main` deploys it. The dev server (`dev.ts`) runs no service worker, so
 test offline and install behaviour against a build (`build.ts`). Reload the page

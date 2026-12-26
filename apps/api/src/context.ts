@@ -23,7 +23,6 @@ export type Context = {
   accounts: Accounts;
   keys: Keys;
   databases: SpaceDatabases;
-  ai: Ai;
 };
 
 export function createContext(request: Request, env: Env, app: App): Context {
@@ -52,6 +51,5 @@ export function createContext(request: Request, env: Env, app: App): Context {
     accounts,
     keys: createKeys({ db, appID: app.id, deleteSpace }),
     databases,
-    ai: env.AI,
   };
 }

@@ -2,7 +2,7 @@
 
 The HTTP API as an [oRPC](https://orpc.dev) contract: each route's path, input,
 reply and refusals, for Starling (sign-in, keys) and the AI features alike.
-`apps/api` implements it, and the apps and `starling-client` call it.
+`apps/ai` implements the AI routes and `apps/api` the rest, and the apps and `starling-client` call it.
 
 - `.`: the contract and its schemas.
 - `./client`: `createApiClient`, for callers. The server never imports it.

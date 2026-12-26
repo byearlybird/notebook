@@ -2,11 +2,10 @@ import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { onError, ORPCError, ValidationError } from "@orpc/server";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
 import { API_PATH, SYNC_PATH } from "@studio/contract";
-import { ai } from "./ai/routes";
+import { isCrossSite } from "@studio/utils";
 import { auth, me } from "./auth/routes";
 import { createContext } from "./context";
 import type { App } from "./context";
-import { os } from "./orpc";
 import { serveSync } from "./sync/database-routes";
 import { keys } from "./sync/key-routes";
 
@@ -38,19 +37,13 @@ function explainError(error: unknown): void {
   console.error("A reply doesn't fit the contract", cause.issues);
 }
 
-const handler = new OpenAPIHandler(os.router({ me, auth, keys, ai }), {
-  plugins: [new ResponseHeadersPlugin()],
-  clientInterceptors: [onError(explainError)],
-});
-
-/**
- * Beside the session cookie's SameSite=Lax: no page on another site may change an account's data,
- * trigger sign-in emails or spend the models.
- */
-function isCrossSite(request: Request): boolean {
-  const site = request.headers.get("sec-fetch-site");
-  return site !== null && site !== "same-origin" && site !== "none";
-}
+const handler = new OpenAPIHandler(
+  { me, auth, keys },
+  {
+    plugins: [new ResponseHeadersPlugin()],
+    clientInterceptors: [onError(explainError)],
+  },
+);
 
 const refuse = (status: number, error: string): Response => Response.json({ error }, { status });
 
@@ -59,6 +52,8 @@ export default {
     const id = request.headers.get(APP_HEADER) ?? "";
     const app = APPS.find((known) => known.id === id);
     if (!app) return refuse(400, `Unknown app: ${id}`);
+    // Beside the session cookie's SameSite=Lax: no page on another site may change an account's data
+    // or trigger sign-in emails.
     if (request.method !== "GET" && isCrossSite(request)) {
       return refuse(403, "Cross-site requests are not allowed");
     }

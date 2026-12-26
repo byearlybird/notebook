@@ -1,3 +1,5 @@
+import { isCrossSite } from "@studio/utils";
+
 /**
  * `POST /api/caldav`: passes one CalDAV request to iCloud or Fastmail for a signed-in notebook
  * user. A browser can't send it itself, since neither host answers CORS.
@@ -18,10 +20,7 @@ export async function serveCalDAV(
 ): Promise<Response> {
   if (request.method !== "POST") return refuse(405, "Method not allowed");
   // The session is a cookie, which another site's request could carry.
-  const site = request.headers.get("sec-fetch-site");
-  if (site !== null && site !== "same-origin" && site !== "none") {
-    return refuse(403, "Cross-site requests are not allowed");
-  }
+  if (isCrossSite(request)) return refuse(403, "Cross-site requests are not allowed");
   if (!(await signedIn())) return refuse(401, "Sign in to read calendars");
 
   const method = request.headers.get("caldav-method");

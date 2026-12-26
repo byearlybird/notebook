@@ -46,9 +46,8 @@ const KeyBundleSchema = z
 export type KeyBundle = z.infer<typeof KeyBundleSchema>;
 
 /**
- * 90% of Gemma 4's 256,000-token context on Workers AI, at a cautious 3 characters a token; the
- * rest is room for the prompt and the reply. It also bounds what one anonymous request can cost:
- * about $0.02.
+ * About 230,000 tokens at a cautious 3 characters a token, as GPT-6 Luna's price doubles past
+ * 272,000. It bounds what one anonymous request can cost: about $0.02.
  */
 export const MAX_RECAP_CHARS = 690_000;
 

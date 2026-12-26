@@ -45,6 +45,7 @@ graph LR
   apps --> contract
   app --> ui["@byearlybird/ui, on npm"]
   api[apps/api Worker] --> contract
+  ai[apps/ai Worker] --> contract
 ```
 
 ## Repository layout
@@ -52,7 +53,8 @@ graph LR
 | Path                                                                                   | What it is                                                                                                                                      |
 | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`apps/notebook`](apps/notebook/README.md)                                             | The app: a React page that installs to a home screen                                                                                            |
-| [`apps/api`](apps/api/README.md)                                                       | `earlybird-sync`, the Worker every app signs in and syncs through, and that runs the few features needing a model                               |
+| [`apps/api`](apps/api/README.md)                                                       | `earlybird-sync`, the Worker every app signs in and syncs through                                                                               |
+| [`apps/ai`](apps/ai/README.md)                                                         | `earlybird-ai`, the Worker behind the few features needing a model                                                                              |
 | [`packages/starling-client`](packages/starling-client/README.md)                       | Starling in an app's page: the session, the account's key and which files sync                                                                  |
 | [`packages/contract`](packages/contract/README.md)                                     | The API's routes and shapes, which the apps and the Worker share                                                                                |
 | [`packages/app`](packages/app/README.md), [`packages/utils`](packages/utils/README.md) | What the apps share: account screens and saving, and small helpers. The design system is [`@byearlybird/ui`](https://github.com/byearlybird/ui) |
@@ -64,6 +66,7 @@ Needs Bun 1.5 and Node 24.
 ```sh
 bun install
 bun dev:api                         # the api Worker on port 8788
+bun dev:ai                          # the ai Worker on port 8789
 bun dev:notebook                    # the notebook in a browser
 ```
 

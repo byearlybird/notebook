@@ -21,6 +21,7 @@ export {
 } from "./date";
 export type { DayKey, DaySpan } from "./date";
 export { IDSchema } from "./id";
+export { isCrossSite } from "./is-cross-site";
 export { listeners } from "./listeners";
 export { plural } from "./plural";
 export { absurd, Err, Ok } from "./result";

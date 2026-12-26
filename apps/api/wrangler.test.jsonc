@@ -1,5 +1,5 @@
-// The Worker the tests run in: wrangler.jsonc's storage, without the models, which only run on
-// Cloudflare, and with sign-in codes printed rather than sent.
+// The Worker the tests run in: wrangler.jsonc's storage, with sign-in codes printed rather
+// than sent.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "earlybird-api-test",
