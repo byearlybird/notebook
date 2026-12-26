@@ -1,5 +1,5 @@
 import { dateRange, localDayKey } from "@studio/utils";
-import { afterEach, beforeEach, expect, test } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { HabitActions } from "../src/libs/habits/habit-actions";
 import { doneByWeek, habitStrips } from "../src/libs/habits/habit-chart";
 import { habitWeeks } from "../src/libs/habits/habit-lanes";

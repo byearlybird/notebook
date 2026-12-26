@@ -1,16 +1,17 @@
 # Early Bird Studio
 
-A pnpm workspace of private, installable web apps (today just `apps/notebook`) and what they share: sign-in and end-to-end encrypted sync through Starling (`packages/starling-client` and the Worker in `apps/api`, which also runs the few AI features), the API contract between them (`packages/contract`), and shared code in `packages/app` and `packages/utils`. Each app encrypts its records' private fields itself, before StarlingDB stores them, and lists them (`PRIVATE_FIELDS` in `apps/notebook/src/records.ts`): the server can read every field not listed, so list a new one that holds what a person wrote.
+A Bun workspace of private, installable web apps (today just `apps/notebook`) and what they share: sign-in and end-to-end encrypted sync through Starling (`packages/starling-client` and the Worker in `apps/api`, which also runs the few AI features), the API contract between them (`packages/contract`), and shared code in `packages/app` and `packages/utils`. Each app encrypts its records' private fields itself, before StarlingDB stores them, and lists them (`PRIVATE_FIELDS` in `apps/notebook/src/records.ts`): the server can read every field not listed, so list a new one that holds what a person wrote.
 
 Code is a liability. Before adding an abstraction, dependency, option, or test, ask whether it's worth what it costs to own. Prefer boring, obvious code that the next reader can understand without opening other files. Simplicity is the means, not the goal: a clear near-term need, or a small well-named abstraction that replaces repeated boilerplate, is worth its cost.
 
 ## Tooling
 
 - Use exclusively ESM.
-- Node (24 or later) runs the tooling. Vite+ (`vite-plus`, its CLI `vp`) builds, runs tests with Vitest, lints with Oxlint and formats with Oxfmt. Scripts run as `node <file>.ts`.
-- pnpm manages the workspace. Run commands from the root: `pnpm test`, `pnpm <script>` (or `pnpm exec vp run --filter <package> <script>`), `pnpm --filter <package> add`, `pnpm dlx`. No npm, Bun, Jest, ESLint, Prettier or dotenv.
-- `pnpm check` runs format, lint and type checks; `pnpm check --fix` fixes what it can. The pre-commit hook runs `vp check --fix` on staged files; `VP_GIT_HOOKS=0` skips it.
-- Before committing: `pnpm check`, `pnpm test` and `pnpm build` all pass.
+- Bun installs packages, lints, formats, type-checks, runs tests, and builds and serves the notebook. Wrangler runs on Node (24 or later). Scripts run as `bun <file>.ts`.
+- Run commands from the root: `bun <script>`, `bun run --filter <package> <script>`, `bun add --filter <package>`, `bunx`. No npm, pnpm, Vite, Vitest, Jest, ESLint, Prettier or dotenv.
+- `bun run test` runs every test; plain `bun test` leaves out `apps/api`'s, which need the setup in that folder's `bunfig.toml`.
+- `bun check` runs format, lint and type checks; `bun fix` fixes what it can. The pre-commit hook in `.githooks` does so for staged files; `git commit --no-verify` skips it.
+- Before committing: `bun check`, `bun run test` and `bun run build` all pass.
 
 ## Skills
 

@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { copiedRows, copiedText } from "../src/libs/entries/entry-copy";
 import { planPaste } from "../src/libs/entries/entry-paste";
 import type { EntryNode } from "../src/libs/entries/entry-model";

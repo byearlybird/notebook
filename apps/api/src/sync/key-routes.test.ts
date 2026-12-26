@@ -1,10 +1,10 @@
 import { env, exports } from "cloudflare:workers";
-import { expect, test, vi } from "vite-plus/test";
+import { expect, spyOn, test } from "bun:test";
 import type { User } from "@studio/contract";
 
 async function signedIn(email: string) {
   const sent: string[] = [];
-  const log = vi.spyOn(console, "log").mockImplementation((text: string) => {
+  const log = spyOn(console, "log").mockImplementation((text: string) => {
     sent.push(text);
   });
   const request = (

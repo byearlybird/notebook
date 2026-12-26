@@ -3,7 +3,7 @@ import type { User } from "@studio/contract";
 import { Db, memoryFile } from "@starlingdb/cloudflare";
 import type { SyncRequest } from "@starlingdb/cloudflare";
 import { sync as syncDb } from "@starlingdb/core";
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { DATABASES_PER_SPACE, spaceDatabases } from "./database";
 import { serveSync } from "./database-routes";
 

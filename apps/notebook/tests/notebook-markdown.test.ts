@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { notebookMarkdown } from "../src/backup/notebook-markdown";
 import { withContent } from "../src/libs/entries/entry-model";
 import type { Content } from "../src/libs/entries/entry-model";

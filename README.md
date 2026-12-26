@@ -59,18 +59,18 @@ graph LR
 
 ## Running it
 
-Needs Node 24 and pnpm.
+Needs Bun 1.5 and Node 24.
 
 ```sh
-pnpm install
-pnpm dev:api                        # the api Worker on port 8788
-pnpm dev:notebook                   # the notebook in a browser
+bun install
+bun dev:api                         # the api Worker on port 8788
+bun dev:notebook                    # the notebook in a browser
 ```
 
 ```sh
-pnpm check      # format, lint and types
-pnpm test       # every package's tests
-pnpm build
+bun check       # format, lint and types
+bun run test    # every package's tests
+bun run build
 ```
 
 Each app's README covers its own commands and releasing.

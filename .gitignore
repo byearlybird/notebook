@@ -25,8 +25,5 @@ xcuserdata/
 # Wrangler's local state (Durable Objects, D1) and build scratch
 .wrangler/
 
-# Starling's test output
-.vitest/
-
 # Local Worker secrets
 .dev.vars*

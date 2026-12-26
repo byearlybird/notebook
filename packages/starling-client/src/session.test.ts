@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { beforeEach, expect, mock, test } from "bun:test";
 import { createAccountKey, unlockAccountKey, WrongPassphraseError } from "./account-key";
 import { memoryBinding } from "./binding";
 import {
@@ -494,7 +494,7 @@ test("actions refuse the states they do not belong to, and a closed session stop
   const binding = memoryBinding();
   const { data, refuse } = fakeData(binding);
   const { session } = openTestSession({ accounts: fakeAccounts(null), binding, data });
-  const listener = vi.fn();
+  const listener = mock();
   session.subscribe(listener);
   await waitForSession(session, "signed-out");
   await expect(session.encryption.unlock("a long passphrase")).rejects.toThrow("Sign in first");

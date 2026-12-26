@@ -1,4 +1,4 @@
-import { vi } from "vite-plus/test";
+import { mock } from "bun:test";
 import { createAccountKey } from "./account-key";
 import type { AccountKey, KeyBundle } from "./account-key";
 import type { User } from "@studio/contract";
@@ -65,8 +65,8 @@ export function fakeKeys(
     return account;
   };
   const client = {
-    read: vi.fn(async () => bundles[signedIn().userID] ?? null),
-    save: vi.fn(async (bundle: KeyBundle, replaces: KeyID | null) => {
+    read: mock(async () => bundles[signedIn().userID] ?? null),
+    save: mock(async (bundle: KeyBundle, replaces: KeyID | null) => {
       const account = signedIn();
       const { userID } = account;
       if ((bundles[userID]?.keyID ?? null) !== replaces)
@@ -82,14 +82,14 @@ export function fakeKeys(
 /** `undefined` stands for an unreachable server. `signIn` sets the server's session to `account`. */
 export function fakeAccounts(session: User | null | undefined, account = ada) {
   const client = {
-    current: vi.fn(async () => {
+    current: mock(async () => {
       if (session === undefined) throw new Error("Offline");
       return session && withSpace(session);
     }),
-    signOut: vi.fn(async () => {
+    signOut: mock(async () => {
       session = null;
     }),
-    deleteAccount: vi.fn(async () => {
+    deleteAccount: mock(async () => {
       session = null;
     }),
   } satisfies AccountClient;
@@ -112,7 +112,7 @@ export function fakeData(binding: BindingStore, initial: { pending?: boolean } =
   };
   const refused = new Set<(error: unknown) => void>();
   const data = {
-    startSync: vi.fn(async (_key: AccountKey, spaceID: SpaceID) => {
+    startSync: mock(async (_key: AccountKey, spaceID: SpaceID) => {
       const saved = await binding.read();
       if (!saved) throw new Error("Sign in first");
       if (saved.spaceID !== null && saved.spaceID !== spaceID)
@@ -137,8 +137,8 @@ export function fakeData(binding: BindingStore, initial: { pending?: boolean } =
 
 export function fakeDevice() {
   return {
-    clearData: vi.fn(async () => {}),
-    resetLocalData: vi.fn(async () => {}),
+    clearData: mock(async () => {}),
+    resetLocalData: mock(async () => {}),
   } satisfies Device;
 }
 

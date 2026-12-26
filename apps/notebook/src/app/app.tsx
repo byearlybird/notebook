@@ -61,8 +61,11 @@ function Notebooks({ target }: { target: DataTarget }) {
   useEffect(() => {
     if (isEmpty) home.mutate.replaceEmptyList(newDatabaseID()).catch(setReplaceFailed);
   }, [isEmpty, home]);
+  // Rethrown for the error boundary as they came, whether or not they are Errors
+  /* eslint-disable typescript/only-throw-error */
   if (error) throw error;
   if (replaceFailed) throw replaceFailed;
+  /* eslint-enable typescript/only-throw-error */
   if (!listed || !shown) return null;
   return <ShownNotebook target={target} listed={listed} open={shown} />;
 }

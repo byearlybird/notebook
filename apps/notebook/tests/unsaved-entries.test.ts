@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import type { Entry } from "../src/libs/entries/entry-schema";
 import {
   $unsavedMoves,

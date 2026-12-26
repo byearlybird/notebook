@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { addDays } from "@studio/utils";
 import { eventsOnDay } from "../src/libs/calendar/calendar-day";
 import type { CalendarEvent } from "../src/libs/calendar/calendar-day";

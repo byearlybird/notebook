@@ -35,7 +35,7 @@ jobs:
       - id: pick
         run: |
           changed=$(git diff --name-only HEAD^1 HEAD)
-          shared='pnpm-lock\.yaml|\.github/workflows/preview\.yml'
+          shared='bun\.lock|package\.json|\.github/(actions/|workflows/preview\.yml)'
           apps=()
           if grep -qE "^(apps/notebook/|packages/|$shared)" <<<"$changed"; then apps+=(notebook); fi
           echo "apps=${apps[*]}" | tee -a "$GITHUB_OUTPUT"
@@ -48,12 +48,7 @@ jobs:
       APPS: ${{ needs.pick.outputs.apps }}
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
 
       # One comment for every app, since each run edits the workflow's last comment
       - name: Create Previews
@@ -62,10 +57,10 @@ jobs:
           echo "### Preview" > "$RUNNER_TEMP/comment.md"
           echo >> "$RUNNER_TEMP/comment.md"
           for app in $APPS; do
-            pnpm exec vp run --filter "$app" build
+            bun run --filter "$app" build
             # Read the URL from Wrangler's output file: --json still prints upload progress to stdout
             output="$RUNNER_TEMP/wrangler-$app.json"
-            (cd "apps/$app" && WRANGLER_OUTPUT_FILE_PATH="$output" pnpm exec wrangler preview --name "$PREVIEW_NAME" --ignore-base-config)
+            (cd "apps/$app" && WRANGLER_OUTPUT_FILE_PATH="$output" bunx wrangler preview --name "$PREVIEW_NAME" --ignore-base-config)
             # A Worker's preview_urls setting only takes effect on `wrangler deploy`, so a Preview has
             # no URL until production has been deployed with it on
             url=$(jq -r 'select(.type == "preview") | .preview_urls[0] // "No URL: deploy production with preview_urls on"' "$output")

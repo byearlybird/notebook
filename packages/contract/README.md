@@ -16,5 +16,5 @@ is StarlingDB's own protocol. `syncQuery` and `parseSyncQuery` hold the part
 that is ours.
 
 ```sh
-pnpm exec vp run --filter @studio/contract test
+bun test packages/contract
 ```

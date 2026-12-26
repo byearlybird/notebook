@@ -1,7 +1,7 @@
 import { memory, open, sync as syncDb } from "@starlingdb/core";
 import type { NotAsync, SharedDb, Tx } from "@starlingdb/core";
 import { defineDatabase } from "@starlingdb/worker";
-import { beforeEach, expect, test } from "vite-plus/test";
+import { beforeEach, expect, test } from "bun:test";
 import { databases } from "../src/db";
 import { encryptedDatabase, setFieldKey } from "../src/libs/encryption";
 

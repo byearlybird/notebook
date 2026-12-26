@@ -48,8 +48,7 @@ export type KeyResult =
   | { kind: "moveToDate" };
 
 export type KeyedEntry = { id: EntryID; pinned: boolean } & (
-  | { kind: "note" }
-  | { kind: "task"; status: TaskStatus }
+  { kind: "note" } | { kind: "task"; status: TaskStatus }
 );
 
 /**

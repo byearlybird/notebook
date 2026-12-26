@@ -6,9 +6,6 @@
     ".": "./src/index.ts",
     "./testing": "./src/testing.ts"
   },
-  "scripts": {
-    "test": "vp test run"
-  },
   "dependencies": {
     "@starlingdb/worker": "^0.4.1",
     "@studio/contract": "workspace:*",
@@ -16,7 +13,6 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "happy-dom": "^20.14.5",
-    "vite-plus": "catalog:"
+    "happy-dom": "^20.14.5"
   }
 }

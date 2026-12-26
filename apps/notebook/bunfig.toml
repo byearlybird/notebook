@@ -1,0 +1,3 @@
+# The dev server's plugins. build.ts names its own.
+[serve.static]
+plugins = ["bun-plugin-tailwind"]

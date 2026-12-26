@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { expect, test, vi } from "vite-plus/test";
+import { expect, mock, test } from "bun:test";
 import { connect, hearRefusedSyncs } from "./account";
 import { LOCAL } from "./account-data";
 
-const server = { url: "https://app.example.com/api/", fetch: vi.fn<typeof fetch>() };
+const server = { url: "https://app.example.com/api/", fetch: mock<typeof fetch>() };
 
 test("a signed-out or unsynced file opens with no sync, and an account's own file syncs its database", async () => {
   const { openOptions } = connect({ name: "app", server });
@@ -38,7 +38,7 @@ test("a device keeps the name that stamps its writes", () => {
 test("only a sync the server answers 401 tells of a refused session", async () => {
   const answers = [new Response(null, { status: 200 }), new Response(null, { status: 401 })];
   const syncs = hearRefusedSyncs(async () => answers.shift()!);
-  const refused = vi.fn();
+  const refused = mock();
   const stop = syncs.onSessionRefused(refused);
 
   expect((await syncs.fetch("https://app.example.com/api/database/sync")).status).toBe(200);

@@ -25,12 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
 
       # The apps preview.yml previews. One a PR never touched answers "Preview not found"; any
       # other error fails the job
@@ -38,7 +33,7 @@ jobs:
         id: delete
         run: |
           for app in notebook; do
-            if out=$(cd "apps/$app" && pnpm exec wrangler preview delete --name "$PREVIEW_NAME" --skip-confirmation 2>&1); then
+            if out=$(cd "apps/$app" && bunx wrangler preview delete --name "$PREVIEW_NAME" --skip-confirmation 2>&1); then
               echo "Deleted the $app Preview"
               echo "deleted=true" >> "$GITHUB_OUTPUT"
             elif grep -q "Preview not found" <<<"$out"; then

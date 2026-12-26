@@ -3,8 +3,8 @@
   "compilerOptions": {
     "lib": ["ES2023", "ESNext.TypedArrays", "DOM"],
     // The Workers runtime types come from worker-configuration.d.ts, not Node's
-    "types": ["@cloudflare/vitest-plugin/types"]
+    "types": ["bun-types/test"]
   },
-  // Everything here runs in workerd; vite.config.ts runs on Node.
+  // The Worker runs in workerd. Its tests and test-setup.ts run in Bun.
   "include": ["src", "worker-configuration.d.ts"]
 }

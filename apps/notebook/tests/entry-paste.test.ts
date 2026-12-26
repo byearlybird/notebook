@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { planPaste } from "../src/libs/entries/entry-paste";
 
 /** `|` marks the caret. */

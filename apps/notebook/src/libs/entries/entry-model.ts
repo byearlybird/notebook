@@ -9,9 +9,7 @@ export type Content =
 export type EntryNode = Entry & { children: EntryNode[] };
 
 export type SiblingPosition =
-  | { kind: "start" }
-  | { kind: "after"; entryId: EntryID }
-  | { kind: "end" };
+  { kind: "start" } | { kind: "after"; entryId: EntryID } | { kind: "end" };
 
 export type EntryDay = {
   key: DayKey;

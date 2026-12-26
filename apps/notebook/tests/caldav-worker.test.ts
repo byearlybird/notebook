@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { serveCalDAV } from "../worker/caldav";
 import worker from "../worker/index";
 

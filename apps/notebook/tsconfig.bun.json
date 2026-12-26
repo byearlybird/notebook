@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["bun-types"]
+  },
+  "include": ["build.ts", "build-service-worker.ts", "bundle-workers.ts", "dev.ts"]
+}

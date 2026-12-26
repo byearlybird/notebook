@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import { localDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { withContent } from "../src/libs/entries/entry-model";
@@ -151,5 +151,5 @@ test("recapping a week again replaces its recap, and deleting removes every copy
   await space.insert("recaps", { ...stored[0]!, id: "from-elsewhere" });
   await recaps.deleteRecap(stored[0]!.weekStart);
 
-  expect(await space.query("recaps")).toEqual([stored[1]]);
+  expect(await space.query("recaps")).toEqual([stored[1]!]);
 });

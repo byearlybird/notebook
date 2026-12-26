@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, test } from "bun:test";
 import {
   changePassphrase,
   createAccountKey,
@@ -127,7 +127,7 @@ describe("account keys", () => {
       iv: "aXY",
       wrappedKey: "a2V5",
     };
-    expect(KeyBundleSchema.parse(valid)).toEqual(valid);
+    expect(KeyBundleSchema.parse(valid)).toEqual<unknown>(valid);
     for (const invalid of [
       null,
       {},

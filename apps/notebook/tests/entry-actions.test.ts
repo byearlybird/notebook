@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { EntryActions } from "../src/libs/entries/entry-actions";
 import { compareEntries } from "../src/libs/entries/entry-model";
 import type { Entry } from "../src/libs/entries/entry-schema";

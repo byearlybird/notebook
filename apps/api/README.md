@@ -22,17 +22,17 @@ the space's Durable Object answers it, and the Worker passes the answer on.
 
 ## Run it locally
 
-Needs Node 24 and pnpm. From the repo root:
+Needs Bun 1.5 and Node 24. From the repo root:
 
 ```sh
-pnpm install
-pnpm dev:api                         # serves on http://localhost:8788
-pnpm exec vp run --filter api test   # runs inside workerd
-pnpm exec vp run --filter api types  # after changing bindings
+bun install
+bun dev:api                 # serves on http://localhost:8788
+bun run --filter api test   # against the Worker in workerd
+bun types                   # after changing bindings
 ```
 
 `dev:api` first applies the D1 migrations to a local database in
 `apps/api/.wrangler`. Sign-in codes print in its terminal instead of being
 emailed. The models only run on Cloudflare, so it needs `wrangler login`. For
-the full flow, run `pnpm dev:notebook` beside it and sign in at
+the full flow, run `bun dev:notebook` beside it and sign in at
 http://localhost:1420.

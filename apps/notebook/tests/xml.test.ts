@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { descendantText, parseXml } from "../src/libs/calendar/xml";
 
 test("a DOCTYPE is skipped and a > inside a quoted attribute stays inside it", () => {

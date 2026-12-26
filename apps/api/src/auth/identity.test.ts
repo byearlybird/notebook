@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { beforeEach, expect, test } from "vite-plus/test";
+import { beforeEach, expect, test } from "bun:test";
 import { EmailSchema } from "@studio/contract";
 import { createIdentities } from "./identity";
 import type { CodeCheck, CodeRequestLimits, Identities } from "./identity";

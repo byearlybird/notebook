@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { expect, test, vi } from "vite-plus/test";
+import { expect, mock, spyOn, test } from "bun:test";
 import type { User } from "@studio/contract";
 import { createApiClient } from "@studio/contract/client";
 import { httpAccountClient } from "./accounts";
@@ -37,7 +37,7 @@ test("accounts sign in under /api/, beside me, which says who the session belong
         ),
   );
   const accounts = httpAccountClient(api);
-  const signedInAs = vi.fn(async (_user: User) => {});
+  const signedInAs = mock(async (_user: User) => {});
   const signIn = httpSignIn(api, signedInAs);
   expect(await accounts.current()).toEqual(ada);
   await signIn.requestCode("ada@example.com");
@@ -71,7 +71,7 @@ test("refusals reject with the server's message, and a key that changed elsewher
       ? refusal("KEY_CONFLICT", 409, "Your key changed on another device")
       : refusal("BAD_REQUEST", 400, "That code is wrong or has expired"),
   );
-  const signedInAs = vi.fn(async (_user: User) => {});
+  const signedInAs = mock(async (_user: User) => {});
   await expect(httpSignIn(api, signedInAs).verifyCode("ada@example.com", "000000")).rejects.toThrow(
     "That code is wrong or has expired",
   );
@@ -94,7 +94,7 @@ test("key bundles, and the account a save moves, are parsed on arrival", async (
 });
 
 test("openSession reaches every route through its client, and never the page's fetch", async () => {
-  const page = vi.spyOn(globalThis, "fetch");
+  const page = spyOn(globalThis, "fetch");
   const { calls, api } = serve((url) =>
     Response.json(url.pathname.endsWith("/keys") ? { bundle: null } : { me: ada }),
   );

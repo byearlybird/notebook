@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import { backUpNotebook } from "../src/backup/backup-actions";
 import { NotebookBackupSchema } from "../src/backup/backup-schema";
 import type { NotebookBackup } from "../src/backup/backup-schema";

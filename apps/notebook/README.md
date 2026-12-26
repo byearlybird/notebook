@@ -5,30 +5,33 @@ edit in place, filed under the day they belong to. It works offline and signed
 out, and syncs end-to-end encrypted when you sign in. The server can see dates,
 pins, how entries nest and which tasks are done, but not what any of it says.
 
+Needs Safari 17.5, Chrome 123 or Firefox 120, as its colors use `light-dark()`.
+
 **Status:** beta. Live at [notebook.byearlybird.com](https://notebook.byearlybird.com).
 
 ![The notebook's Home view: today's notes and tasks, with the month calendar beside them](docs/screenshot.png)
 
 ## Develop locally
 
-Needs Node 24 and pnpm. Run everything from the repo root:
+Needs Bun 1.5 and Node 24. Run everything from the repo root:
 
 ```sh
-pnpm install
-pnpm dev:notebook                         # the page at http://localhost:1420
-pnpm exec vp run --filter notebook test   # unit tests
-pnpm exec vp run --filter notebook build  # type-check and build to dist/
+bun install
+bun dev:notebook         # the page at http://localhost:1420
+bun test apps/notebook   # unit tests
+bun run build            # build to dist/
 ```
 
 One optional Worker adds features; without it the page still works, signed
 out:
 
-| Run beside it  | Port | Adds                                                                                 |
-| -------------- | ---- | ------------------------------------------------------------------------------------ |
-| `pnpm dev:api` | 8788 | Sign-in, sync and weekly recaps. Codes print in its terminal. Needs `wrangler login` |
+| Run beside it | Port | Adds                                                                                 |
+| ------------- | ---- | ------------------------------------------------------------------------------------ |
+| `bun dev:api` | 8788 | Sign-in, sync and weekly recaps. Codes print in its terminal. Needs `wrangler login` |
 
-Merging to `main` deploys it. The dev server runs no service worker, so test
-offline and install behaviour against a build.
+Merging to `main` deploys it. The dev server (`dev.ts`) runs no service worker, so
+test offline and install behaviour against a build (`build.ts`). Reload the page
+after changing what a web worker runs, as hot reloading only updates the page.
 
 ## Where things live
 

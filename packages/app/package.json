@@ -5,8 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./mount": "./src/mount.tsx",
-    "./pwa": "./src/pwa.ts"
+    "./mount": "./src/mount.tsx"
   },
   "dependencies": {
     "@byearlybird/starling-client": "workspace:*",
@@ -17,12 +16,11 @@
     "@studio/utils": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "nanostores": "^1.5.5",
-    "vite-plugin-pwa": "^2.0.0"
+    "workbox-window": "^7.4.1"
   },
   "devDependencies": {
     "@types/react": "^19.2.18",
-    "@types/react-dom": "^19.2.4",
-    "vite": "catalog:"
+    "@types/react-dom": "^19.2.4"
   },
   "peerDependencies": {
     "react": "^19.2.8",

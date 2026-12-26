@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import type { User } from "@studio/contract";
 import type { AccountKey, KeyBundle } from "./account-key";
 import type { Binding } from "./binding";
@@ -102,7 +102,11 @@ test.each(rows)("%s", (_, binding, server, want) => {
     if (encryption.kind === "locked" && encryption.resetElsewhere) shown += ", reset elsewhere";
     if (!session.confirmed) shown = `unconfirmed ${shown}`;
   }
-  expect({ session: shown, sync: verdict.sync?.spaceID ?? null, data: verdict.data }).toEqual(want);
+  expect({
+    session: shown,
+    sync: verdict.sync?.spaceID ?? null,
+    data: verdict.data,
+  }).toEqual<unknown>(want);
 });
 
 test("an ended session's data leaves, as on signing out, unless it holds unsynced changes", () => {

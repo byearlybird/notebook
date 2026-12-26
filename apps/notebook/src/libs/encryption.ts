@@ -1,8 +1,6 @@
 // The package exports its modules only by these names.
-/* oxlint-disable import/extensions */
 import { xchacha20poly1305 } from "@noble/ciphers/chacha.js";
 import { managedNonce } from "@noble/ciphers/utils.js";
-/* oxlint-enable import/extensions */
 import { fromBase64url, toBase64url } from "@studio/contract/ids";
 import type { Collections, Json, Tx, Untyped } from "@starlingdb/core";
 import type { DatabaseDefinition } from "@starlingdb/worker";

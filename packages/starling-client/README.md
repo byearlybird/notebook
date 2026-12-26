@@ -32,5 +32,5 @@ account.subscribe(() => console.log(account.session.kind, account.target?.kind))
 ```
 
 ```sh
-pnpm exec vp run --filter @byearlybird/starling-client test
+bun test packages/starling-client
 ```

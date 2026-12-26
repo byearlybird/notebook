@@ -9,6 +9,7 @@ export { Page, PageCover } from "./page/page";
 export { ReadFailed } from "./page/read-failed";
 export { save } from "./save";
 export { SaveFailedDialog } from "./save-failed-dialog";
+export { registerServiceWorker } from "./service-worker";
 export { UpdatePrompt } from "./update-prompt";
 export { useDebouncedSave } from "./use-debounced-save";
 export { useLastRead } from "./use-last-read";

@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { DatabaseIDSchema, KeyIDSchema, newDatabaseID, newKeyID } from "./ids";
 
 test("an ID made here is accepted, and a malformed one refused", () => {

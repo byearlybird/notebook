@@ -4,10 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vp dev",
-    "build": "vp build",
-    "release": "vp run build && wrangler deploy",
-    "test": "vp test run"
+    "dev": "bun --hot dev.ts",
+    "build": "bun build.ts && bun build-service-worker.ts",
+    "release": "bun run build && wrangler deploy"
   },
   "dependencies": {
     "@byearlybird/starling-client": "workspace:*",
@@ -33,19 +32,14 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@types/sortablejs": "^1.15.9",
-    "@vitejs/plugin-react": "^6.1.0",
+    "bun-plugin-tailwind": "^0.1.2",
     "happy-dom": "^20.14.6",
     "tailwindcss": "^4.3.3",
-    "vite": "catalog:",
-    "vite-plugin-pwa": "^2.0.0",
-    "vite-plus": "catalog:",
     "workbox-build": "^7.4.1",
-    "workbox-window": "^7.4.1",
     "wrangler": "catalog:"
   }
 }

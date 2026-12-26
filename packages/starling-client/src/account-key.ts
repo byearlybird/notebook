@@ -52,7 +52,7 @@ const randomBytes = (length: number) => crypto.getRandomValues(new Uint8Array(le
 
 /** Counts code points, so a character outside the BMP counts once. */
 export function passphraseProblem(passphrase: string): string | null {
-  // oxlint-disable-next-line typescript/no-misused-spread
+  // eslint-disable-next-line typescript/no-misused-spread
   if (typeof passphrase !== "string" || [...passphrase].length < MIN_PASSPHRASE_LENGTH) {
     return `A passphrase needs at least ${MIN_PASSPHRASE_LENGTH} characters`;
   }

@@ -1,11 +1,11 @@
 # Cloudflare sends these with the page's files (wrangler.jsonc). Scripts, styles and fonts load
 # only from this origin, so an injected script could not load code from elsewhere, and the page
-# connects only to its own /api/ and the ai Worker. 'wasm-unsafe-eval' lets it compile StarlingDB.
+# connects only to its own /api/. 'wasm-unsafe-eval' lets it compile StarlingDB.
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: same-origin
 
-# Vite's hashed files never change.
+# These files' names hold a hash, so they never change.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

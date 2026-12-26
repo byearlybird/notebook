@@ -8,17 +8,11 @@
     "./client": "./src/client.ts",
     "./ids": "./src/ids.ts"
   },
-  "scripts": {
-    "test": "vp test run"
-  },
   "dependencies": {
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",
     "@orpc/openapi-client": "catalog:",
     "@studio/utils": "workspace:*",
     "zod": "catalog:"
-  },
-  "devDependencies": {
-    "vite-plus": "catalog:"
   }
 }

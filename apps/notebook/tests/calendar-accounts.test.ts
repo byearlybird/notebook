@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { calendarAccountMutators } from "../src/libs/calendar/calendar-account-actions";
 import { recordsIn } from "../src/libs/collections";
 import type { NotebookSchema } from "../src/records";

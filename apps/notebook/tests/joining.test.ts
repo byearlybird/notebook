@@ -3,7 +3,7 @@ import { createClientInMemory } from "@starlingdb/worker/memory";
 import { dataFile, LOCAL } from "@byearlybird/starling-client";
 import type { DataTarget } from "@byearlybird/starling-client";
 import { accountData, memoryBinding } from "@byearlybird/starling-client/testing";
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { databases } from "../src/db";
 import { setFieldKey } from "../src/libs/encryption";
 import { homeOf, notebookOf, openAllNotebooks } from "../src/notebooks/all-notebooks";

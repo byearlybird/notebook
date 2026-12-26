@@ -1,6 +1,6 @@
 import { newDatabaseID } from "@studio/contract/ids";
 import { createClientInMemory } from "@starlingdb/worker/memory";
-import { beforeEach, expect, test } from "vite-plus/test";
+import { beforeEach, expect, test } from "bun:test";
 import { databases } from "../src/db";
 import { FIRST_NOTEBOOK, shownNotebook } from "../src/notebooks/notebook-list";
 import type { HomeHandle } from "../src/notebooks/notebook-list";

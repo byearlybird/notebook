@@ -2,7 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2023", "DOM"],
-    "types": ["vite/client", "vite-plugin-pwa/client"],
+    "types": [],
     "jsx": "react-jsx"
   },
   "include": ["src"]

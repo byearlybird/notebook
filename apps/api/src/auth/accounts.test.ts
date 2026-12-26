@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { expect, test, vi } from "vite-plus/test";
+import { expect, mock, spyOn, test } from "bun:test";
 import type { SpaceID } from "@studio/contract/ids";
 import { createAccounts } from "./accounts";
 
@@ -12,7 +12,7 @@ async function user(email: string): Promise<string> {
 }
 
 function testAccounts(appID: string) {
-  const deleteSpace = vi.fn(async (_spaceID: SpaceID) => {});
+  const deleteSpace = mock(async (_spaceID: SpaceID) => {});
   return { accounts: createAccounts({ db: env.ACCOUNTS, appID, deleteSpace }), deleteSpace };
 }
 
@@ -34,8 +34,8 @@ test("a user has one space of its own in each app, made when it is first opened 
 test("deleting an account removes its key and its spaces in every app, and no one else's", async () => {
   const notes = testAccounts("notes");
   const meals = testAccounts("meals");
-  const ada = await user("ada-deleted@example.com");
-  const grace = await user("grace-kept@example.com");
+  const ada = await user("ada-accounts-deleted@example.com");
+  const grace = await user("grace-accounts-kept@example.com");
   const inNotes = await notes.accounts.openSpace(ada);
   const inMeals = await meals.accounts.openSpace(ada);
   const kept = await notes.accounts.openSpace(grace);
@@ -62,7 +62,7 @@ test("an account is deleted even when deleting a space's records fails", async (
   const ada = await user("ada-delete-fails@example.com");
   await accounts.openSpace(ada);
   deleteSpace.mockRejectedValueOnce(new Error("Durable Objects are down"));
-  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const error = spyOn(console, "error").mockImplementation(() => {});
   try {
     await accounts.deleteAccount(ada);
     expect(error).toHaveBeenCalled();

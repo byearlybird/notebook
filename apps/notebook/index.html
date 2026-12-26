@@ -10,8 +10,10 @@
     <meta name="description" content="Daily notes and tasks, kept on your device." />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf9f5" />
     <meta name="theme-color" content="#0b0a09" />
-    <link rel="icon" href="/favicon.png" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="./src/index.css" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./favicon.png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <!-- Installed on iOS the app sits below the status bar, which takes the theme colour.
          Not black-translucent: iOS 26+ then sizes the page 62pt (the status bar) short of
          the screen, leaving a band at the bottom no element can draw into. -->
@@ -21,6 +23,6 @@
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>

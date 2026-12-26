@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { keepUnchangedDays, nestEntries, topLevelEntries } from "../src/libs/entries/entry-model";
 import type { EntryNode } from "../src/libs/entries/entry-model";
 import type { Entry } from "../src/libs/entries/entry-schema";

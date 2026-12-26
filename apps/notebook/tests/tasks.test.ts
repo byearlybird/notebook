@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { DayKey } from "@studio/utils";
 import type { Entry, EntryID } from "../src/libs/entries/entry-schema";
 import { readListedTasks, taskSections } from "../src/libs/entries/task-queries";

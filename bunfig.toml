@@ -1,0 +1,75 @@
+[install]
+# A day for a bad release to be caught
+minimumReleaseAge = "1d"
+
+[test]
+# These need their own setup: apps/api/bunfig.toml
+pathIgnorePatterns = ["apps/api/**"]
+
+[fmt]
+printWidth = 100
+ignorePatterns = [".agents/**", "apps/*/worker-configuration.d.ts"]
+
+[lint]
+typeAware = true
+typeCheck = true
+categories = { correctness = "error" }
+
+[lint.rules]
+# `correctness` turns these plugins on too
+"jsx-a11y/*" = "off"
+"promise/*" = "off"
+"unicorn/*" = "off"
+# An async function without `await` is how a synchronous implementation fits an async interface
+"typescript/require-await" = "off"
+# These flag values that are `any` or `unknown` in someone else's types: JSON.parse, ical.js, expect.any
+"typescript/no-unsafe-argument" = "off"
+"typescript/no-unsafe-assignment" = "off"
+"typescript/no-unsafe-return" = "off"
+# IndexedDB types a failed request's error as nullable
+"typescript/prefer-promise-reject-errors" = "off"
+"no-empty" = ["error", { allowEmptyCatch = true }]
+# Errors rather than warnings, since `bun lint` passes on warnings
+"react/only-export-components" = ["error", { allowConstantExport = true }]
+"import/extensions" = ["error", "never", { ignorePackages = true, checkTypeImports = true }]
+"typescript/consistent-type-imports" = "error"
+"import/consistent-type-specifier-style" = "error"
+
+# The notebook's libs hold its queries and mutators, which the database's worker runs, and logic the
+# page shares. So they import nothing of React or the page, nor another lib, though recaps may import
+# entries and habits. collections.ts and actions.ts, which every lib shares, import no other file
+# here. The last override that matches a file is the one that applies.
+[[lint.overrides]]
+files = ["apps/notebook/src/libs/*.ts"]
+[lint.overrides.rules]
+"no-restricted-imports" = [
+  "error",
+  { patterns = [
+    { regex = '^(react|react-dom|nanostores|@nanostores/.+|@byearlybird/ui|@phosphor-icons/.+|@studio/app)(/.+)?$', message = "A lib imports nothing of React or the page." },
+    { regex = '^\.', message = "A lib imports nothing from the page." },
+  ] },
+]
+
+[[lint.overrides]]
+files = ["apps/notebook/src/libs/*/**"]
+[lint.overrides.rules]
+"no-restricted-imports" = [
+  "error",
+  { patterns = [
+    { regex = '^(react|react-dom|nanostores|@nanostores/.+|@byearlybird/ui|@phosphor-icons/.+|@studio/app)(/.+)?$', message = "A lib imports nothing of React or the page." },
+    { regex = '^\.\./\.\./', message = "A lib imports nothing from the page." },
+    { regex = '^\.\./[^/]+/', message = "A lib imports no other lib. Add an override in bunfig.toml if it should." },
+  ] },
+]
+
+[[lint.overrides]]
+files = ["apps/notebook/src/libs/recaps/**"]
+[lint.overrides.rules]
+"no-restricted-imports" = [
+  "error",
+  { patterns = [
+    { regex = '^(react|react-dom|nanostores|@nanostores/.+|@byearlybird/ui|@phosphor-icons/.+|@studio/app)(/.+)?$', message = "A lib imports nothing of React or the page." },
+    { regex = '^\.\./\.\./', message = "A lib imports nothing from the page." },
+    { regex = '^\.\./(?!(entries|habits)/)[^/]+/', message = "Recaps imports only the entries and habits libs. Edit bunfig.toml if it should import more." },
+  ] },
+]

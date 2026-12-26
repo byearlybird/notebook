@@ -1,6 +1,6 @@
 import { defineDatabase } from "@starlingdb/worker";
 import { createClientInMemory } from "@starlingdb/worker/memory";
-import { expect, test, vi } from "vite-plus/test";
+import { expect, mock, spyOn, test } from "bun:test";
 import { accountData, dataFile, LOCAL } from "./account-data";
 import { createAccountKey } from "./account-key";
 import type { DataTarget } from "./account-data";
@@ -39,7 +39,7 @@ function device(binding: BindingStore = signedIn()) {
       }),
     },
   });
-  const reload = vi.fn();
+  const reload = mock();
   const data = accountData({
     open: (target) => client.open("plates", target),
     isEmpty: async (db) => (await db.query.meals()).length === 0,
@@ -66,7 +66,7 @@ function device(binding: BindingStore = signedIn()) {
 
 test("what a device made signed out joins the account on signing in", async () => {
   const { data, binding, meals, add } = device();
-  await vi.waitFor(() => expect(data.target).toEqual(LOCAL));
+  await expect.poll(() => data.target).toEqual(LOCAL);
   await add(LOCAL, "Apple");
 
   await data.start(key.secret, "ada");
@@ -84,16 +84,16 @@ test("a device waits for the session before showing an account's file", async ()
   const syncing = device(first.binding);
   expect(syncing.data.target).toBeUndefined();
   await syncing.data.start(key.secret, "ada");
-  expect(syncing.data.target).toEqual({
+  expect(syncing.data.target).toEqual<unknown>({
     ...first.data.target,
     kind: "account-syncing",
   });
 
   const ended = device(first.binding);
   ended.data.settle();
-  await vi.waitFor(() =>
-    expect(ended.data.target).toEqual({ ...first.data.target, kind: "account-unsynced" }),
-  );
+  await expect
+    .poll(() => ended.data.target)
+    .toEqual<unknown>({ ...first.data.target, kind: "account-unsynced" });
   await ended.data.start(key.secret, "ada");
   expect(ended.reload).toHaveBeenCalledOnce();
 });
@@ -106,7 +106,7 @@ test("an account's file never shows unsynced while its sync starts", async () =>
   const shown: unknown[] = [];
   data.subscribe(() => shown.push(data.target?.kind));
   const deriveKey = crypto.subtle.deriveKey.bind(crypto.subtle);
-  vi.spyOn(crypto.subtle, "deriveKey").mockImplementationOnce(async (...args) => {
+  spyOn(crypto.subtle, "deriveKey").mockImplementationOnce(async (...args) => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     return deriveKey(...args);
   });

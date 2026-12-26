@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import type { EntryCommand } from "../src/libs/entries/entry-commands";
 import {
   commandFor,
@@ -34,10 +34,10 @@ function caret(marked: string, line = SINGLE_LINE): CaretInText {
 const id = "row";
 const note: KeyedEntry = { id, kind: "note", pinned: false };
 const task: KeyedEntry = { id, kind: "task", status: "incomplete", pinned: false };
-const NATIVE = { kind: "native" };
+const NATIVE = { kind: "native" } as const;
 
 const command = (entryCommand: EntryCommand) => ({
-  kind: "command",
+  kind: "command" as const,
   command: entryCommand,
   swallow: false,
 });
@@ -191,7 +191,10 @@ test("⌘A selects the text first, and the day once the text already is", () => 
 });
 
 test("with rows selected, the keys act on the rows as they would on selected text", () => {
-  const selection = (entryCommand: EntryCommand) => ({ kind: "command", command: entryCommand });
+  const selection = (entryCommand: EntryCommand) => ({
+    kind: "command" as const,
+    command: entryCommand,
+  });
   expect(selectionCommandFor(press("ArrowDown"))).toEqual(
     selection({ kind: "moveSelection", direction: 1, extend: false }),
   );

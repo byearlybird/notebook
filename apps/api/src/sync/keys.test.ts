@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { expect, test, vi } from "vite-plus/test";
+import { expect, mock, spyOn, test } from "bun:test";
 import { newSpaceID } from "@studio/contract/ids";
 import type { SpaceID } from "@studio/contract/ids";
 import type { User } from "@studio/contract";
@@ -40,12 +40,12 @@ const spaceOf = (userID: string, appID: string) =>
     .first<{ space_id: string }>();
 
 test("a new key is saved even when deleting the old space fails", async () => {
-  const ada = (await account("ada-delete-fails@example.com")).spaceIn("notes");
-  const deleteSpace = vi.fn((spaceID: SpaceID): Promise<void> =>
+  const ada = (await account("ada-key-delete-fails@example.com")).spaceIn("notes");
+  const deleteSpace = mock((spaceID: SpaceID): Promise<void> =>
     Promise.reject(new Error(`Durable Objects are down for ${spaceID}`)),
   );
   const keys = createKeys({ db: env.ACCOUNTS, appID: "notes", deleteSpace });
-  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const error = spyOn(console, "error").mockImplementation(() => {});
   try {
     expect(await keys.saveBundle(ada, bundle("k1"), null)).toEqual({
       kind: "saved",
@@ -63,7 +63,7 @@ test("a new key is saved even when deleting the old space fails", async () => {
 
 test("a new key deletes the account's space in every app, and only the saving app gets a new one", async () => {
   const ada = await account("ada-two-apps@example.com", ["notes", "meals"]);
-  const deleteSpace = vi.fn(async (_spaceID: SpaceID) => {});
+  const deleteSpace = mock(async (_spaceID: SpaceID) => {});
   const keys = createKeys({ db: env.ACCOUNTS, appID: "notes", deleteSpace });
   const saved = await keys.saveBundle(ada.spaceIn("notes"), bundle("k1"), null);
   if (saved.kind !== "saved") throw new Error("Expected the key to save");

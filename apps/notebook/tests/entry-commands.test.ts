@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { applyCommand, IDLE, runWrite } from "../src/libs/entries/entry-commands";
 import type {
   EditorContext,
@@ -134,8 +134,8 @@ test("adding a row closes the open one first, then stores and opens the new one"
   ]);
 
   const id = "new-1";
-  const content = { kind: "task", text: "", status: "incomplete" };
-  const position = { kind: "after", entryId: milk.id };
+  const content = { kind: "task", text: "", status: "incomplete" } as const;
+  const position = { kind: "after", entryId: milk.id } as const;
   expect(state).toEqual({ mode: "editing", id, text: "", caret: at(0) });
   expect(effects.map((effect) => effect.kind)).toEqual(["cancelPendingSave", "write", "write"]);
   expect(effects.at(-1)).toEqual({

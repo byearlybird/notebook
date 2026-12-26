@@ -70,7 +70,7 @@ export function notebookActions(space: TestNotebook): NotebookDb["mutate"] {
   const run = (name: keyof Mutators, args: unknown[]) =>
     space.transaction((tx) => {
       const mutator = mutators[name] as (tx: NotebookTx, ...args: unknown[]) => unknown;
-      return mutator(tx, ...structuredClone(args)) as NotAsync<unknown>;
+      return mutator(tx, ...structuredClone(args));
     });
   const calls = Object.fromEntries(
     Object.keys(mutators).map((name) => [

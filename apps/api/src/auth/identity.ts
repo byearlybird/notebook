@@ -27,8 +27,7 @@ const SESSION_LIFETIME_MS = 90 * 24 * 60 * 60_000;
 const SESSION_RENEWAL_INTERVAL_MS = 24 * 60 * 60_000;
 
 type CodeRequest =
-  | { readonly kind: "sent" }
-  | { readonly kind: "rate-limited"; readonly retryAfterMs: number };
+  { readonly kind: "sent" } | { readonly kind: "rate-limited"; readonly retryAfterMs: number };
 /** `userID` never changes, and is all the rest of the server knows a user by. */
 export type Identity = { readonly userID: string; readonly email: string };
 
@@ -161,16 +160,20 @@ export function createIdentities({
             .prepare("INSERT INTO code_requests (email, ip, requested_at_ms) VALUES (?1, ?2, ?3)")
             .bind(email, ip, now)
         : db
-            .prepare(`
+            .prepare(
+              `
         INSERT INTO code_requests (email, ip, requested_at_ms) SELECT ?1, ?2, ?3
         WHERE (SELECT count(*) FROM code_requests WHERE email = ?1) < ?4 AND (SELECT count(*) FROM code_requests WHERE ip = ?2) < ?5
-      `)
+      `,
+            )
             .bind(email, ip, now, CODES_PER_EMAIL, CODES_PER_IP),
       // changes() is the request insert's, the previous statement in this batch.
       db
-        .prepare(`
+        .prepare(
+          `
         INSERT OR REPLACE INTO sign_in_codes (email, code_hash, expires_at_ms, attempts_left) SELECT ?, ?, ?, ? WHERE changes() = 1
-      `)
+      `,
+        )
         .bind(email, codeHash, now + CODE_LIFETIME_MS, CODE_ATTEMPTS),
     ]);
     if (batchResult(requested, 1, "the request insert").meta.changes === 1) return { kind: "sent" };
@@ -219,11 +222,13 @@ export function createIdentities({
         .prepare("DELETE FROM sign_in_attempts WHERE attempted_at_ms <= ?")
         .bind(now - ATTEMPT_WINDOW_MS),
       db
-        .prepare(`
+        .prepare(
+          `
         INSERT INTO sign_in_attempts (email, attempted_at_ms) SELECT ?1, ?2
         WHERE (SELECT count(*) FROM sign_in_attempts WHERE email = ?1) < ?3
           AND EXISTS (SELECT 1 FROM sign_in_codes WHERE email = ?1 AND attempts_left > 0 AND expires_at_ms > ?2)
-      `)
+      `,
+        )
         .bind(email, now, ATTEMPTS_PER_EMAIL),
       // changes() is the previous statement's in this batch: the attempt's insert, then its update.
       db
@@ -254,18 +259,22 @@ export function createIdentities({
       // user by. A user from before identities were kept, or made by a Worker from then, has a row
       // but no identity: its insert is skipped, and the next statement gives it one.
       db
-        .prepare(`
+        .prepare(
+          `
         INSERT INTO users (id, email, created_at_ms) SELECT ?2, ?1, ?3
         WHERE NOT EXISTS (SELECT 1 FROM identities WHERE provider = 'email' AND subject = ?1)
         ON CONFLICT (email) DO NOTHING
-      `)
+      `,
+        )
         .bind(email, crypto.randomUUID(), now),
       db
-        .prepare(`
+        .prepare(
+          `
         INSERT INTO identities (provider, subject, user_id)
         SELECT 'email', email, id FROM users WHERE email = ?
         ON CONFLICT DO NOTHING
-      `)
+      `,
+        )
         .bind(email),
       db
         .prepare(`DELETE FROM sessions WHERE expires_at_ms <= ? AND user_id = (${EMAIL_USER_ID})`)

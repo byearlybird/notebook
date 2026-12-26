@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { parseSyncQuery, syncQuery } from "./contract";
 
 test("a sync's query names the space and database the server reads back", () => {

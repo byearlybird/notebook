@@ -1,5 +1,5 @@
 import { exports } from "cloudflare:workers";
-import { expect, test } from "vite-plus/test";
+import { expect, test } from "bun:test";
 import { MAX_RECAP_CHARS } from "@studio/contract";
 
 const post = (path: string, headers: Record<string, string>) =>

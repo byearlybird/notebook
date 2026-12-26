@@ -14,7 +14,7 @@ import { HOME_DATABASE } from "./notebooks/notebook-list";
 
 /**
  * The Worker that serves the page answers this path (worker/index.ts), handing all but its own
- * route to earlybird-sync; `pnpm dev:api` answers it in development.
+ * route to earlybird-sync; `bun dev:api` answers it in development.
  */
 export const notebookServer = {
   url: new URL(API_PATH, window.location.origin).href,
@@ -29,8 +29,8 @@ const starling = connect({
   names: { keys: "notebook:account-key" },
 });
 
-// Written out here because Vite finds a worker only by this form.
-const worker = new Worker(new URL("./db.worker.ts", import.meta.url), { type: "module" });
+// Bundled from db.worker.ts (bundle-workers.ts)
+const worker = new Worker("/workers/db.worker.js", { type: "module" });
 
 let sentKey: Uint8Array | undefined;
 

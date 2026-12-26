@@ -3,26 +3,40 @@
   "version": "1.0.0",
   "private": true,
   "license": "MPL-2.0",
+  "workspaces": {
+    "packages": [
+      "apps/*",
+      "packages/*"
+    ],
+    "catalog": {
+      "@orpc/client": "^1.17.4",
+      "@orpc/contract": "^1.17.4",
+      "@orpc/openapi": "^1.17.4",
+      "@orpc/openapi-client": "^1.17.4",
+      "@orpc/server": "^1.17.4",
+      "wrangler": "^4.152.0",
+      "zod": "^4.6.5"
+    }
+  },
   "type": "module",
   "scripts": {
-    "dev:notebook": "vp run --filter notebook dev",
-    "dev:api": "vp run --filter api dev",
-    "build": "vp run -r build",
-    "test": "vp run -r test",
-    "prepare": "vp config --no-agent",
-    "check": "vp check",
-    "lint": "vp lint",
-    "fmt": "vp fmt",
-    "types": "vp run -r types"
+    "dev:notebook": "bun run --filter notebook dev",
+    "dev:api": "bun run --filter api dev",
+    "build": "bun run --filter notebook build",
+    "test": "bun test --parallel && bun run --filter api test",
+    "check": "bun fmt --check && bun lint",
+    "fix": "bun fmt && bun lint --fix",
+    "types": "bun run --filter api types",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.2",
     "@commitlint/config-conventional": "^21.2.2",
     "@types/node": "^24.13.3",
-    "vite-plus": "catalog:"
+    "bun-types": "^1.5.0"
   },
   "engines": {
     "node": ">=24"
   },
-  "packageManager": "pnpm@12.11.2"
+  "packageManager": "bun@1.5.0"
 }

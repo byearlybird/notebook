@@ -30,7 +30,7 @@ export function UpdatePrompt({ app }: { app: AppIdentity }) {
         <DialogDescription>Reload to get the latest version of {app.name}.</DialogDescription>
         <DialogActions>
           <DialogCancel />
-          <Button onClick={() => void update?.()}>Reload</Button>
+          <Button onClick={() => update?.()}>Reload</Button>
         </DialogActions>
       </DialogPopup>
     </Dialog>
