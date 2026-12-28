@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "bun --hot dev.ts",
     "build": "bun build.ts && bun build-service-worker.ts",
-    "release": "bun run build && wrangler deploy"
+    "start": "bun server/index.ts"
   },
   "dependencies": {
     "@byearlybird/starling-client": "^0.7.0",
@@ -16,6 +16,7 @@
     "@nanostores/react": "^2.0.1",
     "@nanostores/router": "^2.0.1",
     "@phosphor-icons/react": "^2.1.10",
+    "@studio/ai": "workspace:*",
     "@studio/app": "workspace:*",
     "@studio/contract": "workspace:*",
     "@studio/utils": "workspace:*",
@@ -36,7 +37,6 @@
     "bun-plugin-tailwind": "^0.1.2",
     "happy-dom": "^20.14.6",
     "tailwindcss": "^4.3.3",
-    "workbox-build": "^7.4.1",
-    "wrangler": "catalog:"
+    "workbox-build": "^7.4.1"
   }
 }

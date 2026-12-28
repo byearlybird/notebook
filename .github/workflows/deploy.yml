@@ -1,4 +1,4 @@
-# Started by hand, as `main` holds changes that aren't ready for the live apps:
+# Started by hand, as `main` holds changes that aren't ready for the live app:
 # `gh workflow run deploy.yml --ref <branch>`. The tag `live` marks what was last deployed, so move
 # it after each deploy, and branch from it for an urgent fix.
 name: Deploy
@@ -16,22 +16,15 @@ jobs:
   deploy:
     needs: test
     runs-on: ubuntu-latest
-    # Queue rather than cancel, so deploys of one app land in order, and none stops halfway
+    # Queue rather than cancel, so deploys land in order
     concurrency:
-      group: deploy-${{ matrix.app }}
+      group: deploy
       cancel-in-progress: false
-    strategy:
-      fail-fast: false
-      # Every app deploys every time, so a failed deploy is repaired by the next one. The pages
-      # have to ship with ai: one left on an older build calls routes it no longer has.
-      matrix:
-        include:
-          - { app: ai, script: release }
-          - { app: notebook, script: release }
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - run: bun run --filter ${{ matrix.app }} ${{ matrix.script }}
+      - uses: oven-sh/setup-bun@v2
+      # Railway builds apps/notebook/Dockerfile from what this uploads
+      - run: bunx @railway/cli@5.91.2 up --service notebook --ci
+        env:
+          # A token for the Railway project's production environment
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}

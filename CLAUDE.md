@@ -1,13 +1,13 @@
 # Early Bird Studio
 
-A Bun workspace of private, installable web apps (today just `apps/notebook`) and what they share: the Worker behind the few AI features (`apps/ai`), its API contract (`packages/contract`), and shared code in `packages/app` and `packages/utils`. Sign-in and sync come from [Starling](https://github.com/byearlybird/starling), a server of its own, through `@byearlybird/starling-client`. Each app encrypts its records' private fields itself, before StarlingDB stores them, and lists them (`PRIVATE_FIELDS` in `apps/notebook/src/records.ts`): the server can read every field not listed, so list a new one that holds what a person wrote.
+A Bun workspace of private, installable web apps (today just `apps/notebook`) and what they share: the few AI features, which each app's server runs (`packages/ai`), its API contract (`packages/contract`), and shared code in `packages/app` and `packages/utils`. Sign-in and sync come from [Starling](https://github.com/byearlybird/starling), a server of its own, through `@byearlybird/starling-client`. Each app encrypts its records' private fields itself, before StarlingDB stores them, and lists them (`PRIVATE_FIELDS` in `apps/notebook/src/records.ts`): the server can read every field not listed, so list a new one that holds what a person wrote.
 
 Code is a liability. Before adding an abstraction, dependency, option, or test, ask whether it's worth what it costs to own. Prefer boring, obvious code that the next reader can understand without opening other files. Simplicity is the means, not the goal: a clear near-term need, or a small well-named abstraction that replaces repeated boilerplate, is worth its cost.
 
 ## Tooling
 
 - Use exclusively ESM.
-- Bun installs packages, lints, formats, type-checks, runs tests, and builds and serves the notebook. Wrangler runs on Node (24 or later). Scripts run as `bun <file>.ts`.
+- Bun installs packages, lints, formats, type-checks, runs tests, and builds and serves the notebook, in development and live. Scripts run as `bun <file>.ts`.
 - Run commands from the root: `bun <script>`, `bun run --filter <package> <script>`, `bun add --filter <package>`, `bunx`. No npm, pnpm, Vite, Vitest, Jest, ESLint, Prettier or dotenv.
 - `bun check` runs format, lint and type checks; `bun fix` fixes what it can. The pre-commit hook in `.githooks` does so for staged files; `git commit --no-verify` skips it.
 - Before committing: `bun check`, `bun run test` and `bun run build` all pass.

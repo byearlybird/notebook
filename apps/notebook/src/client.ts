@@ -22,7 +22,7 @@ const starling = createAccount<AllNotebooks>({
 
 export const { account } = starling;
 
-/** The Worker that serves the page answers this path (worker/index.ts), as `dev.ts` does. */
+/** The server that serves the page answers this path (server/index.ts), as `dev.ts` does. */
 export const notebookServer = {
   url: new URL(API_PATH, window.location.origin).href,
   // Wrapped, as the browser's own refuses to run as another object's method.

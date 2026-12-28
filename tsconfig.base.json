@@ -5,7 +5,7 @@
     "types": ["node", "bun-types/test"],
     "skipLibCheck": true,
 
-    /* Bundler mode: Wrangler and Bun resolve imports, so they carry no file extensions */
+    /* Bundler mode: Bun resolves imports, so they carry no file extensions */
     "module": "esnext",
     "moduleResolution": "bundler",
     "verbatimModuleSyntax": true,

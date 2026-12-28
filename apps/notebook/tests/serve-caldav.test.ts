@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { serveCalDAV } from "../worker/caldav";
-import { serveAPI } from "../worker/serve-api";
+import { serveCalDAV } from "../server/caldav";
+import { serveAPI } from "../server/serve-api";
 
 type Sent = { url: string; method: string; headers: Headers; body: string };
 
@@ -143,15 +143,13 @@ test("no calendar is read while Starling can't say whose the token is", async ()
   }
 });
 
-test("AI routes go to earlybird-ai, and other routes to nothing", async () => {
+test("AI routes go to @studio/ai, and other routes to nothing", async () => {
   const asked: string[] = [];
   const services = {
     starlingURL: STARLING,
-    AI: {
-      async fetch({ url }: Request) {
-        asked.push(url);
-        return Response.json({ summary: "A week" });
-      },
+    async serveAI({ url }: Request) {
+      asked.push(url);
+      return Response.json({ summary: "A week" });
     },
   };
   const recap = new Request("https://notebook.byearlybird.com/api/ai/recap", { method: "POST" });

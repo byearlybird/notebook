@@ -12,7 +12,7 @@ const { count, size, warnings } = await generateSW({
   dontCacheBustURLsMatching: /^assets\//,
   cleanupOutdatedCaches: true,
   navigateFallback: "/index.html",
-  // The Worker answers /api/, so the service worker never serves the page there
+  // The server answers /api/, so the service worker never serves the page there
   navigateFallbackDenylist: [/^\/api\//],
   sourcemap: false,
 });

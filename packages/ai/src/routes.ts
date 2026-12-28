@@ -5,10 +5,9 @@ import OpenAI from "openai";
 import { RECAP_PROMPT, RECAP_SCHEMA } from "./recap";
 
 type Context = {
-  request: Request;
   openAIKey: string;
-  /** Counts each IP's recaps. */
-  recapLimit: RateLimit;
+  /** Counts the requester's recap, and answers whether they may have it. */
+  allowRecap: () => boolean;
 };
 
 const os = implement(contract).$context<Context>();
@@ -56,9 +55,7 @@ function failureDetail(error: unknown): string {
  */
 export const ai = os.ai.router({
   recap: os.ai.recap.handler(async ({ input, context }) => {
-    const requesterIP = context.request.headers.get("cf-connecting-ip") ?? "unknown";
-    const { success: isAllowed } = await context.recapLimit.limit({ key: requesterIP });
-    if (!isAllowed) {
+    if (!context.allowRecap()) {
       throw new ORPCError("TOO_MANY_REQUESTS", {
         message: "Too many recaps requested; try again in a minute",
       });

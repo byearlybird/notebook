@@ -1,23 +1,16 @@
+import { createAI } from "@studio/ai";
 import { bundleWorkers } from "./bundle-workers";
 import page from "./index.html";
 import { DEV_STARLING_URL } from "./src/starling-url";
-import { serveAPI } from "./worker/serve-api";
-
-/** A Worker's dev server, in place of the service binding the notebook's has in production. */
-const serviceAt = (origin: string) => ({
-  fetch(request: Request): Promise<Response> {
-    const { pathname, search } = new URL(request.url);
-    const { method, body } = request;
-    const headers = new Headers(request.headers);
-    // `fetch` would decompress the answer but leave its content-encoding header, misleading the page
-    headers.set("accept-encoding", "identity");
-    return fetch(new URL(pathname + search, origin), { method, headers, body });
-  },
-});
+import { serveAPI } from "./server/serve-api";
 
 const services = {
   starlingURL: DEV_STARLING_URL,
-  AI: serviceAt("http://localhost:8789"), // bun dev:ai
+  // Without a key the page still works, and only recaps fail
+  serveAI: createAI({
+    openAIKey: process.env.OPENAI_API_KEY ?? "",
+    requesterIP: () => "localhost",
+  }),
 };
 
 /** Bundled again for each request, so reloading the page picks up a change. */
@@ -31,6 +24,8 @@ const server = Bun.serve({
   hostname: "localhost",
   port: 1420,
   development: true,
+  // As in server/index.ts
+  idleTimeout: 120,
   routes: {
     "/*": page,
     "/api/*": (request) => serveAPI(request, services),

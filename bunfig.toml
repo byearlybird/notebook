@@ -6,7 +6,7 @@ minimumReleaseAgeExcludes = ["@byearlybird/starling-client", "@byearlybird/starl
 
 [fmt]
 printWidth = 100
-ignorePatterns = [".agents/**", "apps/*/worker-configuration.d.ts"]
+ignorePatterns = [".agents/**"]
 
 [lint]
 typeAware = true

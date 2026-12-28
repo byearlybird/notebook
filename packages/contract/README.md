@@ -1,7 +1,7 @@
 # @studio/contract
 
 The AI features' HTTP API as an [oRPC](https://orpc.dev) contract: each route's
-path, input, reply and refusals. `apps/ai` implements it and the apps call it.
+path, input, reply and refusals. `@studio/ai` implements it and the apps call it.
 
 - `.`: the contract and its schemas.
 - `./client`: `createApiClient`, for callers. The server never imports it.

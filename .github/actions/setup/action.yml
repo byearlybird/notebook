@@ -1,12 +1,8 @@
 name: Setup
-description: Installs Bun, Node and the workspace's packages
+description: Installs Bun and the workspace's packages
 runs:
   using: composite
   steps:
     - uses: oven-sh/setup-bun@v2
-    # Wrangler runs on Node
-    - uses: actions/setup-node@v4
-      with:
-        node-version: 24
     - run: bun ci
       shell: bash

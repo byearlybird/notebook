@@ -14,7 +14,7 @@ Needs Safari 18.2, Chrome 140 or Firefox 133, as accounts use
 
 ## Develop locally
 
-Needs Bun 1.5 and Node 24. Run everything from the repo root:
+Needs Bun 1.5. Run everything from the repo root:
 
 ```sh
 bun install
@@ -23,20 +23,41 @@ bun test apps/notebook   # unit tests
 bun run build            # build to dist/
 ```
 
-Two optional servers add features; without them the page still works, signed
-out:
+Two features need setting up; without them the page still works, signed out:
 
 - Sign-in and sync, on port 3000: clone
   [Starling](https://github.com/byearlybird/starling) and follow its README.
-- Weekly recaps, on port 8789: `bun dev:ai`, given an OpenAI key.
+- Weekly recaps: `OPENAI_API_KEY=…` in `apps/notebook/.env`.
 
 A build uses the live Starling, whose address is in `src/starling-url.ts`.
 
-The Deploy workflow, started by hand, deploys it. The dev server (`dev.ts`) runs no service worker, so
-test offline and install behaviour against a build (`build.ts`). Reload the page
+The dev server (`dev.ts`) runs no service worker, so test offline and install
+behaviour against a build, which `bun run --filter notebook start` serves on the
+same port, given an OpenAI key. Reload the page
 after changing what a web worker runs, as hot reloading only updates the page.
 
+## Deploy
+
+It runs on Railway, in a project of its own, from `Dockerfile`. The Deploy
+workflow, started by hand, tests it, then uploads it:
+
+```sh
+gh workflow run deploy.yml --ref main
+```
+
+`.railway/railway.ts`, at the root, declares the project. Pushing doesn't apply
+a change to it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code)
+does, with `railway config plan`, then `railway config apply`. To set it up again:
+
+1. Run `railway init --name notebook`, then plan and apply.
+2. Set `OPENAI_API_KEY` on the `notebook` service. It won't start without one.
+3. Create a token for the production environment in the project's settings, and
+   give it to the workflow with `gh secret set RAILWAY_TOKEN`.
+
 ## Where things live
+
+`server/` serves the built page and its `/api/`: calendars, and the AI routes
+through [`@studio/ai`](../../packages/ai/README.md).
 
 Each notebook is a StarlingDB file of its own, and a home database lists them:
 

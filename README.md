@@ -42,7 +42,8 @@ graph LR
   apps --> client
   apps --> contract["@studio/contract"]
   app --> ui["@byearlybird/ui, on npm"]
-  ai[apps/ai Worker] --> contract
+  apps --> ai["@studio/ai"]
+  ai --> contract
 ```
 
 ## Repository layout
@@ -50,17 +51,16 @@ graph LR
 | Path                                                                                   | What it is                                                                                                                                      |
 | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`apps/notebook`](apps/notebook/README.md)                                             | The app: a React page that installs to a home screen                                                                                            |
-| [`apps/ai`](apps/ai/README.md)                                                         | `earlybird-ai`, the Worker behind the few features needing a model                                                                              |
-| [`packages/contract`](packages/contract/README.md)                                     | The AI API's routes and shapes, which the apps and the Worker share                                                                             |
+| [`packages/ai`](packages/ai/README.md)                                                 | The few features needing a model, which each app's server runs                                                                                  |
+| [`packages/contract`](packages/contract/README.md)                                     | The AI API's routes and shapes, which the apps and `packages/ai` share                                                                          |
 | [`packages/app`](packages/app/README.md), [`packages/utils`](packages/utils/README.md) | What the apps share: account screens and saving, and small helpers. The design system is [`@byearlybird/ui`](https://github.com/byearlybird/ui) |
 
 ## Running it
 
-Needs Bun 1.5 and Node 24.
+Needs Bun 1.5.
 
 ```sh
 bun install
-bun dev:ai                          # the ai Worker on port 8789
 bun dev:notebook                    # the notebook in a browser
 ```
 

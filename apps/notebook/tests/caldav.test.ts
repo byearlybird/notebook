@@ -142,7 +142,7 @@ test("a wrong app password, a refusal and an unreadable answer each say which", 
   }
 });
 
-test("the Worker's refusal is read, and an error page in front of it is a failure", async () => {
+test("the server's refusal is read, and an error page in front of it is a failure", async () => {
   const server = (response: Response) => ({
     url: "https://notebook.example/api/",
     readToken: () => "ada-token",
