@@ -1,13 +1,11 @@
 import { useStore } from "@nanostores/react";
 import type { DataTarget } from "@byearlybird/starling-client";
-import { Button } from "@byearlybird/ui";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ErrorBoundary } from "./error-boundary";
+import { ReadFailed } from "./read-failed";
 import { SaveFailedDialog } from "../shared/save-failed-dialog";
 import { UpdatePrompt } from "./update-prompt";
 import { WelcomeDialog } from "../account/account-panel";
-import { absurd } from "../utils/result";
-import { DayKeySchema, localDayFromKey } from "../utils/date";
 import { account, useDatabase, useQuery } from "../client";
 import { homeOf, ownerOf } from "../notebooks/all-notebooks";
 import { ManageNotebooksSheet, NewNotebookDialog } from "../notebooks/manage-notebooks";
@@ -15,15 +13,12 @@ import { newNotebookID, shownNotebook } from "../notebooks/notebook-list";
 import type { NotebookID, NotebookListing } from "../notebooks/notebook-list";
 import { $openNotebook } from "../notebooks/open-notebook";
 import { NotebooksContext, useDeletedNotebookCleanup } from "../notebooks/use-notebooks";
-import { HabitsView } from "../habits/habits-view";
-import { DailyNotesView } from "../home/daily-notes-view";
 import { NavSidebar } from "./nav-sidebar";
 import { TabNav } from "./tab-nav";
-import { $dayOpenCount, $router } from "./router";
+import { $dayOpenCount, router } from "./router";
 import { NotebookSearch } from "../search/search-palette";
 import { SettingsSheet } from "../settings/settings-sheet";
 import { useCalendarSync } from "../calendar/calendar-store";
-import { TasksView } from "../tasks/tasks-view";
 import { useKeyboardAvoidance } from "../shared/keyboard-inset";
 
 export function App() {
@@ -74,22 +69,9 @@ function ShownNotebook({
   );
 }
 
-function ReadFailed() {
-  return (
-    <div role="alert" className="flex flex-col items-start gap-3 p-6 text-sm">
-      <p>Couldn't read your notebook.</p>
-      <p className="text-text-muted">This browser may be blocking storage for this site.</p>
-      <Button size="sm" intent="secondary" onClick={() => window.location.reload()}>
-        Try again
-      </Button>
-    </div>
-  );
-}
-
 function Notebook({ notebookID }: { notebookID: NotebookID }) {
   useKeyboardAvoidance();
   useCalendarSync();
-  const page = useStore($router);
   const dayOpenCount = useStore($dayOpenCount);
   return (
     <div className="flex h-[calc(100%-var(--keyboard-inset,0px))] overflow-hidden lg:pt-[env(safe-area-inset-top)]">
@@ -97,12 +79,9 @@ function Notebook({ notebookID }: { notebookID: NotebookID }) {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col md:pt-5 lg:flex-row">
         {/* The key changes with the notebook too: the editor's debounced save holds the database it
             mounted with (`useDebouncedSave`). */}
-        <ErrorBoundary
-          key={`${notebookID}:${page?.path}:${dayOpenCount}`}
-          fallback={<ReadFailed />}
-        >
-          <Tab page={page} />
-        </ErrorBoundary>
+        <Fragment key={`${notebookID}:${dayOpenCount}`}>
+          <router.Routes />
+        </Fragment>
       </div>
       <TabNav />
       <NotebookSearch />
@@ -114,22 +93,4 @@ function Notebook({ notebookID }: { notebookID: NotebookID }) {
       <SaveFailedDialog />
     </div>
   );
-}
-
-function Tab({ page }: { page: ReturnType<typeof $router.get> }) {
-  if (page === undefined) return <DailyNotesView />;
-  switch (page.route) {
-    case "home":
-      return <DailyNotesView />;
-    case "day": {
-      const day = DayKeySchema.safeParse(page.params.dayKey);
-      return <DailyNotesView initialDate={day.success ? localDayFromKey(day.data) : undefined} />;
-    }
-    case "tasks":
-      return <TasksView />;
-    case "habits":
-      return <HabitsView />;
-    default:
-      return absurd(page);
-  }
 }

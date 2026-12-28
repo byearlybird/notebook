@@ -1,5 +1,6 @@
 @import "@fontsource-variable/karla";
 @import "@byearlybird/ui/theme.css";
+@import "@byearlybird/ui/app.css";
 
 /* Tailwind scans the whole repo, and the skills hold class names as examples. */
 @source not "../.agents";

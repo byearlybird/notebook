@@ -14,12 +14,12 @@
     "prepare": "git config core.hooksPath .githooks"
   },
   "dependencies": {
+    "@byearlybird/router": "^0.5.0",
     "@byearlybird/starling-client": "^0.7.0",
     "@byearlybird/starling-db": "^0.5.0",
-    "@byearlybird/ui": "^0.2.0",
+    "@byearlybird/ui": "^0.5.1",
     "@fontsource-variable/karla": "^5.3.0",
     "@nanostores/react": "^2.0.1",
-    "@nanostores/router": "^2.0.1",
     "@orpc/client": "^1.17.4",
     "@orpc/contract": "^1.17.4",
     "@orpc/openapi": "^1.17.4",

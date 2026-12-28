@@ -2,7 +2,12 @@
 # A day for a bad release to be caught
 minimumReleaseAge = "1d"
 # Our own
-minimumReleaseAgeExcludes = ["@byearlybird/starling-client", "@byearlybird/starling-db"]
+minimumReleaseAgeExcludes = [
+  "@byearlybird/router",
+  "@byearlybird/starling-client",
+  "@byearlybird/starling-db",
+  "@byearlybird/ui",
+]
 
 [fmt]
 printWidth = 100

@@ -1,9 +1,8 @@
-import { useStore } from "@nanostores/react";
 import { CalendarCheckIcon, HouseIcon, ListChecksIcon } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { useNotebook } from "../use-notebook";
-import { $tab, openTab } from "./router";
+import { openTab, router, shownTab } from "./router";
 import type { TabName } from "./router";
 
 type TabItem = { tab: TabName; label: string; icon: ReactNode };
@@ -20,7 +19,7 @@ export function useTabNav(): {
   tabButton: (tab: TabName) => ReactElement;
 } {
   const db = useNotebook();
-  const routeTab = useStore($tab);
+  const routeTab = useSyncExternalStore(router.$view.subscribe, shownTab);
   const [marked, setMarked] = useState({ routeTab, tab: routeTab });
   if (marked.routeTab !== routeTab) setMarked({ routeTab, tab: routeTab });
 
