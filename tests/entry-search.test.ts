@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { Entry } from "../src/libs/entries/entry-schema";
 import { findMatch, readSearchableEntries, searchEntries } from "../src/libs/entries/entry-search";
-import { dayKey, insertAll, nextEntryID, openTestNotebook } from "./testing";
+import { dayKey, insertAll, openTestNotebook, placement } from "./testing";
 import type { TestNotebook } from "./testing";
 
 let space: TestNotebook;
@@ -14,14 +14,8 @@ afterEach(() => space.close());
 
 function note(text: string, overrides: Partial<Extract<Entry, { kind: "note" }>> = {}): Entry {
   return {
-    id: nextEntryID(),
+    ...placement({ date: dayKey("2026-10-22") }),
     text,
-    createdAt: "2026-10-01T10:00:00.000Z",
-    date: dayKey("2026-10-22"),
-    sortKey: "a0",
-    parentId: null,
-    pinned: false,
-    collapsed: false,
     kind: "note",
     status: null,
     ...overrides,

@@ -4,7 +4,7 @@ import { withContent } from "../src/libs/entries/entry-model";
 import type { Content } from "../src/libs/entries/entry-model";
 import type { Entry } from "../src/libs/entries/entry-schema";
 import type { Habit, HabitCompletion } from "../src/libs/habits/habit-schema";
-import { dayKey } from "./testing";
+import { dayKey, placement } from "./testing";
 
 const now = new Date(2026, 11, 18, 12);
 
@@ -15,16 +15,7 @@ function entry(
   content: Content,
   parentId: string | null = null,
 ): Entry {
-  const placement = {
-    id,
-    createdAt: "2026-12-01T09:00:00.000Z",
-    date: dayKey(date),
-    sortKey,
-    parentId,
-    pinned: false,
-    collapsed: false,
-  };
-  return withContent(placement, content);
+  return withContent(placement({ id, date: dayKey(date), sortKey, parentId }), content);
 }
 
 const note = (text: string) => ({ kind: "note", text, status: null }) as const;

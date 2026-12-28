@@ -7,7 +7,7 @@ import type { HabitLane } from "../src/libs/habits/habit-lanes";
 import type { Habit } from "../src/libs/habits/habit-schema";
 import type { Recap } from "../src/libs/recaps/recap-schema";
 import { canRecap, newestByWeek, weekOutline } from "../src/libs/recaps/recap-week";
-import { dayKey, notebookActions, openTestNotebook } from "./testing";
+import { dayKey, notebookActions, openTestNotebook, placement } from "./testing";
 import type { TestNotebook } from "./testing";
 
 function week(entriesByDay: Record<number, EntryNode[]> = {}): EntryDay[] {
@@ -18,16 +18,8 @@ function week(entriesByDay: Record<number, EntryNode[]> = {}): EntryDay[] {
 }
 
 function node(content: Content, children: EntryNode[] = []): EntryNode {
-  const placement = {
-    id: content.text,
-    createdAt: "2026-10-12T09:00:00.000Z",
-    date: dayKey("2026-10-12"),
-    sortKey: "a0",
-    parentId: null,
-    pinned: false,
-    collapsed: false,
-  };
-  return { ...withContent(placement, content), children };
+  const placed = placement({ id: content.text, date: dayKey("2026-10-12") });
+  return { ...withContent(placed, content), children };
 }
 
 function lane(name: string, doneCount: number): HabitLane {

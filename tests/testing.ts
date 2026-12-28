@@ -88,6 +88,22 @@ export function nextEntryID(): EntryID {
   return `00000000-0000-4000-8000-${String(entriesMade).padStart(12, "0")}`;
 }
 
+/** Everything of an entry but its content, for a test to name only what it's about. */
+type Placement = Omit<Entry, "kind" | "text" | "status">;
+
+export function placement(overrides: Partial<Placement> = {}): Placement {
+  return {
+    id: nextEntryID(),
+    createdAt: "2026-09-01T10:00:00.000Z",
+    date: dayKey("2026-09-01"),
+    sortKey: "a0",
+    parentId: null,
+    pinned: false,
+    collapsed: false,
+    ...overrides,
+  };
+}
+
 export async function insertAll(space: TestNotebook, entries: Entry[]): Promise<void> {
   await space.transaction((tx) => {
     for (const entry of entries) insert(tx, "entries", entry);

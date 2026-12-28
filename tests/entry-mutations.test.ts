@@ -1,17 +1,11 @@
 import { expect, test } from "bun:test";
 import { toggleStatus, withContent } from "../src/libs/entries/entry-model";
 import type { Entry } from "../src/libs/entries/entry-schema";
-import { dayKey } from "./testing";
+import { placement } from "./testing";
 
 const task: Entry = {
-  id: "11111111-1111-4111-8111-111111111111",
+  ...placement(),
   text: "buy milk",
-  createdAt: "2026-09-01T10:00:00.000Z",
-  date: dayKey("2026-09-01"),
-  sortKey: "a0",
-  parentId: null,
-  pinned: false,
-  collapsed: false,
   kind: "task",
   status: "incomplete",
 };

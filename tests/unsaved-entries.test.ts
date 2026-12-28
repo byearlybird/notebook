@@ -7,18 +7,12 @@ import {
   withUnsaved,
 } from "../src/entries/unsaved-entries";
 import type { UnsavedMove } from "../src/libs/entries/entry-unsaved";
-import { dayKey } from "./testing";
+import { dayKey, placement } from "./testing";
 
 function stored(id: string, sortKey: string): Entry {
   return {
-    id,
+    ...placement({ id, sortKey }),
     text: id,
-    createdAt: "2026-09-01T10:00:00.000Z",
-    date: dayKey("2026-09-01"),
-    sortKey,
-    parentId: null,
-    pinned: false,
-    collapsed: false,
     kind: "note",
     status: null,
   };

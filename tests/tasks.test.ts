@@ -10,7 +10,7 @@ import {
   startReview,
   tallyReview,
 } from "../src/libs/entries/task-review";
-import { dayKey, insertAll, nextEntryID, openTestNotebook } from "./testing";
+import { dayKey, insertAll, nextEntryID, openTestNotebook, placement } from "./testing";
 import type { TestNotebook } from "./testing";
 
 let space: TestNotebook;
@@ -22,16 +22,7 @@ beforeEach(async () => {
 afterEach(() => space.close());
 
 function filed(text: string) {
-  return {
-    id: nextEntryID(),
-    text,
-    createdAt: "2026-10-01T10:00:00.000Z",
-    date: dayKey("2026-10-22"),
-    sortKey: "a0",
-    parentId: null,
-    pinned: false,
-    collapsed: false,
-  };
+  return { ...placement({ date: dayKey("2026-10-22") }), text };
 }
 
 function task(text: string, overrides: Partial<TaskEntry> = {}): TaskEntry {

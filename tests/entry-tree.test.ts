@@ -2,18 +2,12 @@ import { expect, test } from "bun:test";
 import { keepUnchangedDays, nestEntries, topLevelEntries } from "../src/libs/entries/entry-model";
 import type { EntryNode } from "../src/libs/entries/entry-model";
 import type { Entry } from "../src/libs/entries/entry-schema";
-import { dayKey } from "./testing";
+import { dayKey, placement } from "./testing";
 
 function entry(id: string, parentId: string | null, date = dayKey("2026-09-01")): Entry {
   return {
-    id,
+    ...placement({ id, parentId, date }),
     text: id,
-    createdAt: "2026-09-01T10:00:00.000Z",
-    date,
-    sortKey: "a0",
-    parentId,
-    pinned: false,
-    collapsed: false,
     kind: "note",
     status: null,
   };

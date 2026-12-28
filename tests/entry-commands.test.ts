@@ -9,21 +9,22 @@ import type {
 import { visibleRows } from "../src/libs/entries/visible-rows";
 import type { EntryNode } from "../src/libs/entries/entry-model";
 import type { Entry } from "../src/libs/entries/entry-schema";
-import { dayKey, insertAll, nextEntryID, notebookActions, openTestNotebook } from "./testing";
+import {
+  dayKey,
+  insertAll,
+  nextEntryID,
+  notebookActions,
+  openTestNotebook,
+  placement,
+} from "./testing";
 
 let made = 0;
 
 function note(id: string, text: string): Entry {
   made += 1;
   return {
-    id,
+    ...placement({ id, sortKey: `a${String(made).padStart(3, "0")}` }),
     text,
-    createdAt: "2026-09-01T10:00:00.000Z",
-    date: dayKey("2026-09-01"),
-    sortKey: `a${String(made).padStart(3, "0")}`,
-    parentId: null,
-    pinned: false,
-    collapsed: false,
     kind: "note",
     status: null,
   };

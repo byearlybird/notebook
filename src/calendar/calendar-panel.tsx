@@ -13,6 +13,7 @@ import {
 import { useState } from "react";
 import { notebookServer } from "../client";
 import { useNotebooks } from "../notebooks/use-notebooks";
+import { save } from "../shared/save";
 import { useCalendarAccountActions, useNotebookQuery } from "../use-notebook";
 import {
   CALENDAR_PROVIDERS,
@@ -79,7 +80,7 @@ function AccountCalendars({ account, error }: { account: CalendarAccount; error?
         <h3 className="min-w-0 truncate text-caption text-text-muted">
           {PROVIDER_NAMES[account.provider]} · {account.username}
         </h3>
-        <Button intent="ghost" size="sm" onClick={() => void removeCalendarAccount(account.id)}>
+        <Button intent="ghost" size="sm" onClick={() => save(removeCalendarAccount(account.id))}>
           Remove
         </Button>
       </div>
@@ -97,7 +98,7 @@ function AccountCalendars({ account, error }: { account: CalendarAccount; error?
                 <Switch
                   checked={calendar.shown}
                   onCheckedChange={(shown) =>
-                    void setCalendarShown(account.id, calendar.url, shown)
+                    save(setCalendarShown(account.id, calendar.url, shown))
                   }
                 />
               </label>

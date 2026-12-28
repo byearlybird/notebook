@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { EntryActions } from "../src/libs/entries/entry-actions";
 import { compareEntries } from "../src/libs/entries/entry-model";
 import type { Entry } from "../src/libs/entries/entry-schema";
-import { dayKey, insertAll, nextEntryID, notebookActions, openTestNotebook } from "./testing";
+import { dayKey, insertAll, notebookActions, openTestNotebook, placement } from "./testing";
 import type { TestNotebook } from "./testing";
 
 let space: TestNotebook;
@@ -29,14 +29,8 @@ async function stored(id: Entry["id"]): Promise<Entry | undefined> {
 
 function entry(overrides: Partial<Entry> = {}): Entry {
   return {
-    id: nextEntryID(),
+    ...placement(),
     text: "buy milk",
-    createdAt: "2026-09-01T10:00:00.000Z",
-    date: dayKey("2026-09-01"),
-    sortKey: "a0",
-    parentId: null,
-    pinned: false,
-    collapsed: false,
     kind: "note",
     status: null,
     ...overrides,

@@ -8,18 +8,12 @@ import {
   visibleRows,
 } from "../src/libs/entries/visible-rows";
 import type { EntryNode } from "../src/libs/entries/entry-model";
-import { dayKey } from "./testing";
+import { dayKey, placement } from "./testing";
 
 function node(id: string, date: string, children: EntryNode[] = [], collapsed = false): EntryNode {
   return {
-    id,
+    ...placement({ id, date: dayKey(date), collapsed }),
     text: id,
-    createdAt: "2026-09-01T10:00:00.000Z",
-    date: dayKey(date),
-    sortKey: "a0",
-    parentId: null,
-    pinned: false,
-    collapsed,
     kind: "note",
     status: null,
     children,
