@@ -1,76 +1,98 @@
-# Early Bird Studio
+# Notebook
 
 [![Test](https://github.com/byearlybird/studio/actions/workflows/test.yml/badge.svg)](https://github.com/byearlybird/studio/actions/workflows/test.yml)
 [![License: MPL 2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 
-A small suite of calm, private apps for Apple devices and the web, and the
-accounts and sync they share. What a person writes stays on their device and
-syncs between their devices end-to-end encrypted. The server can see dates and
-how entries are arranged, but not what they say.
+A minimal, private notebook by early bird: a ruled list of notes and tasks you
+edit in place, filed under the day they belong to. Habits and your iCloud or
+Fastmail calendar events sit beside them, and each week can end with a short
+recap. It works offline and signed out, and syncs end-to-end encrypted when you
+sign in. The server can see dates, pins, how entries nest and which tasks are
+done, but not what any of it says.
 
-## The apps
+Needs Safari 18.2, Chrome 140 or Firefox 133, as accounts use
+`Uint8Array.fromBase64()`.
 
-### Notebook
+**Status:** beta. Live at [notebook.byearlybird.com](https://notebook.byearlybird.com).
 
-<!-- Screenshot: apps/notebook -->
+![The notebook's Home view: today's notes and tasks, with the month calendar beside them](docs/screenshot.png)
 
-A minimal notebook: a ruled list of entries you edit in place, filed under the
-day they belong to. Tasks, habits and your iCloud or Fastmail
-calendar events sit beside the notes, and each week can end with a short recap. Runs on iOS, and
-on the web at [notebook.byearlybird.com](https://notebook.byearlybird.com).
-[README](apps/notebook/README.md)
-
-## Starling, accounts and sync
-
-The apps keep their records in [StarlingDB](https://starlingdb.dev), a
-local-first database, and sign in and sync through
-[Starling](https://github.com/byearlybird/starling), a server written for them:
-
-- **Local first.** Reads and writes go to a StarlingDB file on the device, so
-  the apps work offline and signed out.
-- **End-to-end encrypted.** Each app encrypts its private fields on the device,
-  before StarlingDB stores them, with the account's key, which a new device
-  unlocks with the user's password. The server never sees the key or the
-  password, and a recovery code only the user has replaces a forgotten one. It
-  can read the fields an app leaves out, which the notebook lists
-  in [`records.ts`](apps/notebook/src/records.ts).
-
-```mermaid
-graph LR
-  apps[notebook] --> app["@studio/app"]
-  app --> client["@byearlybird/starling-client, on npm"]
-  apps --> client
-  apps --> contract["@studio/contract"]
-  app --> ui["@byearlybird/ui, on npm"]
-  apps --> ai["@studio/ai"]
-  ai --> contract
-```
-
-## Repository layout
-
-| Path                                                                                   | What it is                                                                                                                                      |
-| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`apps/notebook`](apps/notebook/README.md)                                             | The app: a React page that installs to a home screen                                                                                            |
-| [`packages/ai`](packages/ai/README.md)                                                 | The few features needing a model, which each app's server runs                                                                                  |
-| [`packages/contract`](packages/contract/README.md)                                     | The AI API's routes and shapes, which the apps and `packages/ai` share                                                                          |
-| [`packages/app`](packages/app/README.md), [`packages/utils`](packages/utils/README.md) | What the apps share: account screens and saving, and small helpers. The design system is [`@byearlybird/ui`](https://github.com/byearlybird/ui) |
-
-## Running it
+## Develop locally
 
 Needs Bun 1.5.
 
 ```sh
 bun install
-bun dev:notebook                    # the notebook in a browser
+bun dev         # the page at http://localhost:1420
+bun check       # format, lint and types
+bun run test
+bun run build   # build to dist/
+bun start       # serve the build, given an OpenAI key
 ```
+
+Two features need setting up; without them the page still works, signed out:
+
+- Sign-in and sync, on port 3000: clone
+  [Starling](https://github.com/byearlybird/starling) and follow its README.
+- Weekly recaps: `OPENAI_API_KEY=…` in `.env`.
+
+A build uses the live Starling, whose address is in `src/starling-url.ts`.
+
+The dev server (`dev.ts`) runs no service worker, so test offline and install
+behaviour against a build. Reload the page after changing what a web worker
+runs, as hot reloading only updates the page.
+
+## Deploy
+
+It runs on Railway, in a project of its own, from `Dockerfile`. The Deploy
+workflow, started by hand, tests it, then uploads it:
 
 ```sh
-bun check       # format, lint and types
-bun run test    # every package's tests
-bun run build
+gh workflow run deploy.yml --ref main
 ```
 
-Each app's README covers its own commands and releasing.
+`.railway/railway.ts` declares the project. Pushing doesn't apply a change to it;
+the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does, with `railway config plan`, then `railway config apply`. To set it up again:
+
+1. Run `railway init --name notebook`, then plan and apply.
+2. Set `OPENAI_API_KEY` on the `notebook` service. It won't start without one.
+3. Create a token for the production environment in the project's settings, and
+   give it to the workflow with `gh secret set RAILWAY_TOKEN`.
+
+## Accounts and sync
+
+The notebook keeps its records in [StarlingDB](https://starlingdb.dev), a
+local-first database, and signs in and syncs through
+[Starling](https://github.com/byearlybird/starling), a server written for it:
+
+- **Local first.** Reads and writes go to a StarlingDB file on the device.
+- **End-to-end encrypted.** Private fields are encrypted on the device, before
+  StarlingDB stores them, with the account's key, which a new device unlocks with
+  the user's password. The server never sees the key or the password, and a
+  recovery code only the user has replaces a forgotten one. It can read the
+  fields that [`records.ts`](src/records.ts) doesn't list.
+
+## Where things live
+
+`server/` serves the built page and its `/api/`: calendars, and the few features
+needing a model (`server/ai`). It keeps no data, logs none of the text it's sent,
+and reads no session but to check a calendar request's. `src/api-contract.ts` is
+the AI routes' [oRPC](https://orpc.dev) contract. Changing it changes the wire
+format, and an installed page can run an old client for a while.
+
+Each notebook is a StarlingDB file of its own, and a home database lists them:
+
+- `src/notebooks/notebook-list.ts`: the home database.
+- `src/notebooks/all-notebooks.ts`: every notebook as one handle, for signing
+  in, signing out and the check for unsent changes.
+- `src/client.ts`: how each file is opened and synced.
+- `src/libs/encryption.ts`: how an account's private fields are encrypted.
+  `src/records.ts` lists them.
+- `src/notebooks/open-notebook.ts`: which notebook this device has open.
+
+Each feature's records, queries, mutators and logic sit in `src/libs/<feature>`,
+which imports nothing of React or the page. The rest of `src/` is the page:
+views, hooks and how the libs are put together.
 
 ## License
 

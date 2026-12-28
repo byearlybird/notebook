@@ -32,40 +32,44 @@ categories = { correctness = "error" }
 "import/consistent-type-specifier-style" = "error"
 
 # The notebook's libs hold its queries and mutators, which the database's worker runs, and logic the
-# page shares. So they import nothing of React or the page, nor another lib, though recaps may import
-# entries and habits. collections.ts and actions.ts, which every lib shares, import no other file
-# here. The last override that matches a file is the one that applies.
+# page shares. So they import nothing of React or the page but src/utils, nor another lib, though
+# recaps may import entries and habits. collections.ts and actions.ts, which every lib shares, import
+# no other file here. The last override that matches a file is the one that applies.
 [[lint.overrides]]
-files = ["apps/notebook/src/libs/*.ts"]
+files = ["src/libs/*.ts"]
 [lint.overrides.rules]
 "no-restricted-imports" = [
   "error",
   { patterns = [
-    { regex = '^(react|react-dom|nanostores|@nanostores/.+|@byearlybird/ui|@phosphor-icons/.+|@studio/app)(/.+)?$', message = "A lib imports nothing of React or the page." },
-    { regex = '^\.', message = "A lib imports nothing from the page." },
+    { regex = '^(react|react-dom|nanostores|@nanostores/.+|@byearlybird/ui|@phosphor-icons/.+)(/.+)?$', message = "A lib imports nothing of React or the page." },
+    { regex = '^\.(?!\./utils/)', message = "A lib imports nothing from the page." },
   ] },
 ]
 
 [[lint.overrides]]
-files = ["apps/notebook/src/libs/*/**"]
+files = ["src/libs/*/**"]
 [lint.overrides.rules]
 "no-restricted-imports" = [
   "error",
   { patterns = [
-    { regex = '^(react|react-dom|nanostores|@nanostores/.+|@byearlybird/ui|@phosphor-icons/.+|@studio/app)(/.+)?$', message = "A lib imports nothing of React or the page." },
-    { regex = '^\.\./\.\./', message = "A lib imports nothing from the page." },
-    { regex = '^\.\./[^/]+/', message = "A lib imports no other lib. Add an override in bunfig.toml if it should." },
+    { regex = '^(react|react-dom|nanostores|@nanostores/.+|@byearlybird/ui|@phosphor-icons/.+)(/.+)?$', message = "A lib imports nothing of React or the page." },
+    { regex = '^\.\./\.\./(?!utils/)', message = "A lib imports nothing from the page." },
+    { regex = '^\.\./(?!\.\./)[^/]+/', message = "A lib imports no other lib. Add an override in bunfig.toml if it should." },
   ] },
 ]
 
 [[lint.overrides]]
-files = ["apps/notebook/src/libs/recaps/**"]
+files = ["src/libs/recaps/**"]
 [lint.overrides.rules]
 "no-restricted-imports" = [
   "error",
   { patterns = [
-    { regex = '^(react|react-dom|nanostores|@nanostores/.+|@byearlybird/ui|@phosphor-icons/.+|@studio/app)(/.+)?$', message = "A lib imports nothing of React or the page." },
-    { regex = '^\.\./\.\./', message = "A lib imports nothing from the page." },
-    { regex = '^\.\./(?!(entries|habits)/)[^/]+/', message = "Recaps imports only the entries and habits libs. Edit bunfig.toml if it should import more." },
+    { regex = '^(react|react-dom|nanostores|@nanostores/.+|@byearlybird/ui|@phosphor-icons/.+)(/.+)?$', message = "A lib imports nothing of React or the page." },
+    { regex = '^\.\./\.\./(?!utils/)', message = "A lib imports nothing from the page." },
+    { regex = '^\.\./(?!(entries|habits|\.\.)/)[^/]+/', message = "Recaps imports only the entries and habits libs. Edit bunfig.toml if it should import more." },
   ] },
 ]
+
+# The dev server's plugins. build.ts names its own.
+[serve.static]
+plugins = ["bun-plugin-tailwind"]

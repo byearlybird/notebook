@@ -5,9 +5,9 @@ import { defineRailway, preserve, project, service } from "railway/iac";
 export default defineRailway(() => {
   // No source: the Deploy workflow uploads the code, so a push never deploys.
   const notebook = service("notebook", {
-    build: { builder: "DOCKERFILE", dockerfilePath: "apps/notebook/Dockerfile" },
+    build: { builder: "DOCKERFILE" },
     healthcheck: "/",
-    // One, as recaps are counted in its memory (packages/ai), and beside Starling
+    // One, as recaps are counted in its memory (server/ai), and beside Starling
     replicas: { "us-east4-eqdc4a": 1 },
     env: {
       // Set in Railway, so the key stays out of git

@@ -1,0 +1,12 @@
+@import "@fontsource-variable/karla";
+@import "@byearlybird/ui/theme.css";
+
+/* Tailwind scans the whole repo, and the skills hold class names as examples. */
+@source not "../.agents";
+@source not "../.claude";
+
+:root {
+  --safe-top: max(env(safe-area-inset-top, 0px), 8px);
+  --tab-bar-bottom: max(env(safe-area-inset-bottom, 0px), 1rem);
+  --tab-bar-clearance: calc(var(--tab-bar-bottom) + 4.5rem);
+}

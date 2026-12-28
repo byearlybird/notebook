@@ -1,8 +1,0 @@
-name: Setup
-description: Installs Bun and the workspace's packages
-runs:
-  using: composite
-  steps:
-    - uses: oven-sh/setup-bun@v2
-    - run: bun ci
-      shell: bash

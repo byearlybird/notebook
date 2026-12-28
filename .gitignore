@@ -1,29 +1,11 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-
 node_modules
 dist
-dist-ssr
-*.local
-
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
+*.log
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
-xcuserdata/
+
+# Secrets
 .env
-.gitignore
 
-# Wrangler's local state and build scratch
-.wrangler/
-
-# Local Worker secrets
-.dev.vars*
+# Editors
+.vscode
+.idea

@@ -4,7 +4,7 @@
     {
       "name": "notebook",
       "runtimeExecutable": "bun",
-      "runtimeArgs": ["run", "dev:notebook"],
+      "runtimeArgs": ["run", "dev"],
       "port": 1420
     }
   ]

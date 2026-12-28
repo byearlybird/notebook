@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      # Railway builds apps/notebook/Dockerfile from what this uploads
+      # Railway builds the Dockerfile from what this uploads
       - run: bunx @railway/cli@5.91.2 up --service notebook --ci
         env:
           # A token for the Railway project's production environment

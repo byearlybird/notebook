@@ -1,37 +1,54 @@
 {
-  "name": "studio",
-  "version": "1.0.0",
+  "name": "notebook",
+  "version": "0.1.0",
   "private": true,
   "license": "MPL-2.0",
-  "workspaces": {
-    "packages": [
-      "apps/*",
-      "packages/*"
-    ],
-    "catalog": {
-      "@orpc/client": "^1.17.4",
-      "@orpc/contract": "^1.17.4",
-      "@orpc/openapi": "^1.17.4",
-      "@orpc/openapi-client": "^1.17.4",
-      "@orpc/server": "^1.17.4",
-      "zod": "^4.6.5"
-    }
-  },
   "type": "module",
   "scripts": {
-    "dev:notebook": "bun run --filter notebook dev",
-    "build": "bun run --filter notebook build",
+    "dev": "bun --hot dev.ts",
+    "build": "bun build.ts && bun build-service-worker.ts",
+    "start": "bun server/index.ts",
     "test": "bun test --parallel",
     "check": "bun fmt --check && bun lint",
     "fix": "bun fmt && bun lint --fix",
     "prepare": "git config core.hooksPath .githooks"
   },
+  "dependencies": {
+    "@byearlybird/starling-client": "^0.7.0",
+    "@byearlybird/starling-db": "^0.5.0",
+    "@byearlybird/ui": "^0.2.0",
+    "@fontsource-variable/karla": "^5.3.0",
+    "@nanostores/react": "^2.0.1",
+    "@nanostores/router": "^2.0.1",
+    "@orpc/client": "^1.17.4",
+    "@orpc/contract": "^1.17.4",
+    "@orpc/openapi": "^1.17.4",
+    "@orpc/openapi-client": "^1.17.4",
+    "@orpc/server": "^1.17.4",
+    "@phosphor-icons/react": "^2.1.10",
+    "class-variance-authority": "^0.7.1",
+    "ical.js": "^2.2.1",
+    "jittered-fractional-indexing": "^1.0.1",
+    "nanostores": "^1.5.5",
+    "openai": "^7.82.1",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "sortablejs": "^1.15.7",
+    "workbox-window": "^7.4.1",
+    "zod": "^4.6.5"
+  },
   "devDependencies": {
     "@commitlint/cli": "^21.2.2",
     "@commitlint/config-conventional": "^21.2.2",
     "@types/node": "^24.13.3",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@types/sortablejs": "^1.15.9",
+    "bun-plugin-tailwind": "^0.1.2",
     "bun-types": "^1.5.0",
-    "railway": "^3.26.0"
+    "railway": "^3.26.0",
+    "tailwindcss": "^4.3.3",
+    "workbox-build": "^7.4.1"
   },
   "packageManager": "bun@1.5.0"
 }
