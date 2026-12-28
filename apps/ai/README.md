@@ -20,5 +20,5 @@ bun test apps/ai   # against the Worker in workerd, without calling OpenAI
 bun types          # after changing bindings
 ```
 
-Merging to `main` deploys it, once the Worker has its key:
+The Deploy workflow, started by hand, deploys it, once the Worker has its key:
 `bunx wrangler secret put OPENAI_API_KEY`, run in `apps/ai`.

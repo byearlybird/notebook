@@ -1,8 +1,10 @@
+# Started by hand, as `main` holds changes that aren't ready for the live apps:
+# `gh workflow run deploy.yml --ref <branch>`. The tag `live` marks what was last deployed, so move
+# it after each deploy, and branch from it for an urgent fix.
 name: Deploy
 
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,7 +23,7 @@ jobs:
       cancel-in-progress: false
     strategy:
       fail-fast: false
-      # Every app deploys on every merge, so a failed deploy is repaired by the next one. The pages
+      # Every app deploys every time, so a failed deploy is repaired by the next one. The pages
       # have to ship with api and ai: one left on an older build calls routes they no longer have.
       matrix:
         include:
