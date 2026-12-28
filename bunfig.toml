@@ -1,10 +1,8 @@
 [install]
 # A day for a bad release to be caught
 minimumReleaseAge = "1d"
-
-[test]
-# These need their own setup: apps/api/bunfig.toml
-pathIgnorePatterns = ["apps/api/**"]
+# Our own
+minimumReleaseAgeExcludes = ["@byearlybird/starling-client", "@byearlybird/starling-db"]
 
 [fmt]
 printWidth = 100
@@ -26,8 +24,6 @@ categories = { correctness = "error" }
 "typescript/no-unsafe-argument" = "off"
 "typescript/no-unsafe-assignment" = "off"
 "typescript/no-unsafe-return" = "off"
-# IndexedDB types a failed request's error as nullable
-"typescript/prefer-promise-reject-errors" = "off"
 "no-empty" = ["error", { allowEmptyCatch = true }]
 # Errors rather than warnings, since `bun lint` passes on warnings
 "react/only-export-components" = ["error", { allowConstantExport = true }]

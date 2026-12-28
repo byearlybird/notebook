@@ -1,7 +1,7 @@
 import { absurd, localDayKey } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { generateKeyBetween, generateNKeysBetween } from "jittered-fractional-indexing";
-import type { Tx } from "@starlingdb/core";
+import type { Tx } from "@byearlybird/starling-db";
 import { recordsIn } from "../collections";
 import type { Actions } from "../actions";
 import { compareEntries, edited, pinnedAt, withContent } from "./entry-model";

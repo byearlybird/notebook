@@ -21,13 +21,12 @@
   "type": "module",
   "scripts": {
     "dev:notebook": "bun run --filter notebook dev",
-    "dev:api": "bun run --filter api dev",
     "dev:ai": "bun run --filter ai dev",
     "build": "bun run --filter notebook build",
-    "test": "bun test --parallel && bun run --filter api test",
+    "test": "bun test --parallel",
     "check": "bun fmt --check && bun lint",
     "fix": "bun fmt && bun lint --fix",
-    "types": "bun run --filter api --filter ai types",
+    "types": "bun run --filter ai types",
     "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {

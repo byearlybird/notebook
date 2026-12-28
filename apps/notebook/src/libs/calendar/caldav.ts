@@ -59,16 +59,24 @@ type Credentials = { readonly username: string; readonly appPassword: string };
 
 export function sendThroughServer(
   { username, appPassword }: Credentials,
-  server: { url: string; fetch: typeof fetch },
+  server: { url: string; fetch: typeof fetch; readToken: () => string | null },
 ): SendCalDAV {
   const authorization = `Basic ${base64(`${username}:${appPassword}`)}`;
   return async ({ method, url, depth, body }) => {
+    const token = server.readToken();
+    if (token === null) return Err({ kind: "refused", error: "Sign in to read calendars" });
     let answer: Response;
     let text: string;
     try {
       answer = await server.fetch(new URL("caldav", server.url), {
         method: "POST",
-        headers: { "caldav-method": method, "caldav-url": url, authorization, depth },
+        headers: {
+          "starling-token": token,
+          "caldav-method": method,
+          "caldav-url": url,
+          authorization,
+          depth,
+        },
         body,
       });
       text = await answer.text();

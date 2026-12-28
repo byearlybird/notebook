@@ -1,5 +1,5 @@
-import { defineDatabase } from "@starlingdb/worker";
-import type { Handle } from "@starlingdb/worker";
+import { defineDatabase } from "@byearlybird/starling-client/worker";
+import type { Handle } from "@byearlybird/starling-client/worker";
 import type { DaySpan } from "@studio/utils";
 import { backUpNotebook, deleteAllData, restoreNotebook } from "./backup/backup-actions";
 import { calendarAccountMutators } from "./libs/calendar/calendar-account-actions";

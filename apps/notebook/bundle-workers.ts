@@ -11,7 +11,7 @@ export function bundleWorkers(options: {
       `${import.meta.dir}/src/db.worker.ts`,
       `${import.meta.dir}/src/libs/calendar/calendar-worker.ts`,
       // StarlingDB loads this from beside the worker that runs it
-      Bun.fileURLToPath(import.meta.resolve("@starlingdb/core/starlingdb_bg.wasm")),
+      Bun.fileURLToPath(import.meta.resolve("@byearlybird/starling-db/starlingdb_bg.wasm")),
     ],
     outdir: options.outdir,
     naming: "[name].[ext]",

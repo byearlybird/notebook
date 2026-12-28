@@ -10,10 +10,8 @@ import type { HabitLane } from "../libs/habits/habit-lanes";
 import type { RecapActions } from "../libs/recaps/recap-actions";
 import { weekOutline } from "../libs/recaps/recap-week";
 
-// Without the session cookie: the route doesn't need to know who asks.
-const api = createApiClient(notebookServer.url, (input, init) =>
-  notebookServer.fetch(input, { ...init, credentials: "omit" }),
-);
+// Without the token: the route doesn't need to know who asks.
+const api = createApiClient(notebookServer.url, notebookServer.fetch);
 
 export type Recapping =
   { readonly kind: "working" } | { readonly kind: "failed"; readonly message: string };

@@ -1,13 +1,9 @@
-// The package exports its modules only by these names.
-import { xchacha20poly1305 } from "@noble/ciphers/chacha.js";
-import { managedNonce } from "@noble/ciphers/utils.js";
-import { fromBase64url, toBase64url } from "@studio/contract/ids";
-import type { Collections, Json, Tx, Untyped } from "@starlingdb/core";
-import type { DatabaseDefinition } from "@starlingdb/worker";
+import { decryptText, encryptText } from "@byearlybird/starling-client/fields";
+import type { Collections, Json, Tx, Untyped } from "@byearlybird/starling-db";
+import type { DatabaseDefinition } from "@byearlybird/starling-client/worker";
 
 // End-to-end encryption, field by field: StarlingDB stores and syncs a private field's value as
-// ciphertext, and merges it as it would any other. Runs in the database's worker, where a
-// transaction is synchronous, so the cipher has to be: Web Crypto is not.
+// ciphertext, and merges it as it would any other. Runs in the database's worker.
 
 /** What each collection encrypts. The server can read every field not listed. */
 export type PrivateFields<S extends Collections<S>> = {
@@ -16,21 +12,17 @@ export type PrivateFields<S extends Collections<S>> = {
 type FieldNames = Readonly<Record<string, readonly string[] | undefined>>;
 type Values = Record<string, Json>;
 
-const utf8 = new TextEncoder();
-const fromUtf8 = new TextDecoder();
-const encrypt = managedNonce(xchacha20poly1305);
+let fieldKey: string | undefined;
 
-let fieldKey: Uint8Array | undefined;
-
-/** The account's key, which has to arrive before a call to any of its databases. */
-export function setFieldKey(key: Uint8Array): void {
+/** The account's `fieldKey`, which has to arrive before a call to any of its databases. */
+export function setFieldKey(key: string): void {
   fieldKey = key;
 }
 
 /** Binds a value to its place, so the server can't pass it off as another record's or field's. */
-function cipherFor(collection: string, id: string, field: string) {
+function keyedTo(collection: string, id: string, field: string) {
   if (!fieldKey) throw new Error("An account's database was used before its key arrived");
-  return encrypt(fieldKey, utf8.encode(JSON.stringify([collection, id, field])));
+  return { fieldKey, place: JSON.stringify([collection, id, field]) };
 }
 
 /** The same queries and mutators, over a transaction that encrypts and decrypts private fields. */
@@ -68,14 +60,13 @@ function encryptedTx(tx: Tx, privateFields: FieldNames): Tx {
 
   const encrypted = <V extends Partial<Values>>(collection: string, id: string, values: V): V =>
     mapPrivate(collection, values, (value, field) =>
-      toBase64url(cipherFor(collection, id, field).encrypt(utf8.encode(JSON.stringify(value)))),
+      encryptText(JSON.stringify(value), keyedTo(collection, id, field)),
     );
 
   const decrypted = <V extends Values>(collection: string, id: string, values: V): V =>
     mapPrivate(collection, values, (value, field) => {
       if (typeof value !== "string") throw new Error(`${collection}.${field} is not encrypted`);
-      const bytes = cipherFor(collection, id, field).decrypt(fromBase64url(value));
-      return JSON.parse(fromUtf8.decode(bytes)) as Json;
+      return JSON.parse(decryptText(value, keyedTo(collection, id, field))) as Json;
     });
 
   return {

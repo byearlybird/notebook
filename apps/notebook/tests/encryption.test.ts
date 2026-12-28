@@ -1,6 +1,6 @@
-import { memory, open, sync as syncDb } from "@starlingdb/core";
-import type { NotAsync, SharedDb, Tx } from "@starlingdb/core";
-import { defineDatabase } from "@starlingdb/worker";
+import { memory, open, sync as syncDb } from "@byearlybird/starling-db";
+import type { NotAsync, SharedDb, Tx } from "@byearlybird/starling-db";
+import { defineDatabase } from "@byearlybird/starling-client/worker";
 import { beforeEach, expect, test } from "bun:test";
 import { databases } from "../src/db";
 import { encryptedDatabase, setFieldKey } from "../src/libs/encryption";
@@ -22,7 +22,7 @@ const { queries, mutators } = encryptedDatabase(
   { pages: ["text", "tags"] },
 );
 
-const key = (byte: number) => new Uint8Array(32).fill(byte);
+const key = (byte: number) => btoa(String.fromCharCode(byte).repeat(32));
 const openDiary = (device: string) => open<Diary>(device, { device, adapter: memory() });
 async function inTx<R>(db: SharedDb<Diary>, run: (tx: Tx<Diary>) => NotAsync<R>): Promise<R> {
   const { result } = await db.use((held) => ({ result: held.transaction(run) }));

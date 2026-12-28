@@ -1,14 +1,18 @@
-import type { DatabaseID } from "@studio/contract/ids";
-import type { Tx } from "@starlingdb/core";
-import { defineDatabase } from "@starlingdb/worker";
-import type { Handle, ReadTx } from "@starlingdb/worker";
+import type { Tx } from "@byearlybird/starling-db";
+import { defineDatabase } from "@byearlybird/starling-client/worker";
+import type { Handle, ReadTx } from "@byearlybird/starling-client/worker";
+import * as z from "zod/mini";
 import type { PrivateFields } from "../libs/encryption";
 
 // The home database: the list of an account's notebooks, each a database of its own.
 // Its queries and mutators run in the
 // database's worker, so this file imports nothing of React or the page.
 
-export type NotebookID = DatabaseID;
+/** Names the notebook's database in Starling, which takes these characters and no more of them. */
+export const NotebookIDSchema = z.string().check(z.regex(/^[a-z0-9_-]{1,64}$/));
+export type NotebookID = z.infer<typeof NotebookIDSchema>;
+
+export const newNotebookID = (): NotebookID => crypto.randomUUID();
 
 /**
  * The notebook every account starts with, under the same ID on each device, so that devices which
@@ -17,7 +21,7 @@ export type NotebookID = DatabaseID;
 export const FIRST_NOTEBOOK: NotebookID = "first";
 const FIRST_NOTEBOOK_NAME = "Notebook";
 
-export const HOME_DATABASE: DatabaseID = "home";
+export const HOME_DATABASE = "home";
 
 export type NotebookListing = { id: NotebookID; name: string };
 
@@ -102,10 +106,6 @@ export const Home = defineDatabase<HomeSchema>()({
   queries: {
     notebooks: listNotebooks,
     deletedNotebooks: (tx: HomeRead) => tx.deletedIds("notebooks"),
-    /** Holds nothing written, not even a deletion. */
-    isEmpty: (tx: HomeRead) =>
-      tx.query("notebooks", { limit: 1 }).length === 0 &&
-      tx.deletedIds("notebooks", 1).length === 0,
     everyListing,
   },
   mutators: { addNotebook, renameNotebook, deleteNotebook, replaceEmptyList, addMissing },

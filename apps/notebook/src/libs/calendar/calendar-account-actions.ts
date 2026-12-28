@@ -1,5 +1,5 @@
 import type { Actions } from "../actions";
-import type { Tx } from "@starlingdb/core";
+import type { Tx } from "@byearlybird/starling-db";
 import { recordsIn } from "../collections";
 import type { CalendarProvider, Discovery } from "./caldav";
 import type {

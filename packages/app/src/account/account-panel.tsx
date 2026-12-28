@@ -1,5 +1,5 @@
 import { CaretUpDownIcon } from "@phosphor-icons/react";
-import type { SignInActions } from "@byearlybird/starling-client";
+import type { Account, Session } from "@byearlybird/starling-client";
 import { absurd } from "@studio/utils";
 import {
   Button,
@@ -19,24 +19,21 @@ import {
 import { useState } from "react";
 import type { ReactNode } from "react";
 import type { AppIdentity } from "../app-identity";
+import { CreateAccountForm } from "./create-account-form";
 import { DialogForm, DialogFormField } from "./dialog-form";
 import { formText } from "./form-text";
-import { noRecovery, newPassphraseProblem } from "./passphrase";
-import { NewPassphraseFields, PassphraseStep } from "./passphrase-step";
+import { NewPasswordFields } from "./new-password-fields";
+import { newPasswordProblem } from "./new-password-problem";
 import { SignInForm } from "./sign-in-form";
 import { useAccount } from "./use-account";
-import { useSyncFailing } from "./use-sync-failing";
-import type { AccountActions, AccountSession } from "./use-account";
 
 type AccountDialog =
   | { readonly kind: "closed" }
   | { readonly kind: "welcome" }
   | { readonly kind: "sign-in" }
-  | { readonly kind: "passphrase" }
-  | { readonly kind: "reset-passphrase" }
-  | { readonly kind: "change-passphrase" }
-  | { readonly kind: "sign-out"; readonly unsynced: "none" | "some" | "unknown" }
-  | { readonly kind: "sign-out-failed" }
+  | { readonly kind: "create-account" }
+  | { readonly kind: "change-password" }
+  | { readonly kind: "sign-out"; readonly mayLoseChanges: boolean }
   | { readonly kind: "delete-account"; readonly email: string };
 
 const CLOSED: AccountDialog = { kind: "closed" };
@@ -44,8 +41,8 @@ const CLOSED: AccountDialog = { kind: "closed" };
 const WELCOMED_KEY = "welcomed";
 
 export function WelcomeDialog({ app }: { app: AppIdentity }) {
-  const { session, signIn, actions } = useAccount();
-  const [dialog, setDialog] = useAccountDialog(session, () =>
+  const { account, session } = useAccount();
+  const [dialog, setDialog] = useState<AccountDialog>(() =>
     localStorage.getItem(WELCOMED_KEY) === "true" ? CLOSED : { kind: "welcome" },
   );
   const open = (next: AccountDialog) => {
@@ -53,36 +50,18 @@ export function WelcomeDialog({ app }: { app: AppIdentity }) {
     setDialog(next);
   };
 
-  // The session can still be starting on first render, which says nothing yet.
-  const welcoming = dialog.kind === "welcome";
-  if (welcoming && session.kind !== "signed-out" && session.kind !== "starting") open(CLOSED);
-  const shown = welcoming && session.kind === "starting" ? CLOSED : dialog;
+  if (dialog.kind === "welcome" && session.kind !== "signed-out") open(CLOSED);
 
-  return (
-    <AccountDialogs
-      app={app}
-      dialog={shown}
-      session={session}
-      signIn={signIn}
-      actions={actions}
-      onOpen={open}
-    />
-  );
+  return <AccountDialogs app={app} account={account} dialog={dialog} onOpen={open} />;
 }
 
 export function AccountPanel({ app }: { app: AppIdentity }) {
-  const { session, signIn, actions } = useAccount();
-  const syncFailing = useSyncFailing();
-  const [dialog, setDialog] = useAccountDialog(session, CLOSED);
+  const { account, session, isSyncFailing } = useAccount();
+  const [dialog, setDialog] = useState<AccountDialog>(CLOSED);
 
-  const confirmSignOut = () => {
-    actions.hasUnsyncedChanges().then(
-      (unsynced) => setDialog({ kind: "sign-out", unsynced: unsynced ? "some" : "none" }),
-      (error: unknown) => {
-        console.error("Could not check for unsynced changes", error);
-        setDialog({ kind: "sign-out", unsynced: "unknown" });
-      },
-    );
+  const confirmSignOut = async () => {
+    const mayLoseChanges = await account.hasUnsyncedChanges();
+    setDialog({ kind: "sign-out", mayLoseChanges });
   };
 
   return (
@@ -90,189 +69,108 @@ export function AccountPanel({ app }: { app: AppIdentity }) {
       <AccountStatus
         app={app}
         session={session}
-        actions={actions}
         onOpen={setDialog}
-        onSignOut={confirmSignOut}
+        onSignOut={() => void confirmSignOut()}
       />
-      {syncFailing && (
+      {session.kind === "signed-in" && isSyncFailing && (
         <Message tone="muted">
           {app.name} hasn&apos;t been able to sync for a while and keeps trying. Your changes are
           saved on this device.
         </Message>
       )}
-      <AccountDialogs
-        app={app}
-        dialog={dialog}
-        session={session}
-        signIn={signIn}
-        actions={actions}
-        onOpen={setDialog}
-      />
+      <AccountDialogs app={app} account={account} dialog={dialog} onOpen={setDialog} />
     </section>
   );
 }
 
-function useAccountDialog(session: AccountSession, initial: AccountDialog | (() => AccountDialog)) {
-  const [dialog, setDialog] = useState(initial);
-
-  // A session can need no passphrase step after all, such as when this device already holds the
-  // key.
-  const awaitsPassphrase =
-    session.kind === "starting" || session.kind === "needs-passphrase" || session.kind === "locked";
-  if (dialog.kind === "passphrase" && !awaitsPassphrase) setDialog(CLOSED);
-
-  return [dialog, setDialog] as const;
-}
-
 type AccountStatusProps = {
   app: AppIdentity;
-  session: AccountSession;
-  actions: AccountActions;
+  session: Session;
   onOpen: (dialog: AccountDialog) => void;
   onSignOut: () => void;
 };
 
-function AccountStatus({ app, session, actions, onOpen, onSignOut }: AccountStatusProps) {
-  const openDeleteAccount = (email: string) => onOpen({ kind: "delete-account", email });
-
+function AccountStatus({ app, session, onOpen, onSignOut }: AccountStatusProps) {
   switch (session.kind) {
-    case "starting":
-      return null;
     case "signed-out":
       return (
-        <Button size="sm" intent="secondary" onClick={() => onOpen({ kind: "sign-in" })}>
-          Sign in to sync
-        </Button>
+        <PanelMessage
+          text={`Create an account to keep your ${app.data} on all your devices.`}
+          actions={
+            <>
+              <Button
+                size="sm"
+                intent="secondary"
+                onClick={() => onOpen({ kind: "create-account" })}
+              >
+                Create account
+              </Button>
+              <Button size="sm" intent="ghost" onClick={() => onOpen({ kind: "sign-in" })}>
+                Sign in
+              </Button>
+            </>
+          }
+        />
       );
-    case "ended": {
-      const { email } = session.account;
+    case "ended":
       return (
         <PanelMessage
-          text={`Your session as ${email} ended before some changes synced. Sign in as ${email} to sync them; signing in as anyone else removes them.`}
+          text={`You were signed out of ${session.user.email}, so your ${app.data} aren't syncing. They're saved on this device.`}
           actions={
             <>
               <Button size="sm" intent="secondary" onClick={() => onOpen({ kind: "sign-in" })}>
                 Sign in
               </Button>
-              <Button
-                size="sm"
-                intent="outline-danger"
-                onClick={() => void actions.removeLocalData()}
-              >
-                Remove them
+              <Button size="sm" intent="outline-danger" onClick={onSignOut}>
+                Remove from this device
               </Button>
             </>
           }
         />
       );
-    }
-    case "needs-passphrase":
-      return (
-        <PanelMessage
-          text={`Signed in as ${session.account.email}. Choose a passphrase to start syncing.`}
-          actions={
-            <>
-              <Button size="sm" onClick={() => onOpen({ kind: "passphrase" })}>
-                Set up sync
-              </Button>
-              <Button size="sm" intent="ghost" onClick={onSignOut}>
-                Sign out
-              </Button>
-              <Button
-                size="sm"
-                intent="outline-danger"
-                onClick={() => openDeleteAccount(session.account.email)}
-              >
-                Delete account
-              </Button>
-            </>
-          }
-        />
-      );
-    case "locked":
-      return (
-        <PanelMessage
-          text={
-            session.resetElsewhere
-              ? `Your passphrase was reset on another device, which deleted your synced ${app.data}. Enter the new passphrase to sync again; the ${app.data} on this device will be removed.`
-              : `Signed in as ${session.account.email}. Enter your passphrase to sync on this device.`
-          }
-          actions={
-            <>
-              <Button size="sm" onClick={() => onOpen({ kind: "passphrase" })}>
-                Unlock sync
-              </Button>
-              <Button size="sm" intent="ghost" onClick={onSignOut}>
-                Sign out
-              </Button>
-              <Button
-                size="sm"
-                intent="outline-danger"
-                onClick={() => openDeleteAccount(session.account.email)}
-              >
-                Delete account
-              </Button>
-            </>
-          }
-        />
-      );
-    case "unavailable":
-      return (
-        <PanelMessage text="Connect to the internet to unlock sync. Your changes are saved on this device." />
-      );
-    case "syncing":
+    case "signed-in": {
+      const { email } = session.user;
       return (
         <Menu>
           <MenuTrigger
-            disabled={!session.confirmed}
             render={<Button size="sm" intent="secondary" className="min-w-0 justify-between" />}
           >
-            <span className="truncate">{session.account.email}</span>
+            <span className="truncate">{email}</span>
             <CaretUpDownIcon />
           </MenuTrigger>
           <MenuPopup side="top">
-            <MenuItem onClick={() => onOpen({ kind: "change-passphrase" })}>
-              Change passphrase
-            </MenuItem>
+            <MenuItem onClick={() => onOpen({ kind: "change-password" })}>Change password</MenuItem>
             <MenuItem onClick={onSignOut}>Sign out</MenuItem>
             <MenuSeparator />
-            <MenuItem intent="danger" onClick={() => openDeleteAccount(session.account.email)}>
+            <MenuItem intent="danger" onClick={() => onOpen({ kind: "delete-account", email })}>
               Delete account
             </MenuItem>
           </MenuPopup>
         </Menu>
       );
+    }
     default:
       return absurd(session);
   }
 }
 
-function PanelMessage({ text, actions }: { text: string; actions?: ReactNode }) {
+function PanelMessage({ text, actions }: { text: string; actions: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-caption text-text-muted">{text}</p>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      <div className="flex flex-wrap gap-2">{actions}</div>
     </div>
   );
 }
 
 type AccountDialogsProps = {
   app: AppIdentity;
+  account: Account;
   dialog: AccountDialog;
-  session: AccountSession;
-  signIn: SignInActions;
-  actions: AccountActions;
   onOpen: (dialog: AccountDialog) => void;
 };
 
-function AccountDialogs({
-  app,
-  dialog: current,
-  session,
-  signIn,
-  actions,
-  onOpen,
-}: AccountDialogsProps) {
+function AccountDialogs({ app, account, dialog: current, onOpen }: AccountDialogsProps) {
   const onDone = () => onOpen(CLOSED);
 
   // Once closed, keep rendering the last step until the dialog's exit animation ends:
@@ -307,98 +205,64 @@ function AccountDialogs({
         );
       case "sign-in":
         return (
-          <SignInForm app={app} signIn={signIn} onSignedIn={() => onOpen({ kind: "passphrase" })} />
-        );
-      case "passphrase":
-        return (
-          <PassphraseStep
+          <SignInForm
             app={app}
-            session={session}
-            actions={actions}
-            onForgotPassphrase={() => onOpen({ kind: "reset-passphrase" })}
-            onDone={onDone}
+            account={account}
+            onCreateAccount={() => onOpen({ kind: "create-account" })}
+            onSignedIn={onDone}
           />
         );
-      case "reset-passphrase":
+      case "create-account":
         return (
-          <DialogForm
-            title="Start over"
-            description={`Without your passphrase, nothing you synced can be read again. Starting over with a new passphrase deletes all your ${app.data}: on the server, on this device, and on your other devices, including changes that haven't synced yet. This can't be undone.`}
-            submitLabel="Delete everything and start over"
-            intent="danger"
-            secondaryAction={<DialogCancel />}
-            onSubmit={async (form) => {
-              const problem = newPassphraseProblem(form);
-              if (problem) return problem;
-              await actions.resetPassphrase(formText(form, "passphrase"));
-              onDone();
-            }}
-          >
-            <NewPassphraseFields />
-          </DialogForm>
+          <CreateAccountForm
+            app={app}
+            account={account}
+            onSignIn={() => onOpen({ kind: "sign-in" })}
+            onCreated={onDone}
+          />
         );
-      case "change-passphrase":
+      case "change-password":
         return (
           <DialogForm
-            title="Change passphrase"
-            description={`Your ${app.data} stay as they are; other devices ask for the new passphrase next time they unlock. ${noRecovery(app)}`}
-            submitLabel="Change passphrase"
+            title="Change password"
+            description="Your other devices are signed out until you sign in on them again. Your recovery code stays the same."
+            submitLabel="Change password"
             secondaryAction={<DialogCancel />}
             onSubmit={async (form) => {
-              const problem = newPassphraseProblem(form);
+              const problem = newPasswordProblem(form);
               if (problem) return problem;
-              await actions.changePassphrase(
-                formText(form, "current"),
-                formText(form, "passphrase"),
-              );
+              await account.changeLogin({
+                currentPassword: formText(form, "current"),
+                password: formText(form, "password"),
+              });
               onDone();
             }}
           >
             <DialogFormField
               name="current"
-              label="Current passphrase"
+              label="Current password"
               type="password"
               autoComplete="current-password"
             />
-            <NewPassphraseFields label="New passphrase" />
+            <NewPasswordFields label="New password" />
           </DialogForm>
         );
       case "sign-out":
         return (
-          <DialogPopup>
-            <DialogTitle>Sign out?</DialogTitle>
-            <DialogDescription>
-              Signing out removes your {app.data} from this device; they stay in your account.
-              {dialog.unsynced === "some" && " Some changes haven't synced yet and will be lost."}
-              {dialog.unsynced === "unknown" &&
-                " Couldn't check for changes that haven't synced yet; any will be lost."}
-            </DialogDescription>
-            <DialogActions>
-              <DialogCancel />
-              <Button
-                intent="danger"
-                onClick={() => {
-                  onDone();
-                  actions.signOut().catch((error: unknown) => {
-                    console.error("Sign out failed", error);
-                    onOpen({ kind: "sign-out-failed" });
-                  });
-                }}
-              >
-                Sign out and remove
-              </Button>
-            </DialogActions>
-          </DialogPopup>
-        );
-      case "sign-out-failed":
-        return (
-          <DialogPopup>
-            <DialogTitle>Couldn't sign out</DialogTitle>
-            <DialogDescription>Check your connection and try again.</DialogDescription>
-            <DialogActions>
-              <DialogCancel>OK</DialogCancel>
-            </DialogActions>
-          </DialogPopup>
+          <DialogForm
+            title="Sign out?"
+            description={
+              <>
+                Signing out removes your {app.data} from this device; they stay in your account.
+                {dialog.mayLoseChanges &&
+                  " Some changes here may not have synced yet, and those will be lost."}
+              </>
+            }
+            submitLabel="Sign out and remove"
+            intent="danger"
+            secondaryAction={<DialogCancel />}
+            onSubmit={() => signOutAndReload(account)}
+          />
         );
       case "delete-account":
         return (
@@ -408,17 +272,13 @@ function AccountDialogs({
             submitLabel="Delete account"
             intent="danger"
             secondaryAction={<DialogCancel />}
-            onSubmit={async (form) => {
-              if (formText(form, "email").trim().toLowerCase() !== dialog.email)
-                return "That isn't this account's email address.";
-              await actions.deleteAccount();
-            }}
+            onSubmit={(form) => deleteAccountAndReload(account, formText(form, "password"))}
           >
             <DialogFormField
-              name="email"
-              label="Type your email address to confirm"
-              type="email"
-              autoComplete="off"
+              name="password"
+              label="Password"
+              type="password"
+              autoComplete="current-password"
             />
           </DialogForm>
         );
@@ -437,4 +297,21 @@ function AccountDialogs({
       {content()}
     </Dialog>
   );
+}
+
+// The page may still hold what the user wrote in memory, so both reload it once their files are gone.
+
+async function signOutAndReload(account: Account): Promise<void> {
+  try {
+    await account.signOut();
+  } catch (error) {
+    // The page already shows them signed out. Reloaded, it shows the account whose files are left.
+    console.error("Couldn't remove the account's data from this device", error);
+  }
+  window.location.reload();
+}
+
+async function deleteAccountAndReload(account: Account, password: string): Promise<void> {
+  await account.deleteAccount(password);
+  window.location.reload();
 }

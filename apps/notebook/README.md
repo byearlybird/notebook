@@ -5,7 +5,8 @@ edit in place, filed under the day they belong to. It works offline and signed
 out, and syncs end-to-end encrypted when you sign in. The server can see dates,
 pins, how entries nest and which tasks are done, but not what any of it says.
 
-Needs Safari 17.5, Chrome 123 or Firefox 120, as its colors use `light-dark()`.
+Needs Safari 18.2, Chrome 140 or Firefox 133, as accounts use
+`Uint8Array.fromBase64()`.
 
 **Status:** beta. Live at [notebook.byearlybird.com](https://notebook.byearlybird.com).
 
@@ -22,13 +23,14 @@ bun test apps/notebook   # unit tests
 bun run build            # build to dist/
 ```
 
-Two optional Workers add features; without them the page still works, signed
+Two optional servers add features; without them the page still works, signed
 out:
 
-| Run beside it | Port | Adds                                          |
-| ------------- | ---- | --------------------------------------------- |
-| `bun dev:api` | 8788 | Sign-in and sync. Codes print in its terminal |
-| `bun dev:ai`  | 8789 | Weekly recaps, given an OpenAI key            |
+- Sign-in and sync, on port 3000: clone
+  [Starling](https://github.com/byearlybird/starling) and follow its README.
+- Weekly recaps, on port 8789: `bun dev:ai`, given an OpenAI key.
+
+A build uses the live Starling, whose address is in `src/starling-url.ts`.
 
 The Deploy workflow, started by hand, deploys it. The dev server (`dev.ts`) runs no service worker, so
 test offline and install behaviour against a build (`build.ts`). Reload the page

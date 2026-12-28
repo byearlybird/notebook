@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { serveCalDAV } from "../worker/caldav";
-import worker from "../worker/index";
+import { serveAPI } from "../worker/serve-api";
 
 type Sent = { url: string; method: string; headers: Headers; body: string };
 
@@ -25,10 +25,21 @@ function caldavRequest(headers: Record<string, string>, method = "POST") {
   });
 }
 
-const serve = (request: Request, fetch: typeof globalThis.fetch, signedIn = true) =>
-  serveCalDAV(request, { signedIn: async () => signedIn, fetch });
+const STARLING = "https://starling.example/";
+
+/** Starling knows Ada's token alone. Every other request goes to the provider. */
+function serve(request: Request, fetch: typeof globalThis.fetch) {
+  const withStarling: typeof globalThis.fetch = async (input, init) => {
+    const { url, headers } = new Request(input, init);
+    if (url !== `${STARLING}api/auth/user`) return fetch(input, init);
+    const isAda = headers.get("authorization") === "Bearer ada-token";
+    return new Response(null, { status: isAda ? 200 : 401 });
+  };
+  return serveCalDAV(request, { starlingURL: STARLING, fetch: withStarling });
+}
 
 const PROPFIND = {
+  "starling-token": "ada-token",
   "caldav-method": "PROPFIND",
   "caldav-url": "https://caldav.icloud.com/",
   authorization: "Basic YTpi",
@@ -57,17 +68,18 @@ test("a signed-in request reaches the provider with its auth and depth, followin
     expect(request.headers.get("authorization")).toBe("Basic YTpi");
     expect(request.headers.get("depth")).toBe("0");
     expect(request.body).toBe("<propfind/>");
+    expect(JSON.stringify([...request.headers])).not.toContain("ada-token");
   }
 });
 
-test("signed-out and cross-site requests, other methods and other hosts are refused without reaching a provider", async () => {
+test("signed-out requests, other methods and other hosts are refused without reaching a provider", async () => {
   const { fetch, sent } = provider();
 
-  expect((await serve(caldavRequest(PROPFIND), fetch, false)).status).toBe(401);
+  const { "starling-token": _, ...signedOut } = PROPFIND;
+  expect((await serve(caldavRequest(signedOut), fetch)).status).toBe(401);
+  const ended = { ...PROPFIND, "starling-token": "ended-token" };
+  expect((await serve(caldavRequest(ended), fetch)).status).toBe(401);
   expect((await serve(caldavRequest(PROPFIND, "GET"), fetch)).status).toBe(405);
-  expect(
-    (await serve(caldavRequest({ ...PROPFIND, "sec-fetch-site": "cross-site" }), fetch)).status,
-  ).toBe(403);
   expect(
     (await serve(caldavRequest({ ...PROPFIND, "caldav-method": "DELETE" }), fetch)).status,
   ).toBe(400);
@@ -115,46 +127,36 @@ test("a provider that can't be reached is refused as one, not thrown", async () 
   expect(await answer.json()).toEqual({ error: "Couldn't reach caldav.icloud.com" });
 });
 
-test("the Worker asks earlybird-sync who is signed in, and hands on every other route", async () => {
-  const asked: Request[] = [];
-  const askedAI: Request[] = [];
-  const AI = {
-    async fetch(request: Request) {
-      askedAI.push(request);
-      return Response.json({ summary: "A week" });
+test("no calendar is read while Starling can't say whose the token is", async () => {
+  for (const starling of [
+    async () => new Response(null, { status: 503 }),
+    async () => Promise.reject(new TypeError("connection reset")),
+  ]) {
+    const { fetch, sent } = provider();
+    const answer = await serveCalDAV(caldavRequest(PROPFIND), {
+      starlingURL: STARLING,
+      fetch: (input, init) =>
+        new Request(input, init).url.startsWith(STARLING) ? starling() : fetch(input, init),
+    });
+    expect(answer.status).toBe(502);
+    expect(sent).toEqual([]);
+  }
+});
+
+test("AI routes go to earlybird-ai, and other routes to nothing", async () => {
+  const asked: string[] = [];
+  const services = {
+    starlingURL: STARLING,
+    AI: {
+      async fetch({ url }: Request) {
+        asked.push(url);
+        return Response.json({ summary: "A week" });
+      },
     },
   };
-  const sync = (me: object | null) => ({
-    async fetch(request: Request) {
-      asked.push(request);
-      return Response.json({ me });
-    },
-  });
-  const signedOut = caldavRequest({ ...PROPFIND, cookie: "session=ended" });
-  expect((await worker.fetch(signedOut, { SYNC: sync(null), AI })).status).toBe(401);
-  expect(asked.map(({ url, headers }) => [url, headers.get("cookie")])).toEqual([
-    ["https://notebook.byearlybird.com/api/me", "session=ended"],
-  ]);
-
-  // Past the session check, refused for its URL before any provider is asked.
-  const signedIn = caldavRequest({ ...PROPFIND, cookie: "session=ada", "caldav-url": "not a url" });
-  expect(
-    (
-      await worker.fetch(signedIn, {
-        SYNC: sync({ userID: "ada", email: "ada@example.com", spaceID: "space-ada" }),
-        AI,
-      })
-    ).status,
-  ).toBe(400);
-
-  const keys = new Request("https://notebook.byearlybird.com/api/keys");
-  await worker.fetch(keys, { SYNC: sync(null), AI });
-  expect(asked.at(-1)?.url).toBe(keys.url);
-  expect(asked.every(({ headers }) => headers.get("earlybird-app") === "notebook")).toBe(true);
-
-  expect(askedAI).toEqual([]);
   const recap = new Request("https://notebook.byearlybird.com/api/ai/recap", { method: "POST" });
-  await worker.fetch(recap, { SYNC: sync(null), AI });
-  expect(askedAI.map(({ url }) => url)).toEqual([recap.url]);
-  expect(asked.at(-1)?.url).toBe(keys.url);
+  expect((await serveAPI(recap, services)).status).toBe(200);
+  const keys = new Request("https://notebook.byearlybird.com/api/keys");
+  expect((await serveAPI(keys, services)).status).toBe(404);
+  expect(asked).toEqual([recap.url]);
 });

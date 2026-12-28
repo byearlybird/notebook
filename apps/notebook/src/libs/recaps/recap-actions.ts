@@ -1,5 +1,5 @@
 import type { DayKey } from "@studio/utils";
-import type { Tx } from "@starlingdb/core";
+import type { Tx } from "@byearlybird/starling-db";
 import { recordsIn } from "../collections";
 import type { Actions } from "../actions";
 import type { RecapCollections } from "./recap-schema";

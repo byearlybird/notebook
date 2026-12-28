@@ -1,6 +1,4 @@
-import { newDatabaseID } from "@studio/contract/ids";
 import { useStore } from "@nanostores/react";
-import { dataFile } from "@byearlybird/starling-client";
 import type { DataTarget } from "@byearlybird/starling-client";
 import {
   AccountProvider,
@@ -12,18 +10,14 @@ import {
 import { Button } from "@byearlybird/ui";
 import { absurd, DayKeySchema, localDayFromKey } from "@studio/utils";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { account, useDatabase, useQuery } from "../client";
+import { $isSyncFailing, account, useDatabase, useQuery } from "../client";
 import { NotebookContext } from "../use-notebook";
-import { homeOf } from "../notebooks/all-notebooks";
+import { homeOf, ownerOf } from "../notebooks/all-notebooks";
 import { ManageNotebooksSheet, NewNotebookDialog } from "../notebooks/manage-notebooks";
-import { shownNotebook } from "../notebooks/notebook-list";
-import type { NotebookListing } from "../notebooks/notebook-list";
+import { newNotebookID, shownNotebook } from "../notebooks/notebook-list";
+import type { NotebookID, NotebookListing } from "../notebooks/notebook-list";
 import { $openNotebook } from "../notebooks/open-notebook";
-import {
-  NotebooksContext,
-  useDeletedNotebookCleanup,
-  useHomeSync,
-} from "../notebooks/use-notebooks";
+import { NotebooksContext, useDeletedNotebookCleanup } from "../notebooks/use-notebooks";
 import { NOTEBOOK_APP } from "../notebook-app";
 import { HabitsView } from "../habits/habits-view";
 import { DailyNotesView } from "../home/daily-notes-view";
@@ -37,14 +31,12 @@ import { TasksView } from "../tasks/tasks-view";
 import { useKeyboardAvoidance } from "../shared/keyboard-inset";
 
 export function App() {
-  const target = useSyncExternalStore(account.session.subscribe, () => account.session.target);
+  const target = useSyncExternalStore(account.subscribe, () => account.session.target);
   return (
-    <AccountProvider account={account}>
-      {target && (
-        <ErrorBoundary key={dataFile("notebook", target)} fallback={<ReadFailed />}>
-          <Notebooks target={target} />
-        </ErrorBoundary>
-      )}
+    <AccountProvider account={account} $isSyncFailing={$isSyncFailing}>
+      <ErrorBoundary key={ownerOf(target)} fallback={<ReadFailed />}>
+        <Notebooks target={target} />
+      </ErrorBoundary>
     </AccountProvider>
   );
 }
@@ -56,10 +48,9 @@ function Notebooks({ target }: { target: DataTarget }) {
   const shown = listed && shownNotebook(listed, wanted);
   const [replaceFailed, setReplaceFailed] = useState<unknown>();
   useDeletedNotebookCleanup(target, shown?.id);
-  useHomeSync(target);
   const isEmpty = listed?.length === 0;
   useEffect(() => {
-    if (isEmpty) home.mutate.replaceEmptyList(newDatabaseID()).catch(setReplaceFailed);
+    if (isEmpty) home.mutate.replaceEmptyList(newNotebookID()).catch(setReplaceFailed);
   }, [isEmpty, home]);
   // Rethrown for the error boundary as they came, whether or not they are Errors
   /* eslint-disable typescript/only-throw-error */
@@ -81,12 +72,11 @@ function ShownNotebook({
 }) {
   const ref = useMemo(() => ({ target, notebookID: open.id }), [target, open.id]);
   const notebooks = useMemo(() => ({ target, listed, open }), [target, listed, open]);
-  const file = `${dataFile("notebook", target)}:${open.id}`;
   return (
     <NotebooksContext value={notebooks}>
       <NotebookContext value={ref}>
-        <ErrorBoundary key={file} fallback={<ReadFailed />}>
-          <Notebook file={file} />
+        <ErrorBoundary key={open.id} fallback={<ReadFailed />}>
+          <Notebook notebookID={open.id} />
         </ErrorBoundary>
       </NotebookContext>
     </NotebooksContext>
@@ -105,7 +95,7 @@ function ReadFailed() {
   );
 }
 
-function Notebook({ file }: { file: string }) {
+function Notebook({ notebookID }: { notebookID: NotebookID }) {
   useKeyboardAvoidance();
   useCalendarSync();
   const page = useStore($router);
@@ -114,9 +104,12 @@ function Notebook({ file }: { file: string }) {
     <div className="flex h-[calc(100%-var(--keyboard-inset,0px))] overflow-hidden lg:pt-[env(safe-area-inset-top)]">
       <NavSidebar />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col md:pt-5 lg:flex-row">
-        {/* The key changes with the file too: the editor's debounced save holds the database it
+        {/* The key changes with the notebook too: the editor's debounced save holds the database it
             mounted with (`useDebouncedSave`). */}
-        <ErrorBoundary key={`${file}:${page?.path}:${dayOpenCount}`} fallback={<ReadFailed />}>
+        <ErrorBoundary
+          key={`${notebookID}:${page?.path}:${dayOpenCount}`}
+          fallback={<ReadFailed />}
+        >
           <Tab page={page} />
         </ErrorBoundary>
       </div>

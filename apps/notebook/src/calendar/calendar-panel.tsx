@@ -34,7 +34,7 @@ export function CalendarPanel() {
   if (target.kind === "local") {
     return (
       <p className="text-caption text-text-muted">
-        Set up sync to show the events from an iCloud or Fastmail calendar beside your days.
+        Sign in to show the events from an iCloud or Fastmail calendar beside your days.
       </p>
     );
   }

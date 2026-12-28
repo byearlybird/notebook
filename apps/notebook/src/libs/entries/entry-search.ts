@@ -1,4 +1,4 @@
-import type { ReadTx } from "@starlingdb/worker";
+import type { ReadTx } from "@byearlybird/starling-client/worker";
 import { compareStrings } from "@studio/utils";
 import { recordsIn } from "../collections";
 import { compareEntries, nestEntries, topLevelEntries } from "./entry-model";

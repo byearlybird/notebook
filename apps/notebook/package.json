@@ -9,16 +9,13 @@
     "release": "bun run build && wrangler deploy"
   },
   "dependencies": {
-    "@byearlybird/starling-client": "workspace:*",
+    "@byearlybird/starling-client": "^0.7.0",
+    "@byearlybird/starling-db": "^0.5.0",
     "@byearlybird/ui": "^0.2.0",
     "@fontsource-variable/karla": "^5.3.0",
     "@nanostores/react": "^2.0.1",
     "@nanostores/router": "^2.0.1",
-    "@noble/ciphers": "^2.5.0",
     "@phosphor-icons/react": "^2.1.10",
-    "@starlingdb/core": "^0.4.1",
-    "@starlingdb/react": "^0.4.1",
-    "@starlingdb/worker": "^0.4.1",
     "@studio/app": "workspace:*",
     "@studio/contract": "workspace:*",
     "@studio/utils": "workspace:*",

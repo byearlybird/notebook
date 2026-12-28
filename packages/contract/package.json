@@ -5,14 +5,12 @@
   "type": "module",
   "exports": {
     ".": "./src/contract.ts",
-    "./client": "./src/client.ts",
-    "./ids": "./src/ids.ts"
+    "./client": "./src/client.ts"
   },
   "dependencies": {
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",
     "@orpc/openapi-client": "catalog:",
-    "@studio/utils": "workspace:*",
     "zod": "catalog:"
   }
 }

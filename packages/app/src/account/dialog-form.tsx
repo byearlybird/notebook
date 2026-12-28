@@ -5,6 +5,7 @@ import {
   DialogPopup,
   DialogTitle,
   Field,
+  FieldDescription,
   FieldLabel,
   Input,
   Message,
@@ -21,7 +22,7 @@ type DialogFormProps = {
   /** A returned message shows as the form's error. */
   onSubmit: (form: FormData) => Promise<string | void>;
   secondaryAction?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 };
 
 export function DialogForm({
@@ -73,13 +74,15 @@ export function DialogForm({
 type DialogFormFieldProps = Omit<InputProps, "name" | "required"> & {
   name: string;
   label: string;
+  description?: string;
 };
 
-export function DialogFormField({ label, ...props }: DialogFormFieldProps) {
+export function DialogFormField({ label, description, ...props }: DialogFormFieldProps) {
   return (
     <Field>
       <FieldLabel>{label}</FieldLabel>
       <Input {...props} required />
+      {description && <FieldDescription>{description}</FieldDescription>}
     </Field>
   );
 }

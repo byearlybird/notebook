@@ -144,7 +144,8 @@ test("a wrong app password, a refusal and an unreadable answer each say which", 
 
 test("the Worker's refusal is read, and an error page in front of it is a failure", async () => {
   const server = (response: Response) => ({
-    url: "https://sync.example/api/",
+    url: "https://notebook.example/api/",
+    readToken: () => "ada-token",
     fetch: async () => response,
   });
   const credentials = { username: "a@example.com", appPassword: "secret" };

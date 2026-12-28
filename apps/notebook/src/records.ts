@@ -1,5 +1,5 @@
-import type { Tx } from "@starlingdb/core";
-import type { ReadTx } from "@starlingdb/worker";
+import type { Tx } from "@byearlybird/starling-db";
+import type { ReadTx } from "@byearlybird/starling-client/worker";
 import type { CalendarAccount } from "./libs/calendar/calendar-account";
 import type { Stored } from "./libs/collections";
 import type { PrivateFields } from "./libs/encryption";

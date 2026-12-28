@@ -1,6 +1,7 @@
 import { bundleWorkers } from "./bundle-workers";
 import page from "./index.html";
-import notebookWorker from "./worker/index";
+import { DEV_STARLING_URL } from "./src/starling-url";
+import { serveAPI } from "./worker/serve-api";
 
 /** A Worker's dev server, in place of the service binding the notebook's has in production. */
 const serviceAt = (origin: string) => ({
@@ -15,7 +16,7 @@ const serviceAt = (origin: string) => ({
 });
 
 const services = {
-  SYNC: serviceAt("http://localhost:8788"), // bun dev:api
+  starlingURL: DEV_STARLING_URL,
   AI: serviceAt("http://localhost:8789"), // bun dev:ai
 };
 
@@ -32,7 +33,7 @@ const server = Bun.serve({
   development: true,
   routes: {
     "/*": page,
-    "/api/*": (request) => notebookWorker.fetch(request, services),
+    "/api/*": (request) => serveAPI(request, services),
     "/workers/:name": (request) => serveWorker(request.params.name),
   },
 });

@@ -1,5 +1,5 @@
-import { memory, open } from "@starlingdb/core";
-import type { NotAsync, Query } from "@starlingdb/core";
+import { memory, open } from "@byearlybird/starling-db";
+import type { NotAsync, Query } from "@byearlybird/starling-db";
 import { DayKeySchema } from "@studio/utils";
 import type { DayKey } from "@studio/utils";
 import { databases } from "../src/db";

@@ -22,7 +22,7 @@ xcuserdata/
 .env
 .gitignore
 
-# Wrangler's local state (Durable Objects, D1) and build scratch
+# Wrangler's local state and build scratch
 .wrangler/
 
 # Local Worker secrets

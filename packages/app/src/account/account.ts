@@ -1,13 +1,10 @@
-import type { OpenedAccount } from "@byearlybird/starling-client";
+import type { Account } from "@byearlybird/starling-client";
+import type { ReadableAtom } from "nanostores";
 import { createContext } from "react";
 
-export type Account = {
-  readonly session: OpenedAccount;
-  readonly sync: {
-    /** In a row; a retry under way leaves it as it is. */
-    readonly failures: number;
-    readonly onFailures: (listener: () => void) => () => void;
-  };
+export type AccountContextValue = {
+  readonly account: Account;
+  readonly $isSyncFailing: ReadableAtom<boolean>;
 };
 
-export const AccountContext = createContext<Account | null>(null);
+export const AccountContext = createContext<AccountContextValue | null>(null);

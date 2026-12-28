@@ -1,5 +1,3 @@
-import { isCrossSite } from "@studio/utils";
-
 /**
  * `POST /api/caldav`: passes one CalDAV request to iCloud or Fastmail for a signed-in notebook
  * user. A browser can't send it itself, since neither host answers CORS.
@@ -8,6 +6,7 @@ import { isCrossSite } from "@studio/utils";
  * The request names its target in headers, and its body is the XML to send:
  * - `caldav-method`: `PROPFIND` or `REPORT`
  * - `caldav-url`: the absolute URL on an allowed host
+ * - `starling-token`: the user's Starling token, never passed on
  * - `authorization`: the user's app password, as Basic, passed on unread
  * - `depth`: passed on when present
  *
@@ -16,12 +15,16 @@ import { isCrossSite } from "@studio/utils";
  */
 export async function serveCalDAV(
   request: Request,
-  { signedIn, fetch }: { signedIn: () => Promise<boolean>; fetch: typeof globalThis.fetch },
+  { starlingURL, fetch }: { starlingURL: string; fetch: typeof globalThis.fetch },
 ): Promise<Response> {
   if (request.method !== "POST") return refuse(405, "Method not allowed");
-  // The session is a cookie, which another site's request could carry.
-  if (isCrossSite(request)) return refuse(403, "Cross-site requests are not allowed");
-  if (!(await signedIn())) return refuse(401, "Sign in to read calendars");
+  const token = request.headers.get("starling-token");
+  if (token === null) return refuse(401, "Sign in to read calendars");
+  const account = await fetch(new URL("/api/auth/user", starlingURL), {
+    headers: { authorization: `Bearer ${token}` },
+  }).catch(() => null);
+  if (account?.status === 401) return refuse(401, "Sign in to read calendars");
+  if (!account?.ok) return refuse(502, "Couldn't check your account. Try again in a moment.");
 
   const method = request.headers.get("caldav-method");
   if (method !== "PROPFIND" && method !== "REPORT") {

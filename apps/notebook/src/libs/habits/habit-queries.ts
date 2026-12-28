@@ -1,6 +1,6 @@
 import { compareStrings } from "@studio/utils";
 import type { DayKey, DaySpan } from "@studio/utils";
-import type { ReadTx } from "@starlingdb/worker";
+import type { ReadTx } from "@byearlybird/starling-client/worker";
 import { recordsIn } from "../collections";
 import type { Habit, HabitCollections, HabitCompletion, HabitID } from "./habit-schema";
 

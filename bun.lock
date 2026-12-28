@@ -25,35 +25,17 @@
         "wrangler": "catalog:",
       },
     },
-    "apps/api": {
-      "name": "api",
-      "version": "0.1.0",
-      "dependencies": {
-        "@orpc/openapi": "catalog:",
-        "@orpc/server": "catalog:",
-        "@starlingdb/cloudflare": "^0.4.1",
-        "@starlingdb/core": "^0.4.1",
-        "@studio/contract": "workspace:*",
-        "@studio/utils": "workspace:*",
-      },
-      "devDependencies": {
-        "wrangler": "catalog:",
-      },
-    },
     "apps/notebook": {
       "name": "notebook",
       "version": "0.1.0",
       "dependencies": {
-        "@byearlybird/starling-client": "workspace:*",
+        "@byearlybird/starling-client": "^0.7.0",
+        "@byearlybird/starling-db": "^0.5.0",
         "@byearlybird/ui": "^0.2.0",
         "@fontsource-variable/karla": "^5.3.0",
         "@nanostores/react": "^2.0.1",
         "@nanostores/router": "^2.0.1",
-        "@noble/ciphers": "^2.5.0",
         "@phosphor-icons/react": "^2.1.10",
-        "@starlingdb/core": "^0.4.1",
-        "@starlingdb/react": "^0.4.1",
-        "@starlingdb/worker": "^0.4.1",
         "@studio/app": "workspace:*",
         "@studio/contract": "workspace:*",
         "@studio/utils": "workspace:*",
@@ -82,11 +64,10 @@
       "name": "@studio/app",
       "version": "0.0.0",
       "dependencies": {
-        "@byearlybird/starling-client": "workspace:*",
+        "@byearlybird/starling-client": "^0.7.0",
         "@byearlybird/ui": "^0.2.0",
         "@nanostores/react": "^2.0.1",
         "@phosphor-icons/react": "^2.1.10",
-        "@starlingdb/worker": "^0.4.1",
         "@studio/utils": "workspace:*",
         "class-variance-authority": "^0.7.1",
         "nanostores": "^1.5.5",
@@ -109,20 +90,7 @@
         "@orpc/client": "catalog:",
         "@orpc/contract": "catalog:",
         "@orpc/openapi-client": "catalog:",
-        "@studio/utils": "workspace:*",
         "zod": "catalog:",
-      },
-    },
-    "packages/starling-client": {
-      "name": "@byearlybird/starling-client",
-      "dependencies": {
-        "@starlingdb/worker": "^0.4.1",
-        "@studio/contract": "workspace:*",
-        "@studio/utils": "workspace:*",
-        "zod": "catalog:",
-      },
-      "devDependencies": {
-        "happy-dom": "^20.14.5",
       },
     },
     "packages/utils": {
@@ -331,7 +299,9 @@
 
     "@base-ui/utils": ["@base-ui/utils@0.3.2", "", { "dependencies": { "@babel/runtime": "7.29.10", "@floating-ui/utils": "0.2.12", "reselect": "5.3.0", "use-sync-external-store": "1.7.0" }, "peerDependencies": { "@types/react": "^17 || ^18 || ^19", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-oWy1aq/I2GmYjpl4PhEAhzflF8VPGKgZeq0xAWTbfD5KBWyxcN0ZP2+WHSUm/5Z6lVMBDLReLcoXwSYoRc/zNQ=="],
 
-    "@byearlybird/starling-client": ["@byearlybird/starling-client@workspace:packages/starling-client"],
+    "@byearlybird/starling-client": ["@byearlybird/starling-client@0.7.0", "", { "dependencies": { "@noble/ciphers": "^2.5.0", "@orpc/client": "^1.17.4", "@orpc/contract": "^1.17.4", "@orpc/openapi-client": "^1.17.4", "zod": "^4.6.7" }, "peerDependencies": { "@byearlybird/starling-db": "^0.5.0", "react": "^19" }, "optionalPeers": ["react"] }, "sha512-wtVmm3vGyHj0DJ0iumINXZ1jBZ/0M9LTIyI83wkd1D/JJ6wp8zVjyhhG9lUGzxWcTx6HSMIgQYvkfbqNN6ZLQQ=="],
+
+    "@byearlybird/starling-db": ["@byearlybird/starling-db@0.5.0", "", {}, "sha512-cdiG9xErvAioXslwhixgG7FxPcBk3vCfNFYTFhYtCsXRulm5MFCDLML2E53RcUrlckwLUa4HMcQS4RMQEXKsSg=="],
 
     "@byearlybird/ui": ["@byearlybird/ui@0.2.0", "", { "dependencies": { "@base-ui/react": "1.7.0", "@phosphor-icons/react": "2.1.10", "class-variance-authority": "0.7.1" }, "peerDependencies": { "react": "^19.2.8", "react-dom": "^19.2.8", "tailwindcss": "^4.3.3" } }, "sha512-fOKfoaCbslkymU5mIaotLscdpwhQdzVawLJX+h/Ncx3uxBtj7Yjl1U0oDdfxUQsvsOOUugm0vQv2zoF6f0m6Pw=="],
 
@@ -633,14 +603,6 @@
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 
-    "@starlingdb/cloudflare": ["@starlingdb/cloudflare@0.4.1", "", { "peerDependencies": { "@starlingdb/core": "^0.4.1" } }, "sha512-LMW56BtRXAymE4J8KXZfIrh2o2IHTKEYHEMNEY17tTc4W9gOykbqZwd5LSFdlILAor/iFPxXBkcyuMwziLAwqg=="],
-
-    "@starlingdb/core": ["@starlingdb/core@0.4.1", "", {}, "sha512-k4tHUIn0QqVSbojupwwzKp46DQB16jn+s0x2EDVxwJoJBcbH+k2gzzntmNgttBHcCVCvMBaVII2fbWhpqWyoZg=="],
-
-    "@starlingdb/react": ["@starlingdb/react@0.4.1", "", { "peerDependencies": { "@starlingdb/worker": "^0.4.1", "react": "^19" } }, "sha512-dImMuCF/ZCjqrzcH6qDaUeU3kBjo70AYPNqKqL4uAdhtGhW7vFl3j+nxS/UTV2LaF1iWVBg1+YOwjWzIbXfviw=="],
-
-    "@starlingdb/worker": ["@starlingdb/worker@0.4.1", "", { "peerDependencies": { "@starlingdb/core": "^0.4.1" } }, "sha512-CJwWwbJjJwTLWXV5gNFWknp5cnb+RgxUCzbq8eUMtEgIgsQ9bn9Vg5sfVdAQ1PUvWtFpd1YaAD60KZ+KNU7ESQ=="],
-
     "@studio/app": ["@studio/app@workspace:packages/app"],
 
     "@studio/contract": ["@studio/contract@workspace:packages/contract"],
@@ -716,8 +678,6 @@
     "ansi-regex": ["ansi-regex@6.4.0", "", {}, "sha512-KzTVk2tCWAHtYrvvvaP8bJKJq2pVinhLcGEQdtLIYPbmNGNyYe8QwNaTUYQp2J7/vIsUKt5QCqAfUkYyG9DkOw=="],
 
     "ansi-styles": ["ansi-styles@6.2.3", "", {}, "sha512-4Dj6M28JB+oAH8kFkTLUo+a2jwOFkuqb3yucU0CANcRRUbxS0cP0nZYCGjcc3BNXwRIsUVmDGgzawme7zvJHvg=="],
-
-    "api": ["api@workspace:apps/api"],
 
     "argparse": ["argparse@2.0.1", "", {}, "sha512-8+9WqebbFzpX9OR+Wa6O29asIogeRMzcGtAINdpMHHyAg10f05aSFVBbcEqGf/PXw1EjAZ+q2/bEBg3DvurK3Q=="],
 
@@ -1302,6 +1262,8 @@
     "zod": ["zod@4.6.5", "", {}, "sha512-v5l/aFXZQeai4awLbOpSoHecE9UiMrnfx75tEXLjNonXVARxQ5mOeipTjROUchszUNCqnE+hqAMujRsRHsut2Q=="],
 
     "@babel/generator/@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "3.1.2", "@jridgewell/sourcemap-codec": "1.6.0" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
+
+    "@byearlybird/starling-client/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "@commitlint/is-ignored/semver": ["semver@7.8.5", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA=="],
 

@@ -1,6 +1,6 @@
 import { daySpan, localDayKey } from "@studio/utils";
 import type { DayKey, DaySpan } from "@studio/utils";
-import type { ReadTx } from "@starlingdb/worker";
+import type { ReadTx } from "@byearlybird/starling-client/worker";
 import { recordsIn } from "../collections";
 import { compareEntries, nestEntries, topLevelEntries } from "./entry-model";
 import type { EntryDay, EntryNode } from "./entry-model";

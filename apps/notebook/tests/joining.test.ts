@@ -1,154 +1,151 @@
-import { newDatabaseID } from "@studio/contract/ids";
-import { createClientInMemory } from "@starlingdb/worker/memory";
-import { dataFile, LOCAL } from "@byearlybird/starling-client";
+import { LOCAL } from "@byearlybird/starling-client";
 import type { DataTarget } from "@byearlybird/starling-client";
-import { accountData, memoryBinding } from "@byearlybird/starling-client/testing";
+import { createClient } from "@byearlybird/starling-client/worker";
+import type { OpenOptions } from "@byearlybird/starling-client/worker";
+import { memoryWorker } from "@byearlybird/starling-client/worker/memory";
+import { memory, open } from "@byearlybird/starling-db";
+import type { SyncRequest } from "@byearlybird/starling-db";
 import { expect, test } from "bun:test";
 import { databases } from "../src/db";
 import { setFieldKey } from "../src/libs/encryption";
 import { homeOf, notebookOf, openAllNotebooks } from "../src/notebooks/all-notebooks";
-import type { AllNotebooks, NotebookOpeners, NotebookRef } from "../src/notebooks/all-notebooks";
-import { FIRST_NOTEBOOK } from "../src/notebooks/notebook-list";
+import type { NotebookOpeners, NotebookRef } from "../src/notebooks/all-notebooks";
+import { FIRST_NOTEBOOK, HOME_DATABASE, newNotebookID } from "../src/notebooks/notebook-list";
 import { dayKey } from "./testing";
 
-// The file logic is Starling's, tested there. This is the notebook's part of it, run
-// through the database's client as the page runs it.
+// Signing in is Starling's, tested there. This is the notebook's part of it, run through the
+// database's client as the page runs it.
 
-// The page derives this from the secret and sends it to the worker (client.ts).
-const fieldKey = new Uint8Array(32).fill(1);
+// The page sends the worker its account's key (client.ts).
+const fieldKey = btoa("\x01".repeat(32));
 setFieldKey(fieldKey);
+const ACCOUNT: DataTarget = { kind: "account", userId: "ada", fieldKey };
 
-const accountSecret = () =>
-  crypto.subtle.importKey("raw", new Uint8Array(32).fill(2), "HKDF", false, ["deriveKey"]);
+/** Answers syncs as Starling does, with a database for each URL. */
+function createServer() {
+  const files = memory();
+  return async (url: string, init: { body: string }): Promise<Response> => {
+    const db = await open(url, { adapter: files });
+    try {
+      return Response.json(
+        await db.use((held) => held.answerSync(JSON.parse(init.body) as SyncRequest)),
+      );
+    } finally {
+      await db.close();
+    }
+  };
+}
 
-function setUp() {
-  const home = (target: DataTarget) => ({ file: dataFile("notebook-home", target) });
-  const notebook = ({ target, notebookID }: NotebookRef) => ({
-    file: dataFile(`notebook-${notebookID}`, target),
-  });
-  const client = createClientInMemory(databases, {
-    device: "test",
+function createDevice(fetch = createServer()): NotebookOpeners {
+  const options = (target: DataTarget, database: string): OpenOptions =>
+    target.kind === "local"
+      ? { file: `${database}-local` }
+      : {
+          file: `${database}-${target.userId}`,
+          sync: { url: `https://starling.test/${database}` },
+        };
+  const home = (target: DataTarget) => options(target, HOME_DATABASE);
+  const notebook = ({ target, notebookID }: NotebookRef) => options(target, notebookID);
+  const client = createClient(databases, {
+    worker: () => memoryWorker(databases),
+    fetch,
     open: { home, notebook, accountHome: home, accountNotebook: notebook },
   });
-  const openers: NotebookOpeners = {
+  return {
     home: (target) => client.open(...homeOf(target)),
     notebook: (ref) => client.open(...notebookOf(ref)),
   };
-  const data = accountData<AllNotebooks>({
-    open: (target) => openAllNotebooks(openers, target),
-    isEmpty: (all) => all.isEmpty(),
-    copy: (from, to) => from.copyInto(to),
-    // Signed in, as the session leaves a device before it starts sync.
-    binding: memoryBinding({
-      account: { userID: "user-ada", email: "ada@example.com", spaceID: "ada" },
-      key: null,
-      spaceID: null,
-    }),
-    reload: () => {},
-    onSessionRefused: () => () => {},
-  });
-  return { openers, data };
 }
+
+const join = (device: NotebookOpeners) =>
+  openAllNotebooks(device, LOCAL).copyInto(openAllNotebooks(device, ACCOUNT));
 
 const span = { first: dayKey("2026-09-01"), last: dayKey("2026-09-01") };
 
-test("what a device wrote signed out joins the account on signing in, every notebook under its own ID", async () => {
-  const { openers, data } = setUp();
-  const first = openers.notebook({ target: LOCAL, notebookID: FIRST_NOTEBOOK });
+test("what a device wrote signed out reaches the account's other devices, every notebook under its own ID", async () => {
+  const server = createServer();
+  const device = createDevice(server);
+  const first = device.notebook({ target: LOCAL, notebookID: FIRST_NOTEBOOK });
   await first.mutate.createEntry({
     date: new Date(2026, 8, 1),
     content: { kind: "task", text: "milk", status: "incomplete" },
     parentId: null,
   });
   await first.mutate.addHabit({ name: "Read", icon: "book" });
-  const workID = newDatabaseID();
-  await openers.home(LOCAL).mutate.addNotebook(workID, "Work");
-  await openers.notebook({ target: LOCAL, notebookID: workID }).mutate.createEntry({
+  const workID = newNotebookID();
+  await device.home(LOCAL).mutate.addNotebook(workID, "Work");
+  await device.notebook({ target: LOCAL, notebookID: workID }).mutate.createEntry({
     date: new Date(2026, 8, 1),
     content: { kind: "note", text: "standup", status: null },
     parentId: null,
   });
-  const writtenFirst = await first.query.homeRows(span);
-  expect(await data.session.hasPendingChanges()).toBe(true);
+  const written = await first.query.homeRows(span);
 
-  await data.start(await accountSecret(), "ada");
+  await join(device);
 
-  const target = data.target!;
-  const home = openers.home(target);
-  expect(await home.query.notebooks()).toMatchObject([
+  const phone = createDevice(server);
+  await openAllNotebooks(phone, ACCOUNT).sync();
+  expect(await phone.home(ACCOUNT).query.notebooks()).toMatchObject([
     { id: FIRST_NOTEBOOK, name: "Notebook" },
     { id: workID, name: "Work" },
   ]);
-  const accountFirst = openers.notebook({ target, notebookID: FIRST_NOTEBOOK });
-  expect(await accountFirst.query.homeRows(span)).toEqual(writtenFirst);
-  expect(await accountFirst.query.habits()).toMatchObject([{ name: "Read" }]);
-  const work = openers.notebook({ target, notebookID: workID });
+  const synced = phone.notebook({ target: ACCOUNT, notebookID: FIRST_NOTEBOOK });
+  expect(await synced.query.homeRows(span)).toEqual(written);
+  expect(await synced.query.habits()).toMatchObject([{ name: "Read" }]);
+  const work = phone.notebook({ target: ACCOUNT, notebookID: workID });
   expect(JSON.stringify(await work.query.homeRows(span))).toContain("standup");
-  expect(await openers.home(LOCAL).query.isEmpty()).toBe(true);
-  expect(
-    await openers.notebook({ target: LOCAL, notebookID: FIRST_NOTEBOOK }).query.isEmpty(),
-  ).toBe(true);
 });
 
-test("a notebook the account deleted joins it as a new notebook, as its ID is retired there", async () => {
-  const { openers, data } = setUp();
-  const account: DataTarget = { kind: "account-syncing", spaceID: "ada", fieldKey };
-  const accountHome = openers.home(account);
-  await accountHome.mutate.addNotebook(newDatabaseID(), "Work");
-  await accountHome.mutate.deleteNotebook(FIRST_NOTEBOOK);
-  await openers.notebook({ target: LOCAL, notebookID: FIRST_NOTEBOOK }).mutate.addHabit({
-    name: "Read",
-    icon: "book",
-  });
+test("a notebook the account deleted joins it as one new notebook, even if joining runs twice", async () => {
+  const server = createServer();
+  const laptop = createDevice(server);
+  const laptopHome = laptop.home(ACCOUNT);
+  await laptopHome.mutate.addNotebook(newNotebookID(), "Work");
+  await laptopHome.mutate.deleteNotebook(FIRST_NOTEBOOK);
+  await laptopHome.sync();
 
-  await data.start(await accountSecret(), "ada");
+  // This device hears of the deletion only as it joins.
+  const device = createDevice(server);
+  await device
+    .notebook({ target: LOCAL, notebookID: FIRST_NOTEBOOK })
+    .mutate.addHabit({ name: "Read", icon: "book" });
+  await join(device);
+  // As a sign-in that stopped partway does, when it starts again.
+  await join(device);
 
-  const listed = await accountHome.query.notebooks();
+  const listed = await device.home(ACCOUNT).query.notebooks();
   expect(listed.map(({ name }) => name)).toEqual(["Notebook", "Work"]);
-  const copy = openers.notebook({ target: account, notebookID: listed[0]!.id });
-  expect(listed[0]!.id).not.toBe(FIRST_NOTEBOOK);
+  const copyID = listed[0]!.id;
+  expect(copyID).not.toBe(FIRST_NOTEBOOK);
+  const copy = device.notebook({ target: ACCOUNT, notebookID: copyID });
   expect(await copy.query.habits()).toMatchObject([{ name: "Read" }]);
 });
 
-test("copying a notebook the account deleted twice makes one copy", async () => {
-  const { openers } = setUp();
-  const account: DataTarget = { kind: "account-syncing", spaceID: "ada", fieldKey };
-  const accountHome = openers.home(account);
-  await accountHome.mutate.addNotebook(newDatabaseID(), "Work");
-  await accountHome.mutate.deleteNotebook(FIRST_NOTEBOOK);
-  await openers.notebook({ target: LOCAL, notebookID: FIRST_NOTEBOOK }).mutate.addHabit({
-    name: "Read",
-    icon: "book",
-  });
-  const local = openAllNotebooks(openers, LOCAL);
-  const joined = openAllNotebooks(openers, account);
+test("a device with nothing written adds no notebook to an account that deleted the first", async () => {
+  const server = createServer();
+  const laptopHome = createDevice(server).home(ACCOUNT);
+  await laptopHome.mutate.addNotebook(newNotebookID(), "Work");
+  await laptopHome.mutate.deleteNotebook(FIRST_NOTEBOOK);
+  await laptopHome.sync();
 
-  // As a sign-in that stopped partway does, when it starts again.
-  await local.copyInto(joined);
-  await local.copyInto(joined);
+  const device = createDevice(server);
+  await join(device);
 
-  const listed = await accountHome.query.notebooks();
-  expect(listed.map(({ name }) => name)).toEqual(["Notebook", "Work"]);
-  const copy = openers.notebook({ target: account, notebookID: listed[0]!.id });
-  expect(await copy.query.habits()).toHaveLength(1);
-});
-
-test("a device with nothing written has nothing to join", async () => {
-  const { data } = setUp();
-  expect(await data.session.hasPendingChanges()).toBe(false);
+  const listed = await device.home(ACCOUNT).query.notebooks();
+  expect(listed.map(({ name }) => name)).toEqual(["Work"]);
 });
 
 test("deleting a device's data deletes every notebook it holds", async () => {
-  const { openers, data } = setUp();
-  const workID = newDatabaseID();
-  await openers.home(LOCAL).mutate.addNotebook(workID, "Work");
-  await openers.notebook({ target: LOCAL, notebookID: workID }).mutate.addHabit({
-    name: "Read",
-    icon: "book",
-  });
+  const device = createDevice();
+  const workID = newNotebookID();
+  await device.home(LOCAL).mutate.addNotebook(workID, "Work");
+  const work = { target: LOCAL, notebookID: workID };
+  await device.notebook(work).mutate.addHabit({ name: "Read", icon: "book" });
 
-  await data.session.delete();
+  await openAllNotebooks(device, LOCAL).destroy();
 
-  expect(await openers.home(LOCAL).query.isEmpty()).toBe(true);
-  expect(await openers.notebook({ target: LOCAL, notebookID: workID }).query.isEmpty()).toBe(true);
+  expect((await device.home(LOCAL).query.notebooks()).map(({ id }) => id)).toEqual([
+    FIRST_NOTEBOOK,
+  ]);
+  expect(await device.notebook(work).query.isEmpty()).toBe(true);
 });

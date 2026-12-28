@@ -1,9 +1,9 @@
-import { newDatabaseID } from "@studio/contract/ids";
 import type { DataTarget } from "@byearlybird/starling-client";
 import { atom } from "nanostores";
 import { createContext, use, useEffect } from "react";
 import { openers, useDatabase, useQuery } from "../client";
-import { homeOf } from "./all-notebooks";
+import { homeOf, ownerOf } from "./all-notebooks";
+import { newNotebookID } from "./notebook-list";
 import type { NotebookID, NotebookListing } from "./notebook-list";
 import { openNotebook } from "./open-notebook";
 
@@ -27,7 +27,7 @@ export const $manageNotebooksOpen = atom(false);
 /**
  * A notebook is deleted from Home alone, which works offline and cannot half fail. Every device
  * that hears of it then destroys its file there. The server keeps its database until the
- * account's space is deleted.
+ * account is deleted.
  *
  * Each is cleaned up once a page load: opening a file that is not here and destroying it costs
  * little. Not while it is shown: destroying closes the handle the page reads, and the list that
@@ -39,7 +39,7 @@ export function useDeletedNotebookCleanup(target: DataTarget, shownID: NotebookI
   const deleted = useQuery(homeOf(target), "deletedNotebooks").data;
   useEffect(() => {
     for (const notebookID of deleted ?? []) {
-      const key = `${target.kind}:${notebookID}`;
+      const key = `${ownerOf(target)}:${notebookID}`;
       if (notebookID === shownID || cleanedUp.has(key)) continue;
       cleanedUp.add(key);
       openers
@@ -51,42 +51,12 @@ export function useDeletedNotebookCleanup(target: DataTarget, shownID: NotebookI
   }, [deleted, target, shownID]);
 }
 
-/**
- * Home does not poll (client.ts), so it hears of notebooks added, renamed or deleted on other
- * devices when it opens and whenever the page comes back: focused, shown again or back online.
- */
-export function useHomeSync(target: DataTarget) {
-  const home = useDatabase(homeOf(target));
-  useEffect(() => {
-    // A return usually fires focus and visibilitychange together, and a sync asked for while one
-    // runs runs again after it, so the second is dropped.
-    let syncing = false;
-    const sync = () => {
-      if (syncing || document.visibilityState !== "visible") return;
-      syncing = true;
-      home
-        .sync()
-        // A failed sync shows in the account's sync status, and the next return tries again.
-        .catch(() => {})
-        .finally(() => (syncing = false));
-    };
-    window.addEventListener("focus", sync);
-    window.addEventListener("online", sync);
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      window.removeEventListener("focus", sync);
-      window.removeEventListener("online", sync);
-      document.removeEventListener("visibilitychange", sync);
-    };
-  }, [home]);
-}
-
 export function useNotebookListActions() {
   const { target, listed, open } = useNotebooks();
   const home = useDatabase(homeOf(target));
   return {
     async add(name: string): Promise<void> {
-      const id = newDatabaseID();
+      const id = newNotebookID();
       await home.mutate.addNotebook(id, name);
       openNotebook(id);
     },

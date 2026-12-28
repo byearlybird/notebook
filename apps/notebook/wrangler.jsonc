@@ -12,23 +12,20 @@
   },
   // The promise is that requests are not logged, and Workers Logs are on by default.
   "observability": { "enabled": false },
-  "services": [
-    { "binding": "SYNC", "service": "earlybird-sync" },
-    { "binding": "AI", "service": "earlybird-ai" },
-  ],
+  "services": [{ "binding": "AI", "service": "earlybird-ai" }],
   // Cloudflare has recorded these as applied, so a deploy has to keep matching them.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["SpaceObject"] },
     { "tag": "v2", "deleted_classes": ["SpaceObject"] },
   ],
   "routes": [{ "pattern": "notebook.byearlybird.com", "custom_domain": true }],
-  // One origin to sign in on: the records and key are kept per origin
+  // One origin to sign in on: a device keeps its records and account per origin
   "workers_dev": false,
   // Gives Workers Previews (.github/workflows/preview.yml) their workers.dev URLs. It also gives
   // each deployed version one, where sign-in works as on the custom domain.
   "preview_urls": true,
-  // A Preview doesn't inherit `services`, so it has no SYNC or AI, and a PR's build never reaches an
-  // account or spends the model. The workflow ignores the dashboard's Preview base config, so a
-  // binding can't be added there either.
+  // A Preview doesn't inherit `services`, so it has no AI, and a PR's build never spends the model. It
+  // does reach Starling, and so real accounts, though each Preview's origin starts signed out. The
+  // workflow ignores the dashboard's Preview base config, so a binding can't be added there either.
   "previews": {},
 }

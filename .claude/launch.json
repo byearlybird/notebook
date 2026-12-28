@@ -6,12 +6,6 @@
       "runtimeExecutable": "bun",
       "runtimeArgs": ["run", "dev:notebook"],
       "port": 1420
-    },
-    {
-      "name": "api",
-      "runtimeExecutable": "bun",
-      "runtimeArgs": ["run", "dev:api"],
-      "port": 8788
     }
   ]
 }

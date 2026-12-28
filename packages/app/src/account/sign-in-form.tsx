@@ -1,60 +1,59 @@
-import type { SignInActions } from "@byearlybird/starling-client";
+import type { Account } from "@byearlybird/starling-client";
 import { Button, DialogCancel } from "@byearlybird/ui";
-import { useState } from "react";
 import type { AppIdentity } from "../app-identity";
 import { DialogForm, DialogFormField } from "./dialog-form";
 import { formText } from "./form-text";
 
 type SignInFormProps = {
   app: AppIdentity;
-  signIn: SignInActions;
+  account: Account;
+  onCreateAccount: () => void;
   onSignedIn: () => void;
 };
 
-export function SignInForm({ app, signIn, onSignedIn }: SignInFormProps) {
-  const [email, setEmail] = useState<string | null>(null);
-
-  if (email === null) {
-    return (
-      <DialogForm
-        key="email"
-        title="Sign in to sync"
-        description={`We'll email you a code. Your ${app.data} stay on this device while you sign in.`}
-        submitLabel="Send code"
-        secondaryAction={<DialogCancel />}
-        onSubmit={async (form) => {
-          const address = formText(form, "email");
-          await signIn.requestCode(address);
-          setEmail(address.trim());
-        }}
-      >
-        <DialogFormField name="email" label="Email" type="email" autoComplete="email" />
-      </DialogForm>
-    );
-  }
-
+export function SignInForm({ app, account, onCreateAccount, onSignedIn }: SignInFormProps) {
+  const { session } = account;
+  // A device that still holds an account's data takes no other account's.
+  const heldEmail = session.kind === "signed-out" ? undefined : session.user.email;
   return (
     <DialogForm
-      key="code"
-      title="Check your email"
-      description={`Enter the 6-digit code sent to ${email}.`}
+      title="Sign in to sync"
+      description={
+        heldEmail === undefined
+          ? `Your ${app.data} on this device join the ones in your account.`
+          : `Sign in as ${heldEmail} to sync your ${app.data} again.`
+      }
       submitLabel="Sign in"
       secondaryAction={
-        <Button intent="ghost" onClick={() => setEmail(null)}>
-          Use another email
-        </Button>
+        heldEmail === undefined ? (
+          <Button intent="ghost" onClick={onCreateAccount}>
+            Create an account
+          </Button>
+        ) : (
+          <DialogCancel />
+        )
       }
       onSubmit={async (form) => {
-        await signIn.verifyCode(email, formText(form, "code"));
+        await account.signIn({
+          email: formText(form, "email"),
+          password: formText(form, "password"),
+        });
         onSignedIn();
       }}
     >
       <DialogFormField
-        name="code"
-        label="Code"
-        inputMode="numeric"
-        pattern="[0-9]{6}"
-        autoComplete="one-time-code"
+        name="email"
+        label="Email"
+        type="email"
+        autoComplete="email"
+        defaultValue={heldEmail}
+      />
+      <DialogFormField
+        name="password"
+        label="Password"
+        description="Forgot it? Ask Early Bird for a reset link, and have your recovery code ready."
+        type="password"
+        autoComplete="current-password"
       />
     </DialogForm>
   );

@@ -1,7 +1,6 @@
-import { DatabaseIDSchema } from "@studio/contract/ids";
-import type { DataTarget } from "@byearlybird/starling-client";
+import type { DataHandle, DataTarget } from "@byearlybird/starling-client";
 import type { NotebookHandle } from "../db";
-import { FIRST_NOTEBOOK } from "./notebook-list";
+import { NotebookIDSchema } from "./notebook-list";
 import type { HomeHandle, NotebookID } from "./notebook-list";
 
 export type NotebookRef = { readonly target: DataTarget; readonly notebookID: NotebookID };
@@ -17,19 +16,20 @@ export const homeOf = (target: DataTarget) =>
 export const notebookOf = (ref: NotebookRef) =>
   [ref.target.kind === "local" ? "notebook" : "accountNotebook", ref] as const;
 
+/** Tells one user's data from another's, and from what was made signed out. */
+export const ownerOf = (target: DataTarget): string =>
+  target.kind === "local" ? "local" : target.userId;
+
 /**
  * Every notebook a target holds, as one handle, for what has to cover them all: joining an
  * account, the check for unsent changes, and deleting a device's data. The list is Home's, so a
  * notebook created on another device and never synced here is synced as part of `sync`.
  */
-export type AllNotebooks = {
-  sync(): Promise<void>;
-  close(): Promise<void>;
-  destroy(): Promise<void>;
-  isEmpty(): Promise<boolean>;
+export type AllNotebooks = DataHandle & {
   /**
    * Adds what `to` lacks, leaving what it holds as it is, so copying twice adds nothing. A notebook
-   * `to` has deleted is copied into another, as its ID is retired there for good.
+   * `to` has deleted is copied into another, as its ID is retired there for good. What it copies is
+   * synced too, since a notebook that isn't open wouldn't sync until it is.
    */
   copyInto(to: AllNotebooks): Promise<void>;
   readonly home: HomeHandle;
@@ -42,7 +42,7 @@ export type AllNotebooks = {
  */
 function unretired(id: NotebookID, retired: ReadonlySet<NotebookID>): NotebookID {
   let next = id;
-  while (retired.has(next)) next = DatabaseIDSchema.parse(`${next}-copy`);
+  while (retired.has(next)) next = NotebookIDSchema.parse(`${next}-copy`);
   return next;
 }
 
@@ -76,23 +76,26 @@ export function openAllNotebooks(open: NotebookOpeners, target: DataTarget): All
       await Promise.all(ids.map((id) => notebook(id).destroy()));
       await home.destroy();
     },
-    async isEmpty() {
-      // Until Home holds a record, the first notebook is the only one.
-      return (await home.query.isEmpty()) && (await notebook(FIRST_NOTEBOOK).query.isEmpty());
-    },
     async copyInto(to) {
       // What `to` has deleted is known only once its list is heard, and the first notebook, which
       // every device has, may be among it.
-      if (to.home.status !== undefined) await to.home.sync();
+      await to.home.sync();
       const retired = new Set(await to.home.query.deletedNotebooks());
       await to.home.mutate.addMissing(
         (await home.query.everyListing()).filter(({ id }) => !retired.has(id)),
       );
+      const copies: NotebookHandle[] = [];
       for (const { id, name } of await home.query.notebooks()) {
+        const from = notebook(id);
+        // Every device lists the first notebook, so one never written in isn't worth copying.
+        if (await from.query.isEmpty()) continue;
         const copyID = unretired(id, retired);
         if (copyID !== id) await to.home.mutate.addMissing([{ id: copyID, name }]);
-        await to.notebook(copyID).mutate.addMissing(await notebook(id).query.everyRecord());
+        const copy = to.notebook(copyID);
+        await copy.mutate.addMissing(await from.query.everyRecord());
+        copies.push(copy);
       }
+      await Promise.all([to.home.sync(), ...copies.map((copy) => copy.sync())]);
     },
   };
 }

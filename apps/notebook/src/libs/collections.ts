@@ -1,5 +1,5 @@
-import type { Collections, Query, Tx } from "@starlingdb/core";
-import type { ReadTx } from "@starlingdb/worker";
+import type { Collections, Query, Tx } from "@byearlybird/starling-db";
+import type { ReadTx } from "@byearlybird/starling-client/worker";
 
 // Each feature names its own collections, and its queries and mutators take a transaction over
 // those alone, so a feature can't read or write another's records. The notebook's database holds

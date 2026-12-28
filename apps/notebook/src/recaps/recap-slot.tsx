@@ -18,7 +18,7 @@ import {
   MenuTrigger,
   Working,
 } from "@byearlybird/ui";
-import { formatCalendarDate, localDayKey } from "@studio/utils";
+import { formatCalendarDate, localDayKey, copyText } from "@studio/utils";
 import { useId } from "react";
 import type { ReactNode } from "react";
 import type { EntryDay } from "../libs/entries/entry-model";
@@ -172,10 +172,6 @@ function SlotRule({ children }: { children: ReactNode }) {
   );
 }
 
-function copyRecap(week: string, summary: string): Promise<void> {
-  return navigator.clipboard
-    .writeText(`Weekly recap: ${week}\n\n${summary}`)
-    .catch((error: unknown) => {
-      console.error("Failed to copy recap", error);
-    });
+async function copyRecap(week: string, summary: string): Promise<void> {
+  await copyText(`Weekly recap: ${week}\n\n${summary}`);
 }

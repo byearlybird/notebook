@@ -1,7 +1,7 @@
 name: Preview
 
-# The notebook's build is signed out: a Preview has no binding to earlybird-sync
-# (apps/notebook/wrangler.jsonc).
+# The notebook's build has no recaps, as a Preview has no binding to earlybird-ai, but signs in to the
+# live Starling (apps/notebook/wrangler.jsonc).
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -53,7 +53,7 @@ jobs:
       # One comment for every app, since each run edits the workflow's last comment
       - name: Create Previews
         run: |
-          declare -A label=([notebook]="Notebook (signed out)")
+          declare -A label=([notebook]="Notebook (no recaps)")
           echo "### Preview" > "$RUNNER_TEMP/comment.md"
           echo >> "$RUNNER_TEMP/comment.md"
           for app in $APPS; do
