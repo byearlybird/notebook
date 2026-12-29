@@ -254,16 +254,19 @@ test("setPinned pins and unpins a root but leaves a child alone", async () => {
   expect(await stored(root.id)).toMatchObject({ pinned: false });
 });
 
-test("indentEntry nests under the previous sibling, unfolding it; outdentEntry files the entry right after it", async () => {
+test("indentEntry nests under the previous sibling, unfolding it; outdentEntry files the entry right after it; each says whether it moved", async () => {
   const first = entry({ sortKey: "a0", collapsed: true });
   const second = entry({ sortKey: "a1" });
   await insertAll(space, [first, second]);
 
-  await entryActions.indentEntry(second.id);
+  expect(await entryActions.indentEntry(first.id)).toBe(false);
+  expect(await entryActions.outdentEntry(first.id)).toBe(false);
+
+  expect(await entryActions.indentEntry(second.id)).toBe(true);
   expect(await stored(second.id)).toMatchObject({ parentId: first.id });
   expect(await stored(first.id)).toMatchObject({ collapsed: false });
 
-  await entryActions.outdentEntry(second.id);
+  expect(await entryActions.outdentEntry(second.id)).toBe(true);
   const outdented = await stored(second.id);
   expect(outdented).toMatchObject({ parentId: null, date: first.date });
   expect(outdented && outdented.sortKey > first.sortKey).toBe(true);
@@ -281,17 +284,6 @@ test("nesting unpins an entry, and outdenting never brings a pin back, even one 
   await space.update("entries", second.id, { pinned: true });
   await entryActions.outdentEntry(second.id);
   expect(await stored(second.id)).toMatchObject({ parentId: null, pinned: false });
-});
-
-test("indenting twice in a row nests under the latest placement", async () => {
-  const first = entry({ sortKey: "a0" });
-  const second = entry({ sortKey: "a1" });
-  const third = entry({ sortKey: "a2" });
-  await insertAll(space, [first, second, third]);
-
-  await Promise.all([entryActions.indentEntry(second.id), entryActions.indentEntry(third.id)]);
-
-  expect(await stored(third.id)).toMatchObject({ parentId: first.id });
 });
 
 test("moveEntry files an entry and its tree under another day, keeping its pin", async () => {
@@ -404,15 +396,4 @@ test("moveEntriesToDay files each last on the day in the order given, passing ov
   expect(alreadyThere.sortKey < (movedNewer?.sortKey ?? "")).toBe(true);
   expect((movedNewer?.sortKey ?? "") < (movedOlder?.sortKey ?? "")).toBe(true);
   expect(await stored(child.id)).toMatchObject({ parentId: newer.id, date: dayKey("2026-09-04") });
-});
-
-test("indentEntry and outdentEntry say whether the entry moved", async () => {
-  const first = entry({ text: "first", sortKey: "a0" });
-  const second = entry({ text: "second", sortKey: "a1" });
-  await insertAll(space, [first, second]);
-
-  expect(await entryActions.indentEntry(first.id)).toBe(false);
-  expect(await entryActions.outdentEntry(first.id)).toBe(false);
-  expect(await entryActions.indentEntry(second.id)).toBe(true);
-  expect(await entryActions.outdentEntry(second.id)).toBe(true);
 });

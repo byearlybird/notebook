@@ -113,29 +113,22 @@ beforeEach(async () => {
 
 afterEach(() => space.close());
 
-test("a folded recap unfolds when the week is recapped again", async () => {
-  const recaps = notebookActions(space);
-  await recaps.saveRecap(dayKey("2026-10-12"), "First", new Date(2026, 9, 19).toISOString());
-  const [recap] = await space.query("recaps");
-
-  await recaps.setRecapCollapsed(recap!.id, true);
-  expect(await space.query("recaps")).toMatchObject([{ collapsed: true }]);
-
-  await recaps.saveRecap(dayKey("2026-10-12"), "Second", new Date(2026, 9, 23).toISOString());
-  expect(await space.query("recaps")).toMatchObject([{ summary: "Second", collapsed: false }]);
-});
-
-test("recapping a week again replaces its recap, and deleting removes every copy", async () => {
+test("recapping a week again replaces its recap, unfolded, and deleting removes every copy", async () => {
   const recaps = notebookActions(space);
   await recaps.saveRecap(dayKey("2026-10-12"), "First", new Date(2026, 9, 18).toISOString());
+  const [first] = await space.query("recaps");
+  await recaps.setRecapCollapsed(first!.id, true);
+  expect(await space.query("recaps")).toMatchObject([{ collapsed: true }]);
   await recaps.saveRecap(dayKey("2026-10-12"), "Second", new Date(2026, 9, 23).toISOString());
   await recaps.saveRecap(dayKey("2026-10-05"), "Other week", new Date(2026, 9, 11).toISOString());
 
   const stored = await space.query("recaps");
-  expect(stored.map(({ weekStart, summary }) => ({ weekStart, summary }))).toEqual(
+  expect(
+    stored.map(({ weekStart, summary, collapsed }) => ({ weekStart, summary, collapsed })),
+  ).toEqual(
     expect.arrayContaining([
-      { weekStart: dayKey("2026-10-12"), summary: "Second" },
-      { weekStart: dayKey("2026-10-05"), summary: "Other week" },
+      { weekStart: dayKey("2026-10-12"), summary: "Second", collapsed: false },
+      { weekStart: dayKey("2026-10-05"), summary: "Other week", collapsed: false },
     ]),
   );
   expect(stored).toHaveLength(2);

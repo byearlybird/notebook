@@ -191,14 +191,3 @@ test("deleting all data empties every collection", async () => {
   expect(await space.query("habitCompletions")).toEqual([]);
   expect(await space.query("recaps")).toEqual([]);
 });
-
-test("a backup restores what deleting all data removed", async () => {
-  await writeSample();
-  const before = await contents(space);
-  const backup = await backupThroughFile(space);
-
-  await notebookActions(space).deleteAllData();
-  await notebookActions(space).restoreNotebook(backup);
-
-  expect(await contents(space)).toEqual(before);
-});

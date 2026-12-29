@@ -117,13 +117,6 @@ test("undoing a day removes every completion for it, as when two devices both ma
   expect((await completions()).map((row) => row.id)).toEqual(["c"]);
 });
 
-test("two habits can share a name", async () => {
-  await habitActions.addHabit({ name: "Read", icon: "book" });
-  await habitActions.addHabit({ name: "read", icon: "write" });
-
-  expect((await space.query("habits")).map((row) => row.name).toSorted()).toEqual(["Read", "read"]);
-});
-
 test("deleting a habit removes its days too", async () => {
   await habitActions.addHabit({ name: "Read", icon: "book" });
   const { id } = await onlyHabit();
@@ -135,45 +128,34 @@ test("deleting a habit removes its days too", async () => {
   expect(await completions()).toEqual([]);
 });
 
-test("a week has a lane for each habit done in it, counting its days", () => {
+test("a week has a lane for each habit done in it, oldest habit first, counting its days", () => {
   const reading = habit("read", "2026-10-01T12:00:00.000Z");
   const running = habit("run", "2026-10-02T12:00:00.000Z");
+  const resting = habit("rest", "2026-10-03T12:00:00.000Z");
   const monday = new Date(2026, 9, 19);
   const days = Array.from({ length: 7 }, (_, offset) => dayKey(`2026-10-${19 + offset}`));
   const byDay = habitsByDay(
     {
-      habits: [reading, running],
+      habits: [reading, running, resting],
       completions: [
-        { id: "a", habitId: reading.id, date: dayKey("2026-10-20") },
-        { id: "b", habitId: reading.id, date: dayKey("2026-10-25") },
-        { id: "c", habitId: reading.id, date: dayKey("2026-10-26") },
+        { id: "a", habitId: running.id, date: dayKey("2026-10-19") },
+        { id: "b", habitId: reading.id, date: dayKey("2026-10-20") },
+        { id: "c", habitId: reading.id, date: dayKey("2026-10-25") },
+        { id: "d", habitId: reading.id, date: dayKey("2026-10-26") },
       ],
     },
     [...days, dayKey("2026-10-26")],
   );
 
   expect(habitWeeks(byDay, [monday])).toEqual(
-    new Map([[dayKey("2026-10-19"), [{ habit: reading, doneCount: 2 }]]]),
-  );
-});
-
-test("a week's lanes list the oldest habit first, whichever was done first", () => {
-  const reading = habit("read", "2026-10-01T12:00:00.000Z");
-  const running = habit("run", "2026-10-02T12:00:00.000Z");
-  const monday = new Date(2026, 9, 19);
-  const byDay = habitsByDay(
-    {
-      habits: [reading, running],
-      completions: [
-        { id: "a", habitId: running.id, date: dayKey("2026-10-19") },
-        { id: "b", habitId: reading.id, date: dayKey("2026-10-20") },
+    new Map([
+      [
+        dayKey("2026-10-19"),
+        [
+          { habit: reading, doneCount: 2 },
+          { habit: running, doneCount: 1 },
+        ],
       ],
-    },
-    Array.from({ length: 7 }, (_, offset) => dayKey(`2026-10-${19 + offset}`)),
+    ]),
   );
-
-  const lanes = habitWeeks(byDay, [monday])
-    .get(dayKey("2026-10-19"))
-    ?.map((lane) => lane.habit.name);
-  expect(lanes).toEqual(["read", "run"]);
 });

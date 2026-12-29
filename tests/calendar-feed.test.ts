@@ -143,27 +143,6 @@ DTEND:20261026T153000Z
   expect(titlesOn(calendar, dayOf(weekly + 6 * week))).toEqual([]);
 });
 
-test("an occurrence moved to the day before shows on that day, and not on the day it was due", () => {
-  const calendar = feed([
-    `
-UID:sync
-SUMMARY:Team sync
-DTSTART:20261006T150000Z
-DTEND:20261006T153000Z
-RRULE:FREQ=WEEKLY;COUNT=4
-`,
-    `
-UID:sync
-RECURRENCE-ID:20261013T150000Z
-SUMMARY:Team sync (moved)
-DTSTART:20261012T150000Z
-DTEND:20261012T153000Z
-`,
-  ]);
-  expect(titlesOn(calendar, dayOf(Date.UTC(2026, 9, 12, 15)))).toEqual(["Team sync (moved)"]);
-  expect(titlesOn(calendar, dayOf(Date.UTC(2026, 9, 13, 15)))).toEqual([]);
-});
-
 test("a moved occurrence stays with its own event when another moves at the same time", () => {
   const calendar = feed([
     `

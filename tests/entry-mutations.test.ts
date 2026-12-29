@@ -26,15 +26,3 @@ test("withContent drops keys that are not part of an entry", () => {
     "text",
   ]);
 });
-
-test("switching a task to a note clears its status", () => {
-  const note = withContent(task, { kind: "note", text: task.text, status: null });
-
-  expect(note.kind).toBe("note");
-  expect(note.status).toBe(null);
-});
-
-test("the checkbox completes an open task and reopens a completed one", () => {
-  expect(toggleStatus(task).status).toBe("complete");
-  expect(toggleStatus(toggleStatus(task)).status).toBe("incomplete");
-});

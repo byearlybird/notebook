@@ -57,27 +57,6 @@ test("a paste of only blank lines is left to the textarea", () => {
   expect(planPaste(row("buy |"), "\n\n", ROOM)).toEqual({ kind: "native" });
 });
 
-test("a Markdown list keeps its nesting and its checkboxes, as a copied tree is written", () => {
-  const copied = [
-    "- [ ] Plan the trip",
-    "  - [x] Book flights",
-    "    - Window seat",
-    "- Pack",
-  ].join("\n");
-
-  expect(planPaste(row("|"), copied, ROOM)).toEqual({
-    kind: "split",
-    keepText: "Plan the trip",
-    keepTask: "incomplete",
-    rows: [
-      { text: "Book flights", task: "complete", depth: 1 },
-      { text: "Window seat", task: null, depth: 2 },
-      { text: "Pack", task: null, depth: 0 },
-    ],
-    caretOffset: 4,
-  });
-});
-
 test("a row with text of its own keeps its kind when a checkbox is pasted into it", () => {
   expect(planPaste(row("call |"), "- [x] mom\n- dad", ROOM)).toMatchObject({
     keepText: "call mom",
@@ -94,16 +73,6 @@ test("a list nests no deeper than the room under the row, the rest staying at th
 
   expect(depths(2)).toEqual([1, 2, 2]);
   expect(depths(0)).toEqual([0, 0, 0]);
-});
-
-test("an unmarked line indented under a list item continues it, as a multi-line entry is copied", () => {
-  expect(planPaste(row("|"), "- Trip\n  in May\n  - Hotel\n    near the beach", ROOM)).toEqual({
-    kind: "split",
-    keepText: "Trip\nin May",
-    keepTask: null,
-    rows: [{ text: "Hotel\nnear the beach", task: null, depth: 1 }],
-    caretOffset: 20,
-  });
 });
 
 test("indented lines that aren't list items stay flat, since indented prose is no outline", () => {

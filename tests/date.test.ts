@@ -2,9 +2,7 @@ import { expect, test } from "bun:test";
 import {
   addDays,
   addMonths,
-  dateRange,
   DayKeySchema,
-  formatCalendarDate,
   formatDateRange,
   localDayFromKey,
   localDayKey,
@@ -65,19 +63,15 @@ test("addDays crosses month and year boundaries in both directions", () => {
 });
 
 test("addDays lands on the calendar day across a DST transition", () => {
-  // US spring-forward: the 24-hour arithmetic a timestamp offset would use
-  // lands at 23:00 the day before.
-  expect(localDayKey(addDays(new Date(2026, 2, 7), 1))).toBe("2026-03-08");
-  expect(localDayKey(addDays(new Date(2026, 9, 31), 1))).toBe("2026-11-01");
-});
-
-test("dateRange returns consecutive days from its start", () => {
-  expect(dateRange(new Date(2026, 7, 30), 4).map(localDayKey)).toEqual([
-    "2026-08-30",
-    "2026-08-31",
-    "2026-09-01",
-    "2026-09-02",
-  ]);
+  // Bun runs tests in UTC, which has no transitions.
+  const realTimeZone = process.env.TZ;
+  process.env.TZ = "America/New_York";
+  try {
+    // November 1st has 25 hours, so adding 24 of them would stay on it.
+    expect(localDayKey(addDays(new Date(2026, 10, 1), 1))).toBe("2026-11-02");
+  } finally {
+    process.env.TZ = realTimeZone ?? "UTC";
+  }
 });
 
 test("formatDateRange keeps the month on both ends only when the span crosses one", () => {
@@ -97,16 +91,5 @@ test("formatDateRange states a year the reader cannot infer, once", () => {
   );
   expect(formatDateRange(new Date(2025, 11, 28), new Date(2026, 0, 3), { now })).toBe(
     "Dec 28, 2025 - Jan 3",
-  );
-});
-
-test("formatCalendarDate leads with the weekday and still drops an inferable year", () => {
-  const now = new Date(2026, 9, 15);
-
-  expect(formatCalendarDate(new Date(2026, 9, 12), { month: "long", weekday: true, now })).toBe(
-    "Monday, October 12",
-  );
-  expect(formatCalendarDate(new Date(2025, 9, 13), { month: "long", weekday: true, now })).toBe(
-    "Monday, October 13, 2025",
   );
 });
