@@ -1,6 +1,7 @@
 import tailwind from "bun-plugin-tailwind";
 import { cp, rm } from "node:fs/promises";
-import { bundleWorkers } from "./bundle-workers";
+import { bundleWorkers } from "@byearlybird/starling-client/bundle-workers";
+import { WORKER_ENTRYPOINTS } from "./worker-entrypoints";
 
 const DIST = `${import.meta.dir}/dist`;
 
@@ -19,4 +20,8 @@ await Bun.build({
   minify: true,
 });
 
-await bundleWorkers({ development: false, outdir: `${DIST}/workers` });
+await bundleWorkers({
+  entrypoints: WORKER_ENTRYPOINTS,
+  isDevelopment: false,
+  outdir: `${DIST}/workers`,
+});

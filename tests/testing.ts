@@ -1,3 +1,5 @@
+import { createStarlingClient } from "@byearlybird/starling-client";
+import { memoryWorker } from "@byearlybird/starling-client/worker/memory";
 import { memory, open } from "@byearlybird/starling-db";
 import type { NotAsync, Query } from "@byearlybird/starling-db";
 import { DayKeySchema } from "../src/utils/date";
@@ -10,6 +12,20 @@ import type { CollectionName, NotebookSchema, NotebookTx } from "../src/records"
 import type { Entry, EntryID } from "../src/libs/entries/entry-schema";
 
 const { insert, rows } = recordsIn<NotebookSchema>();
+
+/** A device of its own, with its files in memory. */
+export function createTestClient() {
+  const saved = new Map<string, string>();
+  return createStarlingClient(databases, {
+    url: "https://starling.test",
+    worker: () => memoryWorker(databases),
+    open: { home: () => "home", notebook: (id: string) => id },
+    storage: {
+      getItem: (key) => saved.get(key) ?? null,
+      setItem: (key, value) => void saved.set(key, value),
+    },
+  });
+}
 
 export const dayKey = (value: string): DayKey => DayKeySchema.parse(value);
 

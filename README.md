@@ -83,9 +83,10 @@ format, and an installed page can run an old client for a while.
 Each notebook is a StarlingDB file of its own, and a home database lists them:
 
 - `src/notebooks/notebook-list.ts`: the home database.
-- `src/notebooks/all-notebooks.ts`: every notebook as one handle, for signing
-  in, signing out and the check for unsent changes.
-- `src/client.ts`: how each file is opened and synced.
+- `src/notebooks/use-notebooks.ts`: the list the page shows, and the blank
+  notebook it starts with.
+- `src/client.ts`: Starling's client, which opens and syncs each database, and
+  moves or deletes them all as the user signs in or out.
 - `src/records.ts`: a notebook's records, and which of their fields an account
   encrypts.
 - `src/notebooks/open-notebook.ts`: which notebook this device has open.

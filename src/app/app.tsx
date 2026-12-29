@@ -1,18 +1,21 @@
 import { useStore } from "@nanostores/react";
-import type { DataTarget } from "@byearlybird/starling-client";
-import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useMemo } from "react";
 import { ErrorBoundary } from "./error-boundary";
 import { ReadFailed } from "./read-failed";
 import { SaveFailedDialog } from "../shared/save-failed-dialog";
 import { UpdatePrompt } from "./update-prompt";
 import { WelcomeDialog } from "../account/account-panel";
-import { account, useDatabase, useQuery } from "../client";
-import { ownerOf } from "../notebooks/all-notebooks";
+import { useSession } from "../client";
 import { ManageNotebooksSheet, NewNotebookDialog } from "../notebooks/manage-notebooks";
-import { newNotebookID, shownNotebook } from "../notebooks/notebook-list";
-import type { NotebookID, NotebookListing } from "../notebooks/notebook-list";
+import { shownNotebook } from "../notebooks/notebook-list";
+import type { NotebookID } from "../notebooks/notebook-list";
 import { $openNotebook } from "../notebooks/open-notebook";
-import { NotebooksContext, useDeletedNotebookCleanup } from "../notebooks/use-notebooks";
+import {
+  NotebooksContext,
+  useDeletedNotebookCleanup,
+  useListedNotebooks,
+} from "../notebooks/use-notebooks";
+import type { Notebooks as NotebooksValue } from "../notebooks/use-notebooks";
 import { NavSidebar } from "./nav-sidebar";
 import { TabNav } from "./tab-nav";
 import { $dayOpenCount, router } from "./router";
@@ -22,44 +25,28 @@ import { useCalendarSync } from "../calendar/calendar-store";
 import { useKeyboardAvoidance } from "../shared/keyboard-inset";
 
 export function App() {
-  const target = useSyncExternalStore(account.subscribe, () => account.session.target);
+  const session = useSession();
   return (
-    <ErrorBoundary key={ownerOf(target)} fallback={<ReadFailed />}>
-      <Notebooks target={target} />
+    <ErrorBoundary
+      key={session.kind === "signed-out" ? "signed-out" : session.user.id}
+      fallback={<ReadFailed />}
+    >
+      <Notebooks />
     </ErrorBoundary>
   );
 }
 
-function Notebooks({ target }: { target: DataTarget }) {
-  const { data: listed, error } = useQuery(["home", target], "notebooks");
-  const home = useDatabase(["home", target]);
+function Notebooks() {
+  const listed = useListedNotebooks();
   const wanted = useStore($openNotebook);
-  const shown = listed && shownNotebook(listed, wanted);
-  const [replaceFailed, setReplaceFailed] = useState<unknown>();
-  useDeletedNotebookCleanup(target, shown?.id);
-  const isEmpty = listed?.length === 0;
-  useEffect(() => {
-    if (isEmpty) home.mutate.replaceEmptyList(newNotebookID()).catch(setReplaceFailed);
-  }, [isEmpty, home]);
-  // Rethrown for the error boundary as they came, whether or not they are Errors
-  /* eslint-disable typescript/only-throw-error */
-  if (error) throw error;
-  if (replaceFailed) throw replaceFailed;
-  /* eslint-enable typescript/only-throw-error */
-  if (!listed || !shown) return null;
-  return <ShownNotebook target={target} listed={listed} open={shown} />;
+  const open = listed && shownNotebook(listed, wanted);
+  useDeletedNotebookCleanup(open?.id);
+  if (!listed || !open) return null;
+  return <ShownNotebook listed={listed} open={open} />;
 }
 
-function ShownNotebook({
-  target,
-  listed,
-  open,
-}: {
-  target: DataTarget;
-  listed: readonly NotebookListing[];
-  open: NotebookListing;
-}) {
-  const notebooks = useMemo(() => ({ target, listed, open }), [target, listed, open]);
+function ShownNotebook({ listed, open }: NotebooksValue) {
+  const notebooks = useMemo(() => ({ listed, open }), [listed, open]);
   return (
     <NotebooksContext value={notebooks}>
       <ErrorBoundary key={open.id} fallback={<ReadFailed />}>

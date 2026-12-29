@@ -12,7 +12,7 @@ export function expandOccurrences(
   request: ExpandRequest,
 ): Promise<Result<CalendarOccurrence[], string>> {
   return new Promise((resolve) => {
-    // Bundled from calendar-worker.ts (bundle-workers.ts). Load failures reach `onerror` too, since the worker is a module.
+    // Bundled from calendar-worker.ts (worker-entrypoints.ts). Load failures reach `onerror` too, since the worker is a module.
     const worker = new Worker("/workers/calendar-worker.js", { type: "module" });
     const finish = (result: Result<CalendarOccurrence[], string>) => {
       clearTimeout(timeout);

@@ -19,7 +19,7 @@ export function useTabNav(): {
   tabButton: (tab: TabName) => ReactElement;
 } {
   const db = useNotebook();
-  const routeTab = useSyncExternalStore(router.$view.subscribe, shownTab);
+  const routeTab = useSyncExternalStore(router.$path.subscribe, shownTab);
   const [marked, setMarked] = useState({ routeTab, tab: routeTab });
   if (marked.routeTab !== routeTab) setMarked({ routeTab, tab: routeTab });
 

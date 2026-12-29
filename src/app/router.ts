@@ -1,4 +1,4 @@
-import { createLayout, createRouter } from "@byearlybird/router/react";
+import { createRouter } from "@byearlybird/router/react";
 import { atom } from "nanostores";
 import type { DayKey } from "../utils/date";
 import type { NotebookDb } from "../db";
@@ -9,25 +9,21 @@ import { ReadFailed } from "./read-failed";
 
 export type TabName = "home" | "tasks" | "habits";
 
-/** Adds nothing around its pages. The router doesn't say which page is up, only its layouts. */
-const tabLayout = createLayout({ component: ({ children }) => children });
-
-const homeTab = tabLayout.wrap([homePage.at("/"), dayPage.at("/day/:dayKey")]);
-const tasksTab = tabLayout.wrap([tasksPage.at("/tasks")]);
-const habitsTab = tabLayout.wrap([habitsPage.at("/habits")]);
-
 export const router = createRouter({
   notFound: DailyNotesView,
   error: ReadFailed,
-  routes: [homeTab, tasksTab, habitsTab],
+  routes: [
+    homePage.at("/"),
+    dayPage.at("/day/:dayKey"),
+    tasksPage.at("/tasks"),
+    habitsPage.at("/habits"),
+  ],
 });
 
 export function shownTab(): TabName {
-  const view = router.$view.get();
-  if (view.kind !== "ready" && view.kind !== "error") return "home";
-  const shown = view.layouts.map((layout) => layout.node);
-  if (shown.includes(tasksTab)) return "tasks";
-  if (shown.includes(habitsTab)) return "habits";
+  const path = router.$path.get();
+  if (path === "/tasks") return "tasks";
+  if (path === "/habits") return "habits";
   return "home";
 }
 

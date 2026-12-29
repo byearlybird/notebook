@@ -10,31 +10,12 @@ import { readHabitRows, readHabits } from "./libs/habits/habit-queries";
 import { recapMutators } from "./libs/recaps/recap-actions";
 import { recordsIn } from "./libs/collections";
 import { COLLECTIONS, PRIVATE_FIELDS } from "./records";
-import type { CollectionName, NotebookRead, NotebookSchema, NotebookTx } from "./records";
+import type { NotebookRead, NotebookSchema } from "./records";
 import { Home } from "./notebooks/notebook-list";
 import { readSearchableEntries } from "./libs/entries/entry-search";
 import { readListedTasks } from "./libs/entries/task-queries";
 
 const { rows } = recordsIn<NotebookSchema>();
-
-function everyRecord(tx: NotebookRead) {
-  return COLLECTIONS.map((collection) => ({ collection, records: tx.query(collection) }));
-}
-
-function addAbsent<C extends CollectionName>(
-  tx: NotebookTx,
-  collection: C,
-  records: readonly { id: string; values: NotebookSchema[C] }[],
-): void {
-  const deleted = new Set(tx.deletedIds(collection));
-  for (const { id, values } of records) {
-    if (!deleted.has(id) && !tx.get(collection, id)) tx.insert(collection, id, values);
-  }
-}
-
-function addMissing(tx: NotebookTx, everything: ReturnType<typeof everyRecord>): void {
-  for (const { collection, records } of everything) addAbsent(tx, collection, records);
-}
 
 /**
  * Both the page and the database's worker (`db.worker.ts`) load this file, so it and what it
@@ -63,7 +44,6 @@ const Notebook = defineDatabase<NotebookSchema>()({
     }),
     isEmpty: (tx: NotebookRead) =>
       COLLECTIONS.every((collection) => tx.query(collection, { limit: 1 }).length === 0),
-    everyRecord,
     calendarAccounts: (tx: NotebookRead) => rows(tx, "calendarAccounts"),
   },
   mutators: {
@@ -73,7 +53,6 @@ const Notebook = defineDatabase<NotebookSchema>()({
     ...calendarAccountMutators,
     restoreNotebook,
     deleteAllData,
-    addMissing,
   },
 });
 

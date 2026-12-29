@@ -1,7 +1,8 @@
 import { createAI } from "./server/ai/create-ai";
-import { bundleWorkers } from "./bundle-workers";
+import { bundleWorkers } from "@byearlybird/starling-client/bundle-workers";
 import page from "./index.html";
 import { DEV_STARLING_URL } from "./src/starling-url";
+import { WORKER_ENTRYPOINTS } from "./worker-entrypoints";
 import { serveAPI } from "./server/serve-api";
 
 const services = {
@@ -12,7 +13,10 @@ const services = {
 
 /** Bundled again for each request, so reloading the page picks up a change. */
 async function serveWorker(name: string): Promise<Response> {
-  const { outputs } = await bundleWorkers({ development: true });
+  const { outputs } = await bundleWorkers({
+    entrypoints: WORKER_ENTRYPOINTS,
+    isDevelopment: true,
+  });
   const worker = outputs.find(({ path }) => path.endsWith(`/${name}`));
   return worker ? new Response(worker) : new Response("Not found", { status: 404 });
 }

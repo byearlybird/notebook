@@ -11,8 +11,7 @@ import {
   TextButton,
 } from "@byearlybird/ui";
 import { useState } from "react";
-import { notebookServer } from "../client";
-import { useNotebooks } from "../notebooks/use-notebooks";
+import { notebookServer, useSession } from "../client";
 import { save } from "../shared/save";
 import { useCalendarAccountActions, useNotebookQuery } from "../use-notebook";
 import {
@@ -32,8 +31,8 @@ const APP_PASSWORD_HELP: Record<CalendarProvider, string> = {
 };
 
 export function CalendarPanel() {
-  const { target } = useNotebooks();
-  if (target.kind === "local") {
+  const session = useSession();
+  if (session.kind === "signed-out") {
     return (
       <p className="text-caption text-text-muted">
         Sign in to show the events from an iCloud or Fastmail calendar beside your days.
