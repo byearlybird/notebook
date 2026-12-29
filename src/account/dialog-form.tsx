@@ -1,3 +1,4 @@
+import { describeError } from "@byearlybird/starling-client";
 import {
   Button,
   DialogActions,
@@ -47,7 +48,10 @@ export function DialogForm({
       const problem = await onSubmit(form);
       if (problem) setError(problem);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      const message = describeError(failure);
+      // It may be a bug.
+      if (message === null) console.error(failure);
+      setError(message ?? "Something went wrong. Try again.");
     } finally {
       setBusy(false);
     }

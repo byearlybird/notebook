@@ -7,8 +7,7 @@ import { memory, open } from "@byearlybird/starling-db";
 import type { SyncRequest } from "@byearlybird/starling-db";
 import { expect, test } from "bun:test";
 import { databases } from "../src/db";
-import { setFieldKey } from "../src/libs/encryption";
-import { homeOf, notebookOf, openAllNotebooks } from "../src/notebooks/all-notebooks";
+import { openAllNotebooks } from "../src/notebooks/all-notebooks";
 import type { NotebookOpeners, NotebookRef } from "../src/notebooks/all-notebooks";
 import { FIRST_NOTEBOOK, HOME_DATABASE, newNotebookID } from "../src/notebooks/notebook-list";
 import { dayKey } from "./testing";
@@ -16,10 +15,11 @@ import { dayKey } from "./testing";
 // Signing in is Starling's, tested there. This is the notebook's part of it, run through the
 // database's client as the page runs it.
 
-// The page sends the worker its account's key (client.ts).
-const fieldKey = btoa("\x01".repeat(32));
-setFieldKey(fieldKey);
-const ACCOUNT: DataTarget = { kind: "account", userId: "ada", fieldKey };
+const ACCOUNT: DataTarget = {
+  kind: "account",
+  userId: "ada",
+  fieldKey: btoa("\x01".repeat(32)),
+};
 
 /** Answers syncs as Starling does, with a database for each URL. */
 function createServer() {
@@ -42,6 +42,7 @@ function createDevice(fetch = createServer()): NotebookOpeners {
       ? { file: `${database}-local` }
       : {
           file: `${database}-${target.userId}`,
+          fieldKey: target.fieldKey,
           sync: { url: `https://starling.test/${database}` },
         };
   const home = (target: DataTarget) => options(target, HOME_DATABASE);
@@ -49,11 +50,11 @@ function createDevice(fetch = createServer()): NotebookOpeners {
   const client = createClient(databases, {
     worker: () => memoryWorker(databases),
     fetch,
-    open: { home, notebook, accountHome: home, accountNotebook: notebook },
+    open: { home, notebook },
   });
   return {
-    home: (target) => client.open(...homeOf(target)),
-    notebook: (ref) => client.open(...notebookOf(ref)),
+    home: (target) => client.open("home", target),
+    notebook: (ref) => client.open("notebook", ref),
   };
 }
 

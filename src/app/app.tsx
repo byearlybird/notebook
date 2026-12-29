@@ -7,7 +7,7 @@ import { SaveFailedDialog } from "../shared/save-failed-dialog";
 import { UpdatePrompt } from "./update-prompt";
 import { WelcomeDialog } from "../account/account-panel";
 import { account, useDatabase, useQuery } from "../client";
-import { homeOf, ownerOf } from "../notebooks/all-notebooks";
+import { ownerOf } from "../notebooks/all-notebooks";
 import { ManageNotebooksSheet, NewNotebookDialog } from "../notebooks/manage-notebooks";
 import { newNotebookID, shownNotebook } from "../notebooks/notebook-list";
 import type { NotebookID, NotebookListing } from "../notebooks/notebook-list";
@@ -31,8 +31,8 @@ export function App() {
 }
 
 function Notebooks({ target }: { target: DataTarget }) {
-  const { data: listed, error } = useQuery(homeOf(target), "notebooks");
-  const home = useDatabase(homeOf(target));
+  const { data: listed, error } = useQuery(["home", target], "notebooks");
+  const home = useDatabase(["home", target]);
   const wanted = useStore($openNotebook);
   const shown = listed && shownNotebook(listed, wanted);
   const [replaceFailed, setReplaceFailed] = useState<unknown>();

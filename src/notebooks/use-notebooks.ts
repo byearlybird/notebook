@@ -2,7 +2,7 @@ import type { DataTarget } from "@byearlybird/starling-client";
 import { atom } from "nanostores";
 import { createContext, use, useEffect } from "react";
 import { openers, useDatabase, useQuery } from "../client";
-import { homeOf, ownerOf } from "./all-notebooks";
+import { ownerOf } from "./all-notebooks";
 import { newNotebookID } from "./notebook-list";
 import type { NotebookID, NotebookListing } from "./notebook-list";
 import { openNotebook } from "./open-notebook";
@@ -36,7 +36,7 @@ export const $manageNotebooksOpen = atom(false);
 const cleanedUp = new Set<string>();
 
 export function useDeletedNotebookCleanup(target: DataTarget, shownID: NotebookID | undefined) {
-  const deleted = useQuery(homeOf(target), "deletedNotebooks").data;
+  const deleted = useQuery(["home", target], "deletedNotebooks").data;
   useEffect(() => {
     for (const notebookID of deleted ?? []) {
       const key = `${ownerOf(target)}:${notebookID}`;
@@ -53,7 +53,7 @@ export function useDeletedNotebookCleanup(target: DataTarget, shownID: NotebookI
 
 export function useNotebookListActions() {
   const { target, listed, open } = useNotebooks();
-  const home = useDatabase(homeOf(target));
+  const home = useDatabase(["home", target]);
   return {
     async add(name: string): Promise<void> {
       const id = newNotebookID();

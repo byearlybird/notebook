@@ -1,8 +1,7 @@
 import type { Tx } from "@byearlybird/starling-db";
-import type { ReadTx } from "@byearlybird/starling-client/worker";
+import type { PrivateFields, ReadTx } from "@byearlybird/starling-client/worker";
 import type { CalendarAccount } from "./libs/calendar/calendar-account";
 import type { Stored } from "./libs/collections";
-import type { PrivateFields } from "./libs/encryption";
 import type { Entry } from "./libs/entries/entry-schema";
 import type { Habit, HabitCompletion } from "./libs/habits/habit-schema";
 import type { Recap } from "./libs/recaps/recap-schema";

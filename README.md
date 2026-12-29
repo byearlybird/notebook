@@ -86,8 +86,8 @@ Each notebook is a StarlingDB file of its own, and a home database lists them:
 - `src/notebooks/all-notebooks.ts`: every notebook as one handle, for signing
   in, signing out and the check for unsent changes.
 - `src/client.ts`: how each file is opened and synced.
-- `src/libs/encryption.ts`: how an account's private fields are encrypted.
-  `src/records.ts` lists them.
+- `src/records.ts`: a notebook's records, and which of their fields an account
+  encrypts.
 - `src/notebooks/open-notebook.ts`: which notebook this device has open.
 
 Each feature's records, queries, mutators and logic sit in `src/libs/<feature>`,

@@ -10,12 +10,6 @@ export type NotebookOpeners = {
   notebook(ref: NotebookRef): NotebookHandle;
 };
 
-/** Names Home as the hooks and `client.open` take it: an account's is the encrypted one. */
-export const homeOf = (target: DataTarget) =>
-  [target.kind === "local" ? "home" : "accountHome", target] as const;
-export const notebookOf = (ref: NotebookRef) =>
-  [ref.target.kind === "local" ? "notebook" : "accountNotebook", ref] as const;
-
 /** Tells one user's data from another's, and from what was made signed out. */
 export const ownerOf = (target: DataTarget): string =>
   target.kind === "local" ? "local" : target.userId;

@@ -2,7 +2,6 @@ import type { Tx } from "@byearlybird/starling-db";
 import { defineDatabase } from "@byearlybird/starling-client/worker";
 import type { Handle, ReadTx } from "@byearlybird/starling-client/worker";
 import * as z from "zod/mini";
-import type { PrivateFields } from "../libs/encryption";
 
 // The home database: the list of an account's notebooks, each a database of its own.
 // Its queries and mutators run in the
@@ -26,9 +25,6 @@ export const HOME_DATABASE = "home";
 export type NotebookListing = { id: NotebookID; name: string };
 
 type HomeSchema = { notebooks: Omit<NotebookListing, "id"> };
-export const HOME_PRIVATE_FIELDS = {
-  notebooks: ["name"],
-} as const satisfies PrivateFields<HomeSchema>;
 
 type HomeRead = ReadTx<HomeSchema>;
 type HomeTx = Tx<HomeSchema>;
@@ -103,6 +99,7 @@ function addMissing(tx: HomeTx, listings: readonly NotebookListing[]): void {
 }
 
 export const Home = defineDatabase<HomeSchema>()({
+  privateFields: { notebooks: ["name"] },
   queries: {
     notebooks: listNotebooks,
     deletedNotebooks: (tx: HomeRead) => tx.deletedIds("notebooks"),

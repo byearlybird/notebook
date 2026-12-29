@@ -2,7 +2,6 @@ import { useDatabase, useQuery } from "./client";
 import type { CalendarAccountActions } from "./libs/calendar/calendar-account-actions";
 import type { NotebookDb } from "./db";
 import type { HabitActions } from "./libs/habits/habit-actions";
-import { notebookOf } from "./notebooks/all-notebooks";
 import type { NotebookRef } from "./notebooks/all-notebooks";
 import { useNotebooks } from "./notebooks/use-notebooks";
 import type { RecapActions } from "./libs/recaps/recap-actions";
@@ -14,7 +13,7 @@ function useNotebookRef(): NotebookRef {
 }
 
 export function useNotebook(): NotebookDb {
-  return useDatabase(notebookOf(useNotebookRef()));
+  return useDatabase(["notebook", useNotebookRef()]);
 }
 
 type Queries = NotebookDb["query"];
@@ -31,11 +30,11 @@ export function useNotebookQuery<Name extends keyof Queries>(
   // Rest arguments can't be typed per query through the hook's own generics, so they are
   // checked here, against the query named.
   const read = useQuery as (
-    database: ReturnType<typeof notebookOf> | null,
+    database: readonly ["notebook", NotebookRef] | null,
     query: Name,
     ...args: unknown[]
   ) => { status: string; data?: Awaited<ReturnType<Queries[Name]>>; error?: unknown };
-  const result = read(args === null ? null : notebookOf(ref), name, ...(args ?? []));
+  const result = read(args === null ? null : ["notebook", ref], name, ...(args ?? []));
   if (result.status === "error") throw result.error;
   return result.data;
 }

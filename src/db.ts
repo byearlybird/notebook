@@ -9,10 +9,9 @@ import { habitMutators } from "./libs/habits/habit-actions";
 import { readHabitRows, readHabits } from "./libs/habits/habit-queries";
 import { recapMutators } from "./libs/recaps/recap-actions";
 import { recordsIn } from "./libs/collections";
-import { encryptedDatabase } from "./libs/encryption";
 import { COLLECTIONS, PRIVATE_FIELDS } from "./records";
 import type { CollectionName, NotebookRead, NotebookSchema, NotebookTx } from "./records";
-import { Home, HOME_PRIVATE_FIELDS } from "./notebooks/notebook-list";
+import { Home } from "./notebooks/notebook-list";
 import { readSearchableEntries } from "./libs/entries/entry-search";
 import { readListedTasks } from "./libs/entries/task-queries";
 
@@ -42,6 +41,7 @@ function addMissing(tx: NotebookTx, everything: ReturnType<typeof everyRecord>):
  * imports use nothing of React or the page.
  */
 const Notebook = defineDatabase<NotebookSchema>()({
+  privateFields: PRIVATE_FIELDS,
   queries: {
     homeRows: readHomeRows,
     earliestEntryDay: readEarliestEntryDay,
@@ -77,13 +77,7 @@ const Notebook = defineDatabase<NotebookSchema>()({
   },
 });
 
-/** Signed out there is no key, so a device's own databases are kept as they are. */
-export const databases = {
-  home: Home,
-  notebook: Notebook,
-  accountHome: encryptedDatabase(Home, HOME_PRIVATE_FIELDS),
-  accountNotebook: encryptedDatabase(Notebook, PRIVATE_FIELDS),
-};
+export const databases = { home: Home, notebook: Notebook };
 
 export type NotebookDb = Pick<NotebookHandle, "query" | "mutate">;
 
