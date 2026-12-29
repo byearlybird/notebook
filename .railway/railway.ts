@@ -1,7 +1,7 @@
-import { defineRailway, preserve, project, service } from "railway/iac";
+import { defineRailway, image, preserve, project, service, volume } from "railway/iac";
 
 // Applied with `railway config apply`, not by pushing. Anything in the linked project that isn't
-// declared here gets deleted, so it has its own, apart from Starling's.
+// declared here gets deleted.
 export default defineRailway(() => {
   // No source: the Deploy workflow uploads the code, so a push never deploys.
   const notebook = service("notebook", {
@@ -15,5 +15,22 @@ export default defineRailway(() => {
     },
   });
 
-  return project("notebook", { resources: [notebook] });
+  // Every account, and all it synced
+  const starlingData = volume("starling-data", { sizeMB: 5000, region: "us-east4-eqdc4a" });
+
+  // Its public address is in src/starling-url.ts
+  const starling = service("starling", {
+    source: image("ghcr.io/byearlybird/starling:0.6.0"),
+    healthcheck: "/up",
+    replicas: { "us-east4-eqdc4a": 1 },
+    // The image runs in /storage and keeps its data in ./data
+    volumeMounts: { "/storage/data": starlingData },
+    env: {
+      // Set in Railway, so the password stays out of git
+      ADMIN_PASSWORD: preserve(),
+      TRUST_PROXY: "x-real-ip",
+    },
+  });
+
+  return project("notebook", { resources: [notebook, starling, starlingData] });
 });
