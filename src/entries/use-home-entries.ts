@@ -1,6 +1,5 @@
 import { useStore } from "@nanostores/react";
 import { useEffect, useMemo, useState } from "react";
-import { useLastRead } from "../shared/use-last-read";
 import { homeDays } from "../libs/entries/entry-queries";
 import { keepUnchangedDays } from "../libs/entries/entry-model";
 import type { EntryDay } from "../libs/entries/entry-model";
@@ -18,8 +17,7 @@ const NO_ENTRIES: Entry[] = [];
  */
 export function useHomeEntries(dates: Date[]): EntryDay[] {
   const span = daySpan(dates);
-  const latest = useNotebookQuery("homeRows", [span]);
-  const stored = useLastRead(latest) ?? NO_ENTRIES;
+  const stored = useNotebookQuery("homeRows", [span]) ?? NO_ENTRIES;
   const unsaved = useStore($unsavedEntries);
 
   useEffect(() => confirmUnsaved(stored), [stored]);

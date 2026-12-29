@@ -1,4 +1,4 @@
-import { CaretLeftIcon, PlusIcon } from "@phosphor-icons/react";
+import { PlusIcon } from "@phosphor-icons/react";
 import {
   Button,
   Dialog,
@@ -16,17 +16,14 @@ import {
   ListRowLeading,
   ListRowTitle,
   Sheet,
-  SheetBar,
-  SheetCloseButton,
   SheetFooter,
-  SheetHeader,
   SheetPopup,
   ToggleGroup,
   ToggleGroupItem,
-  useIsDesktop,
 } from "@byearlybird/ui";
 import { useState } from "react";
 import { save } from "../shared/save";
+import { SheetTop } from "../shared/sheet-top";
 import { absurd } from "../utils/result";
 import { useHabitActions, useNotebookQuery } from "../use-notebook";
 import { HabitIcon } from "./habit-icon";
@@ -52,7 +49,6 @@ export function HabitSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const isDesktop = useIsDesktop();
   const [screen, setScreen] = useState<HabitScreen>(LIST);
   const habits = useNotebookQuery("habits", open ? [] : null);
   const showList = () => setScreen(LIST);
@@ -67,16 +63,10 @@ export function HabitSheet({
       }}
     >
       <SheetPopup size="tall">
-        {shown.kind === "list" ? (
-          <SheetHeader title={screenTitle(shown)} />
-        ) : (
-          <SheetBar title={screenTitle(shown)}>
-            <Button intent="ghost" size="icon-sm" aria-label="Back to habits" onClick={showList}>
-              <CaretLeftIcon />
-            </Button>
-          </SheetBar>
-        )}
-        {isDesktop ? <SheetCloseButton /> : null}
+        <SheetTop
+          title={screenTitle(shown)}
+          back={shown.kind === "list" ? undefined : { label: "Back to habits", onClick: showList }}
+        />
         {habits && <Screen screen={shown} habits={habits} onOpen={setScreen} onDone={showList} />}
       </SheetPopup>
     </Sheet>

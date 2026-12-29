@@ -19,9 +19,9 @@ import { plural } from "../utils/plural";
 import { localDayKey } from "../utils/date";
 import { useNotebook } from "../use-notebook";
 import { useNotebooks } from "../notebooks/use-notebooks";
-import { NotebookBackupSchema } from "./backup-schema";
+import { NotebookBackupSchema } from "../libs/backup/backup-schema";
 import { notebookMarkdown } from "./notebook-markdown";
-import type { NotebookBackup } from "./backup-schema";
+import type { NotebookBackup } from "../libs/backup/backup-schema";
 
 type BackupStatus =
   | { readonly kind: "idle" }

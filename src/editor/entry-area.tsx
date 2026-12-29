@@ -3,12 +3,13 @@ import type { ReactNode, RefObject } from "react";
 import Sortable from "sortablejs";
 import { DayKeySchema, localDayFromKey } from "../utils/date";
 import type { DayKey } from "../utils/date";
+import { copyText } from "../utils/copy-text";
 import type { MoveTarget } from "../libs/entries/entry-actions";
 import { KIND_LABEL, tickedStatus, treeHeight } from "../libs/entries/entry-model";
 import type { Content, EntryNode } from "../libs/entries/entry-model";
 import type { Entry, EntryID } from "../libs/entries/entry-schema";
 import { FoldBullet, NoteBullet, TaskCheckbox } from "./entry-glyph";
-import { copyEntry } from "../libs/entries/entry-copy";
+import { copiedText } from "../libs/entries/entry-copy";
 import { EntryRow } from "./entry-row";
 import { EntryToolbar } from "./entry-toolbar";
 import type { EntryTools } from "./entry-toolbar";
@@ -287,7 +288,9 @@ function EntryItem({
       ? (toCollapsed) => dispatch({ kind: "setCollapsed", id, collapsed: toCollapsed })
       : undefined,
     onMoveToDate: canMoveToDay(row, current.text) ? () => onPickDate(node) : undefined,
-    onCopy: canCopy(row, current.text) ? () => copyEntry(current, node.children) : undefined,
+    onCopy: canCopy(row, current.text)
+      ? () => copyText(copiedText(current, node.children))
+      : undefined,
     onTogglePinned: canPin(row)
       ? () => dispatch({ kind: "setPinned", id, pinned: !node.pinned })
       : undefined,
@@ -363,7 +366,6 @@ export const EntryArea = memo(function EntryArea({
       data-day-key={dayKey}
       data-parent-id={parentId ?? undefined}
       data-depth={depth}
-      data-entry-root={isRoot ? "" : undefined}
       className={isRoot ? "min-h-8" : undefined}
     >
       {nodes.map((node, index) => (

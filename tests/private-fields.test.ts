@@ -2,7 +2,7 @@ import { createAccountKey } from "@byearlybird/starling-client";
 import { memory, open } from "@byearlybird/starling-db";
 import type { SyncRequest } from "@byearlybird/starling-db";
 import { expect, spyOn, test } from "bun:test";
-import { newNotebookID } from "../src/notebooks/notebook-list";
+import { newNotebookID } from "../src/libs/notebooks/notebook-list";
 import { createTestClient, dayKey } from "./testing";
 
 // How a field is encrypted is the client's, tested there. This is which fields the notebook lists.

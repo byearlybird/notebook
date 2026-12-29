@@ -1,4 +1,4 @@
-import { CaretLeftIcon, PlusIcon } from "@phosphor-icons/react";
+import { PlusIcon } from "@phosphor-icons/react";
 import { useStore } from "@nanostores/react";
 import {
   Button,
@@ -17,17 +17,14 @@ import {
   ListRowDetail,
   ListRowTitle,
   Sheet,
-  SheetBar,
-  SheetCloseButton,
   SheetFooter,
-  SheetHeader,
   SheetPopup,
-  useIsDesktop,
 } from "@byearlybird/ui";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { save } from "../shared/save";
-import type { NotebookID, NotebookListing } from "./notebook-list";
+import { SheetTop } from "../shared/sheet-top";
+import type { NotebookID, NotebookListing } from "../libs/notebooks/notebook-list";
 import { openNotebook } from "./open-notebook";
 import {
   $manageNotebooksOpen,
@@ -81,7 +78,6 @@ export function NewNotebookDialog() {
 
 export function ManageNotebooksSheet() {
   const open = useStore($manageNotebooksOpen);
-  const isDesktop = useIsDesktop();
   const { listed } = useNotebooks();
   const [editingID, setEditingID] = useState<NotebookID>();
   // Looked up on every render, so a rename elsewhere shows, and a deletion elsewhere goes back to
@@ -98,16 +94,10 @@ export function ManageNotebooksSheet() {
       }}
     >
       <SheetPopup size="tall">
-        {editing ? (
-          <SheetBar title={editing.name}>
-            <Button intent="ghost" size="icon-sm" aria-label="Back to notebooks" onClick={showList}>
-              <CaretLeftIcon />
-            </Button>
-          </SheetBar>
-        ) : (
-          <SheetHeader title="Notebooks" />
-        )}
-        {isDesktop ? <SheetCloseButton /> : null}
+        <SheetTop
+          title={editing?.name ?? "Notebooks"}
+          back={editing && { label: "Back to notebooks", onClick: showList }}
+        />
         {editing ? (
           <NotebookForm key={editing.id} notebook={editing} onDone={showList} />
         ) : (

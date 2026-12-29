@@ -1,6 +1,5 @@
 import { absurd } from "../../utils/result";
 import { compareStrings } from "../../utils/compare-strings";
-import { groupedBy } from "../../utils/grouped-by";
 import type { DayKey } from "../../utils/date";
 import type { Entry, EntryID, EntryKind, TaskStatus } from "./entry-schema";
 
@@ -58,7 +57,7 @@ export function topLevelEntries(entries: Entry[]): Entry[] {
  * Stored trees can be deeper than the editor allows, and a cycle of parents stops where it repeats.
  */
 export function nestEntries(entries: Entry[], roots: Entry[]): EntryNode[] {
-  const byParent = groupedBy(entries, (entry) => entry.parentId);
+  const byParent = Map.groupBy(entries, (entry) => entry.parentId);
   const placed = new Set<EntryID>();
   const toNode = (entry: Entry): EntryNode => {
     placed.add(entry.id);

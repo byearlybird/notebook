@@ -80,7 +80,6 @@ export function useCalendarSync(): void {
 type ReadRequest = {
   readonly accounts: readonly CalendarAccount[];
   readonly actions: CalendarAccountActions;
-  readonly key: string;
 };
 
 let lastRead: { key: string; atMs: number } | null = null;
@@ -95,7 +94,7 @@ function requestRead(
   const key = readKey(accounts);
   if (lastRead?.key === key && Date.now() - lastRead.atMs < maxAgeMs) return;
   lastRead = { key, atMs: Date.now() };
-  queued = { accounts, actions, key };
+  queued = { accounts, actions };
   if (reading) return;
   reading = true;
   void (async () => {

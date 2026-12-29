@@ -1,5 +1,5 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { MAX_RECAP_CHARS } from "../src/api-contract";
+import { MAX_RECAP_CHARS } from "../src/libs/recaps/recap-api";
 import { createAI } from "../server/ai/create-ai";
 
 // An empty key, so recaps fail before any request leaves

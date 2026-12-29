@@ -1,16 +1,24 @@
+import type { Tx } from "@byearlybird/starling-db";
+import type { ReadTx } from "@byearlybird/starling-client/worker";
 import type * as z from "zod/mini";
-import { EntrySchema } from "../libs/entries/entry-schema";
-import { HabitCompletionSchema, HabitSchema } from "../libs/habits/habit-schema";
-import { RecapSchema } from "../libs/recaps/recap-schema";
-import { recordsIn } from "../libs/collections";
-import { COLLECTIONS } from "../records";
-import type { NotebookRead, NotebookSchema, NotebookTx } from "../records";
+import { EntrySchema } from "../entries/entry-schema";
+import type { EntryCollections } from "../entries/entry-schema";
+import { HabitCompletionSchema, HabitSchema } from "../habits/habit-schema";
+import type { HabitCollections } from "../habits/habit-schema";
+import { RecapSchema } from "../recaps/recap-schema";
+import type { RecapCollections } from "../recaps/recap-schema";
+import { recordsIn } from "../collections";
 import { BACKUP_VERSION } from "./backup-schema";
 import type { NotebookBackup } from "./backup-schema";
 
-const { insert, rows } = recordsIn<NotebookSchema>();
+/** Not the calendar accounts, so a restore leaves them as they are. */
+type BackupCollections = EntryCollections & HabitCollections & RecapCollections;
 
-/** The calendar account stays: no backup holds one. */
+type BackupRead = ReadTx<BackupCollections>;
+type BackupTx = Tx<BackupCollections>;
+
+const { insert, rows } = recordsIn<BackupCollections>();
+
 const BACKED_UP = ["entries", "habits", "habitCompletions", "recaps"] as const;
 
 type SkippedRecord = {
@@ -21,7 +29,7 @@ type SkippedRecord = {
 };
 
 function keepParsed<T>(
-  tx: NotebookRead,
+  tx: BackupRead,
   collection: SkippedRecord["collection"],
   schema: z.ZodMiniType<T>,
 ): { kept: T[]; skipped: SkippedRecord[] } {
@@ -36,7 +44,7 @@ function keepParsed<T>(
 }
 
 /** Each row is parsed as a restore will read it, so no backup is one its own restore refuses. */
-export function backUpNotebook(tx: NotebookRead): {
+export function backUpNotebook(tx: BackupRead): {
   backup: NotebookBackup;
   skipped: SkippedRecord[];
 } {
@@ -66,7 +74,7 @@ export function backUpNotebook(tx: NotebookRead): {
  * Replaces what the notebook holds with what the backup holds. StarlingDB refuses an ID that was
  * ever deleted, and a restore deletes what is here, so every record comes back under a new ID.
  */
-export function restoreNotebook(tx: NotebookTx, backup: NotebookBackup): void {
+export function restoreNotebook(tx: BackupTx, backup: NotebookBackup): void {
   for (const collection of BACKED_UP) {
     for (const { id } of tx.query(collection)) tx.delete(collection, id);
   }
@@ -92,11 +100,4 @@ export function restoreNotebook(tx: NotebookTx, backup: NotebookBackup): void {
   }
 
   for (const recap of backup.recaps) insert(tx, "recaps", { ...recap, id: crypto.randomUUID() });
-}
-
-/** Ordinary deletes, so they sync to the account's other devices. */
-export function deleteAllData(tx: NotebookTx): void {
-  for (const collection of COLLECTIONS) {
-    for (const { id } of tx.query(collection)) tx.delete(collection, id);
-  }
 }

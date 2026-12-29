@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { useLastRead } from "../shared/use-last-read";
 import { daySpan } from "../utils/date";
 import type { DayKey } from "../utils/date";
 import { useNotebookQuery } from "../use-notebook";
@@ -10,7 +9,6 @@ const NO_RECAPS = new Map<DayKey, Recap>();
 
 export function useWeekRecaps(dates: Date[]): Map<DayKey, Recap> {
   const span = daySpan(dates);
-  const latest = useNotebookQuery("weekRecaps", span ? [span] : null);
-  const stored = useLastRead(latest);
+  const stored = useNotebookQuery("weekRecaps", span ? [span] : null);
   return useMemo(() => (stored ? newestByWeek(stored) : NO_RECAPS), [stored]);
 }

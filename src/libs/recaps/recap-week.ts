@@ -6,10 +6,6 @@ import type { EntryDay } from "../entries/entry-model";
 import type { HabitLane } from "../habits/habit-lanes";
 import type { Recap } from "./recap-schema";
 
-function hasRecapContent(days: readonly EntryDay[], lanes: readonly HabitLane[]): boolean {
-  return days.some((day) => day.entries.length > 0) || lanes.length > 0;
-}
-
 export function canRecap(
   weekStart: Date,
   today: Date,
@@ -17,7 +13,7 @@ export function canRecap(
   lanes: readonly HabitLane[],
 ): boolean {
   if (localDayKey(addDays(weekStart, 6)) > localDayKey(today)) return false;
-  return hasRecapContent(days, lanes);
+  return days.some((day) => day.entries.length > 0) || lanes.length > 0;
 }
 
 export function newestByWeek(recaps: readonly Recap[]): Map<DayKey, Recap> {
@@ -35,7 +31,6 @@ function habitLine({ habit, doneCount }: HabitLane): string {
 
 /** The recap prompt (server/ai/recap.ts) describes this format; change one with the other. */
 export function weekOutline(days: readonly EntryDay[], lanes: readonly HabitLane[]): string {
-  if (!hasRecapContent(days, lanes)) return "";
   const lines: string[] = [];
   for (const day of days) {
     if (day.entries.length === 0) continue;

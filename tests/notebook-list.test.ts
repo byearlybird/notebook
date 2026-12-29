@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "bun:test";
-import { newNotebookID, shownNotebook } from "../src/notebooks/notebook-list";
-import type { HomeHandle } from "../src/notebooks/notebook-list";
+import { newNotebookID, shownNotebook } from "../src/libs/notebooks/notebook-list";
+import type { HomeHandle } from "../src/libs/notebooks/notebook-list";
 import { createTestClient } from "./testing";
 
 let home: HomeHandle;

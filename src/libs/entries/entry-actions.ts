@@ -1,7 +1,6 @@
 import { generateKeyBetween, generateNKeysBetween } from "jittered-fractional-indexing";
 import type { Tx } from "@byearlybird/starling-db";
 import { absurd } from "../../utils/result";
-import { groupedBy } from "../../utils/grouped-by";
 import { localDayKey } from "../../utils/date";
 import type { DayKey } from "../../utils/date";
 import { recordsIn } from "../collections";
@@ -28,14 +27,18 @@ function writeContent(tx: EntryTx, entry: Entry, content: Content): void {
 }
 
 /** A child moves only with its root, so moving one by itself does nothing. */
-function moveToDay(tx: EntryTx, id: EntryID, date: Date): void {
-  const entry = row(tx, "entries", id);
-  if (!entry || entry.parentId !== null) return;
+function moveToDay(tx: EntryTx, ids: EntryID[], date: Date): void {
   const dayKey = localDayKey(date);
-  if (entry.date === dayKey) return;
+  // Read once: reading a day decrypts everything on it.
   const siblings = entriesInScope(tx, null, dayKey);
-  tx.update("entries", id, { date: dayKey, sortKey: appendSortKey(siblings) });
-  refileDescendants(tx, id, dayKey);
+  for (const id of ids) {
+    const entry = row(tx, "entries", id);
+    if (!entry || entry.parentId !== null || entry.date === dayKey) continue;
+    const moved = { date: dayKey, sortKey: appendSortKey(siblings) };
+    tx.update("entries", id, moved);
+    siblings.push({ ...entry, ...moved });
+    refileDescendants(tx, id, dayKey);
+  }
 }
 
 /** parentIds must hold at least one. */
@@ -179,7 +182,7 @@ export const entryMutators = {
   splitEntry: (tx: EntryTx, id: EntryID, keep: SplitKeep, parts: SplitPart[]) => {
     const entry = row(tx, "entries", id);
     if (!entry) return;
-    const partsByParent = groupedBy(parts, (part) => part.parentId);
+    const partsByParent = Map.groupBy(parts, (part) => part.parentId);
     const besides = partsByParent.get(null) ?? [];
     const siblings = entriesInScope(tx, entry.parentId, entry.date);
     const siblingKeys = sortKeysAfter(siblings, id, besides.length);
@@ -274,7 +277,7 @@ export const entryMutators = {
   deleteEntries: (tx: EntryTx, ids: EntryID[]) => {
     if (ids.length === 0) return;
     const selected = new Set(ids);
-    const childIds = groupedBy(childrenOf(tx, ids), (child) => child.parentId);
+    const childIds = Map.groupBy(childrenOf(tx, ids), (child) => child.parentId);
     const goes = new Map<EntryID, boolean>();
     const canGo = (id: EntryID): boolean => {
       const known = goes.get(id);
@@ -313,11 +316,9 @@ export const entryMutators = {
     if (refiled) refileDescendants(tx, entryId, date);
   },
 
-  moveEntryToDay: (tx: EntryTx, id: EntryID, date: Date) => moveToDay(tx, id, date),
+  moveEntryToDay: (tx: EntryTx, id: EntryID, date: Date) => moveToDay(tx, [id], date),
 
-  moveEntriesToDay: (tx: EntryTx, ids: EntryID[], date: Date) => {
-    for (const id of ids) moveToDay(tx, id, date);
-  },
+  moveEntriesToDay: (tx: EntryTx, ids: EntryID[], date: Date) => moveToDay(tx, ids, date),
 
   indentEntry: (tx: EntryTx, id: EntryID) => {
     const entry = row(tx, "entries", id);

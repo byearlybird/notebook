@@ -1,6 +1,6 @@
 import { atom } from "nanostores";
-import { newNotebookID } from "./notebook-list";
-import type { NotebookID } from "./notebook-list";
+import { newNotebookID } from "../libs/notebooks/notebook-list";
+import type { NotebookID } from "../libs/notebooks/notebook-list";
 
 // Which notebook is open is each device's own choice, so it is kept on the device, not synced.
 

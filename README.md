@@ -78,13 +78,13 @@ local-first database, and signs in and syncs through
 
 `server/` serves the built page and its `/api/`: calendars, and the few features
 needing a model (`server/ai`). It keeps no data, logs none of the text it's sent,
-and reads no session but to check a calendar request's. `src/api-contract.ts` is
-the AI routes' [oRPC](https://orpc.dev) contract. Changing it changes the wire
-format, and an installed page can run an old client for a while.
+and reads no session but to check a calendar request's. `src/libs/recaps/recap-api.ts`
+is what the page and server send each other for a recap. Changing it changes the
+wire format, and an installed page can run an old client for a while.
 
 Each notebook is a StarlingDB file of its own, and a home database lists them:
 
-- `src/notebooks/notebook-list.ts`: the home database.
+- `src/libs/notebooks/notebook-list.ts`: the home database.
 - `src/notebooks/use-notebooks.ts`: the list the page shows, and the blank
   notebook it starts with.
 - `src/client.ts`: Starling's client, which opens and syncs each database, and

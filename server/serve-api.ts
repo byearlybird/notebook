@@ -1,8 +1,7 @@
-import { API_PATH } from "../src/api-contract";
 import { serveCalDAV } from "./caldav";
 
-const CALDAV_PATH = `${API_PATH}caldav`;
-const AI_PATH = `${API_PATH}ai/`;
+const CALDAV_PATH = "/api/caldav";
+const AI_PATH = "/api/ai/";
 
 export type Services = {
   serveAI: (request: Request) => Promise<Response>;

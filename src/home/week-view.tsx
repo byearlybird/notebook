@@ -219,7 +219,7 @@ const DayPane = memo(function DayPane({
   const addOnBlankTap = (event: MouseEvent<HTMLElement>) => {
     const target = event.target;
     if (target !== event.currentTarget && !(target instanceof HTMLUListElement)) return;
-    if (target instanceof HTMLUListElement && !target.hasAttribute("data-entry-root")) return;
+    if (target instanceof HTMLUListElement && !target.hasAttribute("data-day-key")) return;
     editor.dispatch({ kind: "add", date: day.date });
   };
 

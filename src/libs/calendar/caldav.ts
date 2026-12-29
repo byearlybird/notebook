@@ -61,7 +61,8 @@ export function sendThroughServer(
   { username, appPassword }: Credentials,
   server: { url: string; fetch: typeof fetch; readToken: () => string | null },
 ): SendCalDAV {
-  const authorization = `Basic ${base64(`${username}:${appPassword}`)}`;
+  const credentials = new TextEncoder().encode(`${username}:${appPassword}`);
+  const authorization = `Basic ${credentials.toBase64()}`;
   return async ({ method, url, depth, body }) => {
     const token = server.readToken();
     if (token === null) return Err({ kind: "refused", error: "Sign in to read calendars" });
@@ -104,13 +105,6 @@ function refusalText(text: string): string | null {
   } catch {
     return null;
   }
-}
-
-/** UTF-8 first: `btoa` takes only Latin-1, and a password may hold more. */
-function base64(text: string): string {
-  let binary = "";
-  for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte);
-  return btoa(binary);
 }
 
 export type DiscoveredCalendar = { readonly url: string; readonly title: string };

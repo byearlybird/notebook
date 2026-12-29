@@ -1,6 +1,6 @@
 # Notebook
 
-A private, installable web app, by Early Bird: its page (`src`), and the server that serves it, reads calendars and runs the few AI features (`server`). Sign-in and sync come from [Starling](https://github.com/byearlybird/starling), a server of its own, through `@byearlybird/starling-client`. The client encrypts an account's private fields before StarlingDB stores them, and the notebook lists them (`PRIVATE_FIELDS` in `src/records.ts`, and `privateFields` in `src/notebooks/notebook-list.ts`): the server can read every field not listed, so list a new one that holds what a person wrote.
+A private, installable web app, by Early Bird: its page (`src`), and the server that serves it, reads calendars and runs the few AI features (`server`). Sign-in and sync come from [Starling](https://github.com/byearlybird/starling), a server of its own, through `@byearlybird/starling-client`. The client encrypts an account's private fields before StarlingDB stores them, and the notebook lists them (`PRIVATE_FIELDS` in `src/records.ts`, and `privateFields` in `src/libs/notebooks/notebook-list.ts`): the server can read every field not listed, so list a new one that holds what a person wrote.
 
 Code is a liability. Before adding an abstraction, dependency, option, or test, ask whether it's worth what it costs to own. Prefer boring, obvious code that the next reader can understand without opening other files. Simplicity is the means, not the goal: a clear near-term need, or a small well-named abstraction that replaces repeated boilerplate, is worth its cost.
 

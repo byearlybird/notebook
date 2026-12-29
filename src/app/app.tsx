@@ -1,14 +1,14 @@
+import { ErrorBoundary } from "@byearlybird/router/react";
 import { useStore } from "@nanostores/react";
 import { Fragment, useMemo } from "react";
-import { ErrorBoundary } from "./error-boundary";
 import { ReadFailed } from "./read-failed";
 import { SaveFailedDialog } from "../shared/save-failed-dialog";
 import { UpdatePrompt } from "./update-prompt";
 import { WelcomeDialog } from "../account/account-panel";
 import { useSession } from "../client";
 import { ManageNotebooksSheet, NewNotebookDialog } from "../notebooks/manage-notebooks";
-import { shownNotebook } from "../notebooks/notebook-list";
-import type { NotebookID } from "../notebooks/notebook-list";
+import { shownNotebook } from "../libs/notebooks/notebook-list";
+import type { NotebookID } from "../libs/notebooks/notebook-list";
 import { $openNotebook } from "../notebooks/open-notebook";
 import {
   NotebooksContext,
@@ -27,9 +27,10 @@ import { useKeyboardAvoidance } from "../shared/keyboard-inset";
 export function App() {
   const session = useSession();
   return (
+    // A boundary stays failed until its `key` changes.
     <ErrorBoundary
       key={session.kind === "signed-out" ? "signed-out" : session.user.id}
-      fallback={<ReadFailed />}
+      fallback={ReadFailed}
     >
       <Notebooks />
     </ErrorBoundary>
@@ -49,7 +50,7 @@ function ShownNotebook({ listed, open }: NotebooksValue) {
   const notebooks = useMemo(() => ({ listed, open }), [listed, open]);
   return (
     <NotebooksContext value={notebooks}>
-      <ErrorBoundary key={open.id} fallback={<ReadFailed />}>
+      <ErrorBoundary key={open.id} fallback={ReadFailed}>
         <Notebook notebookID={open.id} />
       </ErrorBoundary>
     </NotebooksContext>

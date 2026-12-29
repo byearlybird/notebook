@@ -1,17 +1,8 @@
-import { CaretLeftIcon } from "@phosphor-icons/react";
-import {
-  Button,
-  Sheet,
-  SheetBar,
-  SheetCloseButton,
-  SheetHeader,
-  SheetPopup,
-  TextButton,
-  useIsDesktop,
-} from "@byearlybird/ui";
+import { Button, Sheet, SheetPopup, TextButton } from "@byearlybird/ui";
 import { cva } from "class-variance-authority";
 import { useState } from "react";
 import { save } from "../shared/save";
+import { SheetTop } from "../shared/sheet-top";
 import { useLastRead } from "../shared/use-last-read";
 import { localDayFromKey } from "../utils/date";
 import { useEntryActions } from "../use-notebook";
@@ -47,7 +38,6 @@ export function TaskReviewSheet({
   onChange: (review: TaskReview) => void;
   onClose: () => void;
 }) {
-  const isDesktop = useIsDesktop();
   const [screen, setScreen] = useState<Screen>("task");
   // Kept after the review ends, so the sheet doesn't empty out as it animates closed.
   const shown = useLastRead(review ?? undefined);
@@ -64,20 +54,13 @@ export function TaskReviewSheet({
     >
       <SheetPopup>
         {pickingDate ? (
-          <SheetBar title="Move to date">
-            <Button
-              intent="ghost"
-              size="icon-sm"
-              aria-label="Back to the task"
-              onClick={() => setScreen("task")}
-            >
-              <CaretLeftIcon />
-            </Button>
-          </SheetBar>
+          <SheetTop
+            title="Move to date"
+            back={{ label: "Back to the task", onClick: () => setScreen("task") }}
+          />
         ) : (
-          <SheetHeader title="Review past tasks" />
+          <SheetTop title="Review past tasks" />
         )}
-        {isDesktop ? <SheetCloseButton /> : null}
         {shown ? (
           <ReviewBody
             review={shown}

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { backUpNotebook } from "../src/backup/backup-actions";
-import { NotebookBackupSchema } from "../src/backup/backup-schema";
-import type { NotebookBackup } from "../src/backup/backup-schema";
+import { backUpNotebook } from "../src/libs/backup/backup-actions";
+import { NotebookBackupSchema } from "../src/libs/backup/backup-schema";
+import type { NotebookBackup } from "../src/libs/backup/backup-schema";
 import { dayKey, notebookActions, openTestNotebook } from "./testing";
 import type { TestNotebook } from "./testing";
 

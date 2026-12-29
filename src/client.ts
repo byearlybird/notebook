@@ -1,9 +1,8 @@
 import { createStarlingClient } from "@byearlybird/starling-client";
 import { createStarlingHooks } from "@byearlybird/starling-client/react";
 import { watchSyncFailing } from "./account/sync-failing";
-import { API_PATH } from "./api-contract";
 import { databases } from "./db";
-import type { NotebookID } from "./notebooks/notebook-list";
+import type { NotebookID } from "./libs/notebooks/notebook-list";
 import { DEV_STARLING_URL, STARLING_URL } from "./starling-url";
 
 const starling = createStarlingClient(databases, {
@@ -20,7 +19,7 @@ export const { account, client } = starling;
 
 /** The server that serves the page answers this path (server/index.ts), as `dev.ts` does. */
 export const notebookServer = {
-  url: new URL(API_PATH, window.location.origin).href,
+  url: new URL("/api/", window.location.origin).href,
   // Wrapped, as the browser's own refuses to run as another object's method.
   fetch: ((input, init) => fetch(input, init)) satisfies typeof fetch,
   /** Read for each request, as the token changes when the user signs in again. */

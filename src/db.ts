@@ -1,7 +1,7 @@
 import { defineDatabase } from "@byearlybird/starling-client/worker";
 import type { Handle } from "@byearlybird/starling-client/worker";
 import type { DaySpan } from "./utils/date";
-import { backUpNotebook, deleteAllData, restoreNotebook } from "./backup/backup-actions";
+import { backUpNotebook, restoreNotebook } from "./libs/backup/backup-actions";
 import { calendarAccountMutators } from "./libs/calendar/calendar-account-actions";
 import { entryMutators } from "./libs/entries/entry-actions";
 import { readEarliestEntryDay, readHomeRows } from "./libs/entries/entry-queries";
@@ -10,8 +10,8 @@ import { readHabitRows, readHabits } from "./libs/habits/habit-queries";
 import { recapMutators } from "./libs/recaps/recap-actions";
 import { recordsIn } from "./libs/collections";
 import { COLLECTIONS, PRIVATE_FIELDS } from "./records";
-import type { NotebookRead, NotebookSchema } from "./records";
-import { Home } from "./notebooks/notebook-list";
+import type { NotebookRead, NotebookSchema, NotebookTx } from "./records";
+import { Home } from "./libs/notebooks/notebook-list";
 import { readSearchableEntries } from "./libs/entries/entry-search";
 import { readListedTasks } from "./libs/entries/task-queries";
 
@@ -52,7 +52,12 @@ const Notebook = defineDatabase<NotebookSchema>()({
     ...recapMutators,
     ...calendarAccountMutators,
     restoreNotebook,
-    deleteAllData,
+    /** Ordinary deletes, so they sync to the account's other devices. */
+    deleteAllData: (tx: NotebookTx) => {
+      for (const collection of COLLECTIONS) {
+        for (const { id } of tx.query(collection)) tx.delete(collection, id);
+      }
+    },
   },
 });
 

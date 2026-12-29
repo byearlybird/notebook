@@ -1,8 +1,8 @@
 import { atom } from "nanostores";
 import { createContext, use, useEffect, useMemo, useState } from "react";
 import { client, useDatabase, useQuery } from "../client";
-import { newNotebookID } from "./notebook-list";
-import type { NotebookID, NotebookListing } from "./notebook-list";
+import { newNotebookID } from "../libs/notebooks/notebook-list";
+import type { NotebookID, NotebookListing } from "../libs/notebooks/notebook-list";
 import { findOrCreateStarterID, openNotebook, retireStarterID } from "./open-notebook";
 
 const STARTER_NAME = "Notebook";

@@ -1,4 +1,5 @@
 import { CaretUpDownIcon } from "@phosphor-icons/react";
+import { useStore } from "@nanostores/react";
 import type { Session } from "@byearlybird/starling-client";
 import {
   Button,
@@ -17,7 +18,7 @@ import {
 } from "@byearlybird/ui";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { account } from "../client";
+import { $isSyncFailing, account, useSession } from "../client";
 import { useLastRead } from "../shared/use-last-read";
 import { absurd } from "../utils/result";
 import { CreateAccountForm } from "./create-account-form";
@@ -26,7 +27,6 @@ import { formText } from "./form-text";
 import { NewPasswordFields } from "./new-password-fields";
 import { newPasswordProblem } from "./new-password-problem";
 import { SignInForm } from "./sign-in-form";
-import { useAccount } from "./use-account";
 
 type AccountDialog =
   | { readonly kind: "closed" }
@@ -42,7 +42,7 @@ const CLOSED: AccountDialog = { kind: "closed" };
 const WELCOMED_KEY = "welcomed";
 
 export function WelcomeDialog() {
-  const { session } = useAccount();
+  const session = useSession();
   const [dialog, setDialog] = useState<AccountDialog>(() =>
     localStorage.getItem(WELCOMED_KEY) === "true" ? CLOSED : { kind: "welcome" },
   );
@@ -57,7 +57,8 @@ export function WelcomeDialog() {
 }
 
 export function AccountPanel() {
-  const { session, isSyncFailing } = useAccount();
+  const session = useSession();
+  const isSyncFailing = useStore($isSyncFailing);
   const [dialog, setDialog] = useState<AccountDialog>(CLOSED);
 
   const confirmSignOut = async () => {

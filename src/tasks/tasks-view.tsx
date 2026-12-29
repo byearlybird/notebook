@@ -19,7 +19,6 @@ import type { ReactNode } from "react";
 import { save } from "../shared/save";
 import { useToday } from "../shared/use-today";
 import { formatCalendarDate } from "../utils/date";
-import { groupedBy } from "../utils/grouped-by";
 import { plural } from "../utils/plural";
 import type { EntryID } from "../libs/entries/entry-schema";
 import { useEntryActions } from "../use-notebook";
@@ -172,7 +171,7 @@ function FiledTasks({
 }) {
   return (
     <div className="divide-y divide-border">
-      {[...groupedBy(tasks, ({ task }) => task.date)].map(([date, filedTasks]) => {
+      {[...Map.groupBy(tasks, ({ task }) => task.date)].map(([date, filedTasks]) => {
         const label = filedLabel(date, today);
         return (
           <div key={date} className="px-4 py-3">

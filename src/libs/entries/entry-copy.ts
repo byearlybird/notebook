@@ -1,4 +1,3 @@
-import { copyText } from "../../utils/copy-text";
 import { entryLines, entryTreeLines } from "./entry-markdown";
 import type { MarkdownTree } from "./entry-markdown";
 import type { Content } from "./entry-model";
@@ -33,8 +32,4 @@ export function copiedRows(
   if (rows.length === 1) return only.entry.text;
   const shallowest = Math.min(...rows.map((row) => row.depth));
   return rows.flatMap((row) => entryLines(row.entry, row.depth - shallowest)).join("\n");
-}
-
-export function copyEntry(entry: Content, children: readonly MarkdownTree[]): Promise<boolean> {
-  return copyText(copiedText(entry, children));
 }
