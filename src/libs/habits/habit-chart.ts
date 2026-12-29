@@ -23,7 +23,7 @@ export function habitStrips(byDay: Map<DayKey, DayHabit[]>, dates: Date[]): Habi
   return [...strips.values()];
 }
 
-/** Days done in each run of seven, for `days` that start on a Monday. */
+/** `days` must start on a Monday. */
 export function doneByWeek(days: HabitStripDay[]): number[] {
   const counts: number[] = [];
   for (let start = 0; start < days.length; start += 7) {

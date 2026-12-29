@@ -88,7 +88,6 @@ export function nextEntryID(): EntryID {
   return `00000000-0000-4000-8000-${String(entriesMade).padStart(12, "0")}`;
 }
 
-/** Everything of an entry but its content, for a test to name only what it's about. */
 type Placement = Omit<Entry, "kind" | "text" | "status">;
 
 export function placement(overrides: Partial<Placement> = {}): Placement {

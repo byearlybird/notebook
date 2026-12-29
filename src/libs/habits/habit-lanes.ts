@@ -5,7 +5,6 @@ import type { Habit, HabitID } from "./habit-schema";
 
 export type HabitLane = { habit: Habit; doneCount: number };
 
-/** Each week's lanes, by the Monday it starts on. */
 export function habitWeeks(
   byDay: Map<DayKey, DayHabit[]>,
   weekStarts: Date[],

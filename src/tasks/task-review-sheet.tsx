@@ -36,7 +36,6 @@ function stepAt(index: number, at: number): ProgressStep {
   return "ahead";
 }
 
-/** Null `review` closes the sheet. */
 export function TaskReviewSheet({
   review,
   today,

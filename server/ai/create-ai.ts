@@ -24,7 +24,6 @@ const refuse = (status: number, error: string): Response => Response.json({ erro
 /** Railway's edge sets this header, over any the request came with. In development nothing does. */
 const requesterIP = (request: Request): string => request.headers.get("x-real-ip") ?? "unknown";
 
-/** Answers `/api/ai/`, for the server to pass its requests to. */
 export function createAI(openAIKey: string): (request: Request) => Promise<Response> {
   const allowRecapFrom = createRateLimit({ limit: RECAPS_PER_MINUTE, periodMs: 60_000 });
 

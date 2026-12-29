@@ -24,7 +24,7 @@ export const KIND_LABEL = {
   task: "Task",
 } as const satisfies Record<EntryKind, string>;
 
-/** Every write that files an entry goes through this, so nesting one drops its pin. */
+/** A nested entry is never pinned, so nesting one drops its pin. */
 export function pinnedAt(parentId: EntryID | null, pinned: boolean): boolean {
   return parentId === null && pinned;
 }
@@ -63,7 +63,7 @@ export function nestEntries(entries: Entry[], roots: Entry[]): EntryNode[] {
   const toNode = (entry: Entry): EntryNode => {
     placed.add(entry.id);
     const children: EntryNode[] = [];
-    // The query has already put siblings in order.
+    // Callers pass siblings in order.
     for (const child of byParent.get(entry.id) ?? []) {
       if (!placed.has(child.id)) children.push(toNode(child));
     }

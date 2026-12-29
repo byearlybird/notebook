@@ -10,7 +10,6 @@ export type Services = {
   starlingURL: string;
 };
 
-/** Answers the page's `/api/`: CalDAV here, and the AI routes through `ai/`. */
 export async function serveAPI(
   request: Request,
   { serveAI, starlingURL }: Services,

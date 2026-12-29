@@ -9,7 +9,6 @@ export function TabPage({
   children,
 }: {
   title: string;
-  /** Controls at the end of the title's row, kept in view as the page scrolls on a phone */
   actions?: ReactNode;
   className?: string;
   children?: ReactNode;

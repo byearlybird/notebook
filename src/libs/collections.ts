@@ -11,7 +11,6 @@ type WithoutID<R> = R extends unknown ? Omit<R, "id"> : never;
 /** Collections as StarlingDB stores them: each record's ID beside its values, not in them. */
 export type Stored<Records> = { [C in keyof Records]: WithoutID<Records[C]> };
 
-/** A stored record with its ID back in it. */
 export type RecordOf<V> = V extends unknown ? V & { id: string } : never;
 
 export type RecordsIn<S extends Collections<S>> = {

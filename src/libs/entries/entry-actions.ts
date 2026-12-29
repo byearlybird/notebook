@@ -293,7 +293,6 @@ export const entryMutators = {
 
   /** orderedIds is the target list as it reads after the drop, including the moving entry. */
   moveEntry: (tx: EntryTx, entryId: EntryID, target: MoveTarget, orderedIds: EntryID[]) => {
-    // The moving entry is always one of the ids the drop reports.
     const stored = storedEntries(tx, orderedIds);
     const moving = stored.find((entry) => entry.id === entryId);
     if (!moving) return;
@@ -316,7 +315,6 @@ export const entryMutators = {
 
   moveEntryToDay: (tx: EntryTx, id: EntryID, date: Date) => moveToDay(tx, id, date),
 
-  /** In the order given, each filed last on the day after the one before it. */
   moveEntriesToDay: (tx: EntryTx, ids: EntryID[], date: Date) => {
     for (const id of ids) moveToDay(tx, id, date);
   },

@@ -3,9 +3,8 @@ import { defineDatabase } from "@byearlybird/starling-client/worker";
 import type { Handle, ReadTx } from "@byearlybird/starling-client/worker";
 import * as z from "zod/mini";
 
-// The home database: the list of an account's notebooks, each a database of its own.
-// Its queries and mutators run in the
-// database's worker, so this file imports nothing of React or the page.
+// The home database: the list of an account's notebooks, each a database of its own. Its queries and
+// mutators run in the database's worker, so this file imports nothing of React or the page.
 
 /** Names the notebook's database in Starling, which takes these characters and no more of them. */
 export const NotebookIDSchema = z.string().check(z.regex(/^[a-z0-9_-]{1,64}$/));
@@ -93,7 +92,6 @@ function everyListing(tx: HomeRead): NotebookListing[] {
   return listNotebooks(tx).filter(({ id }) => tx.get("notebooks", id) !== undefined);
 }
 
-/** Leaves what the database holds as it is, so copying twice adds nothing. */
 function addMissing(tx: HomeTx, listings: readonly NotebookListing[]): void {
   for (const listing of listings) ensureRecord(tx, listing);
 }

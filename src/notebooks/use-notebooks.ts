@@ -61,7 +61,6 @@ export function useNotebookListActions() {
       openNotebook(id);
     },
     rename: (id: NotebookID, name: string) => home.mutate.renameNotebook(id, name),
-    /** From Home alone: each device's cleanup then deletes its file. */
     async remove(id: NotebookID): Promise<void> {
       await home.mutate.deleteNotebook(id);
       if (open.id !== id) return;
