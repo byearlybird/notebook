@@ -6,7 +6,7 @@ export default defineRailway(() => {
   const notebook = service("notebook", {
     // Waits for the Test workflow, then deploys
     source: github("byearlybird/notebook", { branch: "main", checkSuites: true }),
-    build: { builder: "DOCKERFILE" },
+    build: { builder: "RAILPACK" },
     healthcheck: "/",
     // One, as recaps are counted in its memory (server/ai), and beside Starling
     replicas: { "us-east4-eqdc4a": 1 },

@@ -1,6 +1,0 @@
-# Secrets, which must never be in an image
-**/.env*
-
-.git
-**/node_modules
-**/dist

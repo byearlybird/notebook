@@ -11,7 +11,7 @@
     "test": "bun test --parallel",
     "check": "bun fmt --check && bun lint",
     "fix": "bun fmt && bun lint --fix",
-    "prepare": "git config core.hooksPath .githooks"
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@byearlybird/router": "^0.5.1",

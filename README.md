@@ -44,7 +44,7 @@ runs, as hot reloading only updates the page.
 
 ## Deploy
 
-It runs on Railway, from `Dockerfile`, in one project with its Starling. A push
+It runs on Railway, in one project with its Starling. A push
 to `main` deploys once its tests pass.
 
 `.railway/railway.ts` declares the project. Pushing doesn't apply a change to it;
