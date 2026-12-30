@@ -21,7 +21,7 @@ export default defineRailway(() => {
 
   // Its public address is in src/starling-url.ts
   const starling = service("starling", {
-    source: image("ghcr.io/byearlybird/starling:0.7.0"),
+    source: image("ghcr.io/byearlybird/starling:0.7.1"),
     healthcheck: "/up",
     replicas: { "us-east4-eqdc4a": 1 },
     // The image runs in /storage and keeps its data in ./data
