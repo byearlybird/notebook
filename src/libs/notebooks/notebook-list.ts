@@ -8,7 +8,8 @@ import type { Handle, ReadTx } from "@byearlybird/starling-client/worker";
 /** Also the name of the notebook's database in Starling. */
 export type NotebookID = string;
 
-export const newNotebookID = (): NotebookID => crypto.randomUUID();
+/** Prefixed so that a notebook is recognizable among the databases in Starling. Older ones are bare UUIDs. */
+export const newNotebookID = (): NotebookID => `notebook-${crypto.randomUUID()}`;
 
 export type NotebookListing = { id: NotebookID; name: string };
 
