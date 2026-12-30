@@ -1,5 +1,5 @@
-/** Starling's address. server/serve-page.ts puts it in the page's CSP, which lets the page connect to it. */
-export const STARLING_URL = "https://notebook-sync.byearlybird.com";
-
-/** Where the README says to run it for development. */
+/**
+ * Where the README says to run Starling for development. Deployed, STARLING_URL names it instead
+ * (.railway/railway.ts), both to build.ts, for the page, and to server/index.ts.
+ */
 export const DEV_STARLING_URL = "http://localhost:3000";

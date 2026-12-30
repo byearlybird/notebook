@@ -36,7 +36,7 @@ Two features need setting up; without them the page still works, signed out:
   [Starling](https://github.com/byearlybird/starling) and follow its README.
 - Weekly recaps: `OPENAI_API_KEY=…` in `.env`.
 
-A build uses the live Starling, whose address is in `src/starling-url.ts`.
+A build uses the Starling at `STARLING_URL`, or the local one if that's unset.
 
 The dev server (`dev.ts`) runs no service worker, so test offline and install
 behaviour against a build. Reload the page after changing what a web worker
@@ -44,16 +44,25 @@ runs, as hot reloading only updates the page.
 
 ## Deploy
 
-It runs on Railway, in one project with its Starling. A push
-to `main` deploys once its tests pass.
+It runs on Railway, in one project with its Starling. A push to `main` deploys
+once its tests pass.
 
 `.railway/railway.ts` declares the project. Pushing doesn't apply a change to it;
-the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does, with `railway config plan`, then `railway config apply`. To set it up again:
+the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does, with
+`railway config plan`, then `railway config apply`.
 
-1. Run `railway init --name notebook`, then plan and apply.
-2. Set `OPENAI_API_KEY` on the `notebook` service, and `ADMIN_PASSWORD`, of at
+To add an environment, such as `stage`, with accounts and data of its own:
+
+1. Run `railway environment new stage`, then `railway environment stage` to link it.
+2. Plan and apply.
+3. Set `OPENAI_API_KEY` on the `notebook` service, and `ADMIN_PASSWORD`, of at
    least 12 characters, on `starling`. Neither starts without its own.
-3. Generate a domain for `starling`, and put it in `src/starling-url.ts`.
+4. Generate a domain for each service, then redeploy `notebook`, which is built
+   with Starling's address and won't build without one.
+5. Run `railway environment production` to link production again.
+
+To set the project up from nothing, run `railway init --name notebook`, then
+follow steps 2 to 4. A custom domain is added in Railway too, not in `railway.ts`.
 
 ## Accounts and sync
 

@@ -1,16 +1,19 @@
 import { createAI } from "./ai/create-ai";
-import { STARLING_URL } from "../src/starling-url";
+import { DEV_STARLING_URL } from "../src/starling-url";
 import { serveAPI } from "./serve-api";
 import { loadPage } from "./serve-page";
 
 const openAIKey = process.env.OPENAI_API_KEY;
 if (!openAIKey) throw new Error("Set OPENAI_API_KEY, which recaps need");
 
+// The one the page was built with (build.ts)
+const starlingURL = new URL(process.env.STARLING_URL ?? DEV_STARLING_URL).origin;
+
 const services = {
-  starlingURL: STARLING_URL,
+  starlingURL,
   serveAI: createAI(openAIKey),
 };
-const servePage = await loadPage(`${import.meta.dir}/../dist`);
+const servePage = await loadPage(`${import.meta.dir}/../dist`, starlingURL);
 
 const server = Bun.serve({
   port: Number(process.env.PORT ?? 1420),

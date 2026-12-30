@@ -3,10 +3,11 @@ import { createStarlingHooks } from "@byearlybird/starling-client/react";
 import { watchSyncFailing } from "./account/sync-failing";
 import { databases } from "./db";
 import type { HomeHandle, NotebookID } from "./libs/notebooks/notebook-list";
-import { DEV_STARLING_URL, STARLING_URL } from "./starling-url";
+import { DEV_STARLING_URL } from "./starling-url";
 
 const starling = createStarlingClient(databases, {
-  url: process.env.NODE_ENV === "production" ? STARLING_URL : DEV_STARLING_URL,
+  // Only build.ts puts STARLING_URL in the page
+  url: (process.env.NODE_ENV === "production" && process.env.STARLING_URL) || DEV_STARLING_URL,
   // Bundled from db.worker.ts (worker-entrypoints.ts)
   worker: () => new Worker("/workers/db.worker.js", { type: "module" }),
   open: {
