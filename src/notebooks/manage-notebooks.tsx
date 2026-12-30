@@ -1,4 +1,4 @@
-import { PlusIcon } from "@phosphor-icons/react";
+import { CheckIcon, PlusIcon } from "@phosphor-icons/react";
 import { useStore } from "@nanostores/react";
 import {
   Button,
@@ -14,7 +14,6 @@ import {
   isCoarsePointer,
   ListRow,
   ListRowContent,
-  ListRowDetail,
   ListRowTitle,
   Sheet,
   SheetFooter,
@@ -117,6 +116,7 @@ function NotebookList({ onEdit }: { onEdit: (id: NotebookID) => void }) {
           <li key={notebook.id}>
             <ListRow
               ground="surface"
+              aria-current={notebook.id === open.id ? "true" : undefined}
               render={
                 <button
                   type="button"
@@ -126,8 +126,14 @@ function NotebookList({ onEdit }: { onEdit: (id: NotebookID) => void }) {
               }
             >
               <ListRowContent>
-                <ListRowTitle>{notebook.name}</ListRowTitle>
-                {notebook.id === open.id && <ListRowDetail>Open on this device</ListRowDetail>}
+                <ListRowTitle>
+                  <span className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate">{notebook.name}</span>
+                    {notebook.id === open.id && (
+                      <CheckIcon aria-label="Open" className="size-4 text-accent" />
+                    )}
+                  </span>
+                </ListRowTitle>
               </ListRowContent>
             </ListRow>
           </li>
