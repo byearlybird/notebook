@@ -148,7 +148,13 @@ async function readAccounts({ accounts, actions }: ReadRequest): Promise<Calenda
             }
             rediscovered.add(account.id);
             if (!sameCalendars(account, discovery.value)) {
-              void actions.updateAccountCalendars(account.id, discovery.value);
+              actions
+                .updateAccountCalendars(account.id, discovery.value)
+                .catch((error: unknown) => {
+                  console.error("Couldn't store an account's calendars", error);
+                  // So that the next read looks for them again.
+                  rediscovered.delete(account.id);
+                });
             }
           });
       const calendars = Promise.all(

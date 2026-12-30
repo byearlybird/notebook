@@ -77,7 +77,14 @@ export function BackupPanel() {
 
   async function readBackup(file: File) {
     setStatus({ kind: "busy" });
-    const text = await file.text();
+    let text: string;
+    try {
+      text = await file.text();
+    } catch (error) {
+      console.error("Failed to open the backup", error);
+      setStatus({ kind: "failed", message: `Couldn't open ${file.name}. Choose it again.` });
+      return;
+    }
     let json: unknown;
     try {
       json = JSON.parse(text);
