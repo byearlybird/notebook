@@ -6,9 +6,9 @@
       "name": "studio",
       "dependencies": {
         "@byearlybird/router": "^0.5.0",
-        "@byearlybird/starling-client": "^0.10.0",
-        "@byearlybird/starling-db": "^0.6.0",
-        "@byearlybird/ui": "^0.5.1",
+        "@byearlybird/starling-client": "^0.13.0",
+        "@byearlybird/starling-db": "^0.8.0",
+        "@byearlybird/ui": "^0.6.0",
         "@fontsource-variable/karla": "^5.3.0",
         "@nanostores/react": "^2.0.1",
         "@phosphor-icons/react": "^2.1.10",
@@ -229,11 +229,11 @@
 
     "@byearlybird/router": ["@byearlybird/router@0.5.0", "", { "dependencies": { "@nanostores/router": "^2.0.1", "nanostores": "^1.5.5" }, "peerDependencies": { "react": "^19" } }, "sha512-3h6Pn6Yd2vVZCHY7jDASVNXVRXeesbUV6eP7/nrA7amuirehYK4Rw9XzjvDTun+LL+Auce8ly4Vc5I4S9rx2mg=="],
 
-    "@byearlybird/starling-client": ["@byearlybird/starling-client@0.10.0", "", { "dependencies": { "@noble/ciphers": "^2.5.0", "@orpc/client": "^1.17.4", "@orpc/contract": "^1.17.4", "@orpc/openapi-client": "^1.17.4", "zod": "^4.6.7" }, "peerDependencies": { "@byearlybird/starling-db": "^0.6.0", "react": "^19" }, "optionalPeers": ["react"] }, "sha512-wA3ILNwRlyJhiyOZbr3ypV+Jk6BfnMMDP3RvNK7OJM+z3smwI28/9qe/ngS7SWXS9yRvkYPIISRYlmAAwaqTCA=="],
+    "@byearlybird/starling-client": ["@byearlybird/starling-client@0.13.0", "", { "dependencies": { "@noble/ciphers": "^2.5.0", "@orpc/client": "^1.17.4", "@orpc/contract": "^1.17.4", "@orpc/openapi-client": "^1.17.4", "zod": "^4.6.7" }, "peerDependencies": { "@byearlybird/starling-db": "^0.8.0", "react": "^19" }, "optionalPeers": ["react"] }, "sha512-vA9NUxz0EWxzfsKHWOkCOVbyvGlUYoLy9E2+yHQxW6qR6fEq4+Jc+AzIOd0jnk+ibaytzSpHu1bJON4aZSPFJw=="],
 
-    "@byearlybird/starling-db": ["@byearlybird/starling-db@0.6.0", "", {}, "sha512-Aus/s5M2f3xo/IRo2zPwfvoWCAhaZ88TZX2RZqxE0ezdVXcS5FQozXAK0dFWjgHjAh+t9dXym9EFflPCkvoMBQ=="],
+    "@byearlybird/starling-db": ["@byearlybird/starling-db@0.8.0", "", {}, "sha512-4n5+vFNtcdbPWSOT/p8NYN2NEHGi/qmuHkfGI9RfS0aiE1/RNzfaiW5wTidB/1m1dR+HpcKVeIDjQnQnHyvIlA=="],
 
-    "@byearlybird/ui": ["@byearlybird/ui@0.5.1", "", { "dependencies": { "@base-ui/react": "1.7.0", "@phosphor-icons/react": "^2.1.10", "class-variance-authority": "^0.7.1" }, "peerDependencies": { "react": "^19.2.8", "react-dom": "^19.2.8", "tailwindcss": "^4.3.3" } }, "sha512-N5nQs5zyh/+1WAsM9/R+Q/GWr89ueODstNh0pgAqFAyPEigF3cGXwhH1ufLvddyrWTX27452RjS06plpooQ53g=="],
+    "@byearlybird/ui": ["@byearlybird/ui@0.6.0", "", { "dependencies": { "@base-ui/react": "1.7.0", "@phosphor-icons/react": "^2.1.10", "class-variance-authority": "^0.7.1" }, "peerDependencies": { "react": "^19.2.8", "react-dom": "^19.2.8", "tailwindcss": "^4.3.3" } }, "sha512-V42Gxry7x6mmqRcm/aLM+UY2zaX1VLreefBPV8xh5AZYlgKwEu227TpFPQ+0JMScHco/SRoVOyw9g58kgQYbqQ=="],
 
     "@commitlint/cli": ["@commitlint/cli@21.2.2", "", { "dependencies": { "@commitlint/config-conventional": "21.2.2", "@commitlint/format": "21.2.3", "@commitlint/lint": "21.2.3", "@commitlint/load": "21.2.3", "@commitlint/read": "21.2.3", "@commitlint/types": "21.2.3", "tinyexec": "1.3.1", "yargs": "18.2.0" }, "bin": { "commitlint": "cli.js" } }, "sha512-a+6hQxIxnpdvSvS2apvttPNbEliYsVC3PqFYDiiB2kjbwIsQsj1urvQ4Tkf70pKYozPalKAuRQmm/GHwndduqA=="],
 

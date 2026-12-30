@@ -1,6 +1,6 @@
 import { createStarlingClient } from "@byearlybird/starling-client";
 import { memoryWorker } from "@byearlybird/starling-client/worker/memory";
-import { memory, open } from "@byearlybird/starling-db";
+import { openMemory } from "@byearlybird/starling-db";
 import type { NotAsync, Query } from "@byearlybird/starling-db";
 import { DayKeySchema } from "../src/utils/date";
 import type { DayKey } from "../src/utils/date";
@@ -53,25 +53,18 @@ export type TestNotebook = {
 };
 
 export async function openTestNotebook(): Promise<TestNotebook> {
-  const db = await open<NotebookSchema>("test", { adapter: memory() });
+  const db = await openMemory<NotebookSchema>();
   return {
-    query: (collection, query) =>
-      db.use((held) => held.transaction((tx) => rows(tx, collection, query))),
+    query: async (collection, query) => db.transaction((tx) => rows(tx, collection, query)),
     get: async (collection, id) => {
-      const found = await db.use((held) => ({ values: held.get(collection, id) }));
-      return (
-        found.values && ({ ...found.values, id } as RecordOf<NotebookSchema[typeof collection]>)
-      );
+      const values = db.get(collection, id);
+      return values && ({ ...values, id } as RecordOf<NotebookSchema[typeof collection]>);
     },
-    insert: (collection, record) =>
-      db.use((held) => held.transaction((tx) => insert(tx, collection, record))),
-    update: (collection, id, values) => db.use((held) => held.update(collection, id, values)),
-    delete: (collection, id) => db.use((held) => held.delete(collection, id)),
-    transaction: async (run) => {
-      const { result } = await db.use((held) => ({ result: held.transaction(run) }));
-      return result;
-    },
-    close: () => db.close(),
+    insert: async (collection, record) => db.transaction((tx) => insert(tx, collection, record)),
+    update: async (collection, id, values) => db.update(collection, id, values),
+    delete: async (collection, id) => db.delete(collection, id),
+    transaction: async (run) => db.transaction(run),
+    close: async () => db.close(),
   };
 }
 

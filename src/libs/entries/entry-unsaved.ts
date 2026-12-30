@@ -1,5 +1,6 @@
 import type { DayKey } from "../../utils/date";
 import type { Content, SiblingPosition } from "./entry-model";
+import type { NestingPlace } from "./entry-nesting";
 import type { EntryID } from "./entry-schema";
 
 /**
@@ -18,8 +19,4 @@ type Filing = {
 };
 
 /** Without it, a key pressed before the write reads back would act on the row's old place. */
-export type UnsavedMove = {
-  id: EntryID;
-  parentId: EntryID | null;
-  position: { kind: "end" } | { kind: "after"; entryId: EntryID };
-};
+export type UnsavedMove = NestingPlace & { id: EntryID };

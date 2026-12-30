@@ -15,9 +15,9 @@
   },
   "dependencies": {
     "@byearlybird/router": "^0.5.0",
-    "@byearlybird/starling-client": "^0.10.0",
-    "@byearlybird/starling-db": "^0.6.0",
-    "@byearlybird/ui": "^0.5.1",
+    "@byearlybird/starling-client": "^0.13.0",
+    "@byearlybird/starling-db": "^0.8.0",
+    "@byearlybird/ui": "^0.6.0",
     "@fontsource-variable/karla": "^5.3.0",
     "@nanostores/react": "^2.0.1",
     "@phosphor-icons/react": "^2.1.10",

@@ -72,12 +72,12 @@ export function useListedNotebooks(): readonly NotebookListing[] | undefined {
 
 /**
  * A notebook is deleted from Home alone, which works offline and cannot half fail. Every device
- * that hears of it then destroys its file there. The server keeps its database until the
+ * that hears of it then removes its file there. The server keeps its database until the
  * account is deleted.
  *
- * Each is cleaned up once a page load: opening a file that is not here and destroying it costs
- * little. Not while it is shown: destroying closes the handle the page reads, and the list that
- * moves the page off it is a query of its own, which may hear of the deletion a moment later.
+ * Each is cleaned up once a page load: removing a file that is not here costs little. Not while it
+ * is shown: removing it closes the handle the page reads, and the list that moves the page off it is
+ * a query of its own, which may hear of the deletion a moment later.
  */
 const cleanedUp = new Set<string>();
 
@@ -89,8 +89,7 @@ export function useDeletedNotebookCleanup(shownID: NotebookID | undefined) {
       if (id === shownID || cleanedUp.has(file)) continue;
       cleanedUp.add(file);
       client
-        .open("notebook", id)
-        .destroy()
+        .remove("notebook", id)
         // Tried again on the next page load.
         .catch((error: unknown) => console.error("Couldn't delete a notebook's file", error));
     }

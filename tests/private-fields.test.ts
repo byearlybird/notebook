@@ -1,5 +1,5 @@
 import { createAccountKey } from "@byearlybird/starling-client";
-import { memory, open } from "@byearlybird/starling-db";
+import { memoryFiles } from "@byearlybird/starling-client/worker/memory";
 import type { SyncRequest } from "@byearlybird/starling-db";
 import { expect, spyOn, test } from "bun:test";
 import { newNotebookID } from "../src/libs/notebooks/notebook-list";
@@ -9,7 +9,7 @@ import { createTestClient, dayKey } from "./testing";
 
 test("the server never sees what a person wrote", async () => {
   const sent: string[] = [];
-  const files = memory();
+  const files = memoryFiles();
   const starling = async (input: string | URL | Request, init?: RequestInit) => {
     const request = new Request(input, init);
     if (request.url.includes("/auth/")) {
@@ -22,14 +22,9 @@ test("the server never sees what a person wrote", async () => {
     }
     const body = await request.text();
     sent.push(body);
-    const db = await open(encodeURIComponent(request.url), { adapter: files });
-    try {
-      return Response.json(
-        await db.use((held) => held.answerSync(JSON.parse(body) as SyncRequest)),
-      );
-    } finally {
-      await db.close();
-    }
+    return Response.json(
+      await files.use(request.url, (db) => db.answerSync(JSON.parse(body) as SyncRequest)),
+    );
   };
   using _ = spyOn(globalThis, "fetch").mockImplementation(starling);
 

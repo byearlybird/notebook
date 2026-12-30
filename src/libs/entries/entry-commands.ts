@@ -1,8 +1,10 @@
 import { absurd } from "../../utils/result";
 import { localDayFromKey, localDayKey } from "../../utils/date";
 import type { EntryActions, MoveTarget, SplitKeep, SplitPart } from "./entry-actions";
-import { compareEntries, contentOfKind, edited } from "./entry-model";
+import { contentOfKind, edited } from "./entry-model";
 import type { Content, ContentEdit, SiblingPosition } from "./entry-model";
+import { indentedPlace, outdentedPlace, siblingAbove } from "./entry-nesting";
+import type { EntryReader } from "./entry-nesting";
 import type { Entry, EntryID, EntryKind, TaskStatus } from "./entry-schema";
 import type { UnsavedEntry, UnsavedMove } from "./entry-unsaved";
 import type { SplitRow } from "./entry-paste";
@@ -138,27 +140,14 @@ function write(entryWrite: EntryWrite, shown: UnsavedEntry[] = []): Effect {
   return { kind: "write", write: entryWrite, shown };
 }
 
-function siblingAbove(entries: ReadonlyMap<EntryID, Entry>, entry: Entry): Entry | undefined {
-  const siblings = [...entries.values()]
-    .filter((other) => other.parentId === entry.parentId && other.date === entry.date)
-    .sort(compareEntries);
-  return siblings[siblings.indexOf(entry) - 1];
-}
-
-function nestedPlace(entries: ReadonlyMap<EntryID, Entry>, entry: Entry): UnsavedMove | undefined {
-  const above = siblingAbove(entries, entry);
-  return above && { id: entry.id, parentId: above.id, position: { kind: "end" } };
-}
-
-function liftedPlace(entries: ReadonlyMap<EntryID, Entry>, entry: Entry): UnsavedMove | undefined {
-  const parent = entry.parentId === null ? undefined : entries.get(entry.parentId);
-  return (
-    parent && {
-      id: entry.id,
-      parentId: parent.parentId,
-      position: { kind: "after", entryId: parent.id },
-    }
-  );
+function readerOf(entries: ReadonlyMap<EntryID, Entry>): EntryReader {
+  return {
+    entry: (id) => entries.get(id),
+    siblings: (parentId, date) =>
+      [...entries.values()].filter(
+        (entry) => entry.parentId === parentId && (parentId !== null || entry.date === date),
+      ),
+  };
 }
 
 function commit(state: EditorState): Step {
@@ -376,7 +365,7 @@ export function applyCommand(
     case "addBeside": {
       const entry = entries.get(command.id);
       if (!entry) return unchanged;
-      const above = command.side === "above" ? siblingAbove(entries, entry) : entry;
+      const above = command.side === "above" ? siblingAbove(readerOf(entries), entry) : entry;
       const position: SiblingPosition = above
         ? { kind: "after", entryId: above.id }
         : { kind: "start" };
@@ -542,15 +531,15 @@ export function applyCommand(
     }
     case "indent":
     case "outdent": {
-      const entry = entries.get(command.id);
-      const row = rowOf(command.id);
+      const { id } = command;
+      const row = rowOf(id);
       // A row on the page that can't move stays, as its toolbar button says; one off it is left to the write.
       if (command.kind === "indent" && row && !canNest(row)) return unchanged;
       if (command.kind === "outdent" && row && !canLift(row)) return unchanged;
-      const place = command.kind === "indent" ? nestedPlace : liftedPlace;
-      const shown = entry && place(entries, entry);
-      if (!shown) return { state, effects: [write(command)] };
-      return { state, effects: [{ kind: "move", write: command.kind, shown }] };
+      const findPlace = command.kind === "indent" ? indentedPlace : outdentedPlace;
+      const place = findPlace(readerOf(entries), id);
+      if (!place) return { state, effects: [write(command)] };
+      return { state, effects: [{ kind: "move", write: command.kind, shown: { id, ...place } }] };
     }
     case "setCollapsed": {
       const entry = entries.get(command.id);

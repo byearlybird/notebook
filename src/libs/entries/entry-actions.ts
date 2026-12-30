@@ -7,6 +7,8 @@ import { recordsIn } from "../collections";
 import type { Actions } from "../actions";
 import { compareEntries, edited, pinnedAt, withContent } from "./entry-model";
 import type { Content, ContentEdit, SiblingPosition } from "./entry-model";
+import { indentedPlace, outdentedPlace } from "./entry-nesting";
+import type { FindPlace } from "./entry-nesting";
 import type { Entry, EntryCollections, EntryID, TaskStatus } from "./entry-schema";
 
 type EntryTx = Tx<EntryCollections>;
@@ -147,6 +149,28 @@ function movePlacement(
   const parent = row(tx, "entries", target.parentId);
   if (!parent) return null;
   return { parentId: parent.id, date: parent.date };
+}
+
+/** Returns whether the entry moved. */
+function placeEntry(tx: EntryTx, id: EntryID, findPlace: FindPlace): boolean {
+  const entry = row(tx, "entries", id);
+  const place = findPlace(
+    {
+      entry: (entryId) => row(tx, "entries", entryId),
+      siblings: (parentId, date) => entriesInScope(tx, parentId, date),
+    },
+    id,
+  );
+  if (!entry || !place) return false;
+  const { parentId, position } = place;
+  const sortKey = sortKeyFor(entriesInScope(tx, parentId, entry.date), position);
+  // A nested entry is never pinned, even one pinned on another device while it was nested, so it
+  // comes out unpinned too.
+  tx.update("entries", id, { parentId, sortKey, pinned: false });
+  if (position.kind === "end" && parentId !== null && row(tx, "entries", parentId)?.collapsed) {
+    tx.update("entries", parentId, { collapsed: false });
+  }
+  return true;
 }
 
 type NewEntry = {
@@ -320,40 +344,9 @@ export const entryMutators = {
 
   moveEntriesToDay: (tx: EntryTx, ids: EntryID[], date: Date) => moveToDay(tx, ids, date),
 
-  indentEntry: (tx: EntryTx, id: EntryID) => {
-    const entry = row(tx, "entries", id);
-    if (!entry) return false;
-    const siblings = entriesInScope(tx, entry.parentId, entry.date).sort(compareEntries);
-    const index = siblings.findIndex((candidate) => candidate.id === id);
-    const target = index > 0 ? siblings[index - 1] : undefined;
-    if (!target) return false;
-    const children = entriesInScope(tx, target.id, entry.date);
-    tx.update("entries", id, {
-      parentId: target.id,
-      sortKey: appendSortKey(children),
-      pinned: pinnedAt(target.id, entry.pinned),
-    });
-    if (target.collapsed) tx.update("entries", target.id, { collapsed: false });
-    return true;
-  },
+  indentEntry: (tx: EntryTx, id: EntryID) => placeEntry(tx, id, indentedPlace),
 
-  outdentEntry: (tx: EntryTx, id: EntryID) => {
-    const entry = row(tx, "entries", id);
-    const parent = entry?.parentId ? row(tx, "entries", entry.parentId) : undefined;
-    if (!entry || !parent) return false;
-
-    const newParentId = parent.parentId;
-    const siblings = entriesInScope(tx, newParentId, entry.date)
-      .filter((candidate) => candidate.id !== id)
-      .sort(compareEntries);
-    const parentIndex = siblings.findIndex((candidate) => candidate.id === parent.id);
-    if (parentIndex === -1) return false;
-    const sortKey = generateKeyBetween(parent.sortKey, siblings[parentIndex + 1]?.sortKey);
-    // A nested entry is never pinned, even one pinned on another device
-    // while it was nested, so it comes out unpinned.
-    tx.update("entries", id, { parentId: newParentId, sortKey, pinned: false });
-    return true;
-  },
+  outdentEntry: (tx: EntryTx, id: EntryID) => placeEntry(tx, id, outdentedPlace),
 };
 
 export type EntryActions = Actions<typeof entryMutators>;
