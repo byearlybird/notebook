@@ -1,7 +1,7 @@
 # Notebook
 
 [![Test](https://github.com/byearlybird/notebook/actions/workflows/test.yml/badge.svg)](https://github.com/byearlybird/notebook/actions/workflows/test.yml)
-[![License: FSL-1.1-ALv2](https://img.shields.io/badge/license-FSL--1.1--ALv2-blue.svg)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 A minimal, private notebook by early bird: a ruled list of notes and tasks you
 edit in place, filed under the day they belong to. Habits and your iCloud or
@@ -98,6 +98,4 @@ views, hooks and how the libs are put together.
 
 ## License
 
-[Functional Source License 1.1](LICENSE): use, change and share it for anything
-but a competing commercial product or service. Each version becomes Apache 2.0
-two years after its release.
+[Apache 2.0](LICENSE)
