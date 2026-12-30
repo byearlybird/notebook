@@ -79,8 +79,7 @@ local-first database, and signs in and syncs through
 `server/` serves the built page and its `/api/`: calendars, and the few features
 needing a model (`server/ai`). It keeps no data, logs none of the text it's sent,
 and reads no session but to check a calendar request's. `src/libs/recaps/recap-api.ts`
-is what the page and server send each other for a recap. Changing it changes the
-wire format, and an installed page can run an old client for a while.
+is what the page and server send each other for a recap.
 
 Each notebook is a StarlingDB file of its own, and a home database lists them:
 

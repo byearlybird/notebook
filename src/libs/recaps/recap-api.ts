@@ -1,7 +1,6 @@
 import * as z from "zod/mini";
 
-// `POST /api/ai/recap`, as the page sends it and the server reads it. An installed page can run an
-// old client for a while, so a change here has to keep answering what that client sends.
+// `POST /api/ai/recap`, as the page sends it and the server reads it.
 
 /**
  * About 230,000 tokens at a cautious 3 characters a token, as GPT-6 Luna's price doubles past

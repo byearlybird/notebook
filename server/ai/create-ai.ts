@@ -27,30 +27,25 @@ export function createAI(openAIKey: string): (request: Request) => Promise<Respo
     const asked = RecapRequestSchema.safeParse(body);
     if (!asked.success) {
       const issues = asked.error.issues.map(({ message, path }) => ({ message, path }));
-      return refuseRecap(400, "BAD_REQUEST", "Input validation failed", { issues });
+      return refuseRecap(400, { error: "Input validation failed", issues });
     }
     if (!allowRecapFrom(requesterIP(request))) {
-      const message = "Too many recaps requested; try again in a minute";
-      return refuseRecap(429, "TOO_MANY_REQUESTS", message);
+      return refuseRecap(429, { error: "Too many recaps requested; try again in a minute" });
     }
     try {
       return Response.json(await recapWeek(openAIKey, asked.data.text), { headers: NO_STORE });
     } catch (error) {
       // Never logged, as it may hold the text: it goes back to the sender, and nowhere else.
       const detail = failureDetail(error).slice(0, 500);
-      return refuseRecap(502, "BAD_GATEWAY", "Couldn't write a recap of that week", { detail });
+      return refuseRecap(502, { error: "Couldn't write a recap of that week", detail });
     }
   };
 }
 
 const NO_STORE = { "cache-control": "no-store" };
 
-/** Shaped as oRPC's errors, which installed pages from before the route left it still read. */
-function refuseRecap(status: number, code: string, message: string, data?: object): Response {
-  return Response.json(
-    { defined: false, code, status, message, data },
-    { status, headers: NO_STORE },
-  );
+function refuseRecap(status: number, body: { error: string } & Record<string, unknown>): Response {
+  return Response.json(body, { status, headers: NO_STORE });
 }
 
 /** Railway's edge sets this header, over any the request came with. In development nothing does. */
