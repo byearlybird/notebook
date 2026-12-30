@@ -18,8 +18,8 @@ export function SaveFailedDialog() {
       <DialogPopup>
         <DialogTitle>A change wasn't saved</DialogTitle>
         <DialogDescription>
-          Something you changed couldn't be stored on this device, so it may be gone the next time
-          the app opens. Copy anything you need, then restart to try again.
+          Something you changed couldn't be stored on this device. Copy anything you need, then
+          restart to try again.
         </DialogDescription>
         <DialogActions>
           <DialogCancel>Dismiss</DialogCancel>

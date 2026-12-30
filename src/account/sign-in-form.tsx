@@ -14,10 +14,10 @@ export function SignInForm({ onCreateAccount, onSignedIn }: SignInFormProps) {
   const heldEmail = session.kind === "signed-out" ? undefined : session.user.email;
   return (
     <DialogForm
-      title="Sign in to sync"
+      title="Sign in"
       description={
         heldEmail === undefined
-          ? "Your notes on this device join the ones in your account."
+          ? "Sign in to access your notes from all your devices. If you're not ready, you can sign in any time."
           : `Sign in as ${heldEmail} to sync your notes again.`
       }
       submitLabel="Sign in"
@@ -48,7 +48,7 @@ export function SignInForm({ onCreateAccount, onSignedIn }: SignInFormProps) {
       <DialogFormField
         name="password"
         label="Password"
-        description="Forgot it? Ask Early Bird for a reset link, and have your recovery code ready."
+        description="Forgot it? Contact support for a reset link, and have your recovery code ready."
         type="password"
         autoComplete="current-password"
       />

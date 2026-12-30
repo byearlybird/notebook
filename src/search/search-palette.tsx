@@ -86,7 +86,7 @@ export function NotebookSearch() {
       ) : null}
       {results.length > SHOWN_LIMIT ? (
         <p className="px-4 py-3 text-caption text-text-muted">
-          Showing the first {SHOWN_LIMIT} of {results.length}. Type more to narrow them.
+          Showing the first {SHOWN_LIMIT} of {results.length}. Continue typing to narrow results.
         </p>
       ) : null}
     </SearchPalette>

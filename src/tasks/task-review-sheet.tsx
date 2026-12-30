@@ -175,9 +175,7 @@ function ReviewBody({
           </p>
           <p className="text-heading wrap-anywhere">{task.text}</p>
           {parentText ? (
-            <p className="text-label text-text-muted">
-              Under {parentText}, so it moves with that entry
-            </p>
+            <p className="text-label text-text-muted">Moves with {parentText}</p>
           ) : null}
         </div>
         <div className="grid grid-cols-2 gap-2">

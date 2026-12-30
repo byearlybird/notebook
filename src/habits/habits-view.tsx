@@ -174,7 +174,7 @@ export function HabitsView() {
           <EmptyState
             icon={CalendarCheckIcon}
             title="No habits yet"
-            detail="Add one, then tick it off from each day's header on Home."
+            detail="Habits you add show up here."
           />
           <Button size="sm" aria-haspopup="dialog" onClick={() => setManaging(true)}>
             Add a habit

@@ -295,7 +295,7 @@ function RecapRequest({
     return <Working className="text-label">Recapping…</Working>;
   }
   if (!canRecap(weekStart, today, days, lanes)) {
-    return <p className="text-label text-text-muted">The recap is ready once Sunday comes.</p>;
+    return <p className="text-label text-text-muted">Check back on Sunday for the recap.</p>;
   }
   return (
     <div className="flex flex-wrap items-center gap-2">

@@ -85,7 +85,7 @@ export function TasksView() {
         <EmptyState
           icon={ListChecksIcon}
           title="No open tasks"
-          detail="Tasks you add to a day show up here until they're done."
+          detail="Tasks you add show up here until they're done."
         />
       ) : null}
       {todays.length > 0 ? (

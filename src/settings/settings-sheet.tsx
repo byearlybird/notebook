@@ -19,8 +19,7 @@ export function SettingsSheet() {
           </SettingsSection>
           <SettingsSection title="Notebooks">
             <p className="text-caption text-text-muted">
-              Each notebook keeps its own notes, tasks, habits and calendars. Search covers the open
-              one.
+              Each notebook keeps its own notes, tasks, habits and calendars.
             </p>
             <Button
               intent="secondary"

@@ -91,7 +91,7 @@ function AccountStatus({ session, onOpen, onSignOut }: AccountStatusProps) {
     case "signed-out":
       return (
         <PanelMessage
-          text="Create an account to keep your notes on all your devices."
+          text="Create an account to access your notes from all your devices."
           actions={
             <>
               <Button
@@ -182,10 +182,10 @@ function AccountDialogs({ dialog: current, onOpen }: AccountDialogsProps) {
               <p className="font-title text-display text-accent">Notebook</p>
               <p className="text-subhead font-normal text-text-muted">by Early Bird</p>
             </div>
-            <DialogTitle>Sign in to sync</DialogTitle>
+            <DialogTitle>Sign in</DialogTitle>
             <DialogDescription>
-              Keep your notes on all your devices. Everything works without an account, and you can
-              sign in any time.
+              Sign in to access your notes from all your devices. If you're not ready, you can sign
+              in any time.
             </DialogDescription>
             <DialogActions>
               <DialogCancel>Not now</DialogCancel>

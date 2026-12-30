@@ -25,7 +25,7 @@ export function CreateAccountForm({ onSignIn, onCreated }: CreateAccountFormProp
       <DialogForm
         key="login"
         title="Create an account"
-        description="Your password encrypts what you write in your notes. The server can see dates and how things are arranged, but not what they say."
+        description="Your password encrypts what you write in your notes."
         submitLabel="Continue"
         secondaryAction={
           <Button intent="ghost" onClick={onSignIn}>

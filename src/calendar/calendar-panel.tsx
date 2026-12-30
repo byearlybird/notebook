@@ -34,9 +34,7 @@ export function CalendarPanel() {
   const session = useSession();
   if (session.kind === "signed-out") {
     return (
-      <p className="text-caption text-text-muted">
-        Sign in to show the events from an iCloud or Fastmail calendar beside your days.
-      </p>
+      <p className="text-caption text-text-muted">Sign in to show calendar events in Notebook.</p>
     );
   }
   return <LinkedAccounts />;
@@ -52,8 +50,7 @@ function LinkedAccounts() {
     <div className="flex w-full flex-col gap-5">
       {accounts.length === 0 && (
         <p className="text-caption text-text-muted">
-          Show the events from your iCloud or Fastmail calendars beside your days. They're read
-          through Notebook's server, which keeps none of them.
+          Show the events from your iCloud or Fastmail calendars in Notebook.
         </p>
       )}
       {accounts.map((account) => (

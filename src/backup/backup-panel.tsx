@@ -135,9 +135,8 @@ export function BackupPanel() {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-caption text-text-muted">
-        A backup saves every entry, habit and recap to a JSON file. Restoring one replaces what this
-        notebook holds with what the file holds. Export writes your entries and habits, day by day,
-        to a Markdown file to read elsewhere.
+        A backup saves all data in this notebook to one packed file. Restoring one replaces the
+        contents of this notebook. Export writes your entries and habits to a Markdown file.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button intent="secondary" size="sm" disabled={busy} onClick={() => void backUp()}>
