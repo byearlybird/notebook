@@ -111,12 +111,20 @@ export function shortcutLabel(shortcut: Shortcut): string {
   return modifiers.join("") + (KEY_LABELS[key] ?? key);
 }
 
-function isPlainKey(press: KeyPress, allowShift = false): boolean {
-  return (allowShift || !press.shiftKey) && !press.metaKey && !press.ctrlKey && !press.altKey;
+function hasNoModifierButShift(press: KeyPress): boolean {
+  return !press.metaKey && !press.ctrlKey && !press.altKey;
 }
 
-function command(entryCommand: EntryCommand, swallow = false): KeyResult {
-  return { kind: "command", command: entryCommand, swallow };
+function hasNoModifiers(press: KeyPress): boolean {
+  return !press.shiftKey && hasNoModifierButShift(press);
+}
+
+function command(entryCommand: EntryCommand): KeyResult {
+  return { kind: "command", command: entryCommand, swallow: false };
+}
+
+function swallowingCommand(entryCommand: EntryCommand): KeyResult {
+  return { kind: "command", command: entryCommand, swallow: true };
 }
 
 /**
@@ -127,27 +135,27 @@ function command(entryCommand: EntryCommand, swallow = false): KeyResult {
 function enterResult({ text, start, end }: CaretInText, { id, kind }: KeyedEntry): KeyResult {
   if (!text.trim()) {
     return kind === "task"
-      ? command({ kind: "setKind", id, entryKind: "note" }, true)
-      : command({ kind: "outdent", id }, true);
+      ? swallowingCommand({ kind: "setKind", id, entryKind: "note" })
+      : swallowingCommand({ kind: "outdent", id });
   }
   const keepText = text.slice(0, start).trimEnd();
   const splitText = text.slice(end).trimStart();
-  if (!splitText) return command({ kind: "addBeside", id, side: "below" }, true);
-  if (!keepText) return command({ kind: "addBeside", id, side: "above" }, true);
+  if (!splitText) return swallowingCommand({ kind: "addBeside", id, side: "below" });
+  if (!keepText) return swallowingCommand({ kind: "addBeside", id, side: "above" });
   const rows = [{ text: splitText, task: null, depth: 0 }];
-  return command({ kind: "split", id, keepText, keepTask: null, rows, caretOffset: 0 }, true);
+  return swallowingCommand({ kind: "split", id, keepText, keepTask: null, rows, caretOffset: 0 });
 }
 
 function toolResult(press: KeyPress, caret: CaretInText, entry: KeyedEntry): KeyResult | null {
   const { id } = entry;
   if (matchesShortcut(press, SHORTCUTS.note)) {
-    return command({ kind: "setKind", id, entryKind: "note" }, true);
+    return swallowingCommand({ kind: "setKind", id, entryKind: "note" });
   }
   if (matchesShortcut(press, SHORTCUTS.task)) {
-    return command({ kind: "setKind", id, entryKind: "task" }, true);
+    return swallowingCommand({ kind: "setKind", id, entryKind: "task" });
   }
-  if (matchesShortcut(press, SHORTCUTS.outdent)) return command({ kind: "outdent", id }, true);
-  if (matchesShortcut(press, SHORTCUTS.indent)) return command({ kind: "indent", id }, true);
+  if (matchesShortcut(press, SHORTCUTS.outdent)) return swallowingCommand({ kind: "outdent", id });
+  if (matchesShortcut(press, SHORTCUTS.indent)) return swallowingCommand({ kind: "indent", id });
   if (matchesShortcut(press, SHORTCUTS.fold)) {
     return command({ kind: "setCollapsed", id, collapsed: true });
   }
@@ -170,25 +178,25 @@ function toolResult(press: KeyPress, caret: CaretInText, entry: KeyedEntry): Key
 function tickResult(entry: KeyedEntry): KeyResult {
   if (entry.kind !== "task") return { kind: "ignore" };
   const { id } = entry;
-  return command({ kind: "setStatus", id, status: tickedStatus(entry.status) }, true);
+  return swallowingCommand({ kind: "setStatus", id, status: tickedStatus(entry.status) });
 }
 
 export function commandFor(press: KeyPress, caret: CaretInText, entry: KeyedEntry): KeyResult {
   const { id } = entry;
   if (isComposing(press)) return { kind: "native" };
-  if (press.key === "Escape") return command({ kind: "selectFrom", id, toward: 0 }, true);
+  if (press.key === "Escape") return swallowingCommand({ kind: "selectFrom", id, toward: 0 });
   const toolPress = toolResult(press, caret, entry);
   if (toolPress) return toolPress;
   // Shift means nothing to a delete, and an iPhone's keyboard holds it at the
   // start of a row, ready for the capital it expects there.
-  if (press.key === "Backspace" && isPlainKey(press, true)) {
+  if (press.key === "Backspace" && hasNoModifierButShift(press)) {
     if (caret.start !== 0 || caret.end !== 0) return { kind: "native" };
     return entry.kind === "note"
       ? command({ kind: "mergePrevious", id })
-      : command({ kind: "setKind", id, entryKind: "note" }, true);
+      : swallowingCommand({ kind: "setKind", id, entryKind: "note" });
   }
   const collapsed = caret.start === caret.end;
-  if (press.shiftKey && isPlainKey(press, true)) {
+  if (press.shiftKey && hasNoModifierButShift(press)) {
     if (press.key === "ArrowUp" && caret.start === 0) {
       return command({ kind: "selectFrom", id, toward: -1 });
     }
@@ -199,7 +207,7 @@ export function commandFor(press: KeyPress, caret: CaretInText, entry: KeyedEntr
   if (matchesShortcut(press, SELECT_ALL) && caret.start === 0 && caret.end === caret.text.length) {
     return command({ kind: "selectDay" });
   }
-  if (!isPlainKey(press)) return { kind: "native" };
+  if (!hasNoModifiers(press)) return { kind: "native" };
 
   switch (press.key) {
     case "Enter":
@@ -248,7 +256,7 @@ export function selectionCommandFor(press: KeyPress): SelectionKeyResult {
   if (matchesShortcut(press, SHORTCUTS.outdent)) {
     return selection({ kind: "nestSelected", direction: "out" });
   }
-  if (!isPlainKey(press, true)) return { kind: "native" };
+  if (!hasNoModifierButShift(press)) return { kind: "native" };
   if (press.key === "ArrowUp" || press.key === "ArrowDown") {
     const direction = press.key === "ArrowUp" ? -1 : 1;
     return selection({ kind: "moveSelection", direction, extend: press.shiftKey });

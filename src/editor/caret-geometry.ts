@@ -117,9 +117,8 @@ export function caretLeftPx(textarea: HTMLTextAreaElement): number {
 }
 
 function offsetAtPoint(xPx: number, yPx: number, textNode: Text): number | null {
-  // caretPositionFromPoint is the standard; caretRangeFromPoint is the older
-  // WebKit one, for browsers that don't have the standard yet.
-  // The DOM types declare it everywhere, so only a runtime check can tell.
+  // Some WebKit browsers have only caretRangeFromPoint. The DOM types declare both everywhere, so
+  // only a runtime check can tell.
   if (typeof document.caretPositionFromPoint === "function") {
     const position = document.caretPositionFromPoint(xPx, yPx);
     return position?.offsetNode === textNode ? position.offset : null;

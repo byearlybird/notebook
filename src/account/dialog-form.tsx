@@ -49,7 +49,7 @@ export function DialogForm({
       if (problem) setError(problem);
     } catch (failure) {
       const message = describeError(failure);
-      // It may be a bug.
+      // describeError knows the expected failures, so any other may be a bug.
       if (message === null) console.error(failure);
       setError(message ?? "Something went wrong. Try again.");
     } finally {

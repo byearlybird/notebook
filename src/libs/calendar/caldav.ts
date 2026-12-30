@@ -38,7 +38,7 @@ export type CalDAVError =
   | { readonly kind: "refused"; readonly error: string }
   | { readonly kind: "failed"; readonly detail: string };
 
-export function describeError(error: CalDAVError, provider: CalendarProvider): string {
+export function logAndDescribeError(error: CalDAVError, provider: CalendarProvider): string {
   const name = PROVIDER_NAMES[provider];
   switch (error.kind) {
     case "wrong-password":

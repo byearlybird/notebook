@@ -70,7 +70,13 @@ export function useListedNotebooks(): readonly NotebookListing[] | undefined {
   return isEmpty ? starterList : listed;
 }
 
-export function useNotebookListActions() {
+type NotebookListActions = {
+  add: (name: string) => Promise<void>;
+  rename: (id: NotebookID, name: string) => Promise<void>;
+  remove: (id: NotebookID) => Promise<void>;
+};
+
+export function useNotebookListActions(): NotebookListActions {
   const { listed, open } = useNotebooks();
   const home = useDatabase("home");
   return {

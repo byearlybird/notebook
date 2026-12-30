@@ -5,7 +5,7 @@ import { addDays, startOfDay } from "../utils/date";
 import { notebookServer } from "../client";
 import { useCalendarAccountActions, useNotebookQuery } from "../use-notebook";
 import {
-  describeError,
+  logAndDescribeError,
   discoverCalendars,
   readCalendarObjects,
   sendThroughServer,
@@ -143,7 +143,7 @@ async function readAccounts({ accounts, actions }: ReadRequest): Promise<Calenda
         ? undefined
         : discoverCalendars(send, account.provider).then((discovery) => {
             if (!discovery.ok) {
-              errors.set(account.id, describeError(discovery.error, account.provider));
+              errors.set(account.id, logAndDescribeError(discovery.error, account.provider));
               return;
             }
             rediscovered.add(account.id);
@@ -157,7 +157,7 @@ async function readAccounts({ accounts, actions }: ReadRequest): Promise<Calenda
           .map(async ({ url }) => {
             const texts = await readCalendarObjects(send, url, fromMs, toMs);
             if (!texts.ok) {
-              errors.set(account.id, describeError(texts.error, account.provider));
+              errors.set(account.id, logAndDescribeError(texts.error, account.provider));
               unread.add(url);
             }
             return {

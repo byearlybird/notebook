@@ -22,14 +22,12 @@ export type NestingPlace = {
  */
 export type FindPlace = (reader: EntryReader, id: EntryID) => NestingPlace | undefined;
 
-/** Last under the sibling above. */
 export const indentedPlace: FindPlace = (reader, id) => {
   const entry = reader.entry(id);
   const above = entry && siblingAbove(reader, entry);
   return above && { parentId: above.id, position: { kind: "end" } };
 };
 
-/** Right after its parent. */
 export const outdentedPlace: FindPlace = (reader, id) => {
   const entry = reader.entry(id);
   if (!entry || entry.parentId === null) return undefined;

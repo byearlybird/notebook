@@ -16,7 +16,7 @@ import { save } from "../shared/save";
 import { useCalendarAccountActions, useNotebookQuery } from "../use-notebook";
 import {
   CALENDAR_PROVIDERS,
-  describeError,
+  logAndDescribeError,
   discoverCalendars,
   PROVIDER_NAMES,
   sendThroughServer,
@@ -146,7 +146,7 @@ function AddAccount({
       const error =
         discovery.error.kind === "wrong-password"
           ? `${name} didn't accept this email and app password.`
-          : describeError(discovery.error, provider);
+          : logAndDescribeError(discovery.error, provider);
       setLinking({ kind: "failed", error });
       return;
     }

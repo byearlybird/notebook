@@ -17,8 +17,8 @@ export type Recapping =
   { readonly kind: "working" } | { readonly kind: "failed"; readonly message: string };
 
 // Module state, since the week's slot can scroll out of the window and unmount while the request is
-// out, and the recap still lands. Keyed by notebook as
-// well as week, since switching notebooks keeps the page.
+// out, and the recap still lands. Keyed by notebook as well as week, since switching notebooks
+// keeps the page.
 const $recappings = map<Partial<Record<string, Recapping>>>({});
 
 export function useRecapRequest(
