@@ -1,10 +1,11 @@
-import { defineRailway, image, preserve, project, service, volume } from "railway/iac";
+import { defineRailway, github, image, preserve, project, service, volume } from "railway/iac";
 
 // Applied with `railway config apply`, not by pushing. Anything in the linked project that isn't
 // declared here gets deleted.
 export default defineRailway(() => {
-  // No source: the Deploy workflow uploads the code, so a push never deploys.
   const notebook = service("notebook", {
+    // Waits for the Test workflow, then deploys
+    source: github("byearlybird/notebook", { branch: "main", checkSuites: true }),
     build: { builder: "DOCKERFILE" },
     healthcheck: "/",
     // One, as recaps are counted in its memory (server/ai), and beside Starling

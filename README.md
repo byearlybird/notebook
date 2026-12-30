@@ -44,12 +44,8 @@ runs, as hot reloading only updates the page.
 
 ## Deploy
 
-It runs on Railway, from `Dockerfile`, in one project with its Starling. The
-Deploy workflow, started by hand, tests it, then uploads it:
-
-```sh
-gh workflow run deploy.yml --ref main
-```
+It runs on Railway, from `Dockerfile`, in one project with its Starling. A push
+to `main` deploys once its tests pass.
 
 `.railway/railway.ts` declares the project. Pushing doesn't apply a change to it;
 the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does, with `railway config plan`, then `railway config apply`. To set it up again:
@@ -58,8 +54,6 @@ the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does, with `r
 2. Set `OPENAI_API_KEY` on the `notebook` service, and `ADMIN_PASSWORD`, of at
    least 12 characters, on `starling`. Neither starts without its own.
 3. Generate a domain for `starling`, and put it in `src/starling-url.ts`.
-4. Create a token for the production environment in the project's settings, and
-   give it to the workflow with `gh secret set RAILWAY_TOKEN`.
 
 ## Accounts and sync
 
