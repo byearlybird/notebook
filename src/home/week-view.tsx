@@ -1,5 +1,5 @@
 import { Button } from "@byearlybird/ui";
-import { Fragment, memo, useEffect, useLayoutEffect, useRef } from "react";
+import { Fragment, memo, useLayoutEffect, useRef } from "react";
 import type { MouseEvent, Ref } from "react";
 import { localDayKey } from "../utils/date";
 import type { DayKey } from "../utils/date";
@@ -55,11 +55,7 @@ export function WeekView({
   const targetRef = useRef<HTMLElement>(null);
   const scrollFrameRef = useRef<number | null>(null);
   const anchorRef = useRef<ScrollAnchor | null>(null);
-  const prependRequestedRef = useRef(false);
-  const appendRequestedRef = useRef(false);
   const targetKey = localDayKey(scrollTarget);
-  const firstKey = days.at(0)?.key;
-  const lastKey = days.at(-1)?.key;
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
@@ -82,21 +78,6 @@ export function WeekView({
     anchorRef.current = anchorAt(scroller);
   });
 
-  useLayoutEffect(() => {
-    prependRequestedRef.current = false;
-  }, [firstKey]);
-
-  useLayoutEffect(() => {
-    appendRequestedRef.current = false;
-  }, [lastKey]);
-
-  useEffect(
-    () => () => {
-      if (scrollFrameRef.current !== null) window.cancelAnimationFrame(scrollFrameRef.current);
-    },
-    [],
-  );
-
   const followScroll = () => {
     if (scrollFrameRef.current !== null) return;
     scrollFrameRef.current = window.requestAnimationFrame(() => {
@@ -114,16 +95,12 @@ export function WeekView({
 
   const extendNearEdges = (scroller: HTMLDivElement) => {
     if (scroller.scrollTop < EXTEND_THRESHOLD_PX) {
-      if (prependRequestedRef.current) return;
-      prependRequestedRef.current = true;
       onExtendPast();
       return;
     }
 
     const distanceToEnd = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
-    if (distanceToEnd >= EXTEND_THRESHOLD_PX || appendRequestedRef.current) return;
-    appendRequestedRef.current = true;
-    onExtendFuture();
+    if (distanceToEnd < EXTEND_THRESHOLD_PX) onExtendFuture();
   };
 
   return (

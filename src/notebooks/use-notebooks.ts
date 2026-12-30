@@ -1,6 +1,6 @@
 import { atom } from "nanostores";
 import { createContext, use, useEffect, useMemo, useState } from "react";
-import { client, useDatabase, useQuery } from "../client";
+import { useDatabase, useQuery } from "../client";
 import { newNotebookID } from "../libs/notebooks/notebook-list";
 import type { NotebookID, NotebookListing } from "../libs/notebooks/notebook-list";
 import { findOrCreateStarterID, openNotebook, retireStarterID } from "./open-notebook";
@@ -68,32 +68,6 @@ export function useListedNotebooks(): readonly NotebookListing[] | undefined {
   if (failure) throw failure;
   /* eslint-enable typescript/only-throw-error */
   return isEmpty ? starterList : listed;
-}
-
-/**
- * A notebook is deleted from Home alone, which works offline and cannot half fail. Every device
- * that hears of it then removes its file there. The server keeps its database until the
- * account is deleted.
- *
- * Each is cleaned up once a page load: removing a file that is not here costs little. Not while it
- * is shown: removing it closes the handle the page reads, and the list that moves the page off it is
- * a query of its own, which may hear of the deletion a moment later.
- */
-const cleanedUp = new Set<string>();
-
-export function useDeletedNotebookCleanup(shownID: NotebookID | undefined) {
-  const deleted = useQuery("home", "deletedNotebooks").data;
-  useEffect(() => {
-    for (const id of deleted ?? []) {
-      const file = client.file("notebook", id);
-      if (id === shownID || cleanedUp.has(file)) continue;
-      cleanedUp.add(file);
-      client
-        .remove("notebook", id)
-        // Tried again on the next page load.
-        .catch((error: unknown) => console.error("Couldn't delete a notebook's file", error));
-    }
-  }, [deleted, shownID]);
 }
 
 export function useNotebookListActions() {

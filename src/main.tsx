@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./app/app";
 import { registerServiceWorker } from "./app/service-worker";
 import { openAtLaunch } from "./client";
+import { startKeyboardAvoidance } from "./shared/keyboard-inset";
 
 const ICONS = { size: 24 };
 
@@ -11,6 +12,7 @@ if (process.env.NODE_ENV === "production") void registerServiceWorker();
 const element = document.getElementById("root");
 if (!element) throw new Error("Missing #root element");
 document.addEventListener("contextmenu", keepSystemMenuToText);
+startKeyboardAvoidance();
 openAtLaunch();
 createRoot(element).render(
   <StrictMode>

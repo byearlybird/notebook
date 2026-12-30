@@ -2,7 +2,7 @@ import { createStarlingClient } from "@byearlybird/starling-client";
 import { createStarlingHooks } from "@byearlybird/starling-client/react";
 import { watchSyncFailing } from "./account/sync-failing";
 import { databases } from "./db";
-import type { NotebookID } from "./libs/notebooks/notebook-list";
+import type { HomeHandle, NotebookID } from "./libs/notebooks/notebook-list";
 import { DEV_STARLING_URL, STARLING_URL } from "./starling-url";
 
 const starling = createStarlingClient(databases, {
@@ -33,7 +33,24 @@ export const $isSyncFailing = watchSyncFailing(client);
  * listed, opening it could sync a notebook deleted since into the account.
  */
 export function openAtLaunch(): void {
-  client.open("home");
+  void removeDeletedNotebooks(client.open("home"));
+}
+
+/**
+ * A notebook is deleted from Home alone, which works offline and cannot half fail. Each device then
+ * removes its file here, at its next launch. The server keeps its database until the account is
+ * deleted.
+ *
+ * Only at launch: Home is asked before the page lists its notebooks, so none of these can be on
+ * screen. Removing the file of one that is would close the database the page reads.
+ */
+async function removeDeletedNotebooks(home: HomeHandle): Promise<void> {
+  try {
+    const deleted = await home.query.deletedNotebooks();
+    await Promise.all(deleted.map((id) => client.remove("notebook", id)));
+  } catch (error) {
+    console.error("Couldn't remove deleted notebooks' files", error);
+  }
 }
 
 export const { useDatabase, useQuery, useSession } = createStarlingHooks(starling);

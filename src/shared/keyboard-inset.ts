@@ -1,5 +1,4 @@
 import { atom, onMount } from "nanostores";
-import { useEffect } from "react";
 
 function measureKeyboardInsetPx(): number {
   const viewport = window.visualViewport;
@@ -34,24 +33,19 @@ onMount($keyboardInsetPx, () => {
   };
 });
 
-export function useKeyboardAvoidance(): void {
-  useEffect(() => {
-    let frame = 0;
-    const unsubscribe = $keyboardInsetPx.subscribe((keyboardInsetPx) => {
-      document.documentElement.style.setProperty("--keyboard-inset", `${keyboardInsetPx}px`);
-      cancelAnimationFrame(frame);
-      if (keyboardInsetPx === 0) return;
-      // A frame late, so the shrunken app is laid out before the scroll.
-      frame = requestAnimationFrame(() => {
-        const field = document.activeElement;
-        if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) {
-          field.scrollIntoView({ block: "nearest" });
-        }
-      });
+/** Runs for as long as the page does. */
+export function startKeyboardAvoidance(): void {
+  let frame = 0;
+  $keyboardInsetPx.subscribe((keyboardInsetPx) => {
+    document.documentElement.style.setProperty("--keyboard-inset", `${keyboardInsetPx}px`);
+    cancelAnimationFrame(frame);
+    if (keyboardInsetPx === 0) return;
+    // A frame late, so the shrunken app is laid out before the scroll.
+    frame = requestAnimationFrame(() => {
+      const field = document.activeElement;
+      if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) {
+        field.scrollIntoView({ block: "nearest" });
+      }
     });
-    return () => {
-      unsubscribe();
-      cancelAnimationFrame(frame);
-    };
-  }, []);
+  });
 }

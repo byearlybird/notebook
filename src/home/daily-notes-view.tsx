@@ -76,6 +76,11 @@ export function DailyNotesView({ initialDate }: { initialDate?: Date }) {
   const returnToToday = useEffectEvent(() => selectDate(today));
   useEffect(() => $homeTodayRequest.listen(() => returnToToday()), []);
 
+  // Scrolling near an edge asks on every frame, so only the first ask for the window shown counts.
+  const extendWindow = (extended: DateWindow) => {
+    setDateWindow((current) => (current === dateWindow ? extended : current));
+  };
+
   const openWeek = (weekStart: Date) => {
     selectDate(weekStart);
     setMode("days");
@@ -120,13 +125,13 @@ export function DailyNotesView({ initialDate }: { initialDate?: Date }) {
           scrollTarget={scrollTargetDate}
           onVisibleDateChange={followVisibleDate}
           onExtendPast={() =>
-            setDateWindow((current) => ({
-              start: addDays(current.start, -DAYS_PER_PAGE),
-              days: current.days + DAYS_PER_PAGE,
-            }))
+            extendWindow({
+              start: addDays(dateWindow.start, -DAYS_PER_PAGE),
+              days: dateWindow.days + DAYS_PER_PAGE,
+            })
           }
           onExtendFuture={() =>
-            setDateWindow((current) => ({ ...current, days: current.days + DAYS_PER_PAGE }))
+            extendWindow({ ...dateWindow, days: dateWindow.days + DAYS_PER_PAGE })
           }
         />
       )}

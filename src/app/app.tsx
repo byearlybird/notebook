@@ -10,11 +10,7 @@ import { ManageNotebooksSheet, NewNotebookDialog } from "../notebooks/manage-not
 import { shownNotebook } from "../libs/notebooks/notebook-list";
 import type { NotebookID } from "../libs/notebooks/notebook-list";
 import { $openNotebook } from "../notebooks/open-notebook";
-import {
-  NotebooksContext,
-  useDeletedNotebookCleanup,
-  useListedNotebooks,
-} from "../notebooks/use-notebooks";
+import { NotebooksContext, useListedNotebooks } from "../notebooks/use-notebooks";
 import type { Notebooks as NotebooksValue } from "../notebooks/use-notebooks";
 import { NavSidebar } from "./nav-sidebar";
 import { TabNav } from "./tab-nav";
@@ -22,7 +18,6 @@ import { $dayOpenCount, router } from "./router";
 import { NotebookSearch } from "../search/search-palette";
 import { SettingsSheet } from "../settings/settings-sheet";
 import { useCalendarSync } from "../calendar/calendar-store";
-import { useKeyboardAvoidance } from "../shared/keyboard-inset";
 
 export function App() {
   const session = useSession();
@@ -41,7 +36,6 @@ function Notebooks() {
   const listed = useListedNotebooks();
   const wanted = useStore($openNotebook);
   const open = listed && shownNotebook(listed, wanted);
-  useDeletedNotebookCleanup(open?.id);
   if (!listed || !open) return null;
   return <ShownNotebook listed={listed} open={open} />;
 }
@@ -58,7 +52,6 @@ function ShownNotebook({ listed, open }: NotebooksValue) {
 }
 
 function Notebook({ notebookID }: { notebookID: NotebookID }) {
-  useKeyboardAvoidance();
   useCalendarSync();
   const dayOpenCount = useStore($dayOpenCount);
   return (

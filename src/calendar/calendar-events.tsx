@@ -1,7 +1,9 @@
 import { CalendarBlankIcon, NotePencilIcon } from "@phosphor-icons/react";
 import { Button, Sheet, SheetCloseButton, SheetHeader, SheetPopup } from "@byearlybird/ui";
+import { useStore } from "@nanostores/react";
 import { cva } from "class-variance-authority";
-import { useEffect, useMemo, useState } from "react";
+import { atom, onMount } from "nanostores";
+import { useMemo, useState } from "react";
 import { useToday } from "../shared/use-today";
 import { absurd } from "../utils/result";
 import { formatCalendarDate, formatTime, isSameDay } from "../utils/date";
@@ -14,6 +16,15 @@ import { EventFacts } from "./event-details";
 
 type ListedEvent = DayEvent<CalendarOccurrence>;
 
+const $nowMs = atom(Date.now());
+
+onMount($nowMs, () => {
+  const tick = () => $nowMs.set(Date.now());
+  tick();
+  const interval = window.setInterval(tick, 60 * 1000);
+  return () => window.clearInterval(interval);
+});
+
 export function CalendarEvents({
   date,
   today,
@@ -25,7 +36,7 @@ export function CalendarEvents({
 }) {
   const { events, calendarName } = useDayEvents(date);
   const isToday = isSameDay(date, today);
-  const nowMs = useMinute(isToday);
+  const nowMs = useStore($nowMs);
   // Kept once the sheet closes, so it doesn't empty as it slides away.
   const [opened, setOpened] = useState<ListedEvent | null>(null);
   const [open, setOpen] = useState(false);
@@ -84,7 +95,7 @@ export function DayEventsButton({
   const today = useToday();
   const { events, calendarName } = useDayEvents(date);
   const isToday = isSameDay(date, today);
-  const nowMs = useMinute(isToday);
+  const nowMs = useStore($nowMs);
   const [open, setOpen] = useState(false);
   const [first] = events;
   if (first === undefined) return null;
@@ -225,20 +236,4 @@ function timeLabel(event: CalendarEvent): string {
     default:
       return absurd(event);
   }
-}
-
-function useMinute(ticking: boolean): number {
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  useEffect(() => {
-    if (!ticking) return;
-    const tick = () => setNowMs(Date.now());
-    // Catches up after standing still while not ticking
-    const first = window.setTimeout(tick, 0);
-    const interval = window.setInterval(tick, 60 * 1000);
-    return () => {
-      window.clearTimeout(first);
-      window.clearInterval(interval);
-    };
-  }, [ticking]);
-  return nowMs;
 }
