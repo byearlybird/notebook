@@ -210,6 +210,10 @@ const DayPane = memo(function DayPane({
       onPointerDown={(event) => {
         pressedBlankRef.current = isBlankSpace(event);
       }}
+      onMouseDown={(event) => {
+        // Leaving a blank row deletes it, before the click can tell that it was open.
+        if (isBlankSpace(event) && editor.state.get().mode === "editing") event.preventDefault();
+      }}
       onClick={addOnBlankTap}
       // Spacing sits below the entries, never above the header: a jump puts the
       // pane's top edge at the scroller's, where the header sticks.
