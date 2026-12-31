@@ -97,6 +97,17 @@ export function sliceText(source: RichText, start: number, end = source.text.len
   return richText(sliced);
 }
 
+/** Where two looks of the same words differ. */
+export function restyledRange(before: RichText, after: RichText): { start: number; end: number } {
+  const looksSameAt = (offset: number) =>
+    sameText(sliceText(before, offset, offset + 1), sliceText(after, offset, offset + 1));
+  let start = 0;
+  let end = after.text.length;
+  while (start < end && looksSameAt(start)) start += 1;
+  while (end > start && looksSameAt(end - 1)) end -= 1;
+  return { start, end };
+}
+
 export function linesOf(source: RichText): RichText[] {
   let start = 0;
   return source.text.split("\n").map((line) => {

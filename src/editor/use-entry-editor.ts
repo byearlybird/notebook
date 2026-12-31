@@ -6,12 +6,15 @@ import { save } from "../shared/save";
 import { useDebouncedSave } from "../shared/use-debounced-save";
 import { absurd } from "../utils/result";
 import type { Debounced } from "../utils/timing";
-import type { EntryActions } from "../libs/entries/entry-actions";
+import type { EntryChange } from "../libs/entries/entry-changes";
+import { createEntryHistory } from "../libs/entries/entry-history";
+import type { EntryHistory } from "../libs/entries/entry-history";
+import type { EntryWrite } from "../libs/entries/entry-writes";
 import type { EntryNode } from "../libs/entries/entry-model";
 import type { Entry, EntryID } from "../libs/entries/entry-schema";
 import { discardUnsaved, showMoveUntilSaved, showUntilSaved } from "../entries/unsaved-entries";
-import { useEntryActions } from "../use-notebook";
-import { applyCommand, IDLE, runWrite, selectionOf } from "../libs/entries/entry-commands";
+import { useEntryWriteActions } from "../use-notebook";
+import { applyCommand, IDLE, selectionOf } from "../libs/entries/entry-commands";
 import type {
   Editing,
   EditorState,
@@ -51,43 +54,70 @@ function rowsShown(nodes: EntryNode[]): RowsShown {
   return { entries: entriesById(nodes), rows: visibleRows(nodes) };
 }
 
-function perform(
-  effect: Effect,
-  actions: EntryActions,
-  saveSoon: Debounced<[EntryID, RichText]>,
-): void {
+type Writer = {
+  write: (write: EntryWrite) => Promise<readonly EntryChange[]>;
+  saveSoon: Debounced<[EntryID, RichText]>;
+  history: EntryHistory;
+  dispatch: (command: EntryCommand) => void;
+};
+
+function perform(effect: Effect, { write, saveSoon, history, dispatch }: Writer): void {
   switch (effect.kind) {
     case "saveTextSoon":
       return saveSoon.call(effect.id, effect.text);
     case "cancelPendingSave":
       return saveSoon.cancel();
     case "write": {
-      const written = runWrite(actions, effect.write);
+      const written = write(effect.write);
       if (effect.shown.length === 0) return save(written);
       for (const unsaved of effect.shown) showUntilSaved(unsaved, written);
       return;
     }
     case "move": {
-      const { id } = effect.shown;
-      const moved = effect.write === "indent" ? actions.indentEntry(id) : actions.outdentEntry(id);
-      return showMoveUntilSaved(effect.shown, moved);
+      const moved = write({ kind: effect.write, id: effect.shown.id });
+      return showMoveUntilSaved(
+        effect.shown,
+        moved.then((changes) => changes.length > 0),
+      );
     }
     case "discardUnsaved":
       return discardUnsaved(effect.id);
+    case "undo":
+    case "redo":
+      saveSoon.flush();
+      return save(
+        history[effect.kind]().then((changes) =>
+          dispatch({ kind: "showRestored", openId: effect.openId, changes }),
+        ),
+      );
     default:
       return absurd(effect);
   }
 }
 
 export function useEntryEditor(nodes: EntryNode[]): EntryEditor {
-  const actions = useEntryActions();
+  const { writeEntries, applyEntryChanges } = useEntryWriteActions();
+  const [history] = useState(() =>
+    createEntryHistory(
+      (changes) => applyEntryChanges(changes),
+      () => crypto.randomUUID(),
+    ),
+  );
+  const write = useCallback(
+    (entryWrite: EntryWrite) => {
+      const written = writeEntries(entryWrite);
+      // Folding changes what is shown, not what was written.
+      if (entryWrite.kind !== "setCollapsed") history.record(written);
+      return written;
+    },
+    [writeEntries, history],
+  );
   // Held outside React's state so that typing re-renders the row typed in and
   // nothing above it. A command also steps the latest state this way, not the
   // one its caller rendered with, as when a row reports its caret while it unmounts.
   const [state] = useState(() => atom(IDLE));
   const saveSoon = useDebouncedSave(
-    (id: EntryID, text: RichText) =>
-      save(runWrite(actions, { kind: "update", id, text, change: null })),
+    (id: EntryID, text: RichText) => save(write({ kind: "update", id, text, change: null })),
     SAVE_DELAY_MS,
   );
   const [shown] = useState(() => atom(rowsShown(nodes)));
@@ -95,17 +125,19 @@ export function useEntryEditor(nodes: EntryNode[]): EntryEditor {
   const [selection] = useState(() => computed([state, shown], selectionOf));
 
   const dispatch = useCallback(
-    (command: EntryCommand) => {
+    function dispatchCommand(command: EntryCommand): boolean {
       const before = state.get();
       const step = applyCommand(before, command, {
         newId: () => crypto.randomUUID(),
         ...shown.get(),
       });
       state.set(step.state);
-      for (const effect of step.effects) perform(effect, actions, saveSoon);
+      for (const effect of step.effects) {
+        perform(effect, { write, saveSoon, history, dispatch: dispatchCommand });
+      }
       return step.state !== before || step.effects.length > 0;
     },
-    [actions, saveSoon, state, shown],
+    [write, saveSoon, history, state, shown],
   );
 
   return useMemo(() => ({ dispatch, state, selection }), [dispatch, state, selection]);

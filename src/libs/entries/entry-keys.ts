@@ -89,8 +89,8 @@ export type ToolName = keyof typeof SHORTCUTS;
 const MOVE_UP: Shortcut = { key: "ArrowUp", mod: false, shift: false, alt: true };
 const MOVE_DOWN: Shortcut = { key: "ArrowDown", mod: false, shift: false, alt: true };
 const SELECT_ALL: Shortcut = { key: "a", mod: true, shift: false, alt: false };
-export const UNDO: Shortcut = { key: "z", mod: true, shift: false, alt: false };
-export const REDO: Shortcut = { key: "z", mod: true, shift: true, alt: false };
+const UNDO: Shortcut = { key: "z", mod: true, shift: false, alt: false };
+const REDO: Shortcut = { key: "z", mod: true, shift: true, alt: false };
 
 /**
  * The key a shortcut names. ⌥ turns a Mac's digits into symbols (⌥⌘1 reads as
@@ -192,10 +192,18 @@ function toolResult(press: KeyPress, id: EntryID): KeyResult | null {
   return null;
 }
 
+export function historyCommandFor(press: KeyPress): EntryCommand | null {
+  if (matchesShortcut(press, UNDO)) return { kind: "undo" };
+  if (matchesShortcut(press, REDO)) return { kind: "redo" };
+  return null;
+}
+
 export function commandFor(press: KeyPress, caret: CaretInText, entry: KeyedEntry): KeyResult {
   const { id } = entry;
   if (isComposing(press)) return { kind: "native" };
   if (press.key === "Escape") return swallowingCommand({ kind: "selectFrom", id, toward: 0 });
+  const historyCommand = historyCommandFor(press);
+  if (historyCommand) return swallowingCommand(historyCommand);
   const toolPress = toolResult(press, id);
   if (toolPress) return toolPress;
   if (matchesShortcut(press, MOVE_UP)) {
