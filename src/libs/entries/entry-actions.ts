@@ -355,9 +355,9 @@ export const entryMutators = {
     const index = ordered.findIndex((sibling) => sibling.id === id);
     const neighbour = ordered[index + direction];
     if (!neighbour) return;
-    const beyond = ordered[index + 2 * direction];
-    const [above, below] = direction === -1 ? [beyond, neighbour] : [neighbour, beyond];
-    tx.update("entries", id, { sortKey: generateKeyBetween(above?.sortKey, below?.sortKey) });
+    const swapped = ordered.with(index, neighbour).with(index + direction, entry);
+    const sortKey = sortKeyAt(swapped, id);
+    if (sortKey) tx.update("entries", id, { sortKey });
   },
 
   moveEntryToDay: (tx: EntryTx, id: EntryID, date: Date) => moveToDay(tx, [id], date),
