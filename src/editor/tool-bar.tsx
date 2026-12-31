@@ -23,7 +23,7 @@ const toolBar = cva(
 type ToolBarAlign = NonNullable<VariantProps<typeof toolBar>["align"]>;
 
 /**
- * Leaving the textarea commits the row, and a focused button would take the keys meant for selected
+ * Leaving the text commits the row, and a focused button would take the keys meant for selected
  * rows, so a press on the bar must not move focus. Set once on the bar: mousedown bubbles from every
  * button, and the browser moves focus only after the whole dispatch.
  */

@@ -11,7 +11,7 @@ const flat = (text: string) => ({ text, task: null, depth: 0 });
 
 const ROOM = 2;
 
-test("a paste without a line break is left to the textarea", () => {
+test("a paste without a line break is left to the text", () => {
   expect(planPaste(row("buy |"), "milk", ROOM)).toEqual({ kind: "native" });
 });
 
@@ -53,7 +53,7 @@ test("a paste over a selection replaces it", () => {
   });
 });
 
-test("a paste of only blank lines is left to the textarea", () => {
+test("a paste of only blank lines is left to the text", () => {
   expect(planPaste(row("buy |"), "\n\n", ROOM)).toEqual({ kind: "native" });
 });
 

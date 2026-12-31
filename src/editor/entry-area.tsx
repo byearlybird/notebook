@@ -116,7 +116,7 @@ function useSortableList(
       // A nested list's ghost would otherwise be appended inside the row it is dragged out of.
       fallbackOnBody: true,
       group: DRAG_GROUP,
-      filter: "textarea, [role=toolbar]",
+      filter: "[contenteditable], [role=toolbar]",
       preventOnFilter: false,
       onChoose: () => {
         platform.tapFeedback();

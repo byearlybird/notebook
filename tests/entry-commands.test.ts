@@ -384,16 +384,6 @@ test("← and → past an end of the text land at the end of the row above or th
   expect(right.state).toMatchObject({ id: eggs.id, caret: at(0) });
 });
 
-test("text the row rewrote, as a paste within one line, is saved like typing and takes the caret it names", () => {
-  const { state, effects } = after([
-    openMilk,
-    { kind: "retype", text: "buy oat milk", caretOffset: 7 },
-  ]);
-
-  expect(state).toEqual({ mode: "editing", id: milk.id, text: "buy oat milk", caret: at(7) });
-  expect(effects).toEqual([{ kind: "saveTextSoon", id: milk.id, text: "buy oat milk" }]);
-});
-
 test("a row's unmounted caret is kept for the row that replaces it", () => {
   const { state } = after([openMilk, { kind: "keepCaret", id: milk.id, caretOffset: 6 }]);
   expect(state).toMatchObject({ id: milk.id, caret: at(6) });

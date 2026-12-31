@@ -34,9 +34,8 @@ export function keyForEdit(inputType: string): "Enter" | "Backspace" | null {
 }
 
 /**
- * `native` leaves the press to the textarea. A `command` that changes nothing leaves it to the
- * textarea too, unless `swallow` keeps it from the browser, as Tab would otherwise move focus out
- * of the row.
+ * `native` leaves the press to the text. A `command` that changes nothing leaves it to the text
+ * too, unless `swallow` keeps it from the browser, as Tab would otherwise move focus out of the row.
  */
 export type KeyResult =
   | { kind: "native" }
@@ -74,6 +73,8 @@ export type ToolName = keyof typeof SHORTCUTS;
 const MOVE_UP: Shortcut = { key: "ArrowUp", mod: false, shift: false, alt: true };
 const MOVE_DOWN: Shortcut = { key: "ArrowDown", mod: false, shift: false, alt: true };
 const SELECT_ALL: Shortcut = { key: "a", mod: true, shift: false, alt: false };
+export const UNDO: Shortcut = { key: "z", mod: true, shift: false, alt: false };
+export const REDO: Shortcut = { key: "z", mod: true, shift: true, alt: false };
 
 /**
  * The key a shortcut names. ⌥ turns a Mac's digits into symbols (⌥⌘1 reads as
@@ -167,7 +168,7 @@ function toolResult(press: KeyPress, id: EntryID): KeyResult | null {
   if (matchesShortcut(press, SHORTCUTS.deleteOpen)) {
     return swallowingCommand({ kind: "askRowDelete", id });
   }
-  // Taken even from a note, which has no status, so it can't reach the textarea as a Return.
+  // Taken even from a note, which has no status, so it can't reach the text as a Return.
   if (matchesShortcut(press, SHORTCUTS.complete)) {
     return swallowingCommand({ kind: "toggleStatus", id });
   }
