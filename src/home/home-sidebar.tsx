@@ -23,7 +23,7 @@ export function HomeSidebar({
     // runs to the window's top edge; its padding keeps the switch in line.
     <aside
       aria-label="Calendar"
-      className="-mt-5 h-[calc(100%+--spacing(5))] w-85 shrink-0 overflow-y-auto border-l border-border px-5 pt-9 pb-6 max-lg:hidden"
+      className="-mt-5 h-[calc(100%+--spacing(5))] w-85 shrink-0 overflow-y-auto border-l border-border px-5 pt-10.5 pb-6 max-lg:hidden pointer-coarse:pt-9"
     >
       <div className="mb-4">
         <HomeModeSwitch mode={mode} onChange={onModeChange} className="flex w-full" />

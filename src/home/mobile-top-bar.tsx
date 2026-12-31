@@ -1,9 +1,8 @@
 import { CaretDownIcon, GearIcon } from "@phosphor-icons/react";
-import { Button, Sheet, SheetPopup } from "@byearlybird/ui";
+import { Button, Sheet, SheetPopup, SheetTop } from "@byearlybird/ui";
 import { useState } from "react";
 import { formatMonthYear } from "../utils/date";
 import { QuietButton } from "../shared/quiet-button";
-import { SheetTop } from "../shared/sheet-top";
 import { HomeModeSwitch, HomeModeToggle } from "./home-mode-switch";
 import type { HomeMode } from "./home-mode-switch";
 import { MonthCalendar } from "../shared/month-calendar";
@@ -37,7 +36,7 @@ export function MobileTopBar({
         <h1 className="flex items-center text-heading font-semibold">
           <QuietButton
             aria-haspopup="dialog"
-            className="flex items-center gap-2 [&>svg]:size-4 [&>svg]:text-text-muted"
+            className="flex items-center gap-2 pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:text-text-muted"
             onClick={() => setCalendarOpen(true)}
           >
             {formatMonthYear(selectedDate)}

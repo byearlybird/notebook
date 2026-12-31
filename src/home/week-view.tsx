@@ -231,6 +231,8 @@ const DayPane = memo(function DayPane({
                 size="icon-sm"
                 aria-label={habit.name}
                 aria-pressed={done}
+                // No 44px touch area: it would cover the button beside it.
+                className="pointer-coarse:before:content-none"
                 onClick={() => onToggleHabit(habit.id, day.key)}
               >
                 <HabitIcon icon={habit.icon} done={done} />

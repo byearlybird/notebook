@@ -9,6 +9,7 @@ import {
   Button,
   Sheet,
   SheetPopup,
+  SheetTop,
   ListRow,
   ListRowContent,
   ListRowLeading,
@@ -22,7 +23,6 @@ import {
 } from "@byearlybird/ui";
 import { useState } from "react";
 import { openNotebookSettings } from "../settings/settings-state";
-import { SheetTop } from "../shared/sheet-top";
 import { openNotebook } from "./open-notebook";
 import { $newNotebookOpen, useNotebooks } from "./use-notebooks";
 
@@ -76,7 +76,7 @@ export function NotebookSheetButton() {
         onClick={() => setSheetOpen(true)}
       >
         {/* As big as the gear beside it, which the button's own icon size would shrink. */}
-        <span className="flex [&>svg]:size-5">
+        <span className="flex [&>svg]:size-4.5 pointer-coarse:[&>svg]:size-5">
           <NotebookIcon />
         </span>
       </Button>

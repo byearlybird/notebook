@@ -1,4 +1,10 @@
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger, SidebarNavItem } from "@byearlybird/ui";
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+  SidebarNavGroup,
+  SidebarNavItem,
+} from "@byearlybird/ui";
 import { useState } from "react";
 import { formatCalendarDate, localDayFromKey } from "../utils/date";
 import { NoteDot, TaskStatusIcon } from "../editor/entry-glyph";
@@ -25,7 +31,7 @@ export function NavPinned() {
         <CollapsibleTrigger className="px-3">Pinned</CollapsibleTrigger>
       </h2>
       <CollapsiblePanel>
-        <div className="flex flex-col gap-1">
+        <SidebarNavGroup>
           {pinned.map((entry) => (
             <SidebarNavItem
               key={entry.id}
@@ -39,7 +45,7 @@ export function NavPinned() {
               </span>
             </SidebarNavItem>
           ))}
-        </div>
+        </SidebarNavGroup>
       </CollapsiblePanel>
     </Collapsible>
   );
@@ -47,7 +53,10 @@ export function NavPinned() {
 
 function EntryMark({ entry }: { entry: Entry }) {
   return (
-    <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center">
+    <span
+      aria-hidden="true"
+      className="flex size-4.5 shrink-0 items-center justify-center pointer-coarse:size-5"
+    >
       {entry.kind === "task" ? (
         <TaskStatusIcon status={entry.status} className="size-4.5" />
       ) : (

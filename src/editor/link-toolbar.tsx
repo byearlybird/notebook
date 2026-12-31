@@ -11,7 +11,6 @@ export function LinkToolbar({ linkURL }: { linkURL: string }) {
           intent="ghost"
           aria-label="Open link"
           size="xs"
-          className="relative pointer-coarse:before:absolute pointer-coarse:before:-inset-2.5"
           onClick={() => platform.openURL(linkURL)}
         >
           Open

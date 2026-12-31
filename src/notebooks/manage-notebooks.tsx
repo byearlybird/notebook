@@ -16,11 +16,11 @@ import {
   ListRowContent,
   ListRowTitle,
   SheetFooter,
+  SheetTop,
 } from "@byearlybird/ui";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { save } from "../shared/save";
-import { SheetTop } from "../shared/sheet-top";
 import { $settingsOpen, $settingsScreen } from "../settings/settings-state";
 import type { NotebookID, NotebookListing } from "../libs/notebooks/notebook-list";
 import { openNotebook } from "./open-notebook";
