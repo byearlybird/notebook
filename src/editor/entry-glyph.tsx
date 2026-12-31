@@ -26,14 +26,19 @@ export function TaskStatusIcon({ status, className }: { status: TaskStatus; clas
   return <TaskIcon weight={status === "complete" ? "fill" : "regular"} className={className} />;
 }
 
-/** A press keeps focus in the edited row's input, so it doesn't commit the row. */
+/**
+ * Drawn as small as the text beside it, so `before` carries the press area: 28px for a cursor, and on
+ * a touch screen 44px wide by the 36px between rows, so it never takes a press meant for the next.
+ *
+ * A press keeps focus in the edited row's input, so it doesn't commit the row.
+ */
 function GlyphButton({ className, ...props }: ComponentProps<"button">) {
   return (
     <button
       {...props}
       type="button"
       className={cx(
-        "relative focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none pointer-coarse:before:absolute",
+        "relative focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none before:absolute",
         className,
       )}
       onMouseDown={(event) => event.preventDefault()}
@@ -46,7 +51,7 @@ export function TaskCheckbox({ status, onToggle }: { status: TaskStatus; onToggl
     <GlyphButton
       aria-label={TASK_CHECKBOX_LABEL[status]}
       aria-pressed={status === "complete"}
-      className="mt-2 flex size-4 shrink-0 items-center justify-center rounded-detail text-text-muted transition-colors hover:text-text pointer-coarse:before:-inset-y-2 pointer-coarse:before:-right-3 pointer-coarse:before:-left-1"
+      className="mt-2 flex size-4 shrink-0 items-center justify-center rounded-detail text-text-muted transition-colors hover:text-text before:-inset-1.5 pointer-coarse:before:-inset-y-2.5 pointer-coarse:before:-right-3 pointer-coarse:before:-left-4"
       onClick={() => {
         platform.tapFeedback();
         onToggle();
@@ -63,7 +68,7 @@ export function FoldButton({ collapsed, onToggle }: { collapsed: boolean; onTogg
     <GlyphButton
       aria-expanded={!collapsed}
       aria-label={collapsed ? "Expand" : "Collapse"}
-      className="ml-2 inline-flex h-4.5 items-center rounded-control px-1.5 align-middle text-text-muted transition-colors hover:text-text aria-[expanded=false]:bg-border pointer-coarse:before:-inset-y-2 pointer-coarse:before:-right-3 pointer-coarse:before:-left-1"
+      className="ml-2 inline-flex h-4.5 items-center rounded-control px-1.5 align-middle text-text-muted transition-colors hover:text-text aria-[expanded=false]:bg-border before:-inset-x-0.5 before:-inset-y-1.25 pointer-coarse:before:-inset-y-2.25 pointer-coarse:before:-right-4 pointer-coarse:before:-left-1"
       onClick={(event) => {
         // It sits in the row's text, where a click opens the row for editing.
         event.stopPropagation();
@@ -79,7 +84,7 @@ export function PinButton({ onUnpin }: { onUnpin: () => void }) {
   return (
     <GlyphButton
       aria-label="Unpin"
-      className="mt-2 mr-2 flex size-4 shrink-0 items-center justify-center rounded-detail text-accent transition-opacity hover:opacity-70 pointer-coarse:before:-inset-2"
+      className="mt-2 mr-2 flex size-4 shrink-0 items-center justify-center rounded-detail text-accent transition-opacity hover:opacity-70 before:-inset-1.5 pointer-coarse:before:-inset-x-3.5 pointer-coarse:before:-inset-y-2.5"
       onClick={onUnpin}
     >
       <PushPinIcon weight="fill" className="size-4" />
