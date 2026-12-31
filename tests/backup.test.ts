@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { backUpNotebook } from "../src/libs/backup/backup-actions";
+import { piecesOf } from "../src/libs/entries/rich-text";
 import { NotebookBackupSchema } from "../src/libs/backup/backup-schema";
 import type { NotebookBackup } from "../src/libs/backup/backup-schema";
 import { dayKey, notebookActions, openTestNotebook } from "./testing";
@@ -179,6 +180,21 @@ test("an entry stored without a valid kind is left out of the backup, which stil
   ]);
   expect(backup.entries.map((entry) => entry.text).sort()).toEqual(["groceries", "milk"]);
   expect(NotebookBackupSchema.safeParse(json).success).toBe(true);
+});
+
+test("a backup carries formatting, with what a newer app says of it, and outlives pieces it can't read", async () => {
+  await writeSample();
+  const groceries = (await space.query("entries")).find((entry) => entry.text === "groceries")!;
+  const pieces = [{ text: "groceries", bold: true as const, colour: "red" }];
+  await space.update("entries", groceries.id, { pieces });
+
+  const backup = await backupThroughFile(space);
+  const saved = backup.entries.find((entry) => entry.id === groceries.id)!;
+  expect(piecesOf(saved)).toEqual(pieces);
+
+  const damaged = { ...backup, entries: [{ ...saved, pieces: [{ words: 1 }] }] };
+  const [read] = NotebookBackupSchema.parse(damaged).entries;
+  expect(piecesOf(read!)).toEqual([{ text: "groceries" }]);
 });
 
 test("deleting all data empties every collection", async () => {

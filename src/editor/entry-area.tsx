@@ -16,6 +16,7 @@ import { EntryToolbar } from "./entry-toolbar";
 import { useEditingOf, useIsSelecting, useSelectedOf } from "./use-entry-editor";
 import type { EntryEditor } from "./use-entry-editor";
 import { canFold, canLift, canNest, canPin, MAX_NESTING_DEPTH } from "../libs/entries/visible-rows";
+import { textOf } from "../libs/entries/rich-text";
 import { platform } from "../platform/platform";
 
 const HOLD_TO_DRAG_MS = 300;
@@ -237,7 +238,7 @@ function EntryItem({
   const selected = useSelectedOf(editor, node.id);
   const selecting = useIsSelecting(editor);
   const { dispatch } = editor;
-  const current: Content = editing ? { ...node, text: editing.text } : node;
+  const current: Content = editing ? { ...node, ...textOf(editing) } : node;
   const caret = editing ? editing.caret : null;
   const row = {
     depth,
@@ -251,7 +252,7 @@ function EntryItem({
   return (
     <EntryRow
       entry={node}
-      text={current.text}
+      text={textOf(current)}
       treeHeight={row.treeHeight}
       caret={caret}
       selected={selected}
@@ -274,33 +275,30 @@ function EntryItem({
         ) : undefined
       }
       pinButton={node.pinned ? <PinButton onUnpin={togglePinned} /> : undefined}
-      toolbar={
-        caret === null ? undefined : (
-          <EntryToolbar
-            kind={current.kind}
-            onSetKind={(entryKind) => dispatch({ kind: "setKind", id, entryKind })}
-            onIndent={canNest(row) ? () => dispatch({ kind: "indent", id }) : undefined}
-            onOutdent={canLift(row) ? () => dispatch({ kind: "outdent", id }) : undefined}
-            menu={
-              <EntryMenu
-                status={current.status}
-                pinned={node.pinned}
-                disabled={current.text.trim() === ""}
-                actions={{
-                  onToggleStatus: toggleStatus,
-                  onTogglePinned: canPin(row) ? togglePinned : undefined,
-                  onMoveToDate: canPin(row)
-                    ? () => dispatch({ kind: "askRowDate", id })
-                    : undefined,
-                  onCopy: () => void copyText(copiedText(current, node.children)),
-                  onDelete: () => dispatch({ kind: "askRowDelete", id }),
-                  onSelect: () => dispatch({ kind: "selectFrom", id, toward: 0 }),
-                }}
-              />
-            }
-          />
-        )
-      }
+      toolbar={(styleTools) => (
+        <EntryToolbar
+          kind={current.kind}
+          onSetKind={(entryKind) => dispatch({ kind: "setKind", id, entryKind })}
+          onIndent={canNest(row) ? () => dispatch({ kind: "indent", id }) : undefined}
+          onOutdent={canLift(row) ? () => dispatch({ kind: "outdent", id }) : undefined}
+          styleTools={styleTools}
+          menu={
+            <EntryMenu
+              status={current.status}
+              pinned={node.pinned}
+              disabled={current.text.trim() === ""}
+              actions={{
+                onToggleStatus: toggleStatus,
+                onTogglePinned: canPin(row) ? togglePinned : undefined,
+                onMoveToDate: canPin(row) ? () => dispatch({ kind: "askRowDate", id }) : undefined,
+                onCopy: () => void copyText(copiedText(current, node.children)),
+                onDelete: () => dispatch({ kind: "askRowDelete", id }),
+                onSelect: () => dispatch({ kind: "selectFrom", id, toward: 0 }),
+              }}
+            />
+          }
+        />
+      )}
     >
       {canFold(row) && !collapsed ? (
         <EntryArea nodes={node.children} parentId={node.id} depth={depth + 1} editor={editor} />

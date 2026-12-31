@@ -5,6 +5,7 @@ import { compareEntries, withContent } from "../libs/entries/entry-model";
 import type { SiblingPosition } from "../libs/entries/entry-model";
 import type { Entry, EntryID } from "../libs/entries/entry-schema";
 import type { UnsavedEntry, UnsavedMove } from "../libs/entries/entry-unsaved";
+import { sameText, textOf } from "../libs/entries/rich-text";
 
 export const $unsavedEntries = atom<UnsavedEntry[]>([]);
 
@@ -73,7 +74,7 @@ function laidOver(entry: UnsavedEntry, earlier: UnsavedEntry | undefined): Unsav
     case "content":
       return { ...entry, filing: entry.filing ?? earlier.filing };
     case "text":
-      return { ...earlier, content: { ...earlier.content, text: entry.text } };
+      return { ...earlier, content: { ...earlier.content, ...textOf(entry) } };
     default:
       return absurd(entry);
   }
@@ -87,11 +88,11 @@ export function discardUnsaved(id: EntryID): void {
 function shows(row: Entry, entry: UnsavedEntry): boolean {
   switch (entry.kind) {
     case "content": {
-      const { kind, text, status } = entry.content;
-      return row.kind === kind && row.text === text && row.status === status;
+      const { content } = entry;
+      return row.kind === content.kind && row.status === content.status && sameText(row, content);
     }
     case "text":
-      return row.text === entry.text;
+      return sameText(row, entry);
     default:
       return absurd(entry);
   }
@@ -152,7 +153,7 @@ export function withUnsaved(
   const rows = stored.map((row) => {
     const shown = byId.get(row.id);
     if (!shown) return row;
-    return shown.kind === "text" ? { ...row, text: shown.text } : withContent(row, shown.content);
+    return shown.kind === "text" ? { ...row, ...textOf(shown) } : withContent(row, shown.content);
   });
 
   const places = new Map<EntryID, UnsavedPlace>();

@@ -44,8 +44,7 @@ test("a tree copies as a nested Markdown list, and pastes back as it was", () =>
   );
   expect(planPaste({ text: "", start: 0, end: 0 }, copied, 2)).toEqual({
     kind: "split",
-    keepText: "Trip\nin May",
-    keepTask: "incomplete",
+    keep: { text: "Trip\nin May", task: "incomplete" },
     rows: [
       { text: "Book", task: "complete", depth: 1 },
       { text: "Window seat", task: null, depth: 2 },

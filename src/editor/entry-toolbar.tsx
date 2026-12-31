@@ -11,12 +11,14 @@ export function EntryToolbar({
   onSetKind,
   onIndent,
   onOutdent,
+  styleTools,
   menu,
 }: {
   kind: EntryKind;
   onSetKind: (kind: EntryKind) => void;
   onIndent?: () => void;
   onOutdent?: () => void;
+  styleTools: ReactNode;
   menu: ReactNode;
 }) {
   return (
@@ -42,6 +44,8 @@ export function EntryToolbar({
         </ToggleGroup>
       </ToolGroup>
       <ToolGroup>
+        {styleTools}
+        <ToolDivider />
         <ToolButton tool="outdent" label="Outdent" onClick={onOutdent}>
           <TextOutdentIcon />
         </ToolButton>

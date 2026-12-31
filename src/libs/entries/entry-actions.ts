@@ -10,6 +10,9 @@ import type { Content, ContentEdit, SiblingPosition } from "./entry-model";
 import { indentedPlace, outdentedPlace } from "./entry-nesting";
 import type { FindPlace } from "./entry-nesting";
 import type { Entry, EntryCollections, EntryID, TaskStatus } from "./entry-schema";
+import type { SplitText } from "./entry-paste";
+import { joinText, NO_TEXT, textOf } from "./rich-text";
+import type { RichText } from "./rich-text";
 
 type EntryTx = Tx<EntryCollections>;
 
@@ -18,13 +21,15 @@ const { insert, row, rows } = recordsIn<EntryCollections>();
 /** Writes only the content fields, so an edit never overwrites another device's placement changes. */
 function writeContent(tx: EntryTx, entry: Entry, content: Content): void {
   const next = withContent(entry, content);
-  const { text } = next;
+  const { text, pieces } = next;
+  // An entry never formatted doesn't gain the field.
+  const written = pieces || entry.pieces ? { text, pieces: pieces ?? null } : { text };
   tx.update(
     "entries",
     entry.id,
     next.kind === "task"
-      ? { kind: "task", text, status: next.status }
-      : { kind: "note", text, status: null },
+      ? { ...written, kind: "task", status: next.status }
+      : { ...written, kind: "note", status: null },
   );
 }
 
@@ -183,8 +188,6 @@ type NewEntry = {
 
 export type SplitPart = { id: EntryID; content: Content; parentId: EntryID | null };
 
-export type SplitKeep = { text: string; task: TaskStatus | null };
-
 export type MoveTarget = { kind: "day"; date: Date } | { kind: "child"; parentId: EntryID };
 
 /**
@@ -203,7 +206,7 @@ export const entryMutators = {
     insert(tx, "entries", entry);
   },
 
-  splitEntry: (tx: EntryTx, id: EntryID, keep: SplitKeep, parts: SplitPart[]) => {
+  splitEntry: (tx: EntryTx, id: EntryID, keep: SplitText, parts: SplitPart[]) => {
     const entry = row(tx, "entries", id);
     if (!entry) return;
     const partsByParent = Map.groupBy(parts, (part) => part.parentId);
@@ -213,8 +216,8 @@ export const entryMutators = {
     if (!siblingKeys) return;
     const kept: Content =
       keep.task === null
-        ? { ...entry, text: keep.text }
-        : { kind: "task", text: keep.text, status: keep.task };
+        ? { ...entry, ...textOf(keep) }
+        : { kind: "task", ...textOf(keep), status: keep.task };
     writeContent(tx, entry, kept);
 
     const insertAll = (rows: SplitPart[], sortKeys: string[], parentId: EntryID | null) => {
@@ -237,18 +240,18 @@ export const entryMutators = {
   },
 
   /** Children the entry gained from another device meanwhile are left to show at the top level. */
-  mergeEntry: (tx: EntryTx, id: EntryID, intoId: EntryID, text: string) => {
+  mergeEntry: (tx: EntryTx, id: EntryID, intoId: EntryID, text: RichText) => {
     const into = row(tx, "entries", intoId);
     if (!into) return;
-    writeContent(tx, into, { ...into, text: into.text + text });
+    writeContent(tx, into, { ...into, ...joinText(into, text) });
     tx.delete("entries", id);
   },
 
-  mergeNextEntry: (tx: EntryTx, id: EntryID, nextId: EntryID, text: string) => {
+  mergeNextEntry: (tx: EntryTx, id: EntryID, nextId: EntryID, text: RichText) => {
     const entry = row(tx, "entries", id);
     const next = row(tx, "entries", nextId);
     if (!entry || !next) return;
-    writeContent(tx, entry, { ...entry, text: text + next.text });
+    writeContent(tx, entry, { ...entry, ...joinText(text, next) });
     tx.delete("entries", nextId);
   },
 
@@ -293,7 +296,7 @@ export const entryMutators = {
       tx.delete("entries", id);
       return;
     }
-    writeContent(tx, current, { ...current, text: "" });
+    writeContent(tx, current, { ...current, ...NO_TEXT });
   },
 
   /**

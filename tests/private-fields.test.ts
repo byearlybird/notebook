@@ -2,6 +2,7 @@ import { createAccountKey } from "@byearlybird/starling-client";
 import { memoryFiles } from "@byearlybird/starling-client/worker/memory";
 import type { SyncRequest } from "@byearlybird/starling-db";
 import { expect, spyOn, test } from "bun:test";
+import { richText } from "../src/libs/entries/rich-text";
 import { newNotebookID } from "../src/libs/notebooks/notebook-list";
 import { createTestClient, dayKey } from "./testing";
 
@@ -43,6 +44,15 @@ test("the server never sees what a person wrote", async () => {
     content: { kind: "note", text: "met Grace", status: null },
     parentId: null,
   });
+  await notebook.mutate.createEntry({
+    date: new Date(2026, 8, 1),
+    content: {
+      kind: "note",
+      ...richText([{ text: "told " }, { text: "Edsger", bold: true }]),
+      status: null,
+    },
+    parentId: null,
+  });
   await notebook.mutate.addHabit({ name: "Meds", icon: "pill" });
   await notebook.mutate.saveRecap(dayKey("2026-08-31"), "A hard week", "2026-09-07T00:00:00Z");
   await notebook.mutate.addCalendarAccount(
@@ -60,6 +70,6 @@ test("the server never sees what a person wrote", async () => {
   expect(seen).toContain("2026-09-01");
   expect(seen).toContain("2026-08-31");
   expect(seen).not.toMatch(
-    /Therapy|met Grace|Meds|pill|A hard week|icloud|"ada"|hunter2|ada@example|caldav\.test|Family/,
+    /Therapy|met Grace|Edsger|bold|Meds|pill|A hard week|icloud|"ada"|hunter2|ada@example|caldav\.test|Family/,
   );
 });

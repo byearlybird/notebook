@@ -2,6 +2,7 @@ import * as z from "zod/mini";
 import { DayKeySchema } from "../../utils/date";
 import { IDSchema } from "../../utils/id";
 import type { Stored } from "../collections";
+import { PiecesSchema } from "./rich-text";
 
 export type EntryID = string;
 
@@ -17,6 +18,8 @@ const common = {
   pinned: z.boolean(),
   collapsed: z.boolean(),
   text: z.string(),
+  /** How the text looks: see `RichText`. Null once formatting is taken off, to overwrite it. */
+  pieces: PiecesSchema,
 };
 
 export const EntrySchema = z.discriminatedUnion("kind", [

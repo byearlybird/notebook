@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { EntryActions } from "../src/libs/entries/entry-actions";
 import { compareEntries } from "../src/libs/entries/entry-model";
 import type { Entry } from "../src/libs/entries/entry-schema";
+import { piecesOf, richText } from "../src/libs/entries/rich-text";
+import type { RichText } from "../src/libs/entries/rich-text";
 import { dayKey, insertAll, notebookActions, openTestNotebook, placement } from "./testing";
 import type { TestNotebook } from "./testing";
 
@@ -144,7 +146,7 @@ test("mergeNextEntry sets the text as last typed with the next entry's after it,
   const next = entry({ text: "eggs", sortKey: "a1" });
   await insertAll(space, [kept, next]);
 
-  await entryActions.mergeNextEntry(kept.id, next.id, "buy milk and ");
+  await entryActions.mergeNextEntry(kept.id, next.id, { text: "buy milk and " });
 
   expect(await allEntries()).toEqual([{ ...kept, text: "buy milk and eggs" }]);
 });
@@ -153,7 +155,7 @@ test("mergeNextEntry changes nothing when the next entry is gone", async () => {
   const kept = entry({ text: "buy" });
   await insertAll(space, [kept]);
 
-  await entryActions.mergeNextEntry(kept.id, crypto.randomUUID(), "buy milk");
+  await entryActions.mergeNextEntry(kept.id, crypto.randomUUID(), { text: "buy milk" });
 
   expect(await allEntries()).toEqual([kept]);
 });
@@ -179,7 +181,7 @@ test("mergeEntry appends the text as last typed to another entry and removes it"
   const merged = entry({ text: " and", sortKey: "a1" });
   await insertAll(space, [into, merged]);
 
-  await entryActions.mergeEntry(merged.id, into.id, " and eggs");
+  await entryActions.mergeEntry(merged.id, into.id, { text: " and eggs" });
 
   expect(await allEntries()).toEqual([{ ...into, text: "buy milk and eggs" }]);
 });
@@ -188,7 +190,7 @@ test("mergeEntry leaves the entry alone when the one it would join is gone", asy
   const kept = entry({ text: "kept" });
   await insertAll(space, [kept]);
 
-  await entryActions.mergeEntry(kept.id, crypto.randomUUID(), kept.text);
+  await entryActions.mergeEntry(kept.id, crypto.randomUUID(), { text: kept.text });
 
   expect(await allEntries()).toEqual([kept]);
 });
@@ -452,4 +454,61 @@ test("moveEntriesToDay files each last on the day in the order given, passing ov
   expect(alreadyThere.sortKey < (movedNewer?.sortKey ?? "")).toBe(true);
   expect((movedNewer?.sortKey ?? "") < (movedOlder?.sortKey ?? "")).toBe(true);
   expect(await stored(child.id)).toMatchObject({ parentId: newer.id, date: dayKey("2026-09-04") });
+});
+
+const buyMilk = richText([{ text: "buy " }, { text: "milk", bold: true }]);
+
+async function lookOf(id: Entry["id"]): Promise<RichText["pieces"]> {
+  return piecesOf((await stored(id))!);
+}
+
+test("formatting is stored beside the text, and taking it off takes it out of what is stored", async () => {
+  const row = entry();
+  await insertAll(space, [row]);
+
+  await entryActions.updateEntry(row.id, [{ kind: "setText", ...buyMilk }]);
+  expect((await stored(row.id))?.text).toBe("buy milk");
+  expect(await lookOf(row.id)).toEqual([{ text: "buy " }, { text: "milk", bold: true }]);
+
+  await entryActions.updateEntry(row.id, [{ kind: "setKind", entryKind: "task" }]);
+  expect(await lookOf(row.id)).toEqual([{ text: "buy " }, { text: "milk", bold: true }]);
+
+  await entryActions.updateEntry(row.id, [{ kind: "setText", text: "buy milk" }]);
+  expect(await lookOf(row.id)).toEqual([{ text: "buy milk" }]);
+});
+
+test("text an older app wrote over a formatted entry is kept, plain, through a later edit", async () => {
+  const row = entry({ ...buyMilk });
+  await insertAll(space, [row]);
+
+  await space.update("entries", row.id, { text: "buy oat milk" });
+  expect(await lookOf(row.id)).toEqual([{ text: "buy oat milk" }]);
+
+  await entryActions.updateEntry(row.id, [{ kind: "setKind", entryKind: "task" }]);
+  expect(await stored(row.id)).toMatchObject({ text: "buy oat milk", pieces: null });
+});
+
+test("a plain entry never gains the formatting field", async () => {
+  await entryActions.createEntry({ date: day, content: note("plain"), parentId: null });
+  const [row] = await allEntries();
+  await entryActions.updateEntry(row!.id, [{ kind: "setText", text: "plain still" }]);
+
+  expect(await stored(row!.id)).not.toHaveProperty("pieces");
+});
+
+test("splitting and joining rows keeps the formatting of both", async () => {
+  const row = entry({ ...buyMilk });
+  await insertAll(space, [row]);
+  const newId = crypto.randomUUID();
+  const mi = richText([{ text: "buy " }, { text: "mi", bold: true }]);
+  const lk = richText([{ text: "lk", bold: true }]);
+
+  await entryActions.splitEntry(row.id, { ...mi, task: null }, [
+    { id: newId, content: { kind: "note", ...lk, status: null }, parentId: null },
+  ]);
+  expect(await lookOf(row.id)).toEqual([{ text: "buy " }, { text: "mi", bold: true }]);
+  expect(await lookOf(newId)).toEqual([{ text: "lk", bold: true }]);
+
+  await entryActions.mergeEntry(newId, row.id, lk);
+  expect(await lookOf(row.id)).toEqual([{ text: "buy " }, { text: "milk", bold: true }]);
 });

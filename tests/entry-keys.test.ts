@@ -123,8 +123,7 @@ test("Enter inside the text splits it at the caret, trimming both halves", () =>
     taken({
       kind: "split",
       id,
-      keepText: "buy milk",
-      keepTask: null,
+      keep: { text: "buy milk", task: null },
       rows: [{ text: "and eggs", task: null, depth: 0 }],
       caretOffset: 0,
     }),
@@ -134,7 +133,7 @@ test("Enter inside the text splits it at the caret, trimming both halves", () =>
 test("Enter over a selection splits around it, dropping the selected text", () => {
   const selection = { ...caret("buy |milk and eggs"), end: 13 };
   expect(commandFor(press("Enter"), selection, note)).toMatchObject({
-    command: { kind: "split", keepText: "buy", rows: [{ text: "eggs" }] },
+    command: { kind: "split", keep: { text: "buy" }, rows: [{ text: "eggs" }] },
   });
 });
 

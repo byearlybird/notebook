@@ -2,6 +2,7 @@ import type { DayKey } from "../../utils/date";
 import type { Content, SiblingPosition } from "./entry-model";
 import type { NestingPlace } from "./entry-nesting";
 import type { EntryID } from "./entry-schema";
+import type { RichText } from "./rich-text";
 
 /**
  * Live queries re-read only after a write commits, so views lay these over what is stored, and a
@@ -10,7 +11,7 @@ import type { EntryID } from "./entry-schema";
  */
 export type UnsavedEntry =
   | { kind: "content"; id: EntryID; content: Content; filing?: Filing }
-  | { kind: "text"; id: EntryID; text: string };
+  | ({ kind: "text"; id: EntryID } & RichText);
 
 type Filing = {
   date: DayKey;
