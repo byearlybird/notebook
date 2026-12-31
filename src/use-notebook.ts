@@ -6,6 +6,7 @@ import type { NotebookID } from "./libs/notebooks/notebook-list";
 import { useNotebooks } from "./notebooks/use-notebooks";
 import type { RecapActions } from "./libs/recaps/recap-actions";
 import type { EntryActions } from "./libs/entries/entry-actions";
+import type { EntryWriteActions } from "./libs/entries/entry-writes";
 import { useLastRead } from "./shared/use-last-read";
 
 export function useNotebook(): NotebookDb {
@@ -38,6 +39,7 @@ export function useNotebookQuery<Name extends keyof Queries>(
 }
 
 export const useEntryActions = (): EntryActions => useNotebook().mutate;
+export const useEntryWriteActions = (): EntryWriteActions => useNotebook().mutate;
 export const useHabitActions = (): HabitActions => useNotebook().mutate;
 export const useRecapActions = (): RecapActions => useNotebook().mutate;
 export const useCalendarAccountActions = (): CalendarAccountActions => useNotebook().mutate;

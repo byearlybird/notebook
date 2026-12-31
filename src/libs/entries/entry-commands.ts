@@ -1,15 +1,17 @@
 import { absurd } from "../../utils/result";
 import { localDayFromKey, localDayKey } from "../../utils/date";
 import type { DayKey } from "../../utils/date";
-import type { EntryActions, MoveTarget, SplitPart } from "./entry-actions";
+import type { SplitPart } from "./entry-actions";
+import type { EntryChange, EntryFields } from "./entry-changes";
 import { contentOfKind, edited, tickedStatus } from "./entry-model";
-import type { Content, ContentEdit, SiblingPosition } from "./entry-model";
+import type { Content, SiblingPosition } from "./entry-model";
 import { indentedPlace, outdentedPlace, siblingAbove } from "./entry-nesting";
 import type { EntryReader } from "./entry-nesting";
 import type { Entry, EntryID, EntryKind, TaskStatus } from "./entry-schema";
 import type { UnsavedEntry, UnsavedMove } from "./entry-unsaved";
 import type { SplitRow, SplitText } from "./entry-paste";
-import { joinText, NO_TEXT, textOf, trimText } from "./rich-text";
+import type { ContentChange, EntryWrite, PlacementWrite } from "./entry-writes";
+import { joinText, NO_TEXT, restyledRange, sameText, textOf, trimText } from "./rich-text";
 import type { RichText } from "./rich-text";
 import { canFold, canLift, canNest, canPin, isLeaf, neighbour, rowsBetween } from "./visible-rows";
 import type { VisibleRow } from "./visible-rows";
@@ -51,40 +53,6 @@ export type SelectionPrompt = { kind: "date" | "delete"; cancelsTo: "typing" | "
 export type Editing = Extract<EditorState, { mode: "editing" }>;
 
 export const IDLE: EditorState = { mode: "idle" };
-
-type PlacementWrite =
-  | { kind: "move"; entryId: EntryID; target: MoveTarget; orderedIds: EntryID[] }
-  | { kind: "reorder"; id: EntryID; direction: 1 | -1 }
-  | { kind: "indent"; id: EntryID }
-  | { kind: "outdent"; id: EntryID }
-  | { kind: "setCollapsed"; id: EntryID; collapsed: boolean };
-
-type ContentChange = Extract<ContentEdit, { kind: "setKind" | "setStatus" }>;
-
-export type EntryWrite =
-  | PlacementWrite
-  | {
-      kind: "create";
-      id: EntryID;
-      date: Date;
-      content: Content;
-      parentId: EntryID | null;
-      position: SiblingPosition;
-    }
-  /**
-   * `change` applies to the content as stored at the time, so neither overwrites a field it doesn't
-   * name.
-   */
-  | { kind: "update"; id: EntryID; text: RichText | null; change: ContentChange | null }
-  | { kind: "split"; id: EntryID; keep: SplitText; parts: SplitPart[] }
-  | { kind: "merge"; id: EntryID; intoId: EntryID; text: RichText }
-  | { kind: "mergeNext"; id: EntryID; nextId: EntryID; text: RichText }
-  | { kind: "deleteEmpty"; id: EntryID }
-  | { kind: "setPinned"; ids: EntryID[]; pinned: boolean }
-  | { kind: "setStatuses"; ids: EntryID[]; status: TaskStatus }
-  | { kind: "nest"; ids: EntryID[]; direction: "in" | "out" }
-  | { kind: "moveToDay"; ids: EntryID[]; date: Date }
-  | { kind: "deleteEntries"; ids: EntryID[] };
 
 export type EntryCommand =
   | PlacementWrite
@@ -135,7 +103,14 @@ export type EntryCommand =
   | { kind: "askRowDate"; id: EntryID }
   | { kind: "askRowDelete"; id: EntryID }
   | { kind: "cancelPrompt" }
-  | { kind: "nestSelected"; direction: "in" | "out" };
+  | { kind: "nestSelected"; direction: "in" | "out" }
+  | { kind: "undo" }
+  | { kind: "redo" }
+  /**
+   * Follows an undo or redo, once it is in, to where it changed something. `openId` is the row open
+   * when it was asked for: one it deletes can leave the page, and so close, before this comes.
+   */
+  | { kind: "showRestored"; openId: EntryID | null; changes: readonly EntryChange[] };
 
 export type Effect =
   | { kind: "saveTextSoon"; id: EntryID; text: RichText }
@@ -143,7 +118,9 @@ export type Effect =
   /** `shown` is laid over the stored rows until the write reads back. */
   | { kind: "write"; write: EntryWrite; shown: UnsavedEntry[] }
   | { kind: "move"; write: "indent" | "outdent"; shown: UnsavedMove }
-  | { kind: "discardUnsaved"; id: EntryID };
+  | { kind: "discardUnsaved"; id: EntryID }
+  /** Saves what is still to be saved first, as that is what was done last. */
+  | { kind: "undo" | "redo"; openId: EntryID | null };
 
 export type EditorContext = {
   newId: () => EntryID;
@@ -464,6 +441,69 @@ function askOfRow(editing: Editing, context: EditorContext, kind: SelectionPromp
   return { state: asked.state, effects: [...selected.effects, ...asked.effects] };
 }
 
+function richTextOf(fields: EntryFields | null): RichText | null {
+  if (fields?.text === undefined) return null;
+  return textOf({ text: fields.text, pieces: fields.pieces });
+}
+
+/** Where the texts stop being the same, from the start or, for `end`, from the end. */
+function differenceIn(before: string, after: string, edge: "start" | "end"): number {
+  const shorter = Math.min(before.length, after.length);
+  let start = 0;
+  while (start < shorter && before[start] === after[start]) start += 1;
+  if (edge === "start") return start;
+  let same = 0;
+  while (same < shorter - start && before.at(-1 - same) === after.at(-1 - same)) same += 1;
+  return after.length - same;
+}
+
+/** The row an undo or redo leaves the caret in, if it changed any row's text. */
+function restoredRow(changes: readonly EntryChange[], isOpenGone: boolean): Editing | null {
+  const added = changes.find(({ before }) => before === null);
+  const addedText = added && richTextOf(added.after);
+  if (addedText) return { mode: "editing", id: added.id, ...addedText, caret: caretAt(0) };
+  for (const { id, before, after } of changes.toReversed()) {
+    const old = richTextOf(before);
+    const text = richTextOf(after);
+    if (!old || !text) continue;
+    if (sameText(old, text) && !isOpenGone) continue;
+    const isOnlyRestyled = old.text === text.text && !isOpenGone;
+    if (isOnlyRestyled) {
+      return {
+        mode: "editing",
+        id,
+        ...text,
+        caret: { kind: "range", ...restyledRange(old, text) },
+      };
+    }
+    // Text that comes back from a row that goes is put after the caret, where that row was split off.
+    const caret = caretAt(differenceIn(old.text, text.text, isOpenGone ? "start" : "end"));
+    return { mode: "editing", id, ...text, caret };
+  }
+  return null;
+}
+
+function showRestored(
+  state: EditorState,
+  openId: EntryID | null,
+  changes: readonly EntryChange[],
+): Step {
+  const effects = changes.map(({ id }): Effect => ({ kind: "discardUnsaved", id }));
+  const isOpenGone = changes.some(({ id, after }) => id === openId && after === null);
+  if (state.mode === "idle" && isOpenGone) {
+    return { state: restoredRow(changes, isOpenGone) ?? IDLE, effects };
+  }
+  if (state.mode !== "editing") return { state, effects };
+  const own = changes.find(({ id }) => id === state.id);
+  const isRowGone = own?.after === null;
+  const replaced = richTextOf(own?.before ?? null);
+  // Typed in since the undo was asked for, so the row keeps what it holds.
+  if (replaced && !sameText(trimText(replaced), trimText(state))) return { state, effects };
+  const row = restoredRow(changes, isRowGone);
+  if (!row) return { state: isRowGone ? IDLE : state, effects };
+  return { state: row, effects: own ? effects : [...commit(state).effects, ...effects] };
+}
+
 /**
  * Pure: `useEntryEditor` holds the state and carries the effects out. A command that changes
  * nothing returns the state it was given.
@@ -721,53 +761,15 @@ export function applyCommand(
     case "move":
     case "reorder":
       return { state, effects: [write(command)] };
+    case "undo":
+    case "redo":
+      return {
+        state,
+        effects: [{ kind: command.kind, openId: state.mode === "editing" ? state.id : null }],
+      };
+    case "showRestored":
+      return showRestored(state, command.openId, command.changes);
     default:
       return absurd(command);
-  }
-}
-
-export function runWrite(actions: EntryActions, entryWrite: EntryWrite): Promise<unknown> {
-  switch (entryWrite.kind) {
-    case "create":
-      return actions.createEntry(entryWrite);
-    case "update": {
-      const { text, change } = entryWrite;
-      const edits: ContentEdit[] = [];
-      if (text !== null) edits.push({ kind: "setText", ...text });
-      if (change) edits.push(change);
-      return actions.updateEntry(entryWrite.id, edits);
-    }
-    case "split": {
-      const { id, keep, parts } = entryWrite;
-      return actions.splitEntry(id, keep, parts);
-    }
-    case "merge":
-      return actions.mergeEntry(entryWrite.id, entryWrite.intoId, entryWrite.text);
-    case "mergeNext":
-      return actions.mergeNextEntry(entryWrite.id, entryWrite.nextId, entryWrite.text);
-    case "deleteEmpty":
-      return actions.deleteEmptyEntry(entryWrite.id);
-    case "deleteEntries":
-      return actions.deleteEntries(entryWrite.ids);
-    case "moveToDay":
-      return actions.moveEntriesToDay(entryWrite.ids, entryWrite.date);
-    case "move":
-      return actions.moveEntry(entryWrite.entryId, entryWrite.target, entryWrite.orderedIds);
-    case "reorder":
-      return actions.reorderEntry(entryWrite.id, entryWrite.direction);
-    case "indent":
-      return actions.indentEntry(entryWrite.id);
-    case "outdent":
-      return actions.outdentEntry(entryWrite.id);
-    case "setCollapsed":
-      return actions.setCollapsed(entryWrite.id, entryWrite.collapsed);
-    case "setPinned":
-      return actions.setPinned(entryWrite.ids, entryWrite.pinned);
-    case "setStatuses":
-      return actions.setStatuses(entryWrite.ids, entryWrite.status);
-    case "nest":
-      return actions.nestEntries(entryWrite.ids, entryWrite.direction);
-    default:
-      return absurd(entryWrite);
   }
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { applyCommand, IDLE, runWrite, selectionOf } from "../src/libs/entries/entry-commands";
+import { applyCommand, IDLE, selectionOf } from "../src/libs/entries/entry-commands";
 import type {
   EditorContext,
   EditorState,
@@ -156,7 +156,9 @@ test("adding an event files its title at the end of the day and opens a note nes
     context,
   );
   await Promise.all(
-    effects.flatMap((effect) => (effect.kind === "write" ? [runWrite(actions, effect.write)] : [])),
+    effects.flatMap((effect) =>
+      effect.kind === "write" ? [actions.writeEntries(effect.write)] : [],
+    ),
   );
 
   const stored = await space.query("entries");
@@ -747,7 +749,7 @@ test("an update changes what is stored at the time, so a status set elsewhere is
   const stored = { ...task("unused", "call the vet", "complete"), id: nextEntryID() };
   await insertAll(space, [stored]);
 
-  await runWrite(actions, {
+  await actions.writeEntries({
     kind: "update",
     id: stored.id,
     text: { text: "call the vet today" },
@@ -758,7 +760,7 @@ test("an update changes what is stored at the time, so a status set elsewhere is
     status: "complete",
   });
 
-  await runWrite(actions, {
+  await actions.writeEntries({
     kind: "update",
     id: stored.id,
     text: { text: "call" },
@@ -769,4 +771,100 @@ test("an update changes what is stored at the time, so a status set elsewhere is
     status: "incomplete",
   });
   await space.close();
+});
+
+test("undoing in the open row puts back its text, with the caret where it differs", () => {
+  const { state } = after([
+    openMilk,
+    { kind: "type", text: "buy oat milk" },
+    {
+      kind: "showRestored",
+      openId: milk.id,
+      changes: [{ id: milk.id, before: { text: "buy oat milk" }, after: { text: "buy milk" } }],
+    },
+  ]);
+
+  expect(state).toEqual({ mode: "editing", id: milk.id, text: "buy milk", caret: at(4) });
+});
+
+test("undoing formatting selects the words it was on", () => {
+  const pieces = [{ text: "buy " }, { text: "oat", bold: true as const }, { text: " milk" }];
+  const { state } = after([
+    openMilk,
+    { kind: "type", text: "buy oat milk", pieces },
+    {
+      kind: "showRestored",
+      openId: milk.id,
+      changes: [
+        {
+          id: milk.id,
+          before: { text: "buy oat milk", pieces },
+          after: { text: "buy oat milk", pieces: null },
+        },
+      ],
+    },
+  ]);
+
+  expect(state).toMatchObject({ text: "buy oat milk", caret: { start: 4, end: 7 } });
+});
+
+test("undoing a split closes the row it made and opens the one it came from where it was cut", () => {
+  const { state, effects } = after([
+    openEggs,
+    {
+      kind: "showRestored",
+      openId: eggs.id,
+      changes: [
+        { id: milk.id, before: { text: "buy" }, after: { text: "buy milk" } },
+        { id: eggs.id, before: { text: "eggs" }, after: null },
+      ],
+    },
+  ]);
+
+  expect(state).toEqual({ mode: "editing", id: milk.id, text: "buy milk", caret: at(3) });
+  // Closing a row the ordinary way would write to it.
+  expect(effects.map((effect) => effect.kind)).toEqual(["discardUnsaved", "discardUnsaved"]);
+});
+
+test("text typed while an undo was under way is kept", () => {
+  const { state } = after([
+    openMilk,
+    { kind: "type", text: "buy oat milk today" },
+    {
+      kind: "showRestored",
+      openId: milk.id,
+      changes: [{ id: milk.id, before: { text: "buy oat milk" }, after: { text: "buy milk" } }],
+    },
+  ]);
+
+  expect(state).toMatchObject({ text: "buy oat milk today" });
+});
+
+test("an undo opens no row unless one was open", () => {
+  const { state } = after([
+    {
+      kind: "showRestored",
+      openId: null,
+      changes: [{ id: "new-1", before: null, after: { text: "eggs" } }],
+    },
+  ]);
+
+  expect(state).toEqual(IDLE);
+});
+
+test("a row an undo deletes still leads to the one it came from, having closed first", () => {
+  const { state } = after([
+    openEggs,
+    { kind: "blur", id: eggs.id },
+    {
+      kind: "showRestored",
+      openId: eggs.id,
+      changes: [
+        { id: milk.id, before: { text: "buy milk" }, after: { text: "buy milk" } },
+        { id: eggs.id, before: { text: "" }, after: null },
+      ],
+    },
+  ]);
+
+  expect(state).toEqual({ mode: "editing", id: milk.id, text: "buy milk", caret: at(8) });
 });

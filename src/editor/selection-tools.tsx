@@ -23,7 +23,7 @@ import {
 import { useEffect, useEffectEvent, useState } from "react";
 import type { EntryNode } from "../libs/entries/entry-model";
 import { copiedRows } from "../libs/entries/entry-copy";
-import { selectionCommandFor } from "../libs/entries/entry-keys";
+import { historyCommandFor, selectionCommandFor } from "../libs/entries/entry-keys";
 import type { SelectionKeyResult } from "../libs/entries/entry-keys";
 import { useLastRead } from "../shared/use-last-read";
 import { copyText } from "../utils/copy-text";
@@ -163,11 +163,17 @@ function useSelectionKeys(editor: EntryEditor, run: (result: SelectionKeyResult)
   const runKey = useEffectEvent(run);
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      const { mode } = editor.state.get();
       // The press that selected the rows from inside a row was that row's, and reaches here after it.
-      if (editor.state.get().mode !== "selecting" || event.defaultPrevented) return;
+      if (mode === "editing" || event.defaultPrevented) return;
       const focused = document.activeElement;
       if (focused && focused !== document.body && !focused.closest("[data-entry-page]")) return;
-      if (runKey(selectionCommandFor(event))) event.preventDefault();
+      const historyCommand = historyCommandFor(event);
+      const result: SelectionKeyResult = historyCommand
+        ? { kind: "command", command: historyCommand }
+        : selectionCommandFor(event);
+      if (mode === "idle" && !historyCommand) return;
+      if (runKey(result)) event.preventDefault();
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);

@@ -1,22 +1,13 @@
 import { isCoarsePointer } from "@byearlybird/ui";
 import { cx } from "class-variance-authority";
 import { Slice } from "prosemirror-model";
-import { history, redo, undo } from "prosemirror-history";
 import { EditorState, Plugin, TextSelection } from "prosemirror-state";
 import type { Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Caret, EntryCommand } from "../libs/entries/entry-commands";
-import {
-  commandFor,
-  keyForEdit,
-  matchesShortcut,
-  REDO,
-  styleForEdit,
-  styleForPress,
-  UNDO,
-} from "../libs/entries/entry-keys";
+import { commandFor, keyForEdit, styleForEdit, styleForPress } from "../libs/entries/entry-keys";
 import type { CaretInText, KeyedEntry, KeyPress, KeyResult } from "../libs/entries/entry-keys";
 import { findLinks, linkAround } from "../libs/entries/entry-links";
 import { KIND_LABEL } from "../libs/entries/entry-model";
@@ -49,7 +40,7 @@ const typedLinks = new Plugin({
   },
 });
 
-const plugins = [history(), typedLinks];
+const plugins = [typedLinks];
 
 /**
  * An iPhone's keyboard turns Shift on by itself at the start of a row, for
@@ -117,7 +108,6 @@ function offsetAtColumn(view: EditorView, line: "first" | "last", leftPx: number
 
 function showText(view: EditorView, text: RichText, caret: Caret): void {
   const doc = docOf(text);
-  // Reset only for text the row didn't type itself, so what was typed can still be undone.
   if (!doc.eq(view.state.doc)) view.updateState(EditorState.create({ doc, plugins }));
   view.focus();
   const { start, end } =
@@ -191,19 +181,10 @@ export function EntryInput({
     return style !== null;
   }
 
-  function runHistory(event: KeyboardEvent, view: EditorView): boolean {
-    if (matchesShortcut(event, UNDO)) undo(view.state, view.dispatch);
-    else if (matchesShortcut(event, REDO)) redo(view.state, view.dispatch);
-    else return false;
-    return true;
-  }
-
   /** Returning true keeps the press from ProseMirror. */
   const pressKey = useEffectEvent((view: EditorView, event: KeyboardEvent): boolean => {
     const taken =
-      run(commandFor(asPressed(event), caretIn(view), entry), view) ||
-      runStyle(event, view) ||
-      runHistory(event, view);
+      run(commandFor(asPressed(event), caretIn(view), entry), view) || runStyle(event, view);
     if (taken) {
       event.preventDefault();
       nativeKeyRef.current = null;
@@ -217,8 +198,8 @@ export function EntryInput({
   const runEdit = useEffectEvent((view: EditorView, { inputType }: InputEvent): boolean => {
     const keyPressed = nativeKeyRef.current;
     nativeKeyRef.current = null;
-    if (inputType === "historyUndo") undo(view.state, view.dispatch);
-    if (inputType === "historyRedo") redo(view.state, view.dispatch);
+    if (inputType === "historyUndo") dispatch({ kind: "undo" });
+    if (inputType === "historyRedo") dispatch({ kind: "redo" });
     const style = styleForEdit(inputType);
     if (style) toggle(view, style);
     // The system's text menu offers styles the text can't hold, such as underline.
