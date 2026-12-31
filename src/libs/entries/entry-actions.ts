@@ -21,13 +21,15 @@ const { insert, row, rows } = recordsIn<EntryCollections>();
 /** Writes only the content fields, so an edit never overwrites another device's placement changes. */
 function writeContent(tx: EntryTx, entry: Entry, content: Content): void {
   const next = withContent(entry, content);
-  const { text } = next;
+  const { text, pieces } = next;
+  // An entry never formatted doesn't gain the field.
+  const written = pieces || entry.pieces ? { text, pieces: pieces ?? null } : { text };
   tx.update(
     "entries",
     entry.id,
     next.kind === "task"
-      ? { kind: "task", text, status: next.status }
-      : { kind: "note", text, status: null },
+      ? { ...written, kind: "task", status: next.status }
+      : { ...written, kind: "note", status: null },
   );
 }
 

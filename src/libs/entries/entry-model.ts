@@ -120,12 +120,14 @@ export function withKind(content: Content, kind: EntryKind): Content {
  */
 export function withContent(placement: Omit<Entry, keyof Content>, content: Content): Entry {
   const { id, createdAt, date, sortKey, parentId, pinned, collapsed } = placement;
-  const base = { id, createdAt, date, sortKey, parentId, pinned, collapsed };
+  const { text, pieces } = textOf(content);
+  const base = { id, createdAt, date, sortKey, parentId, pinned, collapsed, text };
+  const formatted = pieces ? { ...base, pieces } : base;
   switch (content.kind) {
     case "task":
-      return { ...base, kind: "task", text: content.text, status: content.status };
+      return { ...formatted, kind: "task", status: content.status };
     case "note":
-      return { ...base, kind: "note", text: content.text, status: null };
+      return { ...formatted, kind: "note", status: null };
     default:
       // A row read from storage isn't checked, and one with no valid kind
       // would otherwise come back as undefined and slip through as a missing entry.

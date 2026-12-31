@@ -5,6 +5,7 @@ import { KIND_LABEL } from "../libs/entries/entry-model";
 import type { Entry } from "../libs/entries/entry-schema";
 import { offsetUnderPoint, selectedOffsets } from "./text-offsets";
 import type { Caret, EntryCommand } from "../libs/entries/entry-commands";
+import type { RichText } from "../libs/entries/rich-text";
 import { platform } from "../platform/platform";
 import { EntryInput } from "./entry-input";
 import { EntryText } from "./entry-text";
@@ -39,7 +40,7 @@ export function EntryRow({
   children,
 }: {
   entry: Entry;
-  text: string;
+  text: RichText;
   treeHeight: number;
   caret: Caret | null;
   selected: boolean;
@@ -49,7 +50,8 @@ export function EntryRow({
   glyph: ReactNode;
   foldButton?: ReactNode;
   pinButton?: ReactNode;
-  toolbar?: ReactNode;
+  /** Shown while the row is open, around the tools for its text. */
+  toolbar: (styleTools: ReactNode) => ReactNode;
   children?: ReactNode;
 }) {
   const { id, kind } = entry;
@@ -57,6 +59,9 @@ export function EntryRow({
 
   /** While rows are selected a plain press adds or removes one; ⌘ starts a selection without a hold. */
   function selectionPress(event: MouseEvent): EntryCommand | null {
+    // React also sends presses in the menus and dialogs opened from the row.
+    const isInRow = event.target instanceof Node && event.currentTarget.contains(event.target);
+    if (!isInRow) return null;
     const isInEditor =
       event.target instanceof Element &&
       event.target.closest("[contenteditable], [role=toolbar]") !== null;
@@ -95,6 +100,7 @@ export function EntryRow({
               caret={caret}
               nestRoom={nestRoom}
               dispatch={dispatch}
+              toolbar={toolbar}
               className={entryText({
                 status,
                 className:
@@ -120,7 +126,7 @@ export function EntryRow({
                 }
                 const offset =
                   offsetUnderPoint(event.currentTarget, event.clientX, event.clientY) ??
-                  text.length;
+                  text.text.length;
                 const range = dragged ?? { start: offset, end: offset };
                 dispatch({ kind: "open", id, caret: { kind: "range", ...range } });
               }}
@@ -137,7 +143,9 @@ export function EntryRow({
                 className: "pointer-events-none whitespace-pre-wrap wrap-anywhere",
               })}
             >
-              <span className="invisible">{text || KIND_LABEL[kind]}</span>
+              <span className="invisible">
+                {text.text ? <EntryText text={text} /> : KIND_LABEL[kind]}
+              </span>
               <span className="pointer-events-auto">{foldButton}</span>
             </p>
           ) : null}
@@ -160,8 +168,6 @@ export function EntryRow({
           pinButton
         )}
       </div>
-      {/* Outside the row's box, whose captured presses would otherwise include its menu's. */}
-      {toolbar}
 
       {/* pr-2 takes back the -mx-2 each nested row bleeds out by, so deeper rows don't push past the right edge. */}
       {children ? <div className="mt-1 pr-2 pl-8">{children}</div> : null}

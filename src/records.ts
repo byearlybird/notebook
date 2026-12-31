@@ -30,7 +30,7 @@ export type NotebookSchema = Stored<Records>;
 
 /** The server can read the rest: dates, pins, how entries nest, and which are tasks or done. */
 export const PRIVATE_FIELDS = {
-  entries: ["text"],
+  entries: ["text", "pieces"],
   habits: ["name", "icon"],
   recaps: ["summary"],
   calendarAccounts: ["provider", "username", "appPassword", "addresses", "calendars"],

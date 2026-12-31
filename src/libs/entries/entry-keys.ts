@@ -1,7 +1,7 @@
 import type { EntryID, EntryKind } from "./entry-schema";
 import type { EntryCommand } from "./entry-commands";
-import { sliceText, trimTextEnd, trimTextStart } from "./rich-text";
-import type { RichText } from "./rich-text";
+import { sliceText, TEXT_STYLES, trimTextEnd, trimTextStart } from "./rich-text";
+import type { RichText, TextStyle } from "./rich-text";
 
 /** A DOM keyboard event fits as is; React's, which lacks `isComposing`, does not. */
 export type KeyPress = Pick<
@@ -34,6 +34,18 @@ export function keyForEdit(inputType: string): "Enter" | "Backspace" | null {
   return null;
 }
 
+/** The style the system's own text menu asked for. */
+export function styleForEdit(inputType: string): TextStyle | null {
+  if (inputType === "formatBold") return "bold";
+  if (inputType === "formatItalic") return "italic";
+  if (inputType === "formatStrikeThrough") return "strikethrough";
+  return null;
+}
+
+export function styleForPress(press: KeyPress): TextStyle | null {
+  return TEXT_STYLES.find((style) => matchesShortcut(press, SHORTCUTS[style])) ?? null;
+}
+
 /**
  * `native` leaves the press to the text. A `command` that changes nothing leaves it to the text
  * too, unless `swallow` keeps it from the browser, as Tab would otherwise move focus out of the row.
@@ -63,6 +75,9 @@ export const SHORTCUTS = {
   // Firefox keeps ⇧⌘P for a private window and never passes it on; the button still pins there.
   pin: { key: "p", mod: true, shift: true, alt: false },
   moveToDate: { key: "m", mod: true, shift: true, alt: false },
+  bold: { key: "b", mod: true, shift: false, alt: false },
+  italic: { key: "i", mod: true, shift: false, alt: false },
+  strikethrough: { key: "x", mod: true, shift: true, alt: false },
   copy: { key: "c", mod: true, shift: false, alt: false },
   delete: { key: "Backspace", mod: false, shift: false, alt: false },
   /** While typing, where ⌫ alone deletes text. */
