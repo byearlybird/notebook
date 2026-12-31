@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { copiedRows, copiedText } from "../src/libs/entries/entry-copy";
 import { planPaste } from "../src/libs/entries/entry-paste";
+import { richText } from "../src/libs/entries/rich-text";
 import type { EntryNode } from "../src/libs/entries/entry-model";
 import type { TaskStatus } from "../src/libs/entries/entry-schema";
 import { placement } from "./testing";
@@ -52,6 +53,30 @@ test("a tree copies as a nested Markdown list, and pastes back as it was", () =>
     ],
     caretOffset: 20,
   });
+});
+
+test("formatted rows copy as Markdown, line by line, and paste back formatted", () => {
+  const text = richText([
+    { text: "Trip", bold: true },
+    { text: " in\nMay, ", bold: true },
+    { text: "or June" },
+  ]);
+  const trip = { ...taskNode("trip", "", "incomplete"), ...text };
+  const copied = copiedRows([trip, node("pack", "Pack")], new Set(["trip", "pack"]));
+
+  expect(copied).toBe("- [ ] **Trip in**\n  **May,** or June\n- Pack");
+  expect(planPaste({ text: "", start: 0, end: 0 }, copied, 2)).toMatchObject({
+    keep: {
+      task: "incomplete",
+      ...richText([
+        { text: "Trip in", bold: true },
+        { text: "\n" },
+        { text: "May,", bold: true },
+        { text: " or June" },
+      ]),
+    },
+  });
+  expect(copiedText(trip, [])).toBe("**Trip in**\n**May,** or June");
 });
 
 test("selected rows copy as a list in reading order, indented from the shallowest of them", () => {

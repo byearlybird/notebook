@@ -97,6 +97,15 @@ export function sliceText(source: RichText, start: number, end = source.text.len
   return richText(sliced);
 }
 
+export function linesOf(source: RichText): RichText[] {
+  let start = 0;
+  return source.text.split("\n").map((line) => {
+    const from = start;
+    start += line.length + 1;
+    return sliceText(source, from, from + line.length);
+  });
+}
+
 export function trimTextStart(source: RichText): RichText {
   return sliceText(source, source.text.length - source.text.trimStart().length);
 }

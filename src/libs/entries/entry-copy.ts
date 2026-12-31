@@ -1,4 +1,4 @@
-import { entryLines, entryTreeLines } from "./entry-markdown";
+import { entryLines, entryTreeLines, textLines } from "./entry-markdown";
 import type { MarkdownTree } from "./entry-markdown";
 import type { Content } from "./entry-model";
 import type { EntryID } from "./entry-schema";
@@ -6,7 +6,7 @@ import type { EntryID } from "./entry-schema";
 type SelectableEntry = Content & { id: EntryID; children: readonly SelectableEntry[] };
 
 export function copiedText(entry: Content, children: readonly MarkdownTree[]): string {
-  if (children.length === 0) return entry.text;
+  if (children.length === 0) return textLines(entry).join("\n");
   return entryTreeLines({ ...entry, children }).join("\n");
 }
 
@@ -23,7 +23,7 @@ export function copiedRows(
 
   const [only] = rows;
   if (!only) return "";
-  if (rows.length === 1) return only.entry.text;
+  if (rows.length === 1) return textLines(only.entry).join("\n");
   const shallowest = Math.min(...rows.map((row) => row.depth));
   return rows.flatMap((row) => entryLines(row.entry, row.depth - shallowest)).join("\n");
 }

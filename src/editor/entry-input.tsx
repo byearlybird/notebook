@@ -23,6 +23,7 @@ import { KIND_LABEL } from "../libs/entries/entry-model";
 import { planPaste } from "../libs/entries/entry-paste";
 import { NO_TEXT } from "../libs/entries/rich-text";
 import type { RichText, TextStyle } from "../libs/entries/rich-text";
+import { readMarkdown } from "../libs/entries/text-markdown";
 import { platform } from "../platform/platform";
 import { absurd } from "../utils/result";
 import { activeStyles, docOf, textIn, toggleStyle } from "./entry-doc";
@@ -93,6 +94,14 @@ function caretIn(view: EditorView): CaretInText {
     end: selection.to,
     measureLine: () => ({ first: view.endOfTextblock("up"), last: view.endOfTextblock("down") }),
   };
+}
+
+/** The slice is read from the HTML, so its look counts only where it spells the same words. */
+function pastedText(pasted: string, data: DataTransfer | null, slice: Slice): RichText {
+  if (data?.getData("text/html")) return { ...textIn(slice.content), text: pasted };
+  const read = readMarkdown(pasted);
+  // A slice of plain text already looks like the text it lands in.
+  return read.pieces ? read : { ...textIn(slice.content), text: pasted };
 }
 
 function insertText(view: EditorView, text: RichText): void {
@@ -232,8 +241,7 @@ export function EntryInput({
       const plan = planPaste(caretIn(view), pasted, nestRoom);
       switch (plan.kind) {
         case "native":
-          // The slice is read from the HTML, so its look counts only where it spells the same words.
-          return insertText(view, { ...textIn(slice.content), text: pasted });
+          return insertText(view, pastedText(pasted, data, slice));
         case "insert": {
           const { tr } = view.state;
           tr.replaceWith(0, tr.doc.content.size, docOf(plan).children);
