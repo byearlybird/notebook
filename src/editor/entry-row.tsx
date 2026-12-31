@@ -241,11 +241,7 @@ export function EntryRow({
                   dispatch({ kind: "split", id, keepText, keepTask, rows, caretOffset });
                 }
               }}
-              onBlur={(event) => {
-                // The row stays open under its own menu, which hands focus back as it closes.
-                if (event.relatedTarget?.closest("[role=menu]")) return;
-                dispatch({ kind: "blur", id });
-              }}
+              onBlur={() => dispatch({ kind: "blur", id })}
               onKeyDown={(event) => {
                 const textarea = event.currentTarget;
                 const press = asPressed(event.nativeEvent);
