@@ -1,3 +1,4 @@
+import { platform } from "#platform";
 import {
   Button,
   Field,
@@ -201,9 +202,7 @@ function AddAccount({
         />
         <FieldDescription>
           Not your {name} password: one made for Notebook alone, which you can revoke.{" "}
-          <TextButton
-            onClick={() => window.open(APP_PASSWORD_HELP[provider], "_blank", "noopener")}
-          >
+          <TextButton onClick={() => platform.openURL(APP_PASSWORD_HELP[provider])}>
             How to make one
           </TextButton>
         </FieldDescription>

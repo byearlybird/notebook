@@ -1,3 +1,4 @@
+import { platform } from "#platform";
 import { useStore } from "@nanostores/react";
 import { map } from "nanostores";
 import { Err, Ok } from "../utils/result";
@@ -72,7 +73,7 @@ async function requestSummary(outline: string): Promise<Result<string, string>> 
   try {
     const body: RecapRequest = { text: outline };
     // Without the token: the route doesn't need to know who asks.
-    const response = await fetch("/api/ai/recap", {
+    const response = await platform.server.fetch(new URL("ai/recap", platform.server.url), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),

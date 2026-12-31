@@ -1,3 +1,4 @@
+import { platform } from "#platform";
 import {
   DownloadSimpleIcon,
   FileTextIcon,
@@ -42,11 +43,11 @@ export function BackupPanel() {
     setStatus({ kind: "busy" });
     try {
       const { backup, skipped } = await db.query.backUpNotebook();
-      downloadFile(
-        `${notebookSlug(open.name)}-backup-${localDayKey(new Date())}.json`,
-        JSON.stringify(backup, null, 2),
-        "application/json",
-      );
+      await platform.saveTextFile({
+        name: `${notebookSlug(open.name)}-backup-${localDayKey(new Date())}.json`,
+        text: JSON.stringify(backup, null, 2),
+        type: "application/json",
+      });
       if (skipped.length === 0) {
         setStatus({ kind: "idle" });
         return;
@@ -67,7 +68,11 @@ export function BackupPanel() {
     try {
       const now = new Date();
       const markdown = notebookMarkdown(open.name, await db.query.markdownSource(), now);
-      downloadFile(`${notebookSlug(open.name)}-${localDayKey(now)}.md`, markdown, "text/markdown");
+      await platform.saveTextFile({
+        name: `${notebookSlug(open.name)}-${localDayKey(now)}.md`,
+        text: markdown,
+        type: "text/markdown",
+      });
       setStatus({ kind: "idle" });
     } catch (error) {
       console.error("Failed to export the notebook", error);
@@ -236,13 +241,4 @@ function notebookSlug(notebookName: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-|-$/g, "");
   return slug || "notebook";
-}
-
-function downloadFile(name: string, text: string, type: string): void {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([text], { type }));
-  link.download = name;
-  link.click();
-  // Safari starts the download after the click returns, so the URL outlives it a moment.
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }

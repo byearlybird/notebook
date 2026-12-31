@@ -1,3 +1,4 @@
+import { platform } from "#platform";
 import {
   ArrowSquareOutIcon,
   CalendarBlankIcon,
@@ -55,10 +56,7 @@ function DetailFacts({ details }: { details: EventDetails }) {
       )}
       {link !== null && (
         <Fact icon={<ArrowSquareOutIcon />} label="Link">
-          <TextButton
-            className="text-left wrap-anywhere"
-            onClick={() => window.open(link, "_blank", "noopener")}
-          >
+          <TextButton className="text-left wrap-anywhere" onClick={() => platform.openURL(link)}>
             {new URL(link).host}
           </TextButton>
         </Fact>
