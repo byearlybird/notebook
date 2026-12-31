@@ -271,7 +271,6 @@ export function EntryRow({
                 dispatch({ kind: "open", id, caret: { kind: "range", ...range } });
               }}
             >
-              {/* The text stays the first child, where the caret's offsets are read from. */}
               {text}
               {foldButton}
             </p>
