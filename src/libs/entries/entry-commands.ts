@@ -71,8 +71,8 @@ export type EntryCommand =
   /** An empty note at the end of the day. */
   | { kind: "add"; date: Date }
   /**
-   * Adds a note, unless a blank one is open at the end of the day. Or only leaves the selection, so
-   * ending one never adds a stray note.
+   * Adds a note unless a blank one is open there, or only leaves the selection, so ending one never
+   * adds a stray note.
    */
   | { kind: "pressBlank"; date: Date }
   | { kind: "addBeside"; id: EntryID; side: "above" | "below" }
@@ -561,9 +561,11 @@ export function applyCommand(
     case "pressBlank": {
       if (selection) return { state: IDLE, effects: [] };
       const last = rows.findLast((row) => row.dayKey === localDayKey(command.date));
-      const editing = last?.depth === 0 ? editingOf(last.id) : null;
-      // The note it would add is already open; another in its place would show both for a moment.
-      if (editing && isBlank(editing) && entries.get(editing.id)?.kind === "note") return unchanged;
+      const editing = last ? editingOf(last.id) : null;
+      const isTopLevelNote = last?.depth === 0 && entries.get(last.id)?.kind === "note";
+      const isBlankNoteOpen = isTopLevelNote && editing !== null && isBlank(editing);
+      // Another in its place would show both until the delete reads back.
+      if (isBlankNoteOpen) return unchanged;
       return add(state, context, command.date, null, "note", { kind: "end" });
     }
     case "addEventNote":
