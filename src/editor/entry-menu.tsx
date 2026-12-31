@@ -129,11 +129,11 @@ export function EntryMenu({
 }
 
 const menuAction = cva(
-  "flex min-h-9 w-full cursor-default items-center gap-3 rounded-detail px-3 text-control select-none focus-visible:outline-2 focus-visible:outline-focus-ring aria-disabled:text-text-disabled pointer-coarse:min-h-11 [&>svg]:size-4",
+  "flex min-h-9 w-full cursor-default items-center gap-3 rounded-detail px-3 text-control select-none focus-visible:outline-2 focus-visible:outline-focus-ring disabled:text-text-disabled pointer-coarse:min-h-11 [&>svg]:size-4",
   {
     variants: {
       intent: {
-        default: "text-text not-aria-disabled:hover:bg-surface-hover [&>svg]:text-text-muted",
+        default: "text-text enabled:hover:bg-surface-hover [&>svg]:text-text-muted",
         danger: "text-danger hover:bg-danger hover:text-on-fill",
       },
     },
@@ -152,13 +152,7 @@ function MenuAction({
   children: ReactNode;
 }) {
   return (
-    // Not `disabled`, which would let the press through to move focus.
-    <button
-      type="button"
-      aria-disabled={!onClick}
-      className={menuAction({ intent })}
-      onClick={onClick}
-    >
+    <button type="button" disabled={!onClick} className={menuAction({ intent })} onClick={onClick}>
       {children}
       {tool ? (
         <kbd className="ms-auto ps-6 font-sans text-caption text-text-disabled pointer-coarse:hidden">

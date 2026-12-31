@@ -8,7 +8,7 @@ import type { MouseEvent, ReactNode } from "react";
  * (`ScrollPane`), or centred in the window where anchoring isn't supported.
  */
 const toolBar = cva(
-  "pointer-events-none fixed bottom-[max(var(--resting-bottom),calc(var(--keyboard-inset,0px)+0.5rem))] z-40 flex items-center gap-2 [--resting-bottom:1.5rem] max-md:[--resting-bottom:var(--tab-bar-clearance)]",
+  "pointer-events-none fixed bottom-[max(var(--resting-bottom),calc(var(--keyboard-inset,0px)+0.5rem))] z-40 flex items-center gap-2 **:disabled:pointer-events-none [--resting-bottom:1.5rem] max-md:[--resting-bottom:var(--tab-bar-clearance)]",
   {
     variants: {
       align: {
@@ -30,7 +30,8 @@ type ToolBarAlign = NonNullable<VariantProps<typeof toolBar>["align"]>;
 /**
  * Leaving the text commits the row, and a focused button would take the keys meant for selected
  * rows, so a press on the bar must not move focus. Set once on the bar: mousedown bubbles from every
- * button, and the browser moves focus only after the whole dispatch.
+ * button, and the browser moves focus only after the whole dispatch. A disabled button swallows its
+ * mousedown, so `toolBar` lets presses fall through it to the bar.
  */
 function keepFocus(event: MouseEvent) {
   event.preventDefault();
