@@ -17,6 +17,8 @@ import type { Caret, EntryCommand } from "../libs/entries/entry-commands";
 import { commandFor, keyForEdit } from "../libs/entries/entry-keys";
 import type { KeyPress, KeyResult } from "../libs/entries/entry-keys";
 import { planPaste } from "../libs/entries/entry-paste";
+import { platform } from "../platform/platform";
+import { EntryText } from "./entry-text";
 
 /**
  * Shared by the input and the display so the text keeps its metrics -- and a
@@ -205,6 +207,8 @@ export function EntryRow({
           const command = selectionPress(event);
           if (!command) return;
           event.stopPropagation();
+          // A link would otherwise open.
+          event.preventDefault();
           dispatch(command);
         }}
         className="flex items-start gap-2 rounded-detail pl-2 transition-colors motion-reduce:transition-none data-selected:bg-accent/15 data-selecting:**:cursor-default [.drag-chosen>&]:bg-surface-hover"
@@ -264,6 +268,12 @@ export function EntryRow({
               // The input sets the text exactly as this does, so offsets in one hold in the other.
               onClick={(event) => {
                 const dragged = selectedOffsets(event.currentTarget);
+                const link = event.target instanceof Element ? event.target.closest("a") : null;
+                if (link) event.preventDefault();
+                if (link && !dragged) {
+                  platform.openURL(link.href);
+                  return;
+                }
                 const offset =
                   offsetUnderPoint(event.currentTarget, event.clientX, event.clientY) ??
                   text.length;
@@ -271,7 +281,7 @@ export function EntryRow({
                 dispatch({ kind: "open", id, caret: { kind: "range", ...range } });
               }}
             >
-              {text}
+              <EntryText text={text} />
               {foldButton}
             </p>
           )}
