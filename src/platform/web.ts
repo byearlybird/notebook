@@ -1,12 +1,9 @@
 import { registerServiceWorker } from "../app/service-worker";
 import type { Platform } from "./platform";
+import { sameOriginServer } from "./same-origin-server";
 
-export const platform: Platform = {
-  server: {
-    url: new URL("/api/", window.location.origin).href,
-    // Wrapped, as the browser's own refuses to run as another object's method.
-    fetch: ((input, init) => fetch(input, init)) satisfies typeof fetch,
-  },
+export const webPlatform: Platform = {
+  server: sameOriginServer,
   openURL(url) {
     window.open(url, "_blank", "noopener");
   },

@@ -1,4 +1,3 @@
-import { platform } from "#platform";
 import {
   Button,
   Field,
@@ -25,6 +24,7 @@ import {
 import type { CalendarProvider } from "../libs/calendar/caldav";
 import type { CalendarAccount } from "../libs/calendar/calendar-account";
 import { useCalendarErrors } from "./calendar-store";
+import { platform } from "../platform/platform";
 
 const APP_PASSWORD_HELP: Record<CalendarProvider, string> = {
   icloud: "https://support.apple.com/en-us/102654",

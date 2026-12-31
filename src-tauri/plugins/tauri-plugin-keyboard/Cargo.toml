@@ -1,0 +1,14 @@
+[package]
+name = "tauri-plugin-keyboard"
+version = "0.1.0"
+description = "Keyboard tuning for the iOS webview: scroll pinning, and the keyboard on programmatic focus."
+edition = "2024"
+rust-version = "1.92"
+publish = false
+links = "tauri-plugin-keyboard"
+
+[dependencies]
+tauri = "2.13.1"
+
+[build-dependencies]
+tauri-plugin = { version = "2.7.2", features = ["build"] }

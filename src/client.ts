@@ -1,10 +1,10 @@
-import { platform } from "#platform";
 import { createStarlingClient } from "@byearlybird/starling-client";
 import { createStarlingHooks } from "@byearlybird/starling-client/react";
 import { watchSyncFailing } from "./account/sync-failing";
 import { databases } from "./db";
 import type { HomeHandle, NotebookID } from "./libs/notebooks/notebook-list";
 import { DEV_STARLING_URL } from "./starling-url";
+import { platform } from "./platform/platform";
 
 const starling = createStarlingClient(databases, {
   // Only build.ts puts STARLING_URL in the page
