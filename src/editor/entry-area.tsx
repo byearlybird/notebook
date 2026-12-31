@@ -16,6 +16,7 @@ import { EntryToolbar } from "./entry-toolbar";
 import { useEditingOf, useIsSelecting, useSelectedOf } from "./use-entry-editor";
 import type { EntryEditor } from "./use-entry-editor";
 import { canFold, canLift, canNest, canPin, MAX_NESTING_DEPTH } from "../libs/entries/visible-rows";
+import { platform } from "../platform/platform";
 
 const HOLD_TO_DRAG_MS = 300;
 
@@ -118,6 +119,7 @@ function useSortableList(
       filter: "textarea, [role=toolbar]",
       preventOnFilter: false,
       onChoose: () => {
+        platform.tapFeedback();
         heldPress = true;
       },
       onUnchoose: (event) => {

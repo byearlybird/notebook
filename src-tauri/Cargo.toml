@@ -17,6 +17,7 @@ serde_json = "1.0" # required by the tauri::generate_context! expansion
 tauri = { version = "2.13.1", features = [] }
 tauri-plugin-dialog = "2.9"
 tauri-plugin-fs = "2.8"
+tauri-plugin-haptics = "2.4"
 # Without its cookie jar, which it reads from disk at each launch
 tauri-plugin-http = { version = "2.10", default-features = false, features = [
   "rustls-tls",

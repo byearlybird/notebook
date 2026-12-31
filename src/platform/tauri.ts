@@ -1,5 +1,6 @@
 import { save as chooseSavePath } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
+import { impactFeedback } from "@tauri-apps/plugin-haptics";
 import { fetch as shellFetch } from "@tauri-apps/plugin-http";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Platform } from "./platform";
@@ -22,6 +23,9 @@ export const tauriPlatform: Platform = {
   async saveTextFile({ name, text }) {
     const path = await chooseSavePath({ defaultPath: name });
     if (path !== null) await writeTextFile(path, text);
+  },
+  tapFeedback() {
+    impactFeedback("light").catch((error: unknown) => console.warn("No haptics", error));
   },
   // New versions come through TestFlight.
   startUpdates() {},

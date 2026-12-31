@@ -9,6 +9,7 @@ export type Platform = {
   openURL: (url: string) => void;
   /** Resolves once the user has saved the file or cancelled, where that can be known. */
   saveTextFile: (file: TextFile) => Promise<void>;
+  tapFeedback: () => void;
   /** Keeps the page's files offline and offers new versions, where the page does that itself. */
   startUpdates: () => void;
 };
