@@ -1,0 +1,47 @@
+name: TestFlight
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 60
+    environment: release
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the tag matches the app's version
+        run: |
+          version=$(jq -r .version src-tauri/tauri.conf.json)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match version $version in src-tauri/tauri.conf.json"
+            exit 1
+          fi
+      - uses: oven-sh/setup-bun@v2
+      - run: rustup target add aarch64-apple-ios
+      - run: bun ci
+      - name: Build and sign
+        # TestFlight refuses a build number it has already seen for a version
+        run: >-
+          bun tauri ios build --ci --export-method app-store-connect
+          --config '{"bundle":{"iOS":{"bundleVersion":"${{ github.run_number }}.${{ github.run_attempt }}"}}}'
+        env:
+          IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
+      - name: Upload to TestFlight
+        # Given to the build, the API key would switch it to automatic signing
+        run: |
+          mkdir -p ~/private_keys
+          printf '%s' "$APPLE_API_KEY_P8" > ~/private_keys/"AuthKey_$APPLE_API_KEY.p8"
+          xcrun altool --upload-app --type ios \
+            --file src-tauri/gen/apple/build/arm64/Notebook.ipa \
+            --apiKey "$APPLE_API_KEY" --apiIssuer "$APPLE_API_ISSUER"
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
