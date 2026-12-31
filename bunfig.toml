@@ -88,6 +88,18 @@ files = ["src/libs/backup/**"]
   ] },
 ]
 
+# The open row's text field runs without React, which only mounts it (entry-input.tsx).
+[[lint.overrides]]
+files = ["src/editor/entry-field.ts", "src/editor/entry-doc.ts"]
+[lint.overrides.rules]
+"no-restricted-imports" = [
+  "error",
+  { patterns = [
+    { regex = '^(react|react-dom|@nanostores/.+|@byearlybird/ui|@phosphor-icons/.+)(/.+)?$', message = "The text field imports nothing of React. Pass it in as an option." },
+    { regex = '^\.(?!\./(libs|utils)/|/entry-doc$)', message = "The text field imports only libs, src/utils and entry-doc. Pass anything else in as an option." },
+  ] },
+]
+
 # The dev server's plugins. build.ts names its own.
 [serve.static]
 plugins = ["bun-plugin-tailwind"]
