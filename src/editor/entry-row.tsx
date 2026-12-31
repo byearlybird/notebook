@@ -63,6 +63,7 @@ export function EntryRow({
   dispatch,
   glyph,
   foldButton,
+  pinButton,
   toolbar,
   children,
 }: {
@@ -76,6 +77,7 @@ export function EntryRow({
   dispatch: (command: EntryCommand) => boolean;
   glyph: ReactNode;
   foldButton?: ReactNode;
+  pinButton?: ReactNode;
   toolbar?: ReactNode;
   children?: ReactNode;
 }) {
@@ -305,7 +307,9 @@ export function EntryRow({
               <CircleIcon className="size-5" />
             )}
           </button>
-        ) : null}
+        ) : (
+          pinButton
+        )}
       </div>
       {/* Outside the row's box, whose captured presses would otherwise include its menu's. */}
       {toolbar}

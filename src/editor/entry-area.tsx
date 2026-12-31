@@ -7,7 +7,7 @@ import type { MoveTarget } from "../libs/entries/entry-actions";
 import { KIND_LABEL, treeHeight } from "../libs/entries/entry-model";
 import type { Content, EntryNode } from "../libs/entries/entry-model";
 import type { EntryID } from "../libs/entries/entry-schema";
-import { FoldButton, NoteBullet, TaskCheckbox } from "./entry-glyph";
+import { FoldButton, NoteBullet, PinButton, TaskCheckbox } from "./entry-glyph";
 import { copiedText } from "../libs/entries/entry-copy";
 import { copyText } from "../utils/copy-text";
 import { EntryMenu } from "./entry-menu";
@@ -271,6 +271,7 @@ function EntryItem({
           />
         ) : undefined
       }
+      pinButton={node.pinned ? <PinButton onUnpin={togglePinned} /> : undefined}
       toolbar={
         caret === null ? undefined : (
           <EntryToolbar

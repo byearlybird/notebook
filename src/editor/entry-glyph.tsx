@@ -1,4 +1,10 @@
-import { CaretDownIcon, CaretRightIcon, CheckSquareIcon, SquareIcon } from "@phosphor-icons/react";
+import {
+  CaretDownIcon,
+  CaretRightIcon,
+  CheckSquareIcon,
+  PushPinIcon,
+  SquareIcon,
+} from "@phosphor-icons/react";
 import type { Icon } from "@phosphor-icons/react";
 import { cx } from "class-variance-authority";
 import type { ComponentProps } from "react";
@@ -61,6 +67,18 @@ export function FoldButton({ collapsed, onToggle }: { collapsed: boolean; onTogg
       }}
     >
       <FoldIcon weight="bold" className="size-3" />
+    </GlyphButton>
+  );
+}
+
+export function PinButton({ onUnpin }: { onUnpin: () => void }) {
+  return (
+    <GlyphButton
+      aria-label="Unpin"
+      className="mt-2 mr-2 flex size-4 shrink-0 items-center justify-center rounded-detail text-accent transition-opacity hover:opacity-70 pointer-coarse:before:-inset-2"
+      onClick={onUnpin}
+    >
+      <PushPinIcon weight="fill" className="size-4" />
     </GlyphButton>
   );
 }
