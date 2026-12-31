@@ -23,7 +23,8 @@ async function serveWorker(name: string): Promise<Response> {
 
 const server = Bun.serve({
   hostname: "localhost",
-  port: 1420,
+  // The iOS app's own, so the web page can run beside it (src-tauri: tauri.conf.json, hot-reload-socket.js)
+  port: Number(process.env.PORT ?? 1420),
   development: true,
   // As in server/index.ts
   idleTimeout: 120,

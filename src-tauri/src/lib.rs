@@ -1,0 +1,22 @@
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_opener::init());
+
+    #[cfg(target_os = "ios")]
+    let builder = builder.plugin(tauri_plugin_keyboard::init());
+
+    #[cfg(dev)]
+    let builder = builder.plugin(
+        tauri::plugin::Builder::<tauri::Wry>::new("hot-reload-socket")
+            .js_init_script(include_str!("hot-reload-socket.js"))
+            .build(),
+    );
+
+    builder
+        .run(tauri::generate_context!())
+        .expect("failed to run the app");
+}

@@ -1,4 +1,3 @@
-import { platform } from "#platform";
 import { useStore } from "@nanostores/react";
 import { map } from "nanostores";
 import { Err, Ok } from "../utils/result";
@@ -13,6 +12,7 @@ import { RecapReplySchema } from "../libs/recaps/recap-api";
 import type { RecapRequest } from "../libs/recaps/recap-api";
 import type { RecapActions } from "../libs/recaps/recap-actions";
 import { weekOutline } from "../libs/recaps/recap-week";
+import { platform } from "../platform/platform";
 
 export type Recapping =
   { readonly kind: "working" } | { readonly kind: "failed"; readonly message: string };

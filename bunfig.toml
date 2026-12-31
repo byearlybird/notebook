@@ -11,7 +11,7 @@ minimumReleaseAgeExcludes = [
 
 [fmt]
 printWidth = 100
-ignorePatterns = [".agents/**"]
+ignorePatterns = [".agents/**", "src-tauri/gen/**"]
 
 [lint]
 typeAware = true

@@ -1,11 +1,27 @@
 node_modules
 dist
+dist-app
 *.log
 .DS_Store
 
 # Secrets
 .env
+*.p8
 
 # Editors
 .vscode
 .idea
+
+# Tauri: Rust's build output, and what its build scripts and Xcode generate
+src-tauri/**/target/
+src-tauri/gen/schemas/
+src-tauri/gen/apple/Externals/
+src-tauri/gen/apple/build/
+src-tauri/gen/apple/assets/
+xcuserdata/
+src-tauri/plugins/*/.tauri/
+src-tauri/plugins/*/Cargo.lock
+src-tauri/plugins/*/permissions/
+src-tauri/plugins/*/ios/.build/
+src-tauri/plugins/*/ios/.swiftpm/
+src-tauri/plugins/*/ios/Package.resolved

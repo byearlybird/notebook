@@ -1,7 +1,8 @@
-/**
- * What the notebook needs from where it runs. The page imports it as
- * `#platform`.
- */
+import { isTauri } from "@tauri-apps/api/core";
+import { tauriPlatform } from "./tauri";
+import { webPlatform } from "./web";
+
+/** What the notebook needs from where it runs. */
 export type Platform = {
   /** The notebook's own (server/index.ts): where its `/api/` is, and a `fetch` that reaches it. */
   server: { url: string; fetch: typeof fetch };
@@ -17,3 +18,5 @@ export type TextFile = {
   readonly text: string;
   readonly type: "application/json" | "text/markdown";
 };
+
+export const platform: Platform = isTauri() ? tauriPlatform : webPlatform;

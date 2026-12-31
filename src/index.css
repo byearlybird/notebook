@@ -6,6 +6,7 @@
 /* Tailwind scans the whole repo, and the skills hold class names as examples. */
 @source not "../.agents";
 @source not "../.claude";
+@source not "../src-tauri";
 
 :root {
   --safe-top: max(env(safe-area-inset-top, 0px), 8px);

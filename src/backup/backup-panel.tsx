@@ -1,4 +1,3 @@
-import { platform } from "#platform";
 import {
   DownloadSimpleIcon,
   FileTextIcon,
@@ -23,6 +22,7 @@ import { useNotebooks } from "../notebooks/use-notebooks";
 import { NotebookBackupSchema } from "../libs/backup/backup-schema";
 import { notebookMarkdown } from "./notebook-markdown";
 import type { NotebookBackup } from "../libs/backup/backup-schema";
+import { platform } from "../platform/platform";
 
 type BackupStatus =
   | { readonly kind: "idle" }

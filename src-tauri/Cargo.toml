@@ -1,0 +1,29 @@
+[package]
+name = "notebook"
+version = "0.0.0" # unused: the app's version is in tauri.conf.json
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+[lib]
+name = "notebook_lib"
+crate-type = ["staticlib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dependencies]
+serde_json = "1.0" # required by the tauri::generate_context! expansion
+tauri = { version = "2.13.1", features = [] }
+tauri-plugin-dialog = "2.9"
+tauri-plugin-fs = "2.8"
+# Without its cookie jar, which it reads from disk at each launch
+tauri-plugin-http = { version = "2.10", default-features = false, features = [
+  "rustls-tls",
+  "http2",
+  "system-proxy",
+] }
+tauri-plugin-opener = "2.7"
+
+[target.'cfg(target_os = "ios")'.dependencies]
+tauri-plugin-keyboard = { path = "plugins/tauri-plugin-keyboard" }

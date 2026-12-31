@@ -1,4 +1,3 @@
-import { platform } from "#platform";
 import {
   ArrowSquareOutIcon,
   CalendarBlankIcon,
@@ -21,6 +20,7 @@ import type {
   CalendarOccurrence,
   EventDetails,
 } from "../libs/calendar/calendar-event";
+import { platform } from "../platform/platform";
 
 export function EventFacts({
   occurrence,

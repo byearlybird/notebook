@@ -1,0 +1,38 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Notebook",
+  "version": "0.6.0",
+  "identifier": "com.byearlybird.notebook",
+  "build": {
+    "frontendDist": "../dist-app",
+    "devUrl": "http://localhost:1430",
+    "beforeDevCommand": "bun dev:app",
+    "beforeBuildCommand": "bun run build:app"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Notebook",
+        "disableInputAccessoryView": true
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self' 'wasm-unsafe-eval'",
+        "worker-src": "'self'",
+        "connect-src": "'self' ipc: http://ipc.localhost https://notebook-sync.byearlybird.com",
+        "style-src": "'self' 'unsafe-inline'"
+      },
+      "dangerousDisableAssetCspModification": ["style-src"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "iOS": {
+      "developmentTeam": "6FQP2S525L",
+      "minimumSystemVersion": "18.2"
+    }
+  }
+}

@@ -1,10 +1,10 @@
-import { platform } from "#platform";
 import { IconContext } from "@phosphor-icons/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/app";
 import { openAtLaunch } from "./client";
 import { startKeyboardAvoidance } from "./shared/keyboard-inset";
+import { platform } from "./platform/platform";
 
 const ICONS = { size: 24 };
 
