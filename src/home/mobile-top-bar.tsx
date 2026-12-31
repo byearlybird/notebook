@@ -1,8 +1,9 @@
 import { CaretDownIcon, GearIcon } from "@phosphor-icons/react";
-import { Button, Sheet, SheetPopup, SheetTitle } from "@byearlybird/ui";
+import { Button, Sheet, SheetPopup } from "@byearlybird/ui";
 import { useState } from "react";
 import { formatMonthYear } from "../utils/date";
 import { QuietButton } from "../shared/quiet-button";
+import { SheetTop } from "../shared/sheet-top";
 import { HomeModeSwitch, HomeModeToggle } from "./home-mode-switch";
 import type { HomeMode } from "./home-mode-switch";
 import { MonthCalendar } from "../shared/month-calendar";
@@ -63,9 +64,7 @@ export function MobileTopBar({
 
       <Sheet side="bottom" open={calendarOpen} onOpenChange={setCalendarOpen}>
         <SheetPopup>
-          <SheetTitle className="sr-only">
-            {mode === "weeks" ? "Choose a week" : "Choose a date"}
-          </SheetTitle>
+          <SheetTop title={mode === "weeks" ? "Choose a week" : "Choose a date"} />
           <MonthCalendar
             selectedDate={selectedDate}
             today={today}

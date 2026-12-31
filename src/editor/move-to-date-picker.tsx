@@ -1,16 +1,9 @@
-import {
-  Dialog,
-  DialogPopup,
-  DialogTitle,
-  Sheet,
-  SheetPopup,
-  SheetTitle,
-  useIsDesktop,
-} from "@byearlybird/ui";
+import { Dialog, DialogPopup, DialogTitle, Sheet, SheetPopup, useIsDesktop } from "@byearlybird/ui";
 import { useLastRead } from "../shared/use-last-read";
 import { localDayFromKey } from "../utils/date";
 import type { DayKey } from "../utils/date";
 import { MonthCalendar } from "../shared/month-calendar";
+import { SheetTop } from "../shared/sheet-top";
 
 export type DatePick = {
   dayKey: DayKey;
@@ -48,7 +41,7 @@ export function MoveToDatePicker({ datePick, today }: { datePick: DatePick | nul
   return (
     <Sheet side="bottom" open={open} onOpenChange={onOpenChange}>
       <SheetPopup>
-        <SheetTitle>Move to date</SheetTitle>
+        <SheetTop title="Move to date" />
         {calendar}
       </SheetPopup>
     </Sheet>

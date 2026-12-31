@@ -15,22 +15,16 @@ import {
   ListRow,
   ListRowContent,
   ListRowTitle,
-  Sheet,
   SheetFooter,
-  SheetPopup,
 } from "@byearlybird/ui";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { save } from "../shared/save";
 import { SheetTop } from "../shared/sheet-top";
+import { $settingsOpen, $settingsScreen } from "../settings/settings-state";
 import type { NotebookID, NotebookListing } from "../libs/notebooks/notebook-list";
 import { openNotebook } from "./open-notebook";
-import {
-  $manageNotebooksOpen,
-  $newNotebookOpen,
-  useNotebookListActions,
-  useNotebooks,
-} from "./use-notebooks";
+import { $newNotebookOpen, useNotebookListActions, useNotebooks } from "./use-notebooks";
 
 const NAME_MAX_LENGTH = 60;
 
@@ -75,35 +69,31 @@ export function NewNotebookDialog() {
   );
 }
 
-export function ManageNotebooksSheet() {
-  const open = useStore($manageNotebooksOpen);
+export function NotebooksScreen() {
+  return (
+    <>
+      <SheetTop
+        title="Notebooks"
+        back={{ label: "Back to Settings", onClick: () => $settingsScreen.set({ kind: "main" }) }}
+      />
+      <NotebookList onEdit={(id) => $settingsScreen.set({ kind: "notebook", id })} />
+    </>
+  );
+}
+
+export function NotebookScreen({ id }: { id: NotebookID }) {
   const { listed } = useNotebooks();
-  const [editingID, setEditingID] = useState<NotebookID>();
   // Looked up on every render, so a rename elsewhere shows, and a deletion elsewhere goes back to
   // the list.
-  const editing = listed.find(({ id }) => id === editingID);
-  const showList = () => setEditingID(undefined);
+  const notebook = listed.find((listing) => listing.id === id);
+  if (!notebook) return <NotebooksScreen />;
 
+  const showList = () => $settingsScreen.set({ kind: "notebooks" });
   return (
-    <Sheet
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) showList();
-        $manageNotebooksOpen.set(next);
-      }}
-    >
-      <SheetPopup size="tall">
-        <SheetTop
-          title={editing?.name ?? "Notebooks"}
-          back={editing && { label: "Back to notebooks", onClick: showList }}
-        />
-        {editing ? (
-          <NotebookForm key={editing.id} notebook={editing} onDone={showList} />
-        ) : (
-          <NotebookList onEdit={setEditingID} />
-        )}
-      </SheetPopup>
-    </Sheet>
+    <>
+      <SheetTop title={notebook.name} back={{ label: "Back to notebooks", onClick: showList }} />
+      <NotebookForm key={notebook.id} notebook={notebook} onDone={showList} />
+    </>
   );
 }
 
@@ -191,7 +181,7 @@ function NotebookForm({ notebook, onDone }: { notebook: NotebookListing; onDone:
           className="self-start"
           onClick={() => {
             openNotebook(notebook.id);
-            $manageNotebooksOpen.set(false);
+            $settingsOpen.set(false);
           }}
         >
           Open notebook

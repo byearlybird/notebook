@@ -9,7 +9,6 @@ import {
   Button,
   Sheet,
   SheetPopup,
-  SheetTitle,
   ListRow,
   ListRowContent,
   ListRowLeading,
@@ -22,8 +21,10 @@ import {
   SidebarNavItem,
 } from "@byearlybird/ui";
 import { useState } from "react";
+import { openNotebookSettings } from "../settings/settings-state";
+import { SheetTop } from "../shared/sheet-top";
 import { openNotebook } from "./open-notebook";
-import { $manageNotebooksOpen, $newNotebookOpen, useNotebooks } from "./use-notebooks";
+import { $newNotebookOpen, useNotebooks } from "./use-notebooks";
 
 export function NotebookMenu() {
   const { listed, open } = useNotebooks();
@@ -49,7 +50,7 @@ export function NotebookMenu() {
           <PlusIcon />
           New notebook
         </MenuItem>
-        <MenuItem onClick={() => $manageNotebooksOpen.set(true)}>
+        <MenuItem onClick={openNotebookSettings}>
           <GearSixIcon />
           Manage notebooks
         </MenuItem>
@@ -81,7 +82,7 @@ export function NotebookSheetButton() {
       </Button>
       <Sheet side="bottom" open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetPopup>
-          <SheetTitle>Notebooks</SheetTitle>
+          <SheetTop title="Notebooks" />
           <ul className="flex flex-col">
             {listed.map((notebook) => (
               <li key={notebook.id}>
@@ -118,7 +119,7 @@ export function NotebookSheetButton() {
               <PlusIcon aria-hidden="true" />
               New notebook
             </Button>
-            <Button intent="ghost" size="sm" onClick={then(() => $manageNotebooksOpen.set(true))}>
+            <Button intent="ghost" size="sm" onClick={then(openNotebookSettings)}>
               Manage notebooks
             </Button>
           </div>

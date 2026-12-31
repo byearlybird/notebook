@@ -22,7 +22,7 @@ import { $isSyncFailing, account, useSession } from "../client";
 import { useLastRead } from "../shared/use-last-read";
 import { absurd } from "../utils/result";
 import { CreateAccountForm } from "./create-account-form";
-import { DialogForm, DialogFormField } from "./dialog-form";
+import { DialogForm, DialogFormField } from "../shared/dialog-form";
 import { formText } from "./form-text";
 import { NewPasswordFields } from "./new-password-fields";
 import { newPasswordProblem } from "./new-password-problem";

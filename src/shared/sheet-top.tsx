@@ -1,4 +1,4 @@
-import { Button, SheetBar, SheetCloseButton, SheetHeader, useIsDesktop } from "@byearlybird/ui";
+import { Button, SheetBar, SheetCloseButton, SheetHeader } from "@byearlybird/ui";
 import { CaretLeftIcon } from "@phosphor-icons/react";
 
 export function SheetTop({
@@ -8,7 +8,6 @@ export function SheetTop({
   title: string;
   back?: { readonly label: string; readonly onClick: () => void };
 }) {
-  const isDesktop = useIsDesktop();
   return (
     <>
       {back ? (
@@ -20,7 +19,7 @@ export function SheetTop({
       ) : (
         <SheetHeader title={title} />
       )}
-      {isDesktop ? <SheetCloseButton /> : null}
+      <SheetCloseButton />
     </>
   );
 }
