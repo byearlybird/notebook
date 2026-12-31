@@ -1,6 +1,6 @@
 import { Button, DialogCancel } from "@byearlybird/ui";
 import { account } from "../client";
-import { DialogForm, DialogFormField } from "./dialog-form";
+import { DialogForm, DialogFormField } from "../shared/dialog-form";
 import { formText } from "./form-text";
 
 type SignInFormProps = {

@@ -6,7 +6,7 @@ import { SaveFailedDialog } from "../shared/save-failed-dialog";
 import { UpdatePrompt } from "./update-prompt";
 import { WelcomeDialog } from "../account/account-panel";
 import { useSession } from "../client";
-import { ManageNotebooksSheet, NewNotebookDialog } from "../notebooks/manage-notebooks";
+import { NewNotebookDialog } from "../notebooks/manage-notebooks";
 import { shownNotebook } from "../libs/notebooks/notebook-list";
 import type { NotebookID } from "../libs/notebooks/notebook-list";
 import { $openNotebook } from "../notebooks/open-notebook";
@@ -68,7 +68,6 @@ function Notebook({ notebookID }: { notebookID: NotebookID }) {
       <NotebookSearch />
       <SettingsSheet />
       <NewNotebookDialog />
-      <ManageNotebooksSheet />
       <WelcomeDialog />
       <UpdatePrompt />
       <SaveFailedDialog />

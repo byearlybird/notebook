@@ -21,7 +21,6 @@ export function useNotebooks(): Notebooks {
 }
 
 export const $newNotebookOpen = atom(false);
-export const $manageNotebooksOpen = atom(false);
 
 /**
  * Home's list, or a starter while that's empty. The starter is a notebook like any other, but Home

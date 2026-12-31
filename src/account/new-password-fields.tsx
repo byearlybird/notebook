@@ -1,5 +1,5 @@
 import { MIN_PASSWORD_LENGTH } from "@byearlybird/starling-client";
-import { DialogFormField } from "./dialog-form";
+import { DialogFormField } from "../shared/dialog-form";
 
 export function NewPasswordFields({ label = "Password" }: { label?: string }) {
   return (

@@ -1,9 +1,4 @@
-import {
-  DownloadSimpleIcon,
-  FileTextIcon,
-  TrashIcon,
-  UploadSimpleIcon,
-} from "@phosphor-icons/react";
+import { DownloadSimpleIcon, FileTextIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import {
   Button,
   Dialog,
@@ -26,7 +21,6 @@ import { platform } from "../platform/platform";
 
 type BackupStatus =
   | { readonly kind: "idle" }
-  | { readonly kind: "confirming-delete" }
   | { readonly kind: "confirming-restore"; readonly backup: NotebookBackup; readonly from: string }
   | { readonly kind: "busy" }
   | { readonly kind: "done"; readonly message: string }
@@ -123,20 +117,6 @@ export function BackupPanel() {
     }
   }
 
-  async function deleteEverything() {
-    setStatus({ kind: "busy" });
-    try {
-      await db.mutate.deleteAllData();
-      setStatus({ kind: "done", message: "All data deleted." });
-    } catch (error) {
-      console.error("Failed to delete the notebook's data", error);
-      setStatus({
-        kind: "failed",
-        message: "Couldn't delete your data, so nothing changed. Try again.",
-      });
-    }
-  }
-
   return (
     <div className="flex flex-col gap-3">
       <p className="text-caption text-text-muted">
@@ -161,15 +141,6 @@ export function BackupPanel() {
           <FileTextIcon aria-hidden="true" />
           Export Markdown
         </Button>
-        <Button
-          intent="outline-danger"
-          size="sm"
-          disabled={busy}
-          onClick={() => setStatus({ kind: "confirming-delete" })}
-        >
-          <TrashIcon aria-hidden="true" />
-          Delete all data
-        </Button>
         <input
           ref={fileInput}
           type="file"
@@ -185,26 +156,6 @@ export function BackupPanel() {
       </div>
       {status.kind === "done" && <Message tone="muted">{status.message}</Message>}
       {status.kind === "failed" && <Message tone="danger">{status.message}</Message>}
-      <Dialog
-        open={status.kind === "confirming-delete"}
-        onOpenChange={(open) => {
-          if (!open) setStatus({ kind: "idle" });
-        }}
-      >
-        <DialogPopup>
-          <DialogTitle>Delete all data?</DialogTitle>
-          <DialogDescription>
-            Every entry, habit and recap will be deleted on this device and, if you sync, on your
-            other devices. This can't be undone. Back up first to keep a copy.
-          </DialogDescription>
-          <DialogActions>
-            <DialogCancel />
-            <Button intent="danger" onClick={() => void deleteEverything()}>
-              Delete everything
-            </Button>
-          </DialogActions>
-        </DialogPopup>
-      </Dialog>
       <Dialog
         open={status.kind === "confirming-restore"}
         onOpenChange={(open) => {

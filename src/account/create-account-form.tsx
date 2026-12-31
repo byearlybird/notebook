@@ -5,7 +5,7 @@ import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { copyText } from "../utils/copy-text";
 import { account } from "../client";
-import { DialogForm, DialogFormField } from "./dialog-form";
+import { DialogForm, DialogFormField } from "../shared/dialog-form";
 import { formText } from "./form-text";
 import { NewPasswordFields } from "./new-password-fields";
 import { newPasswordProblem } from "./new-password-problem";

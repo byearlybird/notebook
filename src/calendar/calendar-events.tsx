@@ -1,5 +1,5 @@
 import { CalendarBlankIcon, NotePencilIcon } from "@phosphor-icons/react";
-import { Button, Sheet, SheetCloseButton, SheetHeader, SheetPopup } from "@byearlybird/ui";
+import { Button, Sheet, SheetPopup } from "@byearlybird/ui";
 import { useStore } from "@nanostores/react";
 import { cva } from "class-variance-authority";
 import { atom, onMount } from "nanostores";
@@ -8,6 +8,7 @@ import { useToday } from "../shared/use-today";
 import { absurd } from "../utils/result";
 import { formatCalendarDate, formatTime, isSameDay } from "../utils/date";
 import { QuietButton } from "../shared/quiet-button";
+import { SheetTop } from "../shared/sheet-top";
 import { eventsOnDay } from "../libs/calendar/calendar-day";
 import type { CalendarEvent, DayEvent } from "../libs/calendar/calendar-day";
 import type { CalendarOccurrence } from "../libs/calendar/calendar-event";
@@ -71,8 +72,7 @@ export function CalendarEvents({
       </ul>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetPopup>
-          <SheetHeader title={opened?.event.title} />
-          <SheetCloseButton />
+          <SheetTop title={opened?.event.title ?? ""} />
           {opened !== null && (
             <EventFacts
               occurrence={opened.occurrence}
@@ -124,7 +124,7 @@ export function DayEventsButton({
       </QuietButton>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetPopup>
-          <SheetHeader
+          <SheetTop
             title={formatCalendarDate(date, { month: "long", weekday: true, now: today })}
           />
           <ul className="flex flex-col gap-5">
