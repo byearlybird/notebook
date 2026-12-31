@@ -245,12 +245,12 @@ test("setPinned pins and unpins a root but leaves a child alone", async () => {
   const child = entry({ parentId: root.id });
   await insertAll(space, [root, child]);
 
-  await entryActions.setPinned(root.id, true);
-  await entryActions.setPinned(child.id, true);
+  await entryActions.setPinned([root.id], true);
+  await entryActions.setPinned([child.id], true);
   expect(await stored(root.id)).toMatchObject({ pinned: true });
   expect(await stored(child.id)).toMatchObject({ pinned: false });
 
-  await entryActions.setPinned(root.id, false);
+  await entryActions.setPinned([root.id], false);
   expect(await stored(root.id)).toMatchObject({ pinned: false });
 });
 
@@ -270,6 +270,31 @@ test("indentEntry nests under the previous sibling, unfolding it; outdentEntry f
   const outdented = await stored(second.id);
   expect(outdented).toMatchObject({ parentId: null, date: first.date });
   expect(outdented && outdented.sortKey > first.sortKey).toBe(true);
+});
+
+test("nestEntries keeps entries in order, nested together or lifted out together", async () => {
+  const [parent, one, two] = ["parent", "one", "two"].map((text, index) =>
+    entry({ text, sortKey: `a${index}` }),
+  ) as [Entry, Entry, Entry];
+  await insertAll(space, [parent, one, two]);
+
+  await entryActions.nestEntries([one.id, two.id], "in");
+  expect(await stored(one.id)).toMatchObject({ parentId: parent.id });
+  expect(await stored(two.id)).toMatchObject({ parentId: parent.id });
+
+  await entryActions.nestEntries([two.id, one.id], "out");
+  expect(await stored(two.id)).toMatchObject({ parentId: null });
+  expect(await textsInOrder()).toEqual(["parent", "one", "two"]);
+});
+
+test("setStatuses changes every task and leaves a note a note", async () => {
+  const task = entry({ kind: "task", status: "incomplete" });
+  const other = entry();
+  await insertAll(space, [task, other]);
+
+  await entryActions.setStatuses([task.id, other.id], "complete");
+  expect(await stored(task.id)).toMatchObject({ kind: "task", status: "complete" });
+  expect(await stored(other.id)).toMatchObject({ kind: "note", status: null });
 });
 
 test("reorderEntry moves an entry one place among its siblings, and leaves it at either end", async () => {

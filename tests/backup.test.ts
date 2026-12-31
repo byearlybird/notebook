@@ -26,7 +26,7 @@ async function writeSample(): Promise<void> {
     parentId: null,
   });
   const [parent] = await space.query("entries");
-  await entries.setPinned(parent!.id, true);
+  await entries.setPinned([parent!.id], true);
   await entries.createEntry({
     date: new Date(2026, 8, 1),
     content: { kind: "task", text: "milk", status: "incomplete" },

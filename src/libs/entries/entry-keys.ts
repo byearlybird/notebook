@@ -1,5 +1,4 @@
-import { tickedStatus } from "./entry-model";
-import type { EntryID, TaskStatus } from "./entry-schema";
+import type { EntryID, EntryKind } from "./entry-schema";
 import type { EntryCommand } from "./entry-commands";
 
 /** A DOM keyboard event fits as is; React's, which lacks `isComposing`, does not. */
@@ -35,21 +34,16 @@ export function keyForEdit(inputType: string): "Enter" | "Backspace" | null {
 }
 
 /**
- * `native` leaves the press to the textarea and `ignore` takes it and does nothing. A `command`
- * that changes nothing leaves it to the textarea too, unless `swallow` keeps it from the browser,
- * as Tab would otherwise move focus out of the row.
+ * `native` leaves the press to the textarea. A `command` that changes nothing leaves it to the
+ * textarea too, unless `swallow` keeps it from the browser, as Tab would otherwise move focus out
+ * of the row.
  */
 export type KeyResult =
   | { kind: "native" }
-  | { kind: "ignore" }
   | { kind: "command"; command: EntryCommand; swallow: boolean }
-  | { kind: "step"; direction: 1 | -1 }
-  | { kind: "copy" }
-  | { kind: "moveToDate" };
+  | { kind: "step"; direction: 1 | -1 };
 
-export type KeyedEntry = { id: EntryID; pinned: boolean } & (
-  { kind: "note" } | { kind: "task"; status: TaskStatus }
-);
+export type KeyedEntry = { id: EntryID; kind: EntryKind };
 
 /**
  * Modifiers match exactly. `mod` is ⌘ alone: the notebook is made for Apple devices, where Ctrl is
@@ -64,12 +58,15 @@ export const SHORTCUTS = {
   indent: { key: "Tab", mod: false, shift: false, alt: false },
   fold: { key: "ArrowUp", mod: true, shift: false, alt: false },
   unfold: { key: "ArrowDown", mod: true, shift: false, alt: false },
+  complete: { key: "Enter", mod: true, shift: false, alt: false },
+  select: { key: "Escape", mod: false, shift: false, alt: false },
   // Firefox keeps ⇧⌘P for a private window and never passes it on; the button still pins there.
   pin: { key: "p", mod: true, shift: true, alt: false },
   moveToDate: { key: "m", mod: true, shift: true, alt: false },
   copy: { key: "c", mod: true, shift: false, alt: false },
-  delete: { key: "Backspace", mod: true, shift: true, alt: false },
-  complete: { key: "Enter", mod: true, shift: false, alt: false },
+  delete: { key: "Backspace", mod: false, shift: false, alt: false },
+  /** While typing, where ⌫ alone deletes text. */
+  deleteOpen: { key: "Backspace", mod: true, shift: true, alt: false },
 } satisfies Record<string, Shortcut>;
 
 export type ToolName = keyof typeof SHORTCUTS;
@@ -104,6 +101,7 @@ const KEY_LABELS: Record<string, string> = {
   ArrowDown: "↓",
   Enter: "↩",
   Backspace: "⌫",
+  Escape: "esc",
 };
 
 export function shortcutLabel(shortcut: Shortcut): string {
@@ -147,8 +145,7 @@ function enterResult({ text, start, end }: CaretInText, { id, kind }: KeyedEntry
   return swallowingCommand({ kind: "split", id, keepText, keepTask: null, rows, caretOffset: 0 });
 }
 
-function toolResult(press: KeyPress, caret: CaretInText, entry: KeyedEntry): KeyResult | null {
-  const { id } = entry;
+function toolResult(press: KeyPress, id: EntryID): KeyResult | null {
   if (matchesShortcut(press, SHORTCUTS.note)) {
     return swallowingCommand({ kind: "setKind", id, entryKind: "note" });
   }
@@ -163,30 +160,25 @@ function toolResult(press: KeyPress, caret: CaretInText, entry: KeyedEntry): Key
   if (matchesShortcut(press, SHORTCUTS.unfold)) {
     return command({ kind: "setCollapsed", id, collapsed: false });
   }
-  if (matchesShortcut(press, SHORTCUTS.pin)) {
-    return command({ kind: "setPinned", id, pinned: !entry.pinned });
+  if (matchesShortcut(press, SHORTCUTS.pin)) return swallowingCommand({ kind: "togglePinned", id });
+  if (matchesShortcut(press, SHORTCUTS.moveToDate)) {
+    return swallowingCommand({ kind: "askRowDate", id });
   }
-  if (matchesShortcut(press, SHORTCUTS.moveToDate)) return { kind: "moveToDate" };
-  if (matchesShortcut(press, SHORTCUTS.copy)) {
-    return caret.start === caret.end ? { kind: "copy" } : { kind: "native" };
+  if (matchesShortcut(press, SHORTCUTS.deleteOpen)) {
+    return swallowingCommand({ kind: "askRowDelete", id });
   }
-  if (matchesShortcut(press, SHORTCUTS.delete)) return command({ kind: "delete", id });
-  if (matchesShortcut(press, SHORTCUTS.complete)) return tickResult(entry);
+  // Taken even from a note, which has no status, so it can't reach the textarea as a Return.
+  if (matchesShortcut(press, SHORTCUTS.complete)) {
+    return swallowingCommand({ kind: "toggleStatus", id });
+  }
   return null;
-}
-
-/** Only a task has a status, but the press is still taken, so it can't reach the textarea as a Return. */
-function tickResult(entry: KeyedEntry): KeyResult {
-  if (entry.kind !== "task") return { kind: "ignore" };
-  const { id } = entry;
-  return swallowingCommand({ kind: "setStatus", id, status: tickedStatus(entry.status) });
 }
 
 export function commandFor(press: KeyPress, caret: CaretInText, entry: KeyedEntry): KeyResult {
   const { id } = entry;
   if (isComposing(press)) return { kind: "native" };
   if (press.key === "Escape") return swallowingCommand({ kind: "selectFrom", id, toward: 0 });
-  const toolPress = toolResult(press, caret, entry);
+  const toolPress = toolResult(press, id);
   if (toolPress) return toolPress;
   if (matchesShortcut(press, MOVE_UP)) {
     return swallowingCommand({ kind: "reorder", id, direction: -1 });
@@ -256,6 +248,9 @@ export function selectionCommandFor(press: KeyPress): SelectionKeyResult {
   if (isComposing(press)) return { kind: "native" };
   if (matchesShortcut(press, SHORTCUTS.copy)) return { kind: "copy" };
   if (matchesShortcut(press, CUT)) return { kind: "cut" };
+  if (matchesShortcut(press, SHORTCUTS.moveToDate)) return selection({ kind: "askDate" });
+  if (matchesShortcut(press, SHORTCUTS.pin)) return selection({ kind: "pinSelected" });
+  if (matchesShortcut(press, SHORTCUTS.complete)) return selection({ kind: "tickSelected" });
   if (matchesShortcut(press, SELECT_ALL)) return selection({ kind: "selectDay" });
   if (matchesShortcut(press, SHORTCUTS.indent)) {
     return selection({ kind: "nestSelected", direction: "in" });
@@ -277,7 +272,7 @@ export function selectionCommandFor(press: KeyPress): SelectionKeyResult {
       return selection({ kind: "clearSelection" });
     case "Backspace":
     case "Delete":
-      return selection({ kind: "deleteSelected" });
+      return selection({ kind: "askDelete" });
     default:
       return { kind: "native" };
   }

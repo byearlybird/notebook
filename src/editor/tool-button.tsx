@@ -1,6 +1,5 @@
 import { Button, Tooltip } from "@byearlybird/ui";
-import type { ButtonProps } from "@byearlybird/ui";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { SHORTCUTS, shortcutLabel } from "../libs/entries/entry-keys";
 import type { ToolName } from "../libs/entries/entry-keys";
 
@@ -24,21 +23,18 @@ export function ToolButton({
   tool,
   label,
   onClick,
-  ...props
-}: Omit<ButtonProps, "intent" | "size" | "disabled" | "aria-label"> & {
+  children,
+}: {
   tool: ToolName;
   label: string;
+  onClick?: () => void;
+  children: ReactNode;
 }) {
   return (
     <ToolTooltip tool={tool} label={label}>
-      <Button
-        {...props}
-        intent="ghost"
-        size="icon"
-        aria-label={label}
-        disabled={!onClick}
-        onClick={onClick}
-      />
+      <Button intent="ghost" size="icon" aria-label={label} disabled={!onClick} onClick={onClick}>
+        {children}
+      </Button>
     </ToolTooltip>
   );
 }

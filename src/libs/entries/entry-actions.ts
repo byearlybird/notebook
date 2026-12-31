@@ -268,10 +268,17 @@ export const entryMutators = {
     }
   },
 
-  setPinned: (tx: EntryTx, id: EntryID, pinned: boolean) => {
-    const current = row(tx, "entries", id);
-    if (current && current.parentId === null && current.pinned !== pinned) {
-      tx.update("entries", id, { pinned });
+  setPinned: (tx: EntryTx, ids: EntryID[], pinned: boolean) => {
+    for (const entry of storedEntries(tx, ids)) {
+      if (entry.parentId === null && entry.pinned !== pinned) {
+        tx.update("entries", entry.id, { pinned });
+      }
+    }
+  },
+
+  setStatuses: (tx: EntryTx, ids: EntryID[], status: TaskStatus) => {
+    for (const entry of storedEntries(tx, ids)) {
+      writeContent(tx, entry, edited(entry, { kind: "setStatus", status }));
     }
   },
 
@@ -360,6 +367,12 @@ export const entryMutators = {
   indentEntry: (tx: EntryTx, id: EntryID) => placeEntry(tx, id, indentedPlace),
 
   outdentEntry: (tx: EntryTx, id: EntryID) => placeEntry(tx, id, outdentedPlace),
+
+  /** Placed in the order given, each seeing the ones before it already moved. */
+  nestEntries: (tx: EntryTx, ids: EntryID[], direction: "in" | "out") => {
+    const findPlace = direction === "in" ? indentedPlace : outdentedPlace;
+    for (const id of ids) placeEntry(tx, id, findPlace);
+  },
 };
 
 export type EntryActions = Actions<typeof entryMutators>;

@@ -5,31 +5,32 @@ import type { EntryNode } from "../src/libs/entries/entry-model";
 import type { TaskStatus } from "../src/libs/entries/entry-schema";
 import { placement } from "./testing";
 
-const note = (text: string) => ({ kind: "note", text, status: null }) as const;
-const leaf = (text: string) => ({ ...note(text), children: [] });
-
 function node(id: string, text: string, children: EntryNode[] = [], collapsed = false): EntryNode {
   return {
     ...placement({ id, collapsed }),
-    ...note(text),
+    kind: "note",
+    text,
+    status: null,
     children,
   };
 }
 
-function taskNode(id: string, text: string, status: TaskStatus): EntryNode {
-  return { ...node(id, text), kind: "task", status };
+function taskNode(
+  id: string,
+  text: string,
+  status: TaskStatus,
+  children: EntryNode[] = [],
+): EntryNode {
+  return { ...node(id, text, children), kind: "task", status };
 }
 
-test("an entry without children copies as its text alone", () => {
-  expect(copiedText(note("Buy milk\nand eggs"), [])).toBe("Buy milk\nand eggs");
-});
-
 test("a tree copies as a nested Markdown list, and pastes back as it was", () => {
-  const children = [
-    { kind: "task", text: "Book", status: "complete", children: [leaf("Window seat")] },
-    leaf("Hotel\nnear the beach"),
-  ] as const;
-  const copied = copiedText({ kind: "task", text: "Trip\nin May", status: "incomplete" }, children);
+  const trip = taskNode("trip", "Trip\nin May", "incomplete", [
+    taskNode("book", "Book", "complete", [node("seat", "Window seat")]),
+    node("hotel", "Hotel\nnear the beach"),
+  ]);
+  const copied = copiedRows([trip], new Set(["trip", "book", "seat", "hotel"]));
+  expect(copiedText(trip, trip.children)).toBe(copied);
 
   expect(copied).toBe(
     [
@@ -64,9 +65,8 @@ test("selected rows copy as a list in reading order, indented from the shallowes
   expect(copiedRows(tree, selected)).toBe(["  - Book", "    - Seat", "- [x] Call"].join("\n"));
 });
 
-test("one selected row copies as its text, and a folded one brings the rows folded under it", () => {
-  const tree = [node("trip", "Trip", [node("book", "Book")], true), node("pack", "Pack")];
-
-  expect(copiedRows(tree, new Set(["pack"]))).toBe("Pack");
-  expect(copiedRows(tree, new Set(["trip"]))).toBe("- Trip\n  - Book");
+test("one selected row copies as its text", () => {
+  expect(copiedRows([node("milk", "Buy milk\nand eggs")], new Set(["milk"]))).toBe(
+    "Buy milk\nand eggs",
+  );
 });

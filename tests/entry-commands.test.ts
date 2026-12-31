@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { applyCommand, IDLE, runWrite } from "../src/libs/entries/entry-commands";
+import { applyCommand, IDLE, runWrite, selectionOf } from "../src/libs/entries/entry-commands";
 import type {
   EditorContext,
   EditorState,
@@ -420,7 +420,7 @@ test("a status set on a task that isn't open is written alone, and leaves the pe
   const { state, effects } = after([
     openMilk,
     { kind: "type", text: "buy oat milk" },
-    { kind: "setStatus", id: call.id, status: "complete" },
+    { kind: "toggleStatus", id: call.id },
   ]);
 
   expect(state).toMatchObject({ mode: "editing", id: milk.id });
@@ -445,8 +445,7 @@ test("a command for an entry the editor isn't showing, or for a row that isn't t
   for (const command of [
     { kind: "open", id: gone, caret: at(0) },
     { kind: "mergePrevious", id: eggs.id },
-    { kind: "setStatus", id: gone, status: "complete" },
-    { kind: "delete", id: eggs.id },
+    { kind: "toggleStatus", id: gone },
     { kind: "selectFrom", id: eggs.id, toward: 1 },
     { kind: "moveSelection", direction: 1, extend: false },
   ] satisfies EntryCommand[]) {
@@ -457,18 +456,7 @@ test("a command for an entry the editor isn't showing, or for a row that isn't t
   }
 });
 
-test("deleting the open row flushes its pending save first, in case the delete is refused", () => {
-  const { state, effects } = after([openMilk, { kind: "delete", id: milk.id }]);
-
-  expect(state).toEqual(IDLE);
-  expect(effects).toEqual([
-    { kind: "flushPendingSave" },
-    { kind: "discardUnsaved", id: milk.id },
-    { kind: "write", write: { kind: "deleteEntry", id: milk.id }, shown: [] },
-  ]);
-});
-
-test("a row does only what its place allows: no delete or fold without the rows for it, no nesting past the limit", () => {
+test("a row does only what its place allows: no fold without rows under it, no nesting past the limit", () => {
   const child = note("child", "child");
   const grandchild = note("grandchild", "grandchild");
   const context = () =>
@@ -478,7 +466,6 @@ test("a row does only what its place allows: no delete or fold without the rows 
     return applyCommand(before.state, commands.at(-1)!, context()).effects.length > 0;
   };
 
-  expect(does([openMilk, { kind: "delete", id: milk.id }])).toBe(false);
   expect(does([{ kind: "setCollapsed", id: eggs.id, collapsed: true }])).toBe(false);
   expect(does([{ kind: "setCollapsed", id: milk.id, collapsed: false }])).toBe(false);
   expect(does([{ kind: "setCollapsed", id: milk.id, collapsed: true }])).toBe(true);
@@ -486,8 +473,8 @@ test("a row does only what its place allows: no delete or fold without the rows 
   expect(does([{ kind: "indent", id: eggs.id }])).toBe(true);
   expect(does([{ kind: "outdent", id: eggs.id }])).toBe(false);
   expect(does([{ kind: "outdent", id: grandchild.id }])).toBe(true);
-  expect(does([{ kind: "setPinned", id: child.id, pinned: true }])).toBe(false);
-  expect(does([{ kind: "setPinned", id: milk.id, pinned: true }])).toBe(true);
+  expect(does([{ kind: "togglePinned", id: child.id }])).toBe(false);
+  expect(does([{ kind: "togglePinned", id: milk.id }])).toBe(true);
 });
 
 test("nesting a row shows it last under the row above; lifting it out, right after its parent", () => {
@@ -527,7 +514,7 @@ test("Escape leaves the row selected, keeping what was typed; a blank row just c
     { kind: "type", text: "buy oat milk" },
     { kind: "selectFrom", id: milk.id, toward: 0 },
   ]);
-  expect(selected.state).toEqual({ mode: "selecting", anchorId: milk.id, headId: milk.id });
+  expect(selected.state).toMatchObject({ mode: "selecting", anchorId: milk.id, headId: milk.id });
   expect(selected.effects).toMatchObject([
     { kind: "cancelPendingSave" },
     { kind: "write", write: { kind: "update", id: milk.id, text: "buy oat milk" } },
@@ -544,14 +531,14 @@ test("Escape leaves the row selected, keeping what was typed; a blank row just c
 
 test("selecting past a row's text takes the row beyond it, but never a row left blank", () => {
   const down = after([openMilk, { kind: "selectFrom", id: milk.id, toward: 1 }]);
-  expect(down.state).toEqual({ mode: "selecting", anchorId: milk.id, headId: eggs.id });
+  expect(down.state).toMatchObject({ mode: "selecting", anchorId: milk.id, headId: eggs.id });
 
   const fromBlank = after([
     openEggs,
     { kind: "type", text: "" },
     { kind: "selectFrom", id: eggs.id, toward: -1 },
   ]);
-  expect(fromBlank.state).toEqual({ mode: "selecting", anchorId: milk.id, headId: milk.id });
+  expect(fromBlank.state).toMatchObject({ mode: "selecting", anchorId: milk.id, headId: milk.id });
 });
 
 test("the arrows move a selection's far end, across days, and Shift takes the rows between", () => {
@@ -563,28 +550,24 @@ test("the arrows move a selection's far end, across days, and Shift takes the ro
     extend: true,
   });
 
-  expect(moves([select, extend(1), extend(1)])).toEqual({
+  expect(moves([select, extend(1), extend(1)])).toMatchObject({
     mode: "selecting",
     anchorId: eggs.id,
     headId: walk.id,
   });
-  expect(moves([select, extend(1), extend(-1), extend(-1)])).toEqual({
+  expect(moves([select, extend(1), extend(-1), extend(-1)])).toMatchObject({
     mode: "selecting",
     anchorId: eggs.id,
     headId: milk.id,
   });
   expect(
     moves([select, extend(1), { kind: "moveSelection", direction: 1, extend: false }]),
-  ).toEqual({
-    mode: "selecting",
-    anchorId: walk.id,
-    headId: walk.id,
-  });
+  ).toMatchObject({ mode: "selecting", anchorId: walk.id, headId: walk.id });
 });
 
 test("⌘A again selects the day, from an open row or from a selection, and Enter opens the far end", () => {
   const fromRow = after([openEggs, { kind: "selectDay" }]);
-  expect(fromRow.state).toEqual({ mode: "selecting", anchorId: milk.id, headId: call.id });
+  expect(fromRow.state).toMatchObject({ mode: "selecting", anchorId: milk.id, headId: call.id });
 
   const fromSelection = after([
     openEggs,
@@ -600,7 +583,7 @@ test("⌘A again selects the day, from an open row or from a selection, and Ente
   });
 });
 
-test("deleting the selected rows is one write of the rows between its ends, and drops the selection", () => {
+test("deleting the selected rows is one write, and drops the selection", () => {
   const { state, effects } = after([
     openMilk,
     { kind: "selectFrom", id: milk.id, toward: 1 },
@@ -649,13 +632,125 @@ test("Tab and Shift+Tab move the selected rows together, or none of them if any 
   };
 
   expect(writes(eggs, 1, "in")).toEqual([
-    { kind: "indent", id: eggs.id },
-    { kind: "indent", id: call.id },
+    { kind: "nest", ids: [eggs.id, call.id], direction: "in" },
   ]);
   expect(writes(call, 1, "in")).toEqual([]);
   expect(writes(milk, 1, "in")).toEqual([]);
-  expect(writes(child, 0, "out")).toEqual([{ kind: "outdent", id: child.id }]);
+  expect(writes(child, 0, "out")).toEqual([{ kind: "nest", ids: [child.id], direction: "out" }]);
   expect(writes(child, 1, "out")).toEqual([]);
+});
+
+/** A trip with two rows under it, one with its own, and two rows after. */
+const book = task("book", "book", "complete");
+const seat = task("seat", "seat", "incomplete");
+const pack = note("pack", "pack");
+const tripDay = () =>
+  editorOver([tree(milk, [tree(book, [tree(seat)]), tree(pack)]), tree(eggs), tree(call)]);
+const toggle = (entry: Entry): EntryCommand => ({ kind: "toggleSelected", id: entry.id });
+const selectedAfter = (commands: EntryCommand[], context = tripDay()) => {
+  const selection = selectionOf(after(commands, tripDay()).state, context);
+  return selection && [...selection.ids].toSorted();
+};
+const idsOf = (...entries: Entry[]) => entries.map((entry) => entry.id).toSorted();
+
+test("selecting a row takes everything under it, and a second press lets it all go", () => {
+  expect(selectedAfter([toggle(milk)])).toEqual(idsOf(milk, book, seat, pack));
+  expect(selectedAfter([toggle(milk), toggle(call)])).toEqual(idsOf(milk, book, seat, pack, call));
+  expect(selectedAfter([toggle(milk), toggle(call), toggle(milk)])).toEqual(idsOf(call));
+  expect(selectedAfter([toggle(milk), toggle(milk)])).toBeNull();
+});
+
+test("letting go of a nested row lets go of the rows it is under, but not the ones beside it", () => {
+  expect(selectedAfter([toggle(milk), toggle(seat)])).toEqual(idsOf(pack));
+});
+
+test("a Shift-click selects from the open row, or from the last row pressed", () => {
+  const to = (entry: Entry): EntryCommand => ({ kind: "selectTo", id: entry.id });
+  const openPack: EntryCommand = { kind: "open", id: pack.id, caret: at(0) };
+  expect(selectedAfter([openPack, to(eggs)])).toEqual(idsOf(pack, eggs));
+  expect(selectedAfter([toggle(call), to(eggs)])).toEqual(idsOf(eggs, call));
+  expect(selectedAfter([to(eggs)])).toEqual(idsOf(eggs));
+});
+
+test("a selected row folded away or deleted elsewhere is no longer acted on", () => {
+  const folded = editorOver([
+    tree({ ...milk, collapsed: true }, [tree(book, [tree(seat)]), tree(pack)]),
+    tree(eggs),
+  ]);
+  expect(selectedAfter([toggle(pack), toggle(eggs), toggle(call)], folded)).toEqual(idsOf(eggs));
+});
+
+test("ticking completes every selected task, and reopens them only once all are complete", () => {
+  const ticked = (row: Entry) =>
+    after([toggle(row), { kind: "tickSelected" }], tripDay()).effects.map(
+      (effect) => effect.kind === "write" && effect.write,
+    );
+  const statusWrite = (entry: Entry, status: "complete" | "incomplete") => ({
+    kind: "setStatuses" as const,
+    ids: [entry.id],
+    status,
+  });
+
+  expect(ticked(milk)).toEqual([statusWrite(seat, "complete")]);
+  const allDone = editorOver([tree(book)]);
+  expect(after([toggle(book), { kind: "tickSelected" }], allDone).effects).toMatchObject([
+    { write: statusWrite(book, "incomplete") },
+  ]);
+  expect(ticked(pack)).toEqual([]);
+});
+
+test("top-level rows are pinned and moved to a day with what is under them; nested ones can't be", () => {
+  const date = new Date(2026, 0, 9);
+  const writes = (rows: Entry[], command: EntryCommand) =>
+    after([...rows.map(toggle), command], tripDay()).effects.map(
+      (effect) => effect.kind === "write" && effect.write,
+    );
+
+  expect(writes([milk, call], { kind: "moveSelectedToDay", date })).toEqual([
+    { kind: "moveToDay", ids: [milk.id, call.id], date },
+  ]);
+  expect(writes([milk, call], { kind: "pinSelected" })).toEqual([
+    { kind: "setPinned", ids: [milk.id, call.id], pinned: true },
+  ]);
+  expect(writes([pack, call], { kind: "moveSelectedToDay", date })).toEqual([]);
+  expect(writes([pack, call], { kind: "pinSelected" })).toEqual([]);
+});
+
+test("deleting asks first when it takes more than one row, counting those nested under it", () => {
+  const openRow = (row: Entry): EntryCommand => ({ kind: "open", id: row.id, caret: at(0) });
+
+  const leaf = after([openRow(eggs), { kind: "askRowDelete", id: eggs.id }], tripDay());
+  expect(leaf.state).toEqual(IDLE);
+  expect(leaf.effects.at(-1)).toMatchObject({ write: { kind: "deleteEntries", ids: [eggs.id] } });
+
+  const askParent: EntryCommand[] = [openRow(milk), { kind: "askRowDelete", id: milk.id }];
+  const parent = after(askParent, tripDay());
+  expect(selectionOf(parent.state, tripDay())?.prompt).toMatchObject({ kind: "delete" });
+  expect(after([...askParent, { kind: "deleteSelected" }], tripDay()).state).toEqual(IDLE);
+});
+
+test("cancelling goes back to typing if that is where it was asked from, or else to the selection", () => {
+  const cancel: EntryCommand = { kind: "cancelPrompt" };
+  const fromTyping = after([openMilk, { kind: "askRowDate", id: milk.id }, cancel]);
+  expect(fromTyping.state).toMatchObject({ mode: "editing", id: milk.id });
+
+  const fromSelection = after([toggle(milk), { kind: "askDate" }, cancel]);
+  expect(fromSelection.state).toMatchObject({ mode: "selecting", prompt: null });
+});
+
+test("a prompt goes with its rows when they are deleted elsewhere, and isn't asked of the next", () => {
+  const asked = after([toggle(milk), { kind: "askDate" }]);
+  const withoutMilk = editorOver([tree(eggs)]);
+  expect(selectionOf(asked.state, withoutMilk)).toBeNull();
+
+  const next = applyCommand(asked.state, toggle(eggs), withoutMilk);
+  expect(selectionOf(next.state, withoutMilk)?.prompt).toBeNull();
+});
+
+test("a press on blank space adds a note, or only ends a selection", () => {
+  const pressBlank: EntryCommand = { kind: "pressBlank", date: day };
+  expect(after([pressBlank]).state).toMatchObject({ mode: "editing", id: "new-1" });
+  expect(after([toggle(milk), pressBlank])).toEqual({ state: IDLE, effects: [] });
 });
 
 test("an update changes what is stored at the time, so a status set elsewhere is kept", async () => {

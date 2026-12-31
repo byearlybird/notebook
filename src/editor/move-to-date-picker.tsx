@@ -9,8 +9,14 @@ import {
 } from "@byearlybird/ui";
 import { useLastRead } from "../shared/use-last-read";
 import { localDayFromKey } from "../utils/date";
+import type { DayKey } from "../utils/date";
 import { MonthCalendar } from "../shared/month-calendar";
-import type { DatePick } from "./use-date-pick";
+
+export type DatePick = {
+  dayKey: DayKey;
+  moveTo: (date: Date) => void;
+  cancel: () => void;
+};
 
 export function MoveToDatePicker({ datePick, today }: { datePick: DatePick | null; today: Date }) {
   const isDesktop = useIsDesktop();

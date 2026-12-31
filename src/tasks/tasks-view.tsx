@@ -24,7 +24,7 @@ import type { EntryID } from "../libs/entries/entry-schema";
 import { useEntryActions } from "../use-notebook";
 import { TaskCheckbox } from "../editor/entry-glyph";
 import { MoveToDatePicker } from "../editor/move-to-date-picker";
-import type { DatePick } from "../editor/use-date-pick";
+import type { DatePick } from "../editor/move-to-date-picker";
 import { QuietButton } from "../shared/quiet-button";
 import { openHomeAt } from "../app/router";
 import { SectionHeader } from "../shared/section-header";

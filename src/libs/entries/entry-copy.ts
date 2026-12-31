@@ -3,29 +3,23 @@ import type { MarkdownTree } from "./entry-markdown";
 import type { Content } from "./entry-model";
 import type { EntryID } from "./entry-schema";
 
-type SelectableEntry = Content & {
-  id: EntryID;
-  collapsed: boolean;
-  children: readonly SelectableEntry[];
-};
+type SelectableEntry = Content & { id: EntryID; children: readonly SelectableEntry[] };
 
 export function copiedText(entry: Content, children: readonly MarkdownTree[]): string {
   if (children.length === 0) return entry.text;
   return entryTreeLines({ ...entry, children }).join("\n");
 }
 
-/** A folded row brings the rows under it, which are its own though they don't show. */
 export function copiedRows(
   nodes: readonly SelectableEntry[],
   selected: ReadonlySet<EntryID>,
 ): string {
   const rows: { entry: Content; depth: number }[] = [];
-  const visit = (node: SelectableEntry, depth: number, folded: boolean) => {
-    const included = folded || selected.has(node.id);
-    if (included) rows.push({ entry: node, depth });
-    for (const child of node.children) visit(child, depth + 1, included && node.collapsed);
+  const visit = (node: SelectableEntry, depth: number) => {
+    if (selected.has(node.id)) rows.push({ entry: node, depth });
+    for (const child of node.children) visit(child, depth + 1);
   };
-  for (const node of nodes) visit(node, 0, false);
+  for (const node of nodes) visit(node, 0);
 
   const [only] = rows;
   if (!only) return "";

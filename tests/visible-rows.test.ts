@@ -1,12 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-  canCopy,
-  canMoveToDay,
-  canNest,
-  neighbour,
-  rowsBetween,
-  visibleRows,
-} from "../src/libs/entries/visible-rows";
+import { canNest, neighbour, rowsBetween, visibleRows } from "../src/libs/entries/visible-rows";
 import type { EntryNode } from "../src/libs/entries/entry-model";
 import { dayKey, placement } from "./testing";
 
@@ -52,16 +45,6 @@ test("a row nests only under a row above it, and only if its deepest row still f
   expect(canNest(row("book"))).toBe(false);
   expect(canNest({ depth: 2, treeHeight: 1, hasSiblingAbove: true })).toBe(false);
   expect(canNest({ ...row("folded"), depth: 1 })).toBe(false);
-});
-
-test("only a top-level row with something to keep it is filed on another day, and only a row with something in it copies", () => {
-  expect(canMoveToDay(row("call"), "call")).toBe(true);
-  expect(canMoveToDay(row("pack"), "pack")).toBe(false);
-  expect(canMoveToDay(row("call"), "  ")).toBe(false);
-  expect(canMoveToDay(row("folded"), "")).toBe(true);
-
-  expect(canCopy(row("call"), "")).toBe(false);
-  expect(canCopy(row("folded"), "")).toBe(true);
 });
 
 test("the row below is the next down the page, out of a nested list and into the next day if asked", () => {

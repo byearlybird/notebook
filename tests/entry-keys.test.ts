@@ -32,8 +32,8 @@ function caret(marked: string, line = SINGLE_LINE): CaretInText {
 }
 
 const id = "row";
-const note: KeyedEntry = { id, kind: "note", pinned: false };
-const task: KeyedEntry = { id, kind: "task", status: "incomplete", pinned: false };
+const note: KeyedEntry = { id, kind: "note" };
+const task: KeyedEntry = { id, kind: "task" };
 const NATIVE = { kind: "native" } as const;
 
 const command = (entryCommand: EntryCommand) => ({
@@ -54,24 +54,13 @@ test("⌥⌘ and a number sets the kind, read from the digit key since ⌥ chang
   );
 });
 
-test("⌘C with nothing selected copies the entry; over a selection it copies as usual", () => {
-  const copy = press("c", { code: "KeyC", metaKey: true });
-  expect(commandFor(copy, caret("ab|c"), note)).toEqual({ kind: "copy" });
-  expect(commandFor(copy, { ...caret("|abc"), end: 2 }, note)).toEqual(NATIVE);
-});
-
-test("⌘↵ completes a task or reopens it, and does nothing to another kind", () => {
+test("⌘↵ ticks, and is kept from the textarea even in a note, where it would be a Return", () => {
   const complete = press("Enter", { metaKey: true });
-  expect(commandFor(complete, caret("call|"), task)).toEqual(
-    taken({ kind: "setStatus", id, status: "complete" }),
-  );
-  expect(commandFor(complete, caret("call|"), { ...task, status: "complete" })).toEqual(
-    taken({ kind: "setStatus", id, status: "incomplete" }),
-  );
-  expect(commandFor(complete, caret("ca|ll"), note)).toEqual({ kind: "ignore" });
+  expect(commandFor(complete, caret("call|"), task)).toEqual(taken({ kind: "toggleStatus", id }));
+  expect(commandFor(complete, caret("ca|ll"), note)).toEqual(taken({ kind: "toggleStatus", id }));
 });
 
-test("⌘↑ folds and ⌘↓ unfolds, wherever the caret is, and ⇧⌘P pins or unpins", () => {
+test("⌘↑ folds and ⌘↓ unfolds, wherever the caret is", () => {
   const middle = caret("ab|c", { first: false, last: false });
   expect(commandFor(press("ArrowUp", { metaKey: true }), middle, note)).toEqual(
     command({ kind: "setCollapsed", id, collapsed: true }),
@@ -79,21 +68,20 @@ test("⌘↑ folds and ⌘↓ unfolds, wherever the caret is, and ⇧⌘P pins o
   expect(commandFor(press("ArrowDown", { metaKey: true }), middle, note)).toEqual(
     command({ kind: "setCollapsed", id, collapsed: false }),
   );
-  const pin = press("p", { metaKey: true, shiftKey: true });
-  expect(commandFor(pin, middle, { ...note, pinned: true })).toEqual(
-    command({ kind: "setPinned", id, pinned: false }),
-  );
 });
 
-test("⇧⌘⌫ deletes; ⌘⌫ is left to the textarea", () => {
-  const anywhere = caret("ab|c");
-  const deletePress = press("Backspace", { metaKey: true, shiftKey: true });
-  expect(commandFor(deletePress, anywhere, note)).toEqual(command({ kind: "delete", id }));
-  expect(commandFor(press("Backspace", { metaKey: true }), anywhere, note)).toEqual(NATIVE);
+test("⇧⌘P pins, ⇧⌘M asks for a date and ⇧⌘⌫ deletes; ⌘⌫ and ⌘C are left to the textarea", () => {
+  const pressed = (key: string, shiftKey: boolean) =>
+    commandFor(press(key, { metaKey: true, shiftKey }), caret("ab|c"), note);
+  expect(pressed("p", true)).toEqual(taken({ kind: "togglePinned", id }));
+  expect(pressed("m", true)).toEqual(taken({ kind: "askRowDate", id }));
+  expect(pressed("Backspace", true)).toEqual(taken({ kind: "askRowDelete", id }));
+  expect(pressed("Backspace", false)).toEqual(NATIVE);
+  expect(pressed("c", false)).toEqual(NATIVE);
 });
 
 test("a shortcut's hint is written as the Mac's menus write it", () => {
-  expect(shortcutLabel(SHORTCUTS.delete)).toBe("⇧⌘⌫");
+  expect(shortcutLabel(SHORTCUTS.pin)).toBe("⇧⌘P");
   expect(shortcutLabel(SHORTCUTS.note)).toBe("⌥⌘1");
 });
 
@@ -203,7 +191,14 @@ test("with rows selected, the keys act on the rows as they would on selected tex
   );
   expect(selectionCommandFor(press("Enter"))).toEqual(selection({ kind: "openSelected" }));
   expect(selectionCommandFor(press("Escape"))).toEqual(selection({ kind: "clearSelection" }));
-  expect(selectionCommandFor(press("Backspace"))).toEqual(selection({ kind: "deleteSelected" }));
+  expect(selectionCommandFor(press("Backspace"))).toEqual(selection({ kind: "askDelete" }));
+  const moveToDate = press("m", { metaKey: true, shiftKey: true });
+  expect(selectionCommandFor(moveToDate)).toEqual(selection({ kind: "askDate" }));
+  const pin = press("p", { metaKey: true, shiftKey: true });
+  expect(selectionCommandFor(pin)).toEqual(selection({ kind: "pinSelected" }));
+  expect(selectionCommandFor(press("Enter", { metaKey: true }))).toEqual(
+    selection({ kind: "tickSelected" }),
+  );
   expect(selectionCommandFor(press("c", { metaKey: true }))).toEqual({ kind: "copy" });
   expect(selectionCommandFor(press("x", { metaKey: true }))).toEqual({ kind: "cut" });
   expect(selectionCommandFor(press("a", { metaKey: true }))).toEqual(

@@ -1,7 +1,8 @@
+import { CheckCircleIcon, CircleIcon } from "@phosphor-icons/react";
 import { isCoarsePointer } from "@byearlybird/ui";
 import { cva } from "class-variance-authority";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { absurd } from "../utils/result";
 import { KIND_LABEL } from "../libs/entries/entry-model";
 import type { Entry } from "../libs/entries/entry-schema";
@@ -57,10 +58,9 @@ export function EntryRow({
   treeHeight,
   caret,
   selected,
+  selecting,
   nestRoom,
   dispatch,
-  onCopy,
-  onMoveToDate,
   glyph,
   foldButton,
   toolbar,
@@ -71,10 +71,9 @@ export function EntryRow({
   treeHeight: number;
   caret: Caret | null;
   selected: boolean;
+  selecting: boolean;
   nestRoom: number;
   dispatch: (command: EntryCommand) => boolean;
-  onCopy?: () => unknown;
-  onMoveToDate?: () => void;
   glyph: ReactNode;
   foldButton?: ReactNode;
   toolbar?: ReactNode;
@@ -99,27 +98,23 @@ export function EntryRow({
     };
   }
 
-  function runIfPresent(action: (() => unknown) | undefined): boolean {
-    action?.();
-    return action !== undefined;
+  /** While rows are selected a plain press adds or removes one; ⌘ starts a selection without a hold. */
+  function selectionPress(event: MouseEvent): EntryCommand | null {
+    if (event.target instanceof HTMLTextAreaElement) return null;
+    if (event.shiftKey) return { kind: "selectTo", id };
+    return selecting || event.metaKey ? { kind: "toggleSelected", id } : null;
   }
 
   function run(result: KeyResult, textarea: HTMLTextAreaElement): boolean {
     switch (result.kind) {
       case "native":
         return false;
-      case "ignore":
-        return true;
       case "command":
         return dispatch(result.command) || result.swallow;
       case "step": {
         const { direction } = result;
         return dispatch({ kind: "step", id, direction, leftPx: caretLeftPx(textarea) });
       }
-      case "copy":
-        return runIfPresent(onCopy);
-      case "moveToDate":
-        return runIfPresent(onMoveToDate);
       default:
         return absurd(result);
     }
@@ -198,11 +193,21 @@ export function EntryRow({
     <li data-id={id} data-entry-row data-tree-height={treeHeight} className="mt-1 -mx-2 first:mt-0">
       <div
         data-selected={selected ? "" : undefined}
-        className="flex items-start gap-2 rounded-detail pl-2 transition-colors motion-reduce:transition-none data-selected:bg-accent/15 [.drag-chosen>&]:bg-surface-hover"
+        data-selecting={selecting ? "" : undefined}
+        // Captured, so the text, checkbox and chevron under the press don't act on it as well.
+        onMouseDownCapture={(event) => {
+          // Shift would otherwise select the text between, and the open row lose focus and close.
+          if (selectionPress(event)) event.preventDefault();
+        }}
+        onClickCapture={(event) => {
+          const command = selectionPress(event);
+          if (!command) return;
+          event.stopPropagation();
+          dispatch(command);
+        }}
+        className="flex items-start gap-2 rounded-detail pl-2 transition-colors motion-reduce:transition-none data-selected:bg-accent/15 data-selecting:**:cursor-default [.drag-chosen>&]:bg-surface-hover"
       >
-        <span data-drag-handle className="flex shrink-0 pointer-fine:cursor-grab">
-          {glyph}
-        </span>
+        {glyph}
 
         <div className="grid min-w-0 flex-1 grid-cols-1 items-start px-1">
           {editing ? (
@@ -234,7 +239,11 @@ export function EntryRow({
                   dispatch({ kind: "split", id, keepText, keepTask, rows, caretOffset });
                 }
               }}
-              onBlur={() => dispatch({ kind: "blur", id })}
+              onBlur={(event) => {
+                // The row stays open under its own menu, which hands focus back as it closes.
+                if (event.relatedTarget?.closest("[role=menu]")) return;
+                dispatch({ kind: "blur", id });
+              }}
               onKeyDown={(event) => {
                 const textarea = event.currentTarget;
                 const press = asPressed(event.nativeEvent);
@@ -283,11 +292,26 @@ export function EntryRow({
           ) : null}
         </div>
 
-        {toolbar}
+        {selecting ? (
+          <button
+            type="button"
+            aria-label="Select"
+            aria-pressed={selected}
+            className="mt-1.5 mr-2 shrink-0 text-text-muted aria-pressed:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+          >
+            {selected ? (
+              <CheckCircleIcon weight="fill" className="size-5" />
+            ) : (
+              <CircleIcon className="size-5" />
+            )}
+          </button>
+        ) : null}
       </div>
+      {/* Outside the row's box, whose captured presses would otherwise include its menu's. */}
+      {toolbar}
 
       {/* pr-2 takes back the -mx-2 each nested row bleeds out by, so deeper rows don't push past the right edge. */}
-      {children ? <div className="pr-2 pl-8">{children}</div> : null}
+      {children ? <div className="mt-1 pr-2 pl-8">{children}</div> : null}
     </li>
   );
 }

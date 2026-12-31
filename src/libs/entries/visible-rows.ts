@@ -51,24 +51,8 @@ export function canFold(row: RowShape): boolean {
   return !isLeaf(row);
 }
 
-export function canDelete(row: RowShape): boolean {
-  return isLeaf(row);
-}
-
 export function canPin(row: RowShape): boolean {
   return row.depth === 0;
-}
-
-/**
- * A child is filed with its root. An empty row is deleted as the picker commits it, unless it has
- * children to keep it.
- */
-export function canMoveToDay(row: RowShape, text: string): boolean {
-  return canPin(row) && (text.trim() !== "" || !isLeaf(row));
-}
-
-export function canCopy(row: RowShape, text: string): boolean {
-  return text !== "" || !isLeaf(row);
 }
 
 export function neighbour(

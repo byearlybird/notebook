@@ -8,7 +8,6 @@ import { DayEventsButton } from "../calendar/calendar-events";
 import { DayHeader } from "./day-header";
 import { EntryArea } from "../editor/entry-area";
 import type { EntryDay } from "../libs/entries/entry-model";
-import type { Entry } from "../libs/entries/entry-schema";
 import type { EntryEditor } from "../editor/use-entry-editor";
 import { HabitIcon } from "../habits/habit-icon";
 import type { HabitLane } from "../libs/habits/habit-lanes";
@@ -29,7 +28,6 @@ export function WeekView({
   lanesByWeek,
   recapsByWeek,
   editor,
-  onPickDate,
   onToggleHabit,
   scrollRequest,
   scrollTarget,
@@ -43,7 +41,6 @@ export function WeekView({
   lanesByWeek: Map<DayKey, HabitLane[]>;
   recapsByWeek: Map<DayKey, Recap>;
   editor: EntryEditor;
-  onPickDate: (entry: Entry) => void;
   onToggleHabit: (id: HabitID, dayKey: DayKey) => void;
   scrollRequest: number;
   scrollTarget: Date;
@@ -118,7 +115,6 @@ export function WeekView({
             day={day}
             habits={habitsByDay.get(day.key) ?? NO_HABITS}
             editor={editor}
-            onPickDate={onPickDate}
             onToggleHabit={onToggleHabit}
           />
           {day.date.getDay() === 0 ? (
@@ -177,27 +173,32 @@ function WeekRecap({
   );
 }
 
+/** The day's own space, or its list's between and below the rows. */
+function isBlankSpace({ target, currentTarget }: MouseEvent<HTMLElement>): boolean {
+  if (target === currentTarget) return true;
+  return target instanceof HTMLUListElement && target.hasAttribute("data-day-key");
+}
+
 // Memoized because Home re-renders as the reader scrolls; its props must stay stable.
 const DayPane = memo(function DayPane({
   sectionRef,
   day,
   habits,
   editor,
-  onPickDate,
   onToggleHabit,
 }: {
   sectionRef?: Ref<HTMLElement>;
   day: EntryDay;
   habits: DayHabit[];
   editor: EntryEditor;
-  onPickDate: (entry: Entry) => void;
   onToggleHabit: (id: HabitID, dayKey: DayKey) => void;
 }) {
+  // A drag from one row to another ends in a click on the day around them, so the press has to
+  // have started on blank space too.
+  const pressedBlankRef = useRef(false);
   const addOnBlankTap = (event: MouseEvent<HTMLElement>) => {
-    const target = event.target;
-    if (target !== event.currentTarget && !(target instanceof HTMLUListElement)) return;
-    if (target instanceof HTMLUListElement && !target.hasAttribute("data-day-key")) return;
-    editor.dispatch({ kind: "add", date: day.date });
+    if (!pressedBlankRef.current || !isBlankSpace(event)) return;
+    editor.dispatch({ kind: "pressBlank", date: day.date });
   };
 
   return (
@@ -206,6 +207,9 @@ const DayPane = memo(function DayPane({
       ref={sectionRef}
       data-day-key={day.key}
       data-day-pane
+      onPointerDown={(event) => {
+        pressedBlankRef.current = isBlankSpace(event);
+      }}
       onClick={addOnBlankTap}
       // Spacing sits below the entries, never above the header: a jump puts the
       // pane's top edge at the scroller's, where the header sticks.
@@ -234,7 +238,7 @@ const DayPane = memo(function DayPane({
         date={day.date}
         onAddToNotes={(title) => editor.dispatch({ kind: "addEventNote", date: day.date, title })}
       />
-      <EntryArea dayKey={day.key} nodes={day.entries} editor={editor} onPickDate={onPickDate} />
+      <EntryArea dayKey={day.key} nodes={day.entries} editor={editor} />
     </section>
   );
 });

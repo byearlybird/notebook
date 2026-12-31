@@ -1,7 +1,7 @@
 import { useStore } from "@nanostores/react";
 import { atom, computed } from "nanostores";
-import type { ReadableAtom, WritableAtom } from "nanostores";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { ReadableAtom } from "nanostores";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { save } from "../shared/save";
 import { useDebouncedSave } from "../shared/use-debounced-save";
 import { absurd } from "../utils/result";
@@ -11,8 +11,14 @@ import type { EntryNode } from "../libs/entries/entry-model";
 import type { Entry, EntryID } from "../libs/entries/entry-schema";
 import { discardUnsaved, showMoveUntilSaved, showUntilSaved } from "../entries/unsaved-entries";
 import { useEntryActions } from "../use-notebook";
-import { applyCommand, IDLE, runWrite, selectedIds } from "../libs/entries/entry-commands";
-import type { Editing, EditorState, Effect, EntryCommand } from "../libs/entries/entry-commands";
+import { applyCommand, IDLE, runWrite, selectionOf } from "../libs/entries/entry-commands";
+import type {
+  Editing,
+  EditorState,
+  Effect,
+  EntryCommand,
+  Selection,
+} from "../libs/entries/entry-commands";
 import { visibleRows } from "../libs/entries/visible-rows";
 import type { VisibleRow } from "../libs/entries/visible-rows";
 
@@ -24,11 +30,9 @@ export type EntryEditor = {
    * browser.
    */
   dispatch: (command: EntryCommand) => boolean;
-  state: WritableAtom<EditorState>;
-  selected: ReadableAtom<ReadonlySet<EntryID>>;
+  state: ReadableAtom<EditorState>;
+  selection: ReadableAtom<Selection | null>;
 };
-
-const NONE_SELECTED: ReadonlySet<EntryID> = new Set();
 
 function entriesById(nodes: EntryNode[]): Map<EntryID, Entry> {
   const entries = new Map<EntryID, Entry>();
@@ -38,6 +42,12 @@ function entriesById(nodes: EntryNode[]): Map<EntryID, Entry> {
   };
   nodes.forEach(visit);
   return entries;
+}
+
+type RowsShown = { entries: Map<EntryID, Entry>; rows: VisibleRow[] };
+
+function rowsShown(nodes: EntryNode[]): RowsShown {
+  return { entries: entriesById(nodes), rows: visibleRows(nodes) };
 }
 
 function perform(
@@ -50,8 +60,6 @@ function perform(
       return saveSoon.call(effect.id, effect.text);
     case "cancelPendingSave":
       return saveSoon.cancel();
-    case "flushPendingSave":
-      return saveSoon.flush();
     case "write": {
       const written = runWrite(actions, effect.write);
       if (effect.shown.length === 0) return save(written);
@@ -81,42 +89,32 @@ export function useEntryEditor(nodes: EntryNode[]): EntryEditor {
       save(runWrite(actions, { kind: "update", id, text, change: null })),
     SAVE_DELAY_MS,
   );
-  const entries = useMemo(() => entriesById(nodes), [nodes]);
-  const latestEntries = useRef(entries);
-  const [rows] = useState(() => atom<VisibleRow[]>([]));
-  useLayoutEffect(() => {
-    latestEntries.current = entries;
-    rows.set(visibleRows(nodes));
-  }, [entries, nodes, rows]);
-  const selected = useMemo(
-    () =>
-      computed([state, rows], (current, shown) => {
-        const ids = selectedIds(current, shown);
-        return ids.length === 0 ? NONE_SELECTED : new Set(ids);
-      }),
-    [state, rows],
-  );
+  const [shown] = useState(() => atom(rowsShown(nodes)));
+  useLayoutEffect(() => shown.set(rowsShown(nodes)), [nodes, shown]);
+  const [selection] = useState(() => computed([state, shown], selectionOf));
 
   const dispatch = useCallback(
     (command: EntryCommand) => {
       const before = state.get();
       const step = applyCommand(before, command, {
         newId: () => crypto.randomUUID(),
-        entries: latestEntries.current,
-        rows: rows.get(),
+        ...shown.get(),
       });
       state.set(step.state);
       for (const effect of step.effects) perform(effect, actions, saveSoon);
       return step.state !== before || step.effects.length > 0;
     },
-    [actions, saveSoon, state, rows],
+    [actions, saveSoon, state, shown],
   );
 
-  return useMemo(() => ({ dispatch, state, selected }), [dispatch, state, selected]);
+  return useMemo(() => ({ dispatch, state, selection }), [dispatch, state, selection]);
 }
 
 export function useSelectedOf(editor: EntryEditor, id: EntryID): boolean {
-  const $selected = useMemo(() => computed(editor.selected, (ids) => ids.has(id)), [editor, id]);
+  const $selected = useMemo(
+    () => computed(editor.selection, (selection) => selection?.ids.has(id) ?? false),
+    [editor, id],
+  );
   return useStore($selected);
 }
 
@@ -129,4 +127,11 @@ export function useEditingOf(editor: EntryEditor, id: EntryID): Editing | null {
     [editor, id],
   );
   return useStore($editing);
+}
+
+export function useIsSelecting(editor: EntryEditor): boolean {
+  const [$selecting] = useState(() =>
+    computed(editor.selection, (selection) => selection !== null),
+  );
+  return useStore($selecting);
 }

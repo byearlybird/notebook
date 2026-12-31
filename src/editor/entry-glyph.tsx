@@ -1,20 +1,8 @@
 import { CaretDownIcon, CaretRightIcon, CheckSquareIcon, SquareIcon } from "@phosphor-icons/react";
 import type { Icon } from "@phosphor-icons/react";
-import { cva } from "class-variance-authority";
-import type { MouseEvent } from "react";
+import { cx } from "class-variance-authority";
+import type { ComponentProps } from "react";
 import type { TaskStatus } from "../libs/entries/entry-schema";
-
-const foldButton = cva(
-  "relative ml-2 inline-flex h-4.5 items-center rounded-control px-1.5 align-middle text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none pointer-coarse:before:absolute pointer-coarse:before:-inset-y-2 pointer-coarse:before:-right-3 pointer-coarse:before:-left-1",
-  {
-    variants: {
-      fold: {
-        collapsed: "bg-border",
-        open: "",
-      },
-    },
-  },
-);
 
 const TASK_ICON: Record<TaskStatus, Icon> = {
   incomplete: SquareIcon,
@@ -31,35 +19,41 @@ export function TaskStatusIcon({ status, className }: { status: TaskStatus; clas
   return <TaskIcon weight={status === "complete" ? "fill" : "regular"} className={className} />;
 }
 
-/** Keeps focus in the edited row's input, so pressing doesn't commit the row. */
-function keepFocus(event: MouseEvent) {
-  event.preventDefault();
+/** A press keeps focus in the edited row's input, so it doesn't commit the row. */
+function GlyphButton({ className, ...props }: ComponentProps<"button">) {
+  return (
+    <button
+      {...props}
+      type="button"
+      className={cx(
+        "relative focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none pointer-coarse:before:absolute",
+        className,
+      )}
+      onMouseDown={(event) => event.preventDefault()}
+    />
+  );
 }
 
 export function TaskCheckbox({ status, onToggle }: { status: TaskStatus; onToggle: () => void }) {
   return (
-    <button
-      type="button"
+    <GlyphButton
       aria-label={TASK_CHECKBOX_LABEL[status]}
       aria-pressed={status === "complete"}
-      className="relative mt-2 flex size-4 shrink-0 items-center justify-center rounded-detail pointer-coarse:before:absolute pointer-coarse:before:-inset-y-2 pointer-coarse:before:-right-3 pointer-coarse:before:-left-1 text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-      onMouseDown={keepFocus}
+      className="mt-2 flex size-4 shrink-0 items-center justify-center rounded-detail text-text-muted transition-colors hover:text-text pointer-coarse:before:-inset-y-2 pointer-coarse:before:-right-3 pointer-coarse:before:-left-1"
       onClick={onToggle}
     >
       <TaskStatusIcon status={status} className="size-4.5 shrink-0" />
-    </button>
+    </GlyphButton>
   );
 }
 
 export function FoldButton({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const FoldIcon = collapsed ? CaretRightIcon : CaretDownIcon;
   return (
-    <button
-      type="button"
+    <GlyphButton
       aria-expanded={!collapsed}
       aria-label={collapsed ? "Expand" : "Collapse"}
-      className={foldButton({ fold: collapsed ? "collapsed" : "open" })}
-      onMouseDown={keepFocus}
+      className="ml-2 inline-flex h-4.5 items-center rounded-control px-1.5 align-middle text-text-muted transition-colors hover:text-text aria-[expanded=false]:bg-border pointer-coarse:before:-inset-y-2 pointer-coarse:before:-right-3 pointer-coarse:before:-left-1"
       onClick={(event) => {
         // It sits in the row's text, where a click opens the row for editing.
         event.stopPropagation();
@@ -67,7 +61,7 @@ export function FoldButton({ collapsed, onToggle }: { collapsed: boolean; onTogg
       }}
     >
       <FoldIcon weight="bold" className="size-3" />
-    </button>
+    </GlyphButton>
   );
 }
 
