@@ -34,6 +34,8 @@ function caretAt(offset: number): Caret {
  */
 export type EditorState =
   | { mode: "idle" }
+  /** Idle, having just deleted rows, which can be undone until something else is done. */
+  | { mode: "deleted"; count: number }
   | ({ mode: "editing"; id: EntryID; caret: Caret } & RichText)
   /**
    * `ids` always holds everything under a row it holds, so what happens to a row happens to its
@@ -47,12 +49,12 @@ export type EditorState =
       prompt: SelectionPrompt | null;
     };
 
-/** What is being asked about the selected rows, and where cancelling leads back to. */
-export type SelectionPrompt = { kind: "date" | "delete"; cancelsTo: "typing" | "selection" };
+/** Asks for the day to move the selected rows to. Cancelling leads back to `cancelsTo`. */
+export type SelectionPrompt = { cancelsTo: "typing" | "selection" };
 
 export type Editing = Extract<EditorState, { mode: "editing" }>;
 
-export const IDLE: EditorState = { mode: "idle" };
+export const IDLE = { mode: "idle" } as const satisfies EditorState;
 
 export type EntryCommand =
   | PlacementWrite
@@ -92,16 +94,15 @@ export type EntryCommand =
   | { kind: "openSelected" }
   | { kind: "clearSelection" }
   | { kind: "deleteSelected" }
+  | { kind: "forgetDeleted" }
   | { kind: "tickSelected" }
   | { kind: "pinSelected" }
   | { kind: "togglePinned"; id: EntryID }
   | { kind: "moveSelectedToDay"; date: Date }
   | { kind: "askDate" }
-  /** Deletes a lone row at once. There's no undo to bring rows back, so more than one is asked about. */
-  | { kind: "askDelete" }
-  /** The same of the open row, asked of it as a selection of one, which takes the rows under it. */
+  /** The same of the open row, as a selection of one, which takes the rows under it. */
   | { kind: "askRowDate"; id: EntryID }
-  | { kind: "askRowDelete"; id: EntryID }
+  | { kind: "deleteRow"; id: EntryID }
   | { kind: "cancelPrompt" }
   | { kind: "nestSelected"; direction: "in" | "out" }
   | { kind: "undo" }
@@ -419,7 +420,7 @@ function openSelected(state: EditorState, entries: ReadonlyMap<EntryID, Entry>):
 function deleteSelected(selection: Selection): Step {
   const ids = [...selection.ids];
   return {
-    state: IDLE,
+    state: { mode: "deleted", count: ids.length },
     effects: [
       ...ids.map((id): Effect => ({ kind: "discardUnsaved", id })),
       write({ kind: "deleteEntries", ids }),
@@ -427,18 +428,15 @@ function deleteSelected(selection: Selection): Step {
   };
 }
 
-function ask(state: EditorState, context: EditorContext, prompt: SelectionPrompt): Step {
+function askDate(
+  state: EditorState,
+  context: EditorContext,
+  cancelsTo: SelectionPrompt["cancelsTo"],
+): Step {
   const selection = selectionOf(state, context);
-  if (state.mode !== "selecting" || !selection) return { state, effects: [] };
-  if (prompt.kind === "delete" && selection.ids.size === 1) return deleteSelected(selection);
-  if (prompt.kind === "date" && selection.dayKey === null) return { state, effects: [] };
-  return { state: { ...state, prompt }, effects: [] };
-}
-
-function askOfRow(editing: Editing, context: EditorContext, kind: SelectionPrompt["kind"]): Step {
-  const selected = selectFrom(editing, context, 0);
-  const asked = ask(selected.state, context, { kind, cancelsTo: "typing" });
-  return { state: asked.state, effects: [...selected.effects, ...asked.effects] };
+  const canMove = selection !== null && selection.dayKey !== null;
+  if (state.mode !== "selecting" || !canMove) return { state, effects: [] };
+  return { state: { ...state, prompt: { cancelsTo } }, effects: [] };
 }
 
 function richTextOf(fields: EntryFields | null): RichText | null {
@@ -509,10 +507,14 @@ function showRestored(
  * nothing returns the state it was given.
  */
 export function applyCommand(
-  state: EditorState,
+  previous: EditorState,
   command: EntryCommand,
   context: EditorContext,
 ): Step {
+  // A row deleted while open still says it closed, which isn't something else being done.
+  const isRowClosing = command.kind === "blur" || command.kind === "keepCaret";
+  if (previous.mode === "deleted" && isRowClosing) return { state: previous, effects: [] };
+  const state = previous.mode === "deleted" ? IDLE : previous;
   const unchanged: Step = { state, effects: [] };
   const { entries, rows } = context;
   const editingOf = (id: EntryID): Editing | null =>
@@ -678,6 +680,9 @@ export function applyCommand(
       return openSelected(state, entries);
     case "clearSelection":
       return state.mode === "selecting" ? { state: IDLE, effects: [] } : unchanged;
+    case "forgetDeleted":
+      // Any command but a closing row's has already left "deleted" by here.
+      return unchanged;
     case "deleteSelected":
       return selection ? deleteSelected(selection) : unchanged;
     case "tickSelected": {
@@ -723,17 +728,23 @@ export function applyCommand(
       return { state, effects: [write({ kind: "nest", ids, direction: command.direction })] };
     }
     case "askDate":
-      return ask(state, context, { kind: "date", cancelsTo: "selection" });
-    case "askDelete":
-      return ask(state, context, { kind: "delete", cancelsTo: "selection" });
+      return askDate(state, context, "selection");
     case "askRowDate": {
       const editing = editingOf(command.id);
       const row = rowOf(command.id);
-      return editing && row && canPin(row) ? askOfRow(editing, context, "date") : unchanged;
+      if (!editing || !row || !canPin(row)) return unchanged;
+      const selected = selectFrom(editing, context, 0);
+      const asked = askDate(selected.state, context, "typing");
+      return { state: asked.state, effects: [...selected.effects, ...asked.effects] };
     }
-    case "askRowDelete": {
+    case "deleteRow": {
       const editing = editingOf(command.id);
-      return editing ? askOfRow(editing, context, "delete") : unchanged;
+      if (!editing) return unchanged;
+      const selected = selectFrom(editing, context, 0);
+      const row = selectionOf(selected.state, context);
+      if (!row) return selected;
+      const deleted = deleteSelected(row);
+      return { state: deleted.state, effects: [...selected.effects, ...deleted.effects] };
     }
     case "cancelPrompt":
       if (state.mode !== "selecting" || !state.prompt) return unchanged;

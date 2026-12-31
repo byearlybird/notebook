@@ -300,8 +300,8 @@ export const entryMutators = {
   },
 
   /**
-   * One that has gained children, perhaps from another device, is left alone: there's no undo to
-   * bring them back.
+   * One that has gained children, perhaps from another device, is left alone: they were never shown
+   * to whoever deletes it.
    */
   deleteEntry: (tx: EntryTx, id: EntryID) => {
     if (childrenOf(tx, [id]).length > 0) return;

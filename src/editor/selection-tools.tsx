@@ -1,5 +1,6 @@
 import { useStore } from "@nanostores/react";
 import {
+  ArrowCounterClockwiseIcon,
   CalendarBlankIcon,
   CheckIcon,
   CheckSquareIcon,
@@ -11,21 +12,12 @@ import {
   TextOutdentIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
-import {
-  Button,
-  Dialog,
-  DialogActions,
-  DialogCancel,
-  DialogDescription,
-  DialogPopup,
-  DialogTitle,
-} from "@byearlybird/ui";
+import { Button } from "@byearlybird/ui";
 import { useEffect, useEffectEvent, useState } from "react";
 import type { EntryNode } from "../libs/entries/entry-model";
 import { copiedRows } from "../libs/entries/entry-copy";
 import { historyCommandFor, selectionCommandFor } from "../libs/entries/entry-keys";
 import type { SelectionKeyResult } from "../libs/entries/entry-keys";
-import { useLastRead } from "../shared/use-last-read";
 import { copyText } from "../utils/copy-text";
 import { plural } from "../utils/plural";
 import { absurd } from "../utils/result";
@@ -35,6 +27,8 @@ import { ToolButton } from "./tool-button";
 import type { EntryEditor } from "./use-entry-editor";
 
 const COPIED_FEEDBACK_MS = 1500;
+
+const DELETED_SHOWN_MS = 8000;
 
 export function SelectionTools({
   editor,
@@ -48,6 +42,7 @@ export function SelectionTools({
   const { dispatch } = editor;
   const selection = useStore(editor.selection);
   const prompt = selection?.prompt ?? null;
+  const deletedCount = useStore(editor.deletedCount);
 
   const copy = () => copyText(copiedRows(nodes, selection?.ids ?? new Set()));
   const cancelPrompt = () => dispatch({ kind: "cancelPrompt" });
@@ -65,7 +60,7 @@ export function SelectionTools({
         void copy();
         return true;
       case "cut":
-        // Deleted only once they are on the clipboard, there being no undo to bring them back.
+        // A copy that fails would otherwise lose them to the paste meant to follow.
         void copy().then((copied) => {
           if (copied) dispatch({ kind: "deleteSelected" });
         });
@@ -75,7 +70,7 @@ export function SelectionTools({
     }
   });
 
-  const movingDayKey = prompt?.kind === "date" ? selection?.dayKey : null;
+  const movingDayKey = prompt ? selection?.dayKey : null;
   const datePick = movingDayKey
     ? {
         dayKey: movingDayKey,
@@ -138,7 +133,7 @@ export function SelectionTools({
             <ToolButton
               tool="delete"
               label="Delete"
-              onClick={() => dispatch({ kind: "askDelete" })}
+              onClick={() => dispatch({ kind: "deleteSelected" })}
             >
               <TrashIcon />
             </ToolButton>
@@ -150,11 +145,13 @@ export function SelectionTools({
         </ToolBar>
       ) : null}
       <MoveToDatePicker datePick={datePick} today={today} />
-      <DeleteDialog
-        count={prompt?.kind === "delete" ? selection?.ids.size : undefined}
-        onCancel={cancelPrompt}
-        onDelete={() => dispatch({ kind: "deleteSelected" })}
-      />
+      {deletedCount > 0 ? (
+        <DeletedBar
+          count={deletedCount}
+          onUndo={() => dispatch({ kind: "undo" })}
+          onDismiss={() => dispatch({ kind: "forgetDeleted" })}
+        />
+      ) : null}
     </>
   );
 }
@@ -172,7 +169,7 @@ function useSelectionKeys(editor: EntryEditor, run: (result: SelectionKeyResult)
       const result: SelectionKeyResult = historyCommand
         ? { kind: "command", command: historyCommand }
         : selectionCommandFor(event);
-      if (mode === "idle" && !historyCommand) return;
+      if (mode !== "selecting" && !historyCommand) return;
       if (runKey(result)) event.preventDefault();
     }
     document.addEventListener("keydown", onKeyDown);
@@ -187,37 +184,33 @@ function showSelectionHead(editor: EntryEditor): void {
   head?.scrollIntoView({ block: "nearest" });
 }
 
-function DeleteDialog({
+function DeletedBar({
   count,
-  onCancel,
-  onDelete,
+  onUndo,
+  onDismiss,
 }: {
-  count: number | undefined;
-  onCancel: () => void;
-  onDelete: () => void;
+  count: number;
+  onUndo: () => void;
+  onDismiss: () => void;
 }) {
-  // Kept after it closes, so the title doesn't change as the dialog animates away.
-  const shownCount = useLastRead(count) ?? 0;
+  const dismiss = useEffectEvent(onDismiss);
+  useEffect(() => {
+    const timer = window.setTimeout(() => dismiss(), DELETED_SHOWN_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
-    <Dialog
-      open={count !== undefined}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) onCancel();
-      }}
-    >
-      <DialogPopup>
-        <DialogTitle>Delete {plural(shownCount, "entry", "entries")}?</DialogTitle>
-        <DialogDescription>
-          This includes anything nested under them. It can't be undone.
-        </DialogDescription>
-        <DialogActions>
-          <DialogCancel />
-          <Button intent="danger" onClick={onDelete}>
-            Delete
-          </Button>
-        </DialogActions>
-      </DialogPopup>
-    </Dialog>
+    <ToolBar label="Deleted" align="center">
+      <ToolGroup>
+        <span role="status" className="px-3 text-control text-text-muted">
+          Deleted {plural(count, "entry", "entries")}
+        </span>
+        <Button intent="ghost" onClick={onUndo}>
+          <ArrowCounterClockwiseIcon />
+          Undo
+        </Button>
+      </ToolGroup>
+    </ToolBar>
   );
 }
 

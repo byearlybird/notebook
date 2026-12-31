@@ -36,6 +36,8 @@ export type EntryEditor = {
   dispatch: (command: EntryCommand) => boolean;
   state: ReadableAtom<EditorState>;
   selection: ReadableAtom<Selection | null>;
+  /** How many rows the last command deleted. */
+  deletedCount: ReadableAtom<number>;
 };
 
 function entriesById(nodes: EntryNode[]): Map<EntryID, Entry> {
@@ -115,13 +117,17 @@ export function useEntryEditor(nodes: EntryNode[]): EntryEditor {
   // Held outside React's state so that typing re-renders the row typed in and
   // nothing above it. A command also steps the latest state this way, not the
   // one its caller rendered with, as when a row reports its caret while it unmounts.
-  const [state] = useState(() => atom(IDLE));
+  const [state] = useState(() => atom<EditorState>(IDLE));
   const saveSoon = useDebouncedSave(
     (id: EntryID, text: RichText) => save(write({ kind: "update", id, text, change: null })),
     SAVE_DELAY_MS,
   );
   const [shown] = useState(() => atom(rowsShown(nodes)));
   useLayoutEffect(() => shown.set(rowsShown(nodes)), [nodes, shown]);
+  // Its own atom, so that typing doesn't re-render what shows it.
+  const [deletedCount] = useState(() =>
+    computed(state, (current) => (current.mode === "deleted" ? current.count : 0)),
+  );
   const [selection] = useState(() => computed([state, shown], selectionOf));
 
   const dispatch = useCallback(
@@ -140,7 +146,10 @@ export function useEntryEditor(nodes: EntryNode[]): EntryEditor {
     [write, saveSoon, history, state, shown],
   );
 
-  return useMemo(() => ({ dispatch, state, selection }), [dispatch, state, selection]);
+  return useMemo(
+    () => ({ dispatch, state, selection, deletedCount }),
+    [dispatch, state, selection, deletedCount],
+  );
 }
 
 export function useSelectedOf(editor: EntryEditor, id: EntryID): boolean {
