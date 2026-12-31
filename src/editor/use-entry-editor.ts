@@ -19,6 +19,7 @@ import type {
   EntryCommand,
   Selection,
 } from "../libs/entries/entry-commands";
+import type { RichText } from "../libs/entries/rich-text";
 import { visibleRows } from "../libs/entries/visible-rows";
 import type { VisibleRow } from "../libs/entries/visible-rows";
 
@@ -53,7 +54,7 @@ function rowsShown(nodes: EntryNode[]): RowsShown {
 function perform(
   effect: Effect,
   actions: EntryActions,
-  saveSoon: Debounced<[EntryID, string]>,
+  saveSoon: Debounced<[EntryID, RichText]>,
 ): void {
   switch (effect.kind) {
     case "saveTextSoon":
@@ -85,7 +86,7 @@ export function useEntryEditor(nodes: EntryNode[]): EntryEditor {
   // one its caller rendered with, as when a row reports its caret while it unmounts.
   const [state] = useState(() => atom(IDLE));
   const saveSoon = useDebouncedSave(
-    (id: EntryID, text: string) =>
+    (id: EntryID, text: RichText) =>
       save(runWrite(actions, { kind: "update", id, text, change: null })),
     SAVE_DELAY_MS,
   );

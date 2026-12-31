@@ -1,25 +1,31 @@
 import type { TaskStatus } from "./entry-schema";
+import { joinText, sliceText } from "./rich-text";
+import type { RichText } from "./rich-text";
 
 const LIST_ITEM = /^[-*•]\s+(?:\[([ xX]?)\]\s+)?/;
 
 const TAB_WIDTH = 4;
 
+/** `task` is null where the text keeps the kind of the row it was in. */
+export type SplitText = RichText & { task: TaskStatus | null };
+
 /**
  * `task` is null for a line without a checkbox, which takes the kind of the row pasted into.
  * `depth` 0 files it as that row's sibling.
  */
-export type SplitRow = { text: string; task: TaskStatus | null; depth: number };
+export type SplitRow = SplitText & { depth: number };
 
 type PastePlan =
   | { kind: "native" }
-  | { kind: "insert"; text: string; caretOffset: number }
+  | ({ kind: "insert"; caretOffset: number } & RichText)
   | {
       kind: "split";
-      keepText: string;
-      keepTask: TaskStatus | null;
+      keep: SplitText;
       rows: SplitRow[];
       caretOffset: number;
     };
+
+type PastedRow = { text: string; task: TaskStatus | null; depth: number };
 
 type PastedLine = {
   text: string;
@@ -58,11 +64,11 @@ function readRows(
   first: PastedLine,
   rest: PastedLine[],
   maxDepth: number,
-): { firstText: string; rows: SplitRow[] } {
-  const rows: SplitRow[] = [];
+): { firstText: string; rows: PastedRow[] } {
+  const rows: PastedRow[] = [];
   let firstText = first.text;
   let indents = [first.indent];
-  let item: { row: SplitRow | null; indent: number } | null = first.item
+  let item: { row: PastedRow | null; indent: number } | null = first.item
     ? { row: null, indent: first.indent }
     : null;
   for (const line of rest) {
@@ -88,35 +94,35 @@ function readRows(
 }
 
 export function planPaste(
-  { text, start, end }: { text: string; start: number; end: number },
+  { start, end, ...source }: RichText & { start: number; end: number },
   pasted: string,
   maxDepth: number,
 ): PastePlan {
   if (!pasted.includes("\n")) return { kind: "native" };
-  const before = text.slice(0, start);
-  const after = text.slice(end);
+  const before = sliceText(source, 0, start);
+  const after = sliceText(source, end);
   const lines = pasted.split(/\r?\n/).filter((line) => line.trim() !== "");
   const [firstLine, ...restLines] = lines;
   if (firstLine === undefined) return { kind: "native" };
   if (restLines.length === 0) {
-    const inserted = before + firstLine;
-    return { kind: "insert", text: inserted + after, caretOffset: inserted.length };
+    const inserted = joinText(before, { text: firstLine });
+    return { kind: "insert", ...joinText(inserted, after), caretOffset: inserted.text.length };
   }
 
   const first = readLine(firstLine);
   const { firstText, rows } = readRows(first, restLines.map(readLine), maxDepth);
-  const last = rows.at(-1);
+  const last = rows.pop();
   if (!last) {
-    const inserted = before + firstText;
-    return { kind: "insert", text: inserted + after, caretOffset: inserted.length };
+    const inserted = joinText(before, { text: firstText });
+    return { kind: "insert", ...joinText(inserted, after), caretOffset: inserted.text.length };
   }
-  const caretOffset = last.text.length;
-  last.text += after;
   return {
     kind: "split",
-    keepText: before + firstText,
-    keepTask: before.trim() === "" ? (first.item?.task ?? null) : null,
-    rows,
-    caretOffset,
+    keep: {
+      ...joinText(before, { text: firstText }),
+      task: before.text.trim() === "" ? (first.item?.task ?? null) : null,
+    },
+    rows: [...rows, { ...last, ...joinText(last, after) }],
+    caretOffset: last.text.length,
   };
 }

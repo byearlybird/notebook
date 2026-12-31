@@ -197,8 +197,8 @@ export function EntryInput({
         return view.dispatch(tr.scrollIntoView());
       }
       case "split": {
-        const { keepText, keepTask, rows, caretOffset } = plan;
-        dispatch({ kind: "split", id, keepText, keepTask, rows, caretOffset });
+        const { keep, rows, caretOffset } = plan;
+        dispatch({ kind: "split", id, keep, rows, caretOffset });
         return;
       }
       default:

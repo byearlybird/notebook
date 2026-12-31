@@ -82,7 +82,7 @@ test("typing changes the open row's text and saves it once typing pauses", () =>
   const { state, effects } = after([openMilk, { kind: "type", text: "buy oat milk" }]);
 
   expect(state).toEqual({ mode: "editing", id: milk.id, text: "buy oat milk", caret: at(3) });
-  expect(effects).toEqual([{ kind: "saveTextSoon", id: milk.id, text: "buy oat milk" }]);
+  expect(effects).toEqual([{ kind: "saveTextSoon", id: milk.id, text: { text: "buy oat milk" } }]);
 });
 
 test("closing a row writes its text trimmed, in place of the pending save", () => {
@@ -97,7 +97,7 @@ test("closing a row writes its text trimmed, in place of the pending save", () =
     { kind: "cancelPendingSave" },
     {
       kind: "write",
-      write: { kind: "update", id: milk.id, text: "buy oat milk", change: null },
+      write: { kind: "update", id: milk.id, text: { text: "buy oat milk" }, change: null },
       shown: [{ kind: "text", id: milk.id, text: "buy oat milk" }],
     },
   ]);
@@ -201,8 +201,7 @@ test("a split keeps one text, files the rest below in order, and opens the last 
     {
       kind: "split",
       id: milk.id,
-      keepText: "buy",
-      keepTask: null,
+      keep: { text: "buy", task: null },
       rows: [
         { text: "milk", task: null, depth: 0 },
         { text: "eggs", task: null, depth: 0 },
@@ -253,8 +252,7 @@ test("a pasted list nests its rows: under the row split, and under the rows it m
     {
       kind: "split",
       id: milk.id,
-      keepText: "shop",
-      keepTask: "incomplete",
+      keep: { text: "shop", task: "incomplete" },
       rows: [
         { text: "dairy", task: null, depth: 1 },
         { text: "after", task: "complete", depth: 0 },
@@ -304,7 +302,7 @@ test("joining the row above takes the text as typed, the caret where the two mee
     { kind: "discardUnsaved", id: eggs.id },
     {
       kind: "write",
-      write: { kind: "merge", id: eggs.id, intoId: milk.id, text: " and eggs" },
+      write: { kind: "merge", id: eggs.id, intoId: milk.id, text: { text: " and eggs" } },
       shown: [{ kind: "text", id: milk.id, text: "buy milk and eggs" }],
     },
   ]);
@@ -328,7 +326,7 @@ test("joining the row below keeps the text as typed and leaves the caret where t
     { kind: "discardUnsaved", id: eggs.id },
     {
       kind: "write",
-      write: { kind: "mergeNext", id: milk.id, nextId: eggs.id, text: "buy oat milk, " },
+      write: { kind: "mergeNext", id: milk.id, nextId: eggs.id, text: { text: "buy oat milk, " } },
       shown: [{ kind: "text", id: milk.id, text: "buy oat milk, eggs" }],
     },
   ]);
@@ -399,7 +397,7 @@ test("converting the open row carries its text as typed", () => {
     write: {
       kind: "update",
       id: milk.id,
-      text: "buy oat milk",
+      text: { text: "buy oat milk" },
       change: { kind: "setKind", entryKind: "task" },
     },
     shown: [{ content: { kind: "task", text: "buy oat milk", status: "incomplete" } }],
@@ -507,7 +505,7 @@ test("Escape leaves the row selected, keeping what was typed; a blank row just c
   expect(selected.state).toMatchObject({ mode: "selecting", anchorId: milk.id, headId: milk.id });
   expect(selected.effects).toMatchObject([
     { kind: "cancelPendingSave" },
-    { kind: "write", write: { kind: "update", id: milk.id, text: "buy oat milk" } },
+    { kind: "write", write: { kind: "update", id: milk.id, text: { text: "buy oat milk" } } },
   ]);
 
   const blank = after([
@@ -752,7 +750,7 @@ test("an update changes what is stored at the time, so a status set elsewhere is
   await runWrite(actions, {
     kind: "update",
     id: stored.id,
-    text: "call the vet today",
+    text: { text: "call the vet today" },
     change: null,
   });
   expect(await space.get("entries", stored.id)).toMatchObject({
@@ -763,7 +761,7 @@ test("an update changes what is stored at the time, so a status set elsewhere is
   await runWrite(actions, {
     kind: "update",
     id: stored.id,
-    text: "call",
+    text: { text: "call" },
     change: { kind: "setStatus", status: "incomplete" },
   });
   expect(await space.get("entries", stored.id)).toMatchObject({

@@ -26,8 +26,7 @@ test("a single line with a break is pasted at the caret as it is, without the br
 test("several lines split the row, the text after the caret moving to the last", () => {
   expect(planPaste(row("buy | today"), "milk\neggs\nbread", ROOM)).toEqual({
     kind: "split",
-    keepText: "buy milk",
-    keepTask: null,
+    keep: { text: "buy milk", task: null },
     rows: [flat("eggs"), flat("bread today")],
     caretOffset: 5,
   });
@@ -36,7 +35,7 @@ test("several lines split the row, the text after the caret moving to the last",
 test("pasted lines are trimmed, lose a leading bullet, and blank ones are skipped", () => {
   expect(planPaste(row("|"), "- milk\r\n\n  * eggs  \n• bread\n", ROOM)).toMatchObject({
     kind: "split",
-    keepText: "milk",
+    keep: { text: "milk" },
     rows: [{ text: "eggs" }, { text: "bread" }],
     caretOffset: 5,
   });
@@ -46,8 +45,7 @@ test("a paste over a selection replaces it", () => {
   const selection = { ...row("buy |cheese today"), end: 10 };
   expect(planPaste(selection, "milk\neggs", ROOM)).toEqual({
     kind: "split",
-    keepText: "buy milk",
-    keepTask: null,
+    keep: { text: "buy milk", task: null },
     rows: [flat("eggs today")],
     caretOffset: 4,
   });
@@ -59,8 +57,7 @@ test("a paste of only blank lines is left to the text", () => {
 
 test("a row with text of its own keeps its kind when a checkbox is pasted into it", () => {
   expect(planPaste(row("call |"), "- [x] mom\n- dad", ROOM)).toMatchObject({
-    keepText: "call mom",
-    keepTask: null,
+    keep: { text: "call mom", task: null },
   });
 });
 

@@ -16,6 +16,7 @@ import { EntryToolbar } from "./entry-toolbar";
 import { useEditingOf, useIsSelecting, useSelectedOf } from "./use-entry-editor";
 import type { EntryEditor } from "./use-entry-editor";
 import { canFold, canLift, canNest, canPin, MAX_NESTING_DEPTH } from "../libs/entries/visible-rows";
+import { textOf } from "../libs/entries/rich-text";
 import { platform } from "../platform/platform";
 
 const HOLD_TO_DRAG_MS = 300;
@@ -237,7 +238,7 @@ function EntryItem({
   const selected = useSelectedOf(editor, node.id);
   const selecting = useIsSelecting(editor);
   const { dispatch } = editor;
-  const current: Content = editing ? { ...node, text: editing.text } : node;
+  const current: Content = editing ? { ...node, ...textOf(editing) } : node;
   const caret = editing ? editing.caret : null;
   const row = {
     depth,

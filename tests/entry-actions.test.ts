@@ -144,7 +144,7 @@ test("mergeNextEntry sets the text as last typed with the next entry's after it,
   const next = entry({ text: "eggs", sortKey: "a1" });
   await insertAll(space, [kept, next]);
 
-  await entryActions.mergeNextEntry(kept.id, next.id, "buy milk and ");
+  await entryActions.mergeNextEntry(kept.id, next.id, { text: "buy milk and " });
 
   expect(await allEntries()).toEqual([{ ...kept, text: "buy milk and eggs" }]);
 });
@@ -153,7 +153,7 @@ test("mergeNextEntry changes nothing when the next entry is gone", async () => {
   const kept = entry({ text: "buy" });
   await insertAll(space, [kept]);
 
-  await entryActions.mergeNextEntry(kept.id, crypto.randomUUID(), "buy milk");
+  await entryActions.mergeNextEntry(kept.id, crypto.randomUUID(), { text: "buy milk" });
 
   expect(await allEntries()).toEqual([kept]);
 });
@@ -179,7 +179,7 @@ test("mergeEntry appends the text as last typed to another entry and removes it"
   const merged = entry({ text: " and", sortKey: "a1" });
   await insertAll(space, [into, merged]);
 
-  await entryActions.mergeEntry(merged.id, into.id, " and eggs");
+  await entryActions.mergeEntry(merged.id, into.id, { text: " and eggs" });
 
   expect(await allEntries()).toEqual([{ ...into, text: "buy milk and eggs" }]);
 });
@@ -188,7 +188,7 @@ test("mergeEntry leaves the entry alone when the one it would join is gone", asy
   const kept = entry({ text: "kept" });
   await insertAll(space, [kept]);
 
-  await entryActions.mergeEntry(kept.id, crypto.randomUUID(), kept.text);
+  await entryActions.mergeEntry(kept.id, crypto.randomUUID(), { text: kept.text });
 
   expect(await allEntries()).toEqual([kept]);
 });

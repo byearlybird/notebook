@@ -1,14 +1,16 @@
 import { absurd } from "../../utils/result";
 import { localDayFromKey, localDayKey } from "../../utils/date";
 import type { DayKey } from "../../utils/date";
-import type { EntryActions, MoveTarget, SplitKeep, SplitPart } from "./entry-actions";
+import type { EntryActions, MoveTarget, SplitPart } from "./entry-actions";
 import { contentOfKind, edited, tickedStatus } from "./entry-model";
 import type { Content, ContentEdit, SiblingPosition } from "./entry-model";
 import { indentedPlace, outdentedPlace, siblingAbove } from "./entry-nesting";
 import type { EntryReader } from "./entry-nesting";
 import type { Entry, EntryID, EntryKind, TaskStatus } from "./entry-schema";
 import type { UnsavedEntry, UnsavedMove } from "./entry-unsaved";
-import type { SplitRow } from "./entry-paste";
+import type { SplitRow, SplitText } from "./entry-paste";
+import { joinText, NO_TEXT, textOf, trimText } from "./rich-text";
+import type { RichText } from "./rich-text";
 import { canFold, canLift, canNest, canPin, isLeaf, neighbour, rowsBetween } from "./visible-rows";
 import type { VisibleRow } from "./visible-rows";
 
@@ -30,7 +32,7 @@ function caretAt(offset: number): Caret {
  */
 export type EditorState =
   | { mode: "idle" }
-  | { mode: "editing"; id: EntryID; text: string; caret: Caret }
+  | ({ mode: "editing"; id: EntryID; caret: Caret } & RichText)
   /**
    * `ids` always holds everything under a row it holds, so what happens to a row happens to its
    * children too. The arrows and a Shift-click select from `anchorId` to `headId`.
@@ -73,10 +75,10 @@ export type EntryWrite =
    * `change` applies to the content as stored at the time, so neither overwrites a field it doesn't
    * name.
    */
-  | { kind: "update"; id: EntryID; text: string | null; change: ContentChange | null }
-  | { kind: "split"; id: EntryID; keep: SplitKeep; parts: SplitPart[] }
-  | { kind: "merge"; id: EntryID; intoId: EntryID; text: string }
-  | { kind: "mergeNext"; id: EntryID; nextId: EntryID; text: string }
+  | { kind: "update"; id: EntryID; text: RichText | null; change: ContentChange | null }
+  | { kind: "split"; id: EntryID; keep: SplitText; parts: SplitPart[] }
+  | { kind: "merge"; id: EntryID; intoId: EntryID; text: RichText }
+  | { kind: "mergeNext"; id: EntryID; nextId: EntryID; text: RichText }
   | { kind: "deleteEmpty"; id: EntryID }
   | { kind: "setPinned"; ids: EntryID[]; pinned: boolean }
   | { kind: "setStatuses"; ids: EntryID[]; status: TaskStatus }
@@ -87,7 +89,7 @@ export type EntryWrite =
 export type EntryCommand =
   | PlacementWrite
   | { kind: "open"; id: EntryID; caret: Caret }
-  | { kind: "type"; text: string }
+  | ({ kind: "type" } & RichText)
   | { kind: "keepCaret"; id: EntryID; caretOffset: number }
   | { kind: "commit" }
   /** A blur can arrive after editing has moved on, and then closes nothing. */
@@ -102,8 +104,7 @@ export type EntryCommand =
   | {
       kind: "split";
       id: EntryID;
-      keepText: string;
-      keepTask: TaskStatus | null;
+      keep: SplitText;
       rows: SplitRow[];
       caretOffset: number;
     }
@@ -137,7 +138,7 @@ export type EntryCommand =
   | { kind: "nestSelected"; direction: "in" | "out" };
 
 export type Effect =
-  | { kind: "saveTextSoon"; id: EntryID; text: string }
+  | { kind: "saveTextSoon"; id: EntryID; text: RichText }
   | { kind: "cancelPendingSave" }
   /** `shown` is laid over the stored rows until the write reads back. */
   | { kind: "write"; write: EntryWrite; shown: UnsavedEntry[] }
@@ -269,8 +270,8 @@ function isBlank(editing: Editing): boolean {
 function commit(state: EditorState): Step {
   if (state.mode !== "editing") return { state: IDLE, effects: [] };
   const { id } = state;
-  const text = state.text.trim();
-  if (!text) {
+  const text = trimText(state);
+  if (!text.text) {
     return {
       state: IDLE,
       effects: [
@@ -284,14 +285,14 @@ function commit(state: EditorState): Step {
     state: IDLE,
     effects: [
       { kind: "cancelPendingSave" },
-      write({ kind: "update", id, text, change: null }, [{ kind: "text", id, text }]),
+      write({ kind: "update", id, text, change: null }, [{ kind: "text", id, ...text }]),
     ],
   };
 }
 
 function open(state: EditorState, entry: Entry, caret: Caret): Step {
   return {
-    state: { mode: "editing", id: entry.id, text: entry.text, caret },
+    state: { mode: "editing", id: entry.id, ...textOf(entry), caret },
     effects: commit(state).effects,
   };
 }
@@ -306,10 +307,10 @@ function add(
 ): Step {
   const id = context.newId();
   return {
-    state: { mode: "editing", id, text: "", caret: caretAt(0) },
+    state: { mode: "editing", id, ...NO_TEXT, caret: caretAt(0) },
     effects: [
       ...commit(state).effects,
-      create(id, date, contentOfKind(entryKind, ""), parentId, position),
+      create(id, date, contentOfKind(entryKind, NO_TEXT), parentId, position),
     ],
   };
 }
@@ -332,11 +333,11 @@ function addEventNote(state: EditorState, context: EditorContext, date: Date, ti
   const noteId = context.newId();
   const end: SiblingPosition = { kind: "end" };
   return {
-    state: { mode: "editing", id: noteId, text: "", caret: caretAt(0) },
+    state: { mode: "editing", id: noteId, ...NO_TEXT, caret: caretAt(0) },
     effects: [
       ...commit(state).effects,
-      create(eventId, date, contentOfKind("note", title), null, end),
-      create(noteId, date, contentOfKind("note", ""), eventId, end),
+      create(eventId, date, contentOfKind("note", { text: title }), null, end),
+      create(noteId, date, contentOfKind("note", NO_TEXT), eventId, end),
     ],
   };
 }
@@ -357,29 +358,29 @@ function changeContent(state: EditorState, entry: Entry, change: ContentChange):
       ],
     };
   }
-  const { text } = state;
+  const text = textOf(state);
   return {
     state,
     effects: [
       { kind: "cancelPendingSave" },
       write({ kind: "update", id, text, change }, [
-        { kind: "content", id, content: edited({ ...entry, text }, change) },
+        { kind: "content", id, content: edited({ ...entry, ...text }, change) },
       ]),
     ],
   };
 }
 
-function rowContent(row: { text: string; task: TaskStatus | null }, entry: Entry): Content {
+function rowContent(row: SplitText, entry: Entry): Content {
   return row.task === null
-    ? contentOfKind(entry.kind, row.text)
-    : { kind: "task", text: row.text, status: row.task };
+    ? contentOfKind(entry.kind, row)
+    : { kind: "task", ...textOf(row), status: row.task };
 }
 
 function split(
   state: Editing,
   context: EditorContext,
   entry: Entry,
-  keep: SplitKeep,
+  keep: SplitText,
   rows: SplitRow[],
   caretOffset: number,
 ): Step {
@@ -387,7 +388,7 @@ function split(
   const kept = rowContent(keep, entry);
   const shown: UnsavedEntry[] = [
     keep.task === null
-      ? { kind: "text", id: entry.id, text: keep.text }
+      ? { kind: "text", id: entry.id, ...textOf(keep) }
       : { kind: "content", id: entry.id, content: kept },
   ];
   const parts: SplitPart[] = [];
@@ -412,7 +413,7 @@ function split(
   const last = parts.at(-1);
   if (!last) return { state, effects: [] };
   return {
-    state: { mode: "editing", id: last.id, text: last.content.text, caret: caretAt(caretOffset) },
+    state: { mode: "editing", id: last.id, ...textOf(last.content), caret: caretAt(caretOffset) },
     effects: [
       // A pending save still holds the whole text, which would undo the cut.
       { kind: "cancelPendingSave" },
@@ -486,9 +487,9 @@ export function applyCommand(
     }
     case "type": {
       if (state.mode !== "editing") return unchanged;
-      const { text } = command;
+      const text = textOf(command);
       return {
-        state: { ...state, text },
+        state: { ...state, ...text },
         effects: [{ kind: "saveTextSoon", id: state.id, text }],
       };
     }
@@ -521,8 +522,7 @@ export function applyCommand(
       const entry = entries.get(command.id);
       const editing = editingOf(command.id);
       if (!entry || !editing) return unchanged;
-      const keep = { text: command.keepText, task: command.keepTask };
-      return split(editing, context, entry, keep, command.rows, command.caretOffset);
+      return split(editing, context, entry, command.keep, command.rows, command.caretOffset);
     }
     case "mergePrevious": {
       const editing = editingOf(command.id);
@@ -530,16 +530,16 @@ export function applyCommand(
       const into = above && entries.get(above.id);
       const row = rowOf(command.id);
       if (!editing || !into || !row || !isLeaf(row)) return unchanged;
-      const { id, text } = editing;
-      const joined = into.text + text;
+      const { id } = editing;
+      const joined = joinText(into, editing);
       return {
-        state: { mode: "editing", id: into.id, text: joined, caret: caretAt(into.text.length) },
+        state: { mode: "editing", id: into.id, ...joined, caret: caretAt(into.text.length) },
         effects: [
           { kind: "cancelPendingSave" },
           // The merged row may not read back as stored yet, so the row standing in for it goes now.
           { kind: "discardUnsaved", id },
-          write({ kind: "merge", id, intoId: into.id, text }, [
-            { kind: "text", id: into.id, text: joined },
+          write({ kind: "merge", id, intoId: into.id, text: textOf(editing) }, [
+            { kind: "text", id: into.id, ...joined },
           ]),
         ],
       };
@@ -549,15 +549,15 @@ export function applyCommand(
       const below = neighbour(rows, command.id, 1, "day");
       const next = below && entries.get(below.id);
       if (!editing || !below || !next || !isLeaf(below)) return unchanged;
-      const { id, text } = editing;
-      const joined = text + next.text;
+      const { id } = editing;
+      const joined = joinText(editing, next);
       return {
-        state: { ...editing, text: joined, caret: caretAt(text.length) },
+        state: { ...editing, ...joined, caret: caretAt(editing.text.length) },
         effects: [
           { kind: "cancelPendingSave" },
           { kind: "discardUnsaved", id: next.id },
-          write({ kind: "mergeNext", id, nextId: next.id, text }, [
-            { kind: "text", id, text: joined },
+          write({ kind: "mergeNext", id, nextId: next.id, text: textOf(editing) }, [
+            { kind: "text", id, ...joined },
           ]),
         ],
       };
@@ -733,7 +733,7 @@ export function runWrite(actions: EntryActions, entryWrite: EntryWrite): Promise
     case "update": {
       const { text, change } = entryWrite;
       const edits: ContentEdit[] = [];
-      if (text !== null) edits.push({ kind: "setText", text });
+      if (text !== null) edits.push({ kind: "setText", ...text });
       if (change) edits.push(change);
       return actions.updateEntry(entryWrite.id, edits);
     }

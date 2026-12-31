@@ -2,10 +2,14 @@ import { absurd } from "../../utils/result";
 import { compareStrings } from "../../utils/compare-strings";
 import type { DayKey } from "../../utils/date";
 import type { Entry, EntryID, EntryKind, TaskStatus } from "./entry-schema";
+import { textOf } from "./rich-text";
+import type { RichText } from "./rich-text";
 
-export type Content =
-  | { readonly kind: "note"; readonly text: string; readonly status: null }
-  | { readonly kind: "task"; readonly text: string; readonly status: TaskStatus };
+export type Content = RichText &
+  (
+    | { readonly kind: "note"; readonly status: null }
+    | { readonly kind: "task"; readonly status: TaskStatus }
+  );
 
 export type EntryNode = Entry & { children: EntryNode[] };
 
@@ -94,12 +98,12 @@ export function treeHeight(node: EntryNode): number {
   return height + 1;
 }
 
-export function contentOfKind(kind: EntryKind, text: string): Content {
+export function contentOfKind(kind: EntryKind, source: RichText): Content {
   switch (kind) {
     case "task":
-      return { kind, text, status: "incomplete" };
+      return { kind, ...textOf(source), status: "incomplete" };
     case "note":
-      return { kind, text, status: null };
+      return { kind, ...textOf(source), status: null };
     default:
       return absurd(kind);
   }
@@ -107,7 +111,7 @@ export function contentOfKind(kind: EntryKind, text: string): Content {
 
 export function withKind(content: Content, kind: EntryKind): Content {
   if (content.kind === kind) return content;
-  return contentOfKind(kind, content.text);
+  return contentOfKind(kind, content);
 }
 
 /**
@@ -134,7 +138,7 @@ export function tickedStatus(current: TaskStatus): TaskStatus {
 }
 
 export type ContentEdit =
-  | { kind: "setText"; text: string }
+  | ({ kind: "setText" } & RichText)
   | { kind: "setKind"; entryKind: EntryKind }
   | { kind: "setStatus"; status: TaskStatus }
   | { kind: "tick" };
@@ -142,7 +146,7 @@ export type ContentEdit =
 export function edited(content: Content, edit: ContentEdit): Content {
   switch (edit.kind) {
     case "setText":
-      return { ...content, text: edit.text };
+      return { ...content, ...textOf(edit) };
     case "setKind":
       return withKind(content, edit.entryKind);
     case "setStatus":

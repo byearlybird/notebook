@@ -5,6 +5,7 @@ import { compareEntries, withContent } from "../libs/entries/entry-model";
 import type { SiblingPosition } from "../libs/entries/entry-model";
 import type { Entry, EntryID } from "../libs/entries/entry-schema";
 import type { UnsavedEntry, UnsavedMove } from "../libs/entries/entry-unsaved";
+import { textOf } from "../libs/entries/rich-text";
 
 export const $unsavedEntries = atom<UnsavedEntry[]>([]);
 
@@ -73,7 +74,7 @@ function laidOver(entry: UnsavedEntry, earlier: UnsavedEntry | undefined): Unsav
     case "content":
       return { ...entry, filing: entry.filing ?? earlier.filing };
     case "text":
-      return { ...earlier, content: { ...earlier.content, text: entry.text } };
+      return { ...earlier, content: { ...earlier.content, ...textOf(entry) } };
     default:
       return absurd(entry);
   }

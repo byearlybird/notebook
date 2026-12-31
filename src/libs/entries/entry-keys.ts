@@ -1,5 +1,7 @@
 import type { EntryID, EntryKind } from "./entry-schema";
 import type { EntryCommand } from "./entry-commands";
+import { sliceText, trimTextEnd, trimTextStart } from "./rich-text";
+import type { RichText } from "./rich-text";
 
 /** A DOM keyboard event fits as is; React's, which lacks `isComposing`, does not. */
 export type KeyPress = Pick<
@@ -19,8 +21,7 @@ function isComposing(press: KeyPress): boolean {
 /** Visual lines, counting soft wraps. */
 export type CaretLine = { first: boolean; last: boolean };
 
-export type CaretInText = {
-  text: string;
+export type CaretInText = RichText & {
   start: number;
   end: number;
   measureLine: () => CaretLine;
@@ -132,18 +133,19 @@ function swallowingCommand(entryCommand: EntryCommand): KeyResult {
  * nothing. A blank row steps out of the list instead, so a run of Enters never leaves blank rows
  * behind.
  */
-function enterResult({ text, start, end }: CaretInText, { id, kind }: KeyedEntry): KeyResult {
-  if (!text.trim()) {
+function enterResult(caret: CaretInText, { id, kind }: KeyedEntry): KeyResult {
+  if (!caret.text.trim()) {
     return kind === "task"
       ? swallowingCommand({ kind: "setKind", id, entryKind: "note" })
       : swallowingCommand({ kind: "outdent", id });
   }
-  const keepText = text.slice(0, start).trimEnd();
-  const splitText = text.slice(end).trimStart();
-  if (!splitText) return swallowingCommand({ kind: "addBeside", id, side: "below" });
-  if (!keepText) return swallowingCommand({ kind: "addBeside", id, side: "above" });
-  const rows = [{ text: splitText, task: null, depth: 0 }];
-  return swallowingCommand({ kind: "split", id, keepText, keepTask: null, rows, caretOffset: 0 });
+  const before = trimTextEnd(sliceText(caret, 0, caret.start));
+  const after = trimTextStart(sliceText(caret, caret.end));
+  if (!after.text) return swallowingCommand({ kind: "addBeside", id, side: "below" });
+  if (!before.text) return swallowingCommand({ kind: "addBeside", id, side: "above" });
+  const keep = { ...before, task: null };
+  const rows = [{ ...after, task: null, depth: 0 }];
+  return swallowingCommand({ kind: "split", id, keep, rows, caretOffset: 0 });
 }
 
 function toolResult(press: KeyPress, id: EntryID): KeyResult | null {
