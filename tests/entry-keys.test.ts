@@ -54,7 +54,7 @@ test("⌥⌘ and a number sets the kind, read from the digit key since ⌥ chang
   );
 });
 
-test("⌘↵ ticks, and is kept from the textarea even in a note, where it would be a Return", () => {
+test("⌘↵ ticks, and is kept from the text even in a note, where it would be a Return", () => {
   const complete = press("Enter", { metaKey: true });
   expect(commandFor(complete, caret("call|"), task)).toEqual(taken({ kind: "toggleStatus", id }));
   expect(commandFor(complete, caret("ca|ll"), note)).toEqual(taken({ kind: "toggleStatus", id }));
@@ -70,7 +70,7 @@ test("⌘↑ folds and ⌘↓ unfolds, wherever the caret is", () => {
   );
 });
 
-test("⇧⌘P pins, ⇧⌘M asks for a date and ⇧⌘⌫ deletes; ⌘⌫ and ⌘C are left to the textarea", () => {
+test("⇧⌘P pins, ⇧⌘M asks for a date and ⇧⌘⌫ deletes; ⌘⌫ and ⌘C are left to the text", () => {
   const pressed = (key: string, shiftKey: boolean) =>
     commandFor(press(key, { metaKey: true, shiftKey }), caret("ab|c"), note);
   expect(pressed("p", true)).toEqual(taken({ kind: "togglePinned", id }));
@@ -96,7 +96,7 @@ test("Backspace at the very start of a task clears its kind, and of a note joins
   expect(commandFor(shifted, caret("|call"), task)).toEqual(toNote);
 });
 
-test("Backspace elsewhere, or over a selection, is left to the textarea", () => {
+test("Backspace elsewhere, or over a selection, is left to the text", () => {
   expect(commandFor(press("Backspace"), caret("ca|ll"), task)).toEqual(NATIVE);
   const selection = { ...caret("|call"), end: 2 };
   expect(commandFor(press("Backspace"), selection, task)).toEqual(NATIVE);
@@ -138,7 +138,7 @@ test("Enter over a selection splits around it, dropping the selected text", () =
   });
 });
 
-test("Delete at the end of the text joins the row below; elsewhere it is left to the textarea", () => {
+test("Delete at the end of the text joins the row below; elsewhere it is left to the text", () => {
   expect(commandFor(press("Delete"), caret("buy milk|"), note)).toEqual(
     command({ kind: "mergeNext", id }),
   );
@@ -227,7 +227,7 @@ test("Escape stops typing and leaves the row selected, even with a modifier held
   );
 });
 
-test("a modified Enter or arrow is left to the textarea", () => {
+test("a modified Enter or arrow is left to the text", () => {
   expect(commandFor(press("Enter", { shiftKey: true }), caret("ab|c"), note)).toEqual(NATIVE);
   expect(commandFor(press("ArrowLeft", { altKey: true }), caret("ab|c"), note)).toEqual(NATIVE);
 });
@@ -248,7 +248,7 @@ test("an arrow steps to the next row only from the row's first or last line", ()
   expect(commandFor(press("ArrowDown"), onLastLine, note)).toEqual({ kind: "step", direction: 1 });
 });
 
-test("an arrow inside a wrapped row moves a line, as the textarea does", () => {
+test("an arrow inside a wrapped row moves a line, as the text does", () => {
   const onMiddleLine = caret("ab|c", { first: false, last: false });
   expect(commandFor(press("ArrowUp"), onMiddleLine, note)).toEqual(NATIVE);
   expect(commandFor(press("ArrowDown"), onMiddleLine, note)).toEqual(NATIVE);

@@ -88,7 +88,6 @@ export type EntryCommand =
   | PlacementWrite
   | { kind: "open"; id: EntryID; caret: Caret }
   | { kind: "type"; text: string }
-  | { kind: "retype"; text: string; caretOffset: number }
   | { kind: "keepCaret"; id: EntryID; caretOffset: number }
   | { kind: "commit" }
   /** A blur can arrive after editing has moved on, and then closes nothing. */
@@ -490,14 +489,6 @@ export function applyCommand(
       const { text } = command;
       return {
         state: { ...state, text },
-        effects: [{ kind: "saveTextSoon", id: state.id, text }],
-      };
-    }
-    case "retype": {
-      if (state.mode !== "editing") return unchanged;
-      const { text } = command;
-      return {
-        state: { ...state, text, caret: caretAt(command.caretOffset) },
         effects: [{ kind: "saveTextSoon", id: state.id, text }],
       };
     }

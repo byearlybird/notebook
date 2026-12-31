@@ -23,6 +23,10 @@ function withoutSentenceEnd(address: string): string {
   return address.slice(0, end);
 }
 
+export function linkAround(text: string, start: number, end: number): TextLink | null {
+  return findLinks(text).find((link) => link.start <= start && end <= link.end) ?? null;
+}
+
 export function findLinks(text: string): TextLink[] {
   const links: TextLink[] = [];
   for (const match of text.matchAll(ADDRESS)) {

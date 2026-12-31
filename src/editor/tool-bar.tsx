@@ -15,6 +15,11 @@ const toolBar = cva(
         center:
           "left-1/2 w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 [position-anchor:--notes-column] md:left-[anchor(center)]",
         spread: "inset-x-4 justify-between",
+        /**
+         * The bottom margin keeps it clear of the entry's own tools, flipping it over the link if
+         * need be. Without anchoring it is hidden: links still open from a row not being edited.
+         */
+        link: "top-0 mt-1 mb-14 w-max not-supports-[position-area:bottom]:hidden [position-anchor:--caret-link] [position-area:bottom_span-right] [position-try-fallbacks:flip-block]",
       },
     },
   },
@@ -23,7 +28,7 @@ const toolBar = cva(
 type ToolBarAlign = NonNullable<VariantProps<typeof toolBar>["align"]>;
 
 /**
- * Leaving the textarea commits the row, and a focused button would take the keys meant for selected
+ * Leaving the text commits the row, and a focused button would take the keys meant for selected
  * rows, so a press on the bar must not move focus. Set once on the bar: mousedown bubbles from every
  * button, and the browser moves focus only after the whole dispatch.
  */

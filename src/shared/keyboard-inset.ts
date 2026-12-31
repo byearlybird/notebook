@@ -43,7 +43,8 @@ export function startKeyboardAvoidance(): void {
     // A frame late, so the shrunken app is laid out before the scroll.
     frame = requestAnimationFrame(() => {
       const field = document.activeElement;
-      if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) {
+      if (!(field instanceof HTMLElement)) return;
+      if (field.isContentEditable || field instanceof HTMLInputElement) {
         field.scrollIntoView({ block: "nearest" });
       }
     });
