@@ -57,7 +57,10 @@ export function EntryRow({
 
   /** While rows are selected a plain press adds or removes one; ⌘ starts a selection without a hold. */
   function selectionPress(event: MouseEvent): EntryCommand | null {
-    if (event.target instanceof Element && event.target.closest("[contenteditable]")) return null;
+    const isInEditor =
+      event.target instanceof Element &&
+      event.target.closest("[contenteditable], [role=toolbar]") !== null;
+    if (isInEditor) return null;
     if (event.shiftKey) return { kind: "selectTo", id };
     return selecting || event.metaKey ? { kind: "toggleSelected", id } : null;
   }

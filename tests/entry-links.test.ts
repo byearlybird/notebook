@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { findLinks } from "../src/libs/entries/entry-links";
+import { findLinks, linkAround } from "../src/libs/entries/entry-links";
 
 const linked = (text: string) => findLinks(text).map(({ start, end }) => text.slice(start, end));
 
@@ -26,4 +26,12 @@ test("opens a www. address over https", () => {
   expect(findLinks("www.example.com/x")).toEqual([
     { start: 0, end: 17, url: "https://www.example.com/x" },
   ]);
+});
+
+test("the caret is in a link from its first edge to its last, and a selection only when wholly inside", () => {
+  const text = "see www.example.org now";
+  expect(linkAround(text, 4, 4)?.url).toBe("https://www.example.org");
+  expect(linkAround(text, 19, 19)?.url).toBe("https://www.example.org");
+  expect(linkAround(text, 3, 3)).toBeNull();
+  expect(linkAround(text, 0, 8)).toBeNull();
 });

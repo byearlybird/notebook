@@ -1,18 +1,41 @@
 import { isCoarsePointer } from "@byearlybird/ui";
+import { cx } from "class-variance-authority";
 import { history, redo, undo } from "prosemirror-history";
-import { EditorState, TextSelection } from "prosemirror-state";
+import { EditorState, Plugin, TextSelection } from "prosemirror-state";
 import type { Transaction } from "prosemirror-state";
-import { EditorView } from "prosemirror-view";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
+import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { Caret, EntryCommand } from "../libs/entries/entry-commands";
 import { commandFor, keyForEdit, matchesShortcut, REDO, UNDO } from "../libs/entries/entry-keys";
 import type { CaretInText, KeyedEntry, KeyPress, KeyResult } from "../libs/entries/entry-keys";
+import { findLinks, linkAround } from "../libs/entries/entry-links";
 import { KIND_LABEL } from "../libs/entries/entry-model";
 import { planPaste } from "../libs/entries/entry-paste";
+import { platform } from "../platform/platform";
 import { absurd } from "../utils/result";
 import { docOf } from "./entry-doc";
+import { LinkToolbar } from "./link-toolbar";
 
-const plugins = [history()];
+const typedLinks = new Plugin({
+  props: {
+    decorations: ({ doc, selection }) => {
+      const caretLink = linkAround(doc.textContent, selection.from, selection.to);
+      return DecorationSet.create(
+        doc,
+        findLinks(doc.textContent).map(({ start, end }) =>
+          Decoration.inline(start, end, {
+            class: cx(
+              "text-accent underline",
+              start === caretLink?.start && "[anchor-name:--caret-link]",
+            ),
+          }),
+        ),
+      );
+    },
+  },
+});
+
+const plugins = [history(), typedLinks];
 
 /**
  * An iPhone's keyboard turns Shift on by itself at the start of a row, for
@@ -105,6 +128,7 @@ export function EntryInput({
    * for a touch keyboard's: Shift+Enter is left alone to insert a line break.
    */
   const nativeKeyRef = useRef<string | null>(null);
+  const [linkURL, setLinkURL] = useState<string | null>(null);
 
   function run(result: KeyResult, view: EditorView): boolean {
     switch (result.kind) {
@@ -130,7 +154,9 @@ export function EntryInput({
 
   /** Returning true keeps the press from ProseMirror. */
   const pressKey = useEffectEvent((view: EditorView, event: KeyboardEvent): boolean => {
-    if (run(commandFor(asPressed(event), caretIn(view), entry), view) || runHistory(event, view)) {
+    const taken =
+      run(commandFor(asPressed(event), caretIn(view), entry), view) || runHistory(event, view);
+    if (taken) {
       event.preventDefault();
       nativeKeyRef.current = null;
       return true;
@@ -149,8 +175,8 @@ export function EntryInput({
     if (/^(history|format)/.test(inputType)) return true;
     const key = keyForEdit(inputType);
     if (!key) return false;
-    if (keyPressed !== key && run(commandFor(pressOf(key), caretIn(view), entry), view))
-      return true;
+    const isTouchEdit = keyPressed !== key;
+    if (isTouchEdit && run(commandFor(pressOf(key), caretIn(view), entry), view)) return true;
     if (key !== "Enter") return false;
     // The browser would insert an element, where a line break is a character of the text.
     insertText(view, "\n");
@@ -158,6 +184,8 @@ export function EntryInput({
   });
 
   const paste = useEffectEvent((view: EditorView, pasted: string): void => {
+    // An image, say, has no text to put in place of what is selected.
+    if (pasted === "") return;
     const plan = planPaste(caretIn(view), pasted, nestRoom);
     switch (plan.kind) {
       case "native":
@@ -180,7 +208,9 @@ export function EntryInput({
 
   const apply = useEffectEvent((view: EditorView, transaction: Transaction): void => {
     view.updateState(view.state.apply(transaction));
-    if (transaction.docChanged) dispatch({ kind: "type", text: view.state.doc.textContent });
+    const { text: textNow, start, end } = caretIn(view);
+    setLinkURL(linkAround(textNow, start, end)?.url ?? null);
+    if (transaction.docChanged) dispatch({ kind: "type", text: textNow });
   });
 
   const blur = useEffectEvent(() => {
@@ -197,6 +227,14 @@ export function EntryInput({
         handleScrollToSelection: ({ dom }) => {
           // Unlike ProseMirror's own, it heeds the margin that keeps the row clear of the toolbar.
           dom.scrollIntoView({ block: "nearest" });
+          return true;
+        },
+        handleClick: (_, offset, event) => {
+          const link = event.metaKey
+            ? linkAround(view.state.doc.textContent, offset, offset)
+            : null;
+          if (!link) return false;
+          platform.openURL(link.url);
           return true;
         },
         handlePaste: (_, event) => {
@@ -258,16 +296,19 @@ export function EntryInput({
   }, []);
 
   return (
-    <div
-      ref={elementRef}
-      role="textbox"
-      aria-multiline="true"
-      aria-label={KIND_LABEL[kind]}
-      data-placeholder={text === "" ? KIND_LABEL[kind] : undefined}
-      autoCapitalize="sentences"
-      autoCorrect="on"
-      spellCheck
-      className={className}
-    />
+    <>
+      <div
+        ref={elementRef}
+        role="textbox"
+        aria-multiline="true"
+        aria-label={KIND_LABEL[kind]}
+        data-placeholder={text === "" ? KIND_LABEL[kind] : undefined}
+        autoCapitalize="sentences"
+        autoCorrect="on"
+        spellCheck
+        className={className}
+      />
+      {linkURL === null ? null : <LinkToolbar linkURL={linkURL} />}
+    </>
   );
 }
