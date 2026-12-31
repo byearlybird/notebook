@@ -129,7 +129,7 @@ export function EntryMenu({
 }
 
 const menuAction = cva(
-  "flex min-h-9 w-full cursor-default items-center gap-3 rounded-detail px-3 text-control select-none focus-visible:outline-2 focus-visible:outline-focus-ring disabled:text-text-disabled pointer-coarse:min-h-11 [&>svg]:size-4",
+  "flex min-h-7.5 w-full cursor-default items-center gap-3 rounded-detail px-3 text-control select-none focus-visible:outline-2 focus-visible:outline-focus-ring disabled:text-text-disabled pointer-coarse:min-h-11 [&>svg]:size-4",
   {
     variants: {
       intent: {

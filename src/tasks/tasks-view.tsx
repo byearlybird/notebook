@@ -179,7 +179,8 @@ function FiledTasks({
               <h3 className="mb-1">
                 <TextButton
                   tone="muted"
-                  className="text-caption font-medium"
+                  // Padding, not the 44px touch area, which would cover the first task.
+                  className="text-caption font-medium pointer-coarse:-my-1.5 pointer-coarse:py-1.5 pointer-coarse:before:content-none"
                   aria-label={`${label}: open in Home`}
                   onClick={() => openHomeAt(date)}
                 >

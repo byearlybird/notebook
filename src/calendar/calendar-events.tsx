@@ -1,5 +1,5 @@
 import { CalendarBlankIcon, NotePencilIcon } from "@phosphor-icons/react";
-import { Button, Sheet, SheetPopup } from "@byearlybird/ui";
+import { Button, Sheet, SheetPopup, SheetTop } from "@byearlybird/ui";
 import { useStore } from "@nanostores/react";
 import { cva } from "class-variance-authority";
 import { atom, onMount } from "nanostores";
@@ -8,7 +8,6 @@ import { useToday } from "../shared/use-today";
 import { absurd } from "../utils/result";
 import { formatCalendarDate, formatTime, isSameDay } from "../utils/date";
 import { QuietButton } from "../shared/quiet-button";
-import { SheetTop } from "../shared/sheet-top";
 import { eventsOnDay } from "../libs/calendar/calendar-day";
 import type { CalendarEvent, DayEvent } from "../libs/calendar/calendar-day";
 import type { CalendarOccurrence } from "../libs/calendar/calendar-event";
@@ -63,7 +62,8 @@ export function CalendarEvents({
                 <span className="min-w-0 wrap-anywhere">{listed.event.title}</span>
               </QuietButton>
               <AddToNotesButton
-                className="-my-1.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                // No 44px touch area: it would cover the next row's button.
+                className="-my-1.5 opacity-0 pointer-coarse:before:content-none group-hover:opacity-100 focus-visible:opacity-100"
                 onClick={() => onAddToNotes(listed.event.title)}
               />
             </li>
@@ -108,7 +108,7 @@ export function DayEventsButton({
     <>
       <QuietButton
         aria-haspopup="dialog"
-        className="-mx-2 mb-2 flex max-w-full items-center gap-1.5 text-caption font-medium text-text-muted hover:text-text [&>svg]:size-3.5"
+        className="-mx-2 mb-2 flex max-w-full pointer-coarse:min-h-9 items-center gap-1.5 text-caption font-medium text-text-muted hover:text-text [&>svg]:size-3.5"
         onClick={() => setOpen(true)}
       >
         <CalendarBlankIcon aria-hidden="true" className="shrink-0" />

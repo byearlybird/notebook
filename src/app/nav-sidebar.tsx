@@ -1,5 +1,5 @@
 import { GearIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
-import { ResizeHandle, SidebarNav, SidebarNavItem } from "@byearlybird/ui";
+import { ResizeHandle, SidebarNav, SidebarNavGroup, SidebarNavItem } from "@byearlybird/ui";
 import { useState } from "react";
 import { useTabNav, VIEW_TABS } from "./tabs";
 import { shortcutLabel } from "../libs/entries/entry-keys";
@@ -33,14 +33,14 @@ export function NavSidebar() {
       style={{ width: widthPx }}
       className="relative flex shrink-0 flex-col border-r border-border bg-surface max-md:hidden"
     >
-      {/* Space above the nav, which the columns' `md:pt-5` in app.tsx matches so the first
-          rows line up: change one with the other. */}
-      <div className="h-7 shrink-0" />
+      {/* Space above the nav. With half a nav item's height, it lines the first row up with the
+          columns, which `md:pt-5` in app.tsx sets: change one with the others. */}
+      <div className="h-8 shrink-0 pointer-coarse:h-6.5" />
       <SidebarNav className="min-h-0 flex-1 px-3 pt-2 pb-6">
         <div className="mb-3">
           <NotebookMenu />
         </div>
-        <div className="flex flex-col gap-1">
+        <SidebarNavGroup>
           <SidebarNavItem render={<button type="button" />} onClick={openSearch}>
             <MagnifyingGlassIcon />
             Search
@@ -54,7 +54,7 @@ export function NavSidebar() {
               {label}
             </SidebarNavItem>
           ))}
-        </div>
+        </SidebarNavGroup>
         <div className="-mx-3 mt-6 min-h-0 flex-1 overflow-y-auto px-3">
           <NavPinned />
         </div>

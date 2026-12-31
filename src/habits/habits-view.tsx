@@ -99,7 +99,7 @@ export function HabitsView() {
           <section aria-label={monthName} className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-body font-medium">{monthName}</h2>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 pointer-coarse:gap-3">
                 <Button
                   aria-label="Previous month"
                   intent="ghost"
@@ -209,7 +209,7 @@ function MonthStrip({
           <Button
             intent="ghost"
             size="icon-sm"
-            className="-m-2 [&>svg]:size-4"
+            className="-m-1.5 pointer-coarse:-m-2 [&>svg]:size-4"
             aria-label={`${habit.name} today`}
             aria-pressed={todayInMonth.done}
             onClick={() => {

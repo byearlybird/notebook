@@ -1,8 +1,7 @@
-import { Button, Sheet, SheetPopup, TextButton } from "@byearlybird/ui";
+import { Button, Sheet, SheetPopup, SheetTop, TextButton } from "@byearlybird/ui";
 import { cva } from "class-variance-authority";
 import { useState } from "react";
 import { save } from "../shared/save";
-import { SheetTop } from "../shared/sheet-top";
 import { useLastRead } from "../shared/use-last-read";
 import { localDayFromKey } from "../utils/date";
 import { useEntryActions } from "../use-notebook";

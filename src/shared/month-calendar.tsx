@@ -21,7 +21,7 @@ const dayCellVariants = cva(
   {
     variants: {
       selected: {
-        true: "bg-accent-fill text-on-fill",
+        true: "bg-accent-fill text-on-accent",
         false: "text-text hover:bg-surface-hover",
       },
       today: {
@@ -37,7 +37,7 @@ const dayCellVariants = cva(
       {
         outsideMonth: true,
         selected: true,
-        className: "text-on-fill hover:text-on-fill",
+        className: "text-on-accent hover:text-on-accent",
       },
     ],
     defaultVariants: {
@@ -53,7 +53,7 @@ const weekRowVariants = cva(
   {
     variants: {
       selected: {
-        true: "bg-accent-fill text-on-fill",
+        true: "bg-accent-fill text-on-accent",
         false: "text-text enabled:hover:bg-surface-hover disabled:text-text-disabled",
       },
     },
@@ -72,7 +72,7 @@ const weekDayVariants = cva("flex items-center justify-center rounded-detail", {
       false: "",
     },
     outsideMonth: {
-      true: "text-text-disabled group-aria-pressed:text-on-fill",
+      true: "text-text-disabled group-aria-pressed:text-on-accent",
       false: "",
     },
   },
@@ -116,7 +116,7 @@ export function MonthCalendar({
     <section aria-label="Calendar">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-body font-medium">{formatMonthYear(visibleMonth)}</h2>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 pointer-coarse:gap-3">
           <Button
             aria-label="Previous month"
             intent="ghost"

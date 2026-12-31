@@ -1,11 +1,10 @@
 import { useStore } from "@nanostores/react";
-import { Button, Sheet, SheetPopup } from "@byearlybird/ui";
+import { Button, Sheet, SheetPopup, SheetTop } from "@byearlybird/ui";
 import { AccountPanel } from "../account/account-panel";
 import { BackupPanel } from "../backup/backup-panel";
 import { DeleteDataPanel } from "../backup/delete-data-panel";
 import { CalendarPanel } from "../calendar/calendar-panel";
 import { NotebookScreen, NotebooksScreen } from "../notebooks/manage-notebooks";
-import { SheetTop } from "../shared/sheet-top";
 import { absurd } from "../utils/result";
 import { SettingsSection } from "./settings-section";
 import { $settingsOpen, $settingsScreen } from "./settings-state";

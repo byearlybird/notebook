@@ -18,12 +18,12 @@ import {
   Sheet,
   SheetFooter,
   SheetPopup,
+  SheetTop,
   ToggleGroup,
   ToggleGroupItem,
 } from "@byearlybird/ui";
 import { useState } from "react";
 import { save } from "../shared/save";
-import { SheetTop } from "../shared/sheet-top";
 import { absurd } from "../utils/result";
 import { useHabitActions, useNotebookQuery } from "../use-notebook";
 import { HabitIcon } from "./habit-icon";
