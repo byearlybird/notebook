@@ -4,11 +4,12 @@ import type { MouseEvent, ReactNode } from "react";
 import { KIND_LABEL } from "../libs/entries/entry-model";
 import type { Entry } from "../libs/entries/entry-schema";
 import { offsetUnderPoint, selectedOffsets } from "./text-offsets";
-import type { Caret, EntryCommand } from "../libs/entries/entry-commands";
+import type { EntryCommand } from "../libs/entries/entry-commands";
 import type { RichText } from "../libs/entries/rich-text";
 import { platform } from "../platform/platform";
 import { EntryInput } from "./entry-input";
 import { EntryText } from "./entry-text";
+import type { EntryEditor } from "./use-entry-editor";
 
 /**
  * Shared by the input and the display so the text keeps its metrics -- and a
@@ -28,11 +29,10 @@ export function EntryRow({
   entry,
   text,
   treeHeight,
-  caret,
+  isOpen,
   selected,
   selecting,
-  nestRoom,
-  dispatch,
+  editor,
   glyph,
   foldButton,
   pinButton,
@@ -42,11 +42,10 @@ export function EntryRow({
   entry: Entry;
   text: RichText;
   treeHeight: number;
-  caret: Caret | null;
+  isOpen: boolean;
   selected: boolean;
   selecting: boolean;
-  nestRoom: number;
-  dispatch: (command: EntryCommand) => boolean;
+  editor: EntryEditor;
   glyph: ReactNode;
   foldButton?: ReactNode;
   pinButton?: ReactNode;
@@ -55,6 +54,7 @@ export function EntryRow({
   children?: ReactNode;
 }) {
   const { id, kind } = entry;
+  const { dispatch } = editor;
   const status = entry.kind === "task" ? entry.status : "incomplete";
 
   /** While rows are selected a plain press adds or removes one; ⌘ starts a selection without a hold. */
@@ -93,13 +93,11 @@ export function EntryRow({
         {glyph}
 
         <div className="grid min-w-0 flex-1 grid-cols-1 items-start px-1">
-          {caret ? (
+          {isOpen ? (
             <EntryInput
               entry={entry}
-              text={text}
-              caret={caret}
-              nestRoom={nestRoom}
-              dispatch={dispatch}
+              isEmpty={text.text === ""}
+              editor={editor}
               toolbar={toolbar}
               className={entryText({
                 status,
@@ -136,7 +134,7 @@ export function EntryRow({
             </p>
           )}
           {/* The button can't go inside editable text, so a hidden copy laid over it holds the button. */}
-          {caret && foldButton ? (
+          {isOpen && foldButton ? (
             <p
               className={entryText({
                 status,

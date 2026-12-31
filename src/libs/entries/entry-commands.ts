@@ -16,13 +16,13 @@ import type { RichText } from "./rich-text";
 import { canFold, canLift, canNest, canPin, isLeaf, neighbour, rowsBetween } from "./visible-rows";
 import type { VisibleRow } from "./visible-rows";
 
+type CaretRange = { kind: "range"; start: number; end: number };
+
 /**
  * A `column` is for a caret arriving from another row: only the row can turn leftPx into an offset,
  * once its text is laid out.
  */
-export type Caret =
-  | { kind: "range"; start: number; end: number }
-  | { kind: "column"; leftPx: number; line: "first" | "last" };
+export type Caret = CaretRange | { kind: "column"; leftPx: number; line: "first" | "last" };
 
 function caretAt(offset: number): Caret {
   return { kind: "range", start: offset, end: offset };
@@ -30,7 +30,8 @@ function caretAt(offset: number): Caret {
 
 /**
  * An edited row carries only its text. Its kind, status and placement stay with the stored row, so
- * a change made to them elsewhere shows while the row is open and isn't written back over.
+ * a change made to them elsewhere shows while the row is open and isn't written back over. Its text
+ * and caret are what the row holds at every moment, so a row mounted anew picks up where it was.
  */
 export type EditorState =
   | { mode: "idle" }
@@ -56,14 +57,17 @@ export type Editing = Extract<EditorState, { mode: "editing" }>;
 
 export const IDLE = { mode: "idle" } as const satisfies EditorState;
 
+/** What the open row's text field says has happened in it. */
+type FieldReport =
+  | ({ kind: "type"; id: EntryID; caret: CaretRange } & RichText)
+  | { kind: "moveCaret"; id: EntryID; caret: CaretRange }
+  | { kind: "blur"; id: EntryID };
+
 export type EntryCommand =
   | PlacementWrite
+  | FieldReport
   | { kind: "open"; id: EntryID; caret: Caret }
-  | ({ kind: "type" } & RichText)
-  | { kind: "keepCaret"; id: EntryID; caretOffset: number }
   | { kind: "commit" }
-  /** A blur can arrive after editing has moved on, and then closes nothing. */
-  | { kind: "blur"; id: EntryID }
   /** An empty note at the end of the day. */
   | { kind: "add"; date: Date }
   /** Adds a note, or only leaves the selection, so ending one never adds a stray note. */
@@ -502,6 +506,26 @@ function showRestored(
   return { state: row, effects: own ? effects : [...commit(state).effects, ...effects] };
 }
 
+/** A row can still report once the editor has moved on, as one deleted while open does. */
+function applyReport(state: EditorState, report: FieldReport): Step {
+  if (state.mode !== "editing" || state.id !== report.id) return { state, effects: [] };
+  switch (report.kind) {
+    case "type": {
+      const text = textOf(report);
+      return {
+        state: { ...state, ...text, caret: report.caret },
+        effects: [{ kind: "saveTextSoon", id: state.id, text }],
+      };
+    }
+    case "moveCaret":
+      return { state: { ...state, caret: report.caret }, effects: [] };
+    case "blur":
+      return commit(state);
+    default:
+      return absurd(report);
+  }
+}
+
 /**
  * Pure: `useEntryEditor` holds the state and carries the effects out. A command that changes
  * nothing returns the state it was given.
@@ -511,9 +535,9 @@ export function applyCommand(
   command: EntryCommand,
   context: EditorContext,
 ): Step {
-  // A row deleted while open still says it closed, which isn't something else being done.
-  const isRowClosing = command.kind === "blur" || command.kind === "keepCaret";
-  if (previous.mode === "deleted" && isRowClosing) return { state: previous, effects: [] };
+  if (command.kind === "type" || command.kind === "moveCaret" || command.kind === "blur") {
+    return applyReport(previous, command);
+  }
   const state = previous.mode === "deleted" ? IDLE : previous;
   const unchanged: Step = { state, effects: [] };
   const { entries, rows } = context;
@@ -527,23 +551,8 @@ export function applyCommand(
       const entry = entries.get(command.id);
       return entry ? open(state, entry, command.caret) : unchanged;
     }
-    case "type": {
-      if (state.mode !== "editing") return unchanged;
-      const text = textOf(command);
-      return {
-        state: { ...state, ...text },
-        effects: [{ kind: "saveTextSoon", id: state.id, text }],
-      };
-    }
-    case "keepCaret": {
-      const editing = editingOf(command.id);
-      if (!editing) return unchanged;
-      return { state: { ...editing, caret: caretAt(command.caretOffset) }, effects: [] };
-    }
     case "commit":
       return state.mode === "idle" ? unchanged : commit(state);
-    case "blur":
-      return editingOf(command.id) ? commit(state) : unchanged;
     case "add":
       return add(state, context, command.date, null, "note", { kind: "end" });
     case "pressBlank":
@@ -681,7 +690,7 @@ export function applyCommand(
     case "clearSelection":
       return state.mode === "selecting" ? { state: IDLE, effects: [] } : unchanged;
     case "forgetDeleted":
-      // Any command but a closing row's has already left "deleted" by here.
+      // Any command but a field's report has already left "deleted" by here.
       return unchanged;
     case "deleteSelected":
       return selection ? deleteSelected(selection) : unchanged;

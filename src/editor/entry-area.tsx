@@ -239,7 +239,6 @@ function EntryItem({
   const selecting = useIsSelecting(editor);
   const { dispatch } = editor;
   const current: Content = editing ? { ...node, ...textOf(editing) } : node;
-  const caret = editing ? editing.caret : null;
   const row = {
     depth,
     treeHeight: treeHeight(node),
@@ -254,11 +253,10 @@ function EntryItem({
       entry={node}
       text={textOf(current)}
       treeHeight={row.treeHeight}
-      caret={caret}
+      isOpen={editing !== null}
       selected={selected}
       selecting={selecting}
-      nestRoom={MAX_NESTING_DEPTH - 1 - depth}
-      dispatch={dispatch}
+      editor={editor}
       glyph={
         current.kind === "task" ? (
           <TaskCheckbox status={current.status} onToggle={toggleStatus} />

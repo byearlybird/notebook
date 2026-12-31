@@ -23,18 +23,13 @@ import type {
   Selection,
 } from "../libs/entries/entry-commands";
 import type { RichText } from "../libs/entries/rich-text";
-import { visibleRows } from "../libs/entries/visible-rows";
+import type { FieldEditor } from "./entry-field";
+import { MAX_NESTING_DEPTH, visibleRows } from "../libs/entries/visible-rows";
 import type { VisibleRow } from "../libs/entries/visible-rows";
 
 const SAVE_DELAY_MS = 300;
 
-export type EntryEditor = {
-  /**
-   * Returns whether the command changed anything, so a key that did nothing can be left to the
-   * browser.
-   */
-  dispatch: (command: EntryCommand) => boolean;
-  state: ReadableAtom<EditorState>;
+export type EntryEditor = FieldEditor & {
   selection: ReadableAtom<Selection | null>;
   /** How many rows the last command deleted. */
   deletedCount: ReadableAtom<number>;
@@ -115,8 +110,7 @@ export function useEntryEditor(nodes: EntryNode[]): EntryEditor {
     [writeEntries, history],
   );
   // Held outside React's state so that typing re-renders the row typed in and
-  // nothing above it. A command also steps the latest state this way, not the
-  // one its caller rendered with, as when a row reports its caret while it unmounts.
+  // nothing above it, and so the text field can follow it without React.
   const [state] = useState(() => atom<EditorState>(IDLE));
   const saveSoon = useDebouncedSave(
     (id: EntryID, text: RichText) => save(write({ kind: "update", id, text, change: null })),
@@ -146,9 +140,21 @@ export function useEntryEditor(nodes: EntryNode[]): EntryEditor {
     [write, saveSoon, history, state, shown],
   );
 
+  const rowOf = useCallback(
+    (id: EntryID) => {
+      const { entries, rows } = shown.get();
+      const entry = entries.get(id);
+      const row = rows.find((other) => other.id === id);
+      return entry && row
+        ? { id, kind: entry.kind, nestRoom: MAX_NESTING_DEPTH - 1 - row.depth }
+        : null;
+    },
+    [shown],
+  );
+
   return useMemo(
-    () => ({ dispatch, state, selection, deletedCount }),
-    [dispatch, state, selection, deletedCount],
+    () => ({ dispatch, state, selection, deletedCount, rowOf }),
+    [dispatch, state, selection, deletedCount, rowOf],
   );
 }
 

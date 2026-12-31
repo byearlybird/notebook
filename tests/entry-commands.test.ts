@@ -74,23 +74,25 @@ function after(commands: EntryCommand[], context = dayEditor()) {
 }
 
 const at = (offset: number) => ({ kind: "range", start: offset, end: offset }) as const;
+const typeIn = (row: Entry, text: string): EntryCommand => ({
+  kind: "type",
+  id: row.id,
+  text,
+  caret: at(text.length),
+});
 const openMilk: EntryCommand = { kind: "open", id: milk.id, caret: at(3) };
 const openEggs: EntryCommand = { kind: "open", id: eggs.id, caret: at(0) };
 const day = new Date(2026, 8, 1);
 
 test("typing changes the open row's text and saves it once typing pauses", () => {
-  const { state, effects } = after([openMilk, { kind: "type", text: "buy oat milk" }]);
+  const { state, effects } = after([openMilk, typeIn(milk, "buy oat milk")]);
 
-  expect(state).toEqual({ mode: "editing", id: milk.id, text: "buy oat milk", caret: at(3) });
+  expect(state).toEqual({ mode: "editing", id: milk.id, text: "buy oat milk", caret: at(12) });
   expect(effects).toEqual([{ kind: "saveTextSoon", id: milk.id, text: { text: "buy oat milk" } }]);
 });
 
 test("closing a row writes its text trimmed, in place of the pending save", () => {
-  const { state, effects } = after([
-    openMilk,
-    { kind: "type", text: "  buy oat milk " },
-    { kind: "commit" },
-  ]);
+  const { state, effects } = after([openMilk, typeIn(milk, "  buy oat milk "), { kind: "commit" }]);
 
   expect(state).toEqual(IDLE);
   expect(effects).toEqual([
@@ -104,7 +106,7 @@ test("closing a row writes its text trimmed, in place of the pending save", () =
 });
 
 test("closing a row left blank deletes it, and the row standing in for it", () => {
-  const { effects } = after([openMilk, { kind: "type", text: "  " }, { kind: "commit" }]);
+  const { effects } = after([openMilk, typeIn(milk, "  "), { kind: "commit" }]);
 
   expect(effects).toEqual([
     { kind: "cancelPendingSave" },
@@ -289,7 +291,7 @@ test("a pasted list nests its rows: under the row split, and under the rows it m
 test("joining the row above takes the text as typed, the caret where the two meet", () => {
   const { state, effects } = after([
     openEggs,
-    { kind: "type", text: " and eggs" },
+    typeIn(eggs, " and eggs"),
     { kind: "mergePrevious", id: eggs.id },
   ]);
 
@@ -313,7 +315,7 @@ test("joining the row above takes the text as typed, the caret where the two mee
 test("joining the row below keeps the text as typed and leaves the caret where the two meet", () => {
   const { state, effects } = after([
     openMilk,
-    { kind: "type", text: "buy oat milk, " },
+    typeIn(milk, "buy oat milk, "),
     { kind: "mergeNext", id: milk.id },
   ]);
 
@@ -384,15 +386,21 @@ test("← and → past an end of the text land at the end of the row above or th
   expect(right.state).toMatchObject({ id: eggs.id, caret: at(0) });
 });
 
-test("a row's unmounted caret is kept for the row that replaces it", () => {
-  const { state } = after([openMilk, { kind: "keepCaret", id: milk.id, caretOffset: 6 }]);
-  expect(state).toMatchObject({ id: milk.id, caret: at(6) });
+test("the open row's caret follows it, and what a row no longer open reports is ignored", () => {
+  const moved = after([openMilk, { kind: "moveCaret", id: milk.id, caret: at(6) }]);
+  expect(moved).toMatchObject({ state: { id: milk.id, caret: at(6) }, effects: [] });
+  const late: EntryCommand[] = [
+    { kind: "moveCaret", id: milk.id, caret: at(6) },
+    typeIn(milk, "buy oat milk"),
+    { kind: "blur", id: milk.id },
+  ];
+  expect(after([openEggs, ...late]).state).toMatchObject({ id: eggs.id, caret: at(0) });
 });
 
 test("converting the open row carries its text as typed", () => {
   const typed = after([
     openMilk,
-    { kind: "type", text: "buy oat milk" },
+    typeIn(milk, "buy oat milk"),
     { kind: "setKind", id: milk.id, entryKind: "task" },
   ]);
   expect(typed.effects.at(-1)).toMatchObject({
@@ -409,7 +417,7 @@ test("converting the open row carries its text as typed", () => {
 test("a status set on a task that isn't open is written alone, and leaves the pending save", () => {
   const { state, effects } = after([
     openMilk,
-    { kind: "type", text: "buy oat milk" },
+    typeIn(milk, "buy oat milk"),
     { kind: "toggleStatus", id: call.id },
   ]);
 
@@ -501,7 +509,7 @@ test("nesting a row the editor isn't showing is left to the write to decide", ()
 test("Escape leaves the row selected, keeping what was typed; a blank row just closes", () => {
   const selected = after([
     openMilk,
-    { kind: "type", text: "buy oat milk" },
+    typeIn(milk, "buy oat milk"),
     { kind: "selectFrom", id: milk.id, toward: 0 },
   ]);
   expect(selected.state).toMatchObject({ mode: "selecting", anchorId: milk.id, headId: milk.id });
@@ -512,7 +520,7 @@ test("Escape leaves the row selected, keeping what was typed; a blank row just c
 
   const blank = after([
     openMilk,
-    { kind: "type", text: " " },
+    typeIn(milk, " "),
     { kind: "selectFrom", id: milk.id, toward: 0 },
   ]);
   expect(blank.state).toEqual(IDLE);
@@ -525,7 +533,7 @@ test("selecting past a row's text takes the row beyond it, but never a row left 
 
   const fromBlank = after([
     openEggs,
-    { kind: "type", text: "" },
+    typeIn(eggs, ""),
     { kind: "selectFrom", id: eggs.id, toward: -1 },
   ]);
   expect(fromBlank.state).toMatchObject({ mode: "selecting", anchorId: milk.id, headId: milk.id });
@@ -784,7 +792,7 @@ test("an update changes what is stored at the time, so a status set elsewhere is
 test("undoing in the open row puts back its text, with the caret where it differs", () => {
   const { state } = after([
     openMilk,
-    { kind: "type", text: "buy oat milk" },
+    typeIn(milk, "buy oat milk"),
     {
       kind: "showRestored",
       openId: milk.id,
@@ -799,7 +807,7 @@ test("undoing formatting selects the words it was on", () => {
   const pieces = [{ text: "buy " }, { text: "oat", bold: true as const }, { text: " milk" }];
   const { state } = after([
     openMilk,
-    { kind: "type", text: "buy oat milk", pieces },
+    { kind: "type", id: milk.id, text: "buy oat milk", pieces, caret: at(12) },
     {
       kind: "showRestored",
       openId: milk.id,
@@ -837,7 +845,7 @@ test("undoing a split closes the row it made and opens the one it came from wher
 test("text typed while an undo was under way is kept", () => {
   const { state } = after([
     openMilk,
-    { kind: "type", text: "buy oat milk today" },
+    typeIn(milk, "buy oat milk today"),
     {
       kind: "showRestored",
       openId: milk.id,
