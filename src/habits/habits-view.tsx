@@ -28,6 +28,7 @@ import { HabitSheet } from "./habit-panel";
 import { useDayHabits } from "./use-habits";
 import { useHabitActions } from "../use-notebook";
 import type { HabitID } from "../libs/habits/habit-schema";
+import { platform } from "../platform/platform";
 
 const WEEKS_SHOWN = 12;
 
@@ -211,7 +212,10 @@ function MonthStrip({
             className="-m-2 [&>svg]:size-4"
             aria-label={`${habit.name} today`}
             aria-pressed={todayInMonth.done}
-            onClick={() => onToggleToday(habit.id)}
+            onClick={() => {
+              platform.tapFeedback();
+              onToggleToday(habit.id);
+            }}
           >
             <HabitIcon icon={habit.icon} done={todayInMonth.done} />
           </Button>

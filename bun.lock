@@ -16,6 +16,7 @@
         "@tauri-apps/api": "^2.13.0",
         "@tauri-apps/plugin-dialog": "^2.9.0",
         "@tauri-apps/plugin-fs": "^2.8.0",
+        "@tauri-apps/plugin-haptics": "^2.4.2",
         "@tauri-apps/plugin-http": "^2.10.0",
         "@tauri-apps/plugin-opener": "^2.7.3",
         "class-variance-authority": "^0.7.1",
@@ -427,6 +428,8 @@
     "@tauri-apps/plugin-dialog": ["@tauri-apps/plugin-dialog@2.9.0", "", { "dependencies": { "@tauri-apps/api": "^2.13.0" } }, "sha512-2IMHbcnBGurmEEe88uPd3/okUZdL9RgAkQem7N1lNWDnegsnQufHyeu79sIm+A20GeN34jZlxj5KEckAQIWk6w=="],
 
     "@tauri-apps/plugin-fs": ["@tauri-apps/plugin-fs@2.8.0", "", { "dependencies": { "@tauri-apps/api": "^2.13.0" } }, "sha512-CapOJxFvXx9hguQ0dOERgoHlpy6RwmEqafXZHWULWCkxYWSLmJOjLt5WZtyirbpMQVDWhYdHQUH4jSUoJ3oOow=="],
+
+    "@tauri-apps/plugin-haptics": ["@tauri-apps/plugin-haptics@2.4.2", "", { "dependencies": { "@tauri-apps/api": "^2.12.0" } }, "sha512-ddoEZuUWxJORcZE6AzeRUEHx4WljV9X4gXU+r08pTfX5YTwGMTIoJcLzMV9WHZIWJVWthktKAolLVaedbZ4dhA=="],
 
     "@tauri-apps/plugin-http": ["@tauri-apps/plugin-http@2.10.0", "", { "dependencies": { "@tauri-apps/api": "^2.13.0" } }, "sha512-lC6LnFUwwfbxKX6Hd+T0AlCozvHdchuleB9Nze/hhtH9ByUplAK/1rgOvxGtbc7yeCaOD8hq9YsdPKItTZJo9g=="],
 

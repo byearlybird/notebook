@@ -15,6 +15,7 @@ export const webPlatform: Platform = {
     // Safari starts the download after the click returns, so the URL outlives it a moment.
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   },
+  tapFeedback() {},
   startUpdates() {
     if (process.env.NODE_ENV === "production") void registerServiceWorker();
   },

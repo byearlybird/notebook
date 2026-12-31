@@ -9,6 +9,7 @@ import type { Icon } from "@phosphor-icons/react";
 import { cx } from "class-variance-authority";
 import type { ComponentProps } from "react";
 import type { TaskStatus } from "../libs/entries/entry-schema";
+import { platform } from "../platform/platform";
 
 const TASK_ICON: Record<TaskStatus, Icon> = {
   incomplete: SquareIcon,
@@ -46,7 +47,10 @@ export function TaskCheckbox({ status, onToggle }: { status: TaskStatus; onToggl
       aria-label={TASK_CHECKBOX_LABEL[status]}
       aria-pressed={status === "complete"}
       className="mt-2 flex size-4 shrink-0 items-center justify-center rounded-detail text-text-muted transition-colors hover:text-text pointer-coarse:before:-inset-y-2 pointer-coarse:before:-right-3 pointer-coarse:before:-left-1"
-      onClick={onToggle}
+      onClick={() => {
+        platform.tapFeedback();
+        onToggle();
+      }}
     >
       <TaskStatusIcon status={status} className="size-4.5 shrink-0" />
     </GlyphButton>
