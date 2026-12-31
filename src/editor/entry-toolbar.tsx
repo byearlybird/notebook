@@ -1,9 +1,7 @@
-import { useStore } from "@nanostores/react";
 import { TextIndentIcon, TextOutdentIcon } from "@phosphor-icons/react";
 import { isCoarsePointer, ToggleGroup, ToggleGroupItem } from "@byearlybird/ui";
 import type { ReactNode } from "react";
 import type { EntryKind } from "../libs/entries/entry-schema";
-import { $keyboardInsetPx } from "../shared/keyboard-inset";
 import { NoteDot, TaskStatusIcon } from "./entry-glyph";
 import { ToolBar, ToolDivider, ToolGroup } from "./tool-bar";
 import { ToolButton, ToolTooltip } from "./tool-button";
@@ -21,15 +19,9 @@ export function EntryToolbar({
   onOutdent?: () => void;
   menu: ReactNode;
 }) {
-  const keyboardInsetPx = useStore($keyboardInsetPx);
-  const docked = isCoarsePointer();
   return (
-    <ToolBar
-      label="Entry tools"
-      placement={docked ? "docked" : "floating"}
-      style={docked ? { bottom: keyboardInsetPx } : undefined}
-    >
-      <ToolGroup surface={docked ? "inset" : "floating"}>
+    <ToolBar label="Entry tools" align={isCoarsePointer() ? "spread" : "center"}>
+      <ToolGroup>
         <ToggleGroup<EntryKind>
           aria-label="Entry type"
           value={[kind]}
@@ -49,7 +41,7 @@ export function EntryToolbar({
           </ToolTooltip>
         </ToggleGroup>
       </ToolGroup>
-      <ToolGroup surface={docked ? "none" : "floating"}>
+      <ToolGroup>
         <ToolButton tool="outdent" label="Outdent" onClick={onOutdent}>
           <TextOutdentIcon />
         </ToolButton>

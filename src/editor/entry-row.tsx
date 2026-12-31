@@ -222,7 +222,7 @@ export function EntryRow({
               className={entryText({
                 status,
                 className:
-                  "resize-none overflow-hidden bg-transparent outline-none placeholder:text-text-disabled pointer-coarse:scroll-mb-16",
+                  "resize-none overflow-hidden bg-transparent outline-none placeholder:text-text-disabled pointer-coarse:scroll-mb-20",
               })}
               onChange={(event) => dispatch({ kind: "type", text: event.target.value })}
               onPaste={(event) => {

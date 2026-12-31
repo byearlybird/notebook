@@ -87,8 +87,8 @@ export function SelectionTools({
   return (
     <>
       {selection ? (
-        <ToolBar label="Selection tools" placement="floating">
-          <ToolGroup surface="floating">
+        <ToolBar label="Selection tools" align="center">
+          <ToolGroup>
             <ToolButton
               tool="outdent"
               label="Outdent"
