@@ -4,6 +4,9 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
+  "imports": {
+    "#platform": "./src/platform/web.ts"
+  },
   "scripts": {
     "dev": "bun --hot dev.ts",
     "build": "bun build.ts && bun build-service-worker.ts",

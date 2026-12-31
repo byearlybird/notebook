@@ -1,3 +1,4 @@
+import { platform } from "#platform";
 import { createStarlingClient } from "@byearlybird/starling-client";
 import { createStarlingHooks } from "@byearlybird/starling-client/react";
 import { watchSyncFailing } from "./account/sync-failing";
@@ -18,11 +19,8 @@ const starling = createStarlingClient(databases, {
 
 export const { account, client } = starling;
 
-/** The server that serves the page answers this path (server/index.ts), as `dev.ts` does. */
 export const notebookServer = {
-  url: new URL("/api/", window.location.origin).href,
-  // Wrapped, as the browser's own refuses to run as another object's method.
-  fetch: ((input, init) => fetch(input, init)) satisfies typeof fetch,
+  ...platform.server,
   /** Read for each request, as the token changes when the user signs in again. */
   readToken: () => (account.session.kind === "signed-in" ? account.session.token : null),
 };
