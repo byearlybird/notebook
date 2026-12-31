@@ -30,7 +30,7 @@ import { copyText } from "../utils/copy-text";
 import { plural } from "../utils/plural";
 import { absurd } from "../utils/result";
 import { MoveToDatePicker } from "./move-to-date-picker";
-import { ToolBar, ToolDivider } from "./tool-bar";
+import { ToolBar, ToolDivider, ToolGroup } from "./tool-bar";
 import { ToolButton } from "./tool-button";
 import type { EntryEditor } from "./use-entry-editor";
 
@@ -88,59 +88,65 @@ export function SelectionTools({
     <>
       {selection ? (
         <ToolBar label="Selection tools" placement="floating">
-          <ToolButton
-            tool="outdent"
-            label="Outdent"
-            onClick={
-              selection.canOutdent
-                ? () => dispatch({ kind: "nestSelected", direction: "out" })
-                : undefined
-            }
-          >
-            <TextOutdentIcon />
-          </ToolButton>
-          <ToolButton
-            tool="indent"
-            label="Indent"
-            onClick={
-              selection.canIndent
-                ? () => dispatch({ kind: "nestSelected", direction: "in" })
-                : undefined
-            }
-          >
-            <TextIndentIcon />
-          </ToolButton>
-          <ToolButton
-            tool="complete"
-            label={selection.nextStatus === "incomplete" ? "Reopen" : "Complete"}
-            onClick={selection.nextStatus ? () => dispatch({ kind: "tickSelected" }) : undefined}
-          >
-            {selection.nextStatus === "incomplete" ? <SquareIcon /> : <CheckSquareIcon />}
-          </ToolButton>
-          <ToolButton
-            tool="pin"
-            label={selection.nextPinned === false ? "Unpin" : "Pin"}
-            onClick={
-              selection.nextPinned === null ? undefined : () => dispatch({ kind: "pinSelected" })
-            }
-          >
-            {selection.nextPinned === false ? <PushPinSlashIcon /> : <PushPinIcon />}
-          </ToolButton>
-          <ToolButton
-            tool="moveToDate"
-            label="Move to date"
-            onClick={selection.dayKey ? () => dispatch({ kind: "askDate" }) : undefined}
-          >
-            <CalendarBlankIcon />
-          </ToolButton>
-          <CopyButton onCopy={copy} />
-          <ToolButton tool="delete" label="Delete" onClick={() => dispatch({ kind: "askDelete" })}>
-            <TrashIcon />
-          </ToolButton>
-          <ToolDivider />
-          <Button intent="ghost" size="sm" onClick={() => dispatch({ kind: "clearSelection" })}>
-            Done
-          </Button>
+          <ToolGroup surface="floating">
+            <ToolButton
+              tool="outdent"
+              label="Outdent"
+              onClick={
+                selection.canOutdent
+                  ? () => dispatch({ kind: "nestSelected", direction: "out" })
+                  : undefined
+              }
+            >
+              <TextOutdentIcon />
+            </ToolButton>
+            <ToolButton
+              tool="indent"
+              label="Indent"
+              onClick={
+                selection.canIndent
+                  ? () => dispatch({ kind: "nestSelected", direction: "in" })
+                  : undefined
+              }
+            >
+              <TextIndentIcon />
+            </ToolButton>
+            <ToolButton
+              tool="complete"
+              label={selection.nextStatus === "incomplete" ? "Reopen" : "Complete"}
+              onClick={selection.nextStatus ? () => dispatch({ kind: "tickSelected" }) : undefined}
+            >
+              {selection.nextStatus === "incomplete" ? <SquareIcon /> : <CheckSquareIcon />}
+            </ToolButton>
+            <ToolButton
+              tool="pin"
+              label={selection.nextPinned === false ? "Unpin" : "Pin"}
+              onClick={
+                selection.nextPinned === null ? undefined : () => dispatch({ kind: "pinSelected" })
+              }
+            >
+              {selection.nextPinned === false ? <PushPinSlashIcon /> : <PushPinIcon />}
+            </ToolButton>
+            <ToolButton
+              tool="moveToDate"
+              label="Move to date"
+              onClick={selection.dayKey ? () => dispatch({ kind: "askDate" }) : undefined}
+            >
+              <CalendarBlankIcon />
+            </ToolButton>
+            <CopyButton onCopy={copy} />
+            <ToolButton
+              tool="delete"
+              label="Delete"
+              onClick={() => dispatch({ kind: "askDelete" })}
+            >
+              <TrashIcon />
+            </ToolButton>
+            <ToolDivider />
+            <Button intent="ghost" size="sm" onClick={() => dispatch({ kind: "clearSelection" })}>
+              Done
+            </Button>
+          </ToolGroup>
         </ToolBar>
       ) : null}
       <MoveToDatePicker datePick={datePick} today={today} />

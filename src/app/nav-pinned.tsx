@@ -1,7 +1,7 @@
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger, SidebarNavItem } from "@byearlybird/ui";
 import { useState } from "react";
 import { formatCalendarDate, localDayFromKey } from "../utils/date";
-import { TaskStatusIcon } from "../editor/entry-glyph";
+import { NoteDot, TaskStatusIcon } from "../editor/entry-glyph";
 import type { Entry } from "../libs/entries/entry-schema";
 import { usePinnedEntries } from "../entries/use-pinned-entries";
 import { openHomeAt } from "./router";
@@ -51,7 +51,7 @@ function EntryMark({ entry }: { entry: Entry }) {
       {entry.kind === "task" ? (
         <TaskStatusIcon status={entry.status} className="size-4.5" />
       ) : (
-        <span className="size-1.5 rounded-full bg-current" />
+        <NoteDot />
       )}
     </span>
   );

@@ -83,13 +83,17 @@ export function PinButton({ onUnpin }: { onUnpin: () => void }) {
   );
 }
 
+export function NoteDot() {
+  return <span className="size-1.5 rounded-full bg-current" />;
+}
+
 export function NoteBullet() {
   return (
     <span
       aria-hidden
       className="mt-2 flex size-4 shrink-0 items-center justify-center text-text-muted"
     >
-      <span className="size-1.5 rounded-full bg-current" />
+      <NoteDot />
     </span>
   );
 }

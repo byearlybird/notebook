@@ -9,16 +9,28 @@ import type { CSSProperties, MouseEvent, ReactNode } from "react";
  * through. Floating, it is anchored to `--notes-column` (`ScrollPane`), or centred in the window
  * where anchoring isn't supported.
  */
-const toolBar = cva("z-40 flex items-center border-vellum-edge vellum shadow-float", {
+const toolBar = cva("fixed z-40 flex items-center", {
   variants: {
     placement: {
       docked:
-        "fixed inset-x-0 gap-1 rounded-t-overlay border-t px-2 pt-2 pb-1 after:absolute after:inset-x-0 after:top-full after:h-30 after:bg-vellum after:content-['']",
+        "inset-x-0 justify-between rounded-t-overlay border-t border-vellum-edge px-2 pt-2 pb-1 vellum shadow-float after:absolute after:inset-x-0 after:top-full after:h-30 after:bg-vellum after:content-['']",
       floating:
-        "fixed bottom-6 left-1/2 w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 gap-1 rounded-control border p-1 [position-anchor:--notes-column] max-md:bottom-(--tab-bar-clearance) md:left-[anchor(center)] pointer-coarse:gap-0",
+        "bottom-6 left-1/2 w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 gap-2 [position-anchor:--notes-column] max-md:bottom-(--tab-bar-clearance) md:left-[anchor(center)]",
     },
   },
 });
+
+const toolGroup = cva("flex items-center rounded-control", {
+  variants: {
+    surface: {
+      floating: "gap-1 border border-vellum-edge p-1 vellum shadow-float pointer-coarse:gap-0",
+      inset: "gap-1 bg-bg",
+      none: "gap-1",
+    },
+  },
+});
+
+type ToolSurface = NonNullable<VariantProps<typeof toolGroup>["surface"]>;
 
 type Placement = NonNullable<VariantProps<typeof toolBar>["placement"]>;
 
@@ -55,6 +67,10 @@ export function ToolBar({
       </div>
     </TooltipProvider>
   );
+}
+
+export function ToolGroup({ surface, children }: { surface: ToolSurface; children: ReactNode }) {
+  return <div className={toolGroup({ surface })}>{children}</div>;
 }
 
 export function ToolDivider() {
