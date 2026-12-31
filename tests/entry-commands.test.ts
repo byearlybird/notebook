@@ -581,7 +581,7 @@ test("deleting the selected rows is one write, and drops the selection", () => {
     { kind: "deleteSelected" },
   ]);
 
-  expect(state).toEqual(IDLE);
+  expect(state).toEqual({ mode: "deleted", count: 3 });
   expect(effects.at(-1)).toEqual({
     kind: "write",
     write: { kind: "deleteEntries", ids: [milk.id, eggs.id, call.id] },
@@ -706,17 +706,25 @@ test("top-level rows are pinned and moved to a day with what is under them; nest
   expect(writes([pack, call], { kind: "pinSelected" })).toEqual([]);
 });
 
-test("deleting asks first when it takes more than one row, counting those nested under it", () => {
-  const openRow = (row: Entry): EntryCommand => ({ kind: "open", id: row.id, caret: at(0) });
+test("deleting the open row takes the rows under it, and says how many until something else is done", () => {
+  const context = tripDay();
+  const deleted = after(
+    [
+      { kind: "open", id: milk.id, caret: at(0) },
+      { kind: "deleteRow", id: milk.id },
+    ],
+    context,
+  );
+  const { write } = deleted.effects.at(-1) as Extract<Effect, { kind: "write" }>;
+  if (write.kind !== "deleteEntries") throw new Error("Nothing was deleted");
+  expect(write.ids[0]).toBe(milk.id);
+  expect(write.ids.length).toBeGreaterThan(1);
+  expect(deleted.state).toEqual({ mode: "deleted", count: write.ids.length });
 
-  const leaf = after([openRow(eggs), { kind: "askRowDelete", id: eggs.id }], tripDay());
-  expect(leaf.state).toEqual(IDLE);
-  expect(leaf.effects.at(-1)).toMatchObject({ write: { kind: "deleteEntries", ids: [eggs.id] } });
-
-  const askParent: EntryCommand[] = [openRow(milk), { kind: "askRowDelete", id: milk.id }];
-  const parent = after(askParent, tripDay());
-  expect(selectionOf(parent.state, tripDay())?.prompt).toMatchObject({ kind: "delete" });
-  expect(after([...askParent, { kind: "deleteSelected" }], tripDay()).state).toEqual(IDLE);
+  const closed = applyCommand(deleted.state, { kind: "blur", id: milk.id }, context);
+  expect(closed.state).toBe(deleted.state);
+  const undone = applyCommand(deleted.state, { kind: "undo" }, context);
+  expect(undone).toEqual({ state: IDLE, effects: [{ kind: "undo", openId: null }] });
 });
 
 test("cancelling goes back to typing if that is where it was asked from, or else to the selection", () => {

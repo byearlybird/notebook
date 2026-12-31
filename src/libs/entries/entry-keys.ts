@@ -183,7 +183,7 @@ function toolResult(press: KeyPress, id: EntryID): KeyResult | null {
     return swallowingCommand({ kind: "askRowDate", id });
   }
   if (matchesShortcut(press, SHORTCUTS.deleteOpen)) {
-    return swallowingCommand({ kind: "askRowDelete", id });
+    return swallowingCommand({ kind: "deleteRow", id });
   }
   // Taken even from a note, which has no status, so it can't reach the text as a Return.
   if (matchesShortcut(press, SHORTCUTS.complete)) {
@@ -298,7 +298,7 @@ export function selectionCommandFor(press: KeyPress): SelectionKeyResult {
       return selection({ kind: "clearSelection" });
     case "Backspace":
     case "Delete":
-      return selection({ kind: "askDelete" });
+      return selection({ kind: "deleteSelected" });
     default:
       return { kind: "native" };
   }

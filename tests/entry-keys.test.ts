@@ -75,7 +75,7 @@ test("⇧⌘P pins, ⇧⌘M asks for a date and ⇧⌘⌫ deletes; ⌘⌫ and �
     commandFor(press(key, { metaKey: true, shiftKey }), caret("ab|c"), note);
   expect(pressed("p", true)).toEqual(taken({ kind: "togglePinned", id }));
   expect(pressed("m", true)).toEqual(taken({ kind: "askRowDate", id }));
-  expect(pressed("Backspace", true)).toEqual(taken({ kind: "askRowDelete", id }));
+  expect(pressed("Backspace", true)).toEqual(taken({ kind: "deleteRow", id }));
   expect(pressed("Backspace", false)).toEqual(NATIVE);
   expect(pressed("c", false)).toEqual(NATIVE);
 });
@@ -190,7 +190,7 @@ test("with rows selected, the keys act on the rows as they would on selected tex
   );
   expect(selectionCommandFor(press("Enter"))).toEqual(selection({ kind: "openSelected" }));
   expect(selectionCommandFor(press("Escape"))).toEqual(selection({ kind: "clearSelection" }));
-  expect(selectionCommandFor(press("Backspace"))).toEqual(selection({ kind: "askDelete" }));
+  expect(selectionCommandFor(press("Backspace"))).toEqual(selection({ kind: "deleteSelected" }));
   const moveToDate = press("m", { metaKey: true, shiftKey: true });
   expect(selectionCommandFor(moveToDate)).toEqual(selection({ kind: "askDate" }));
   const pin = press("p", { metaKey: true, shiftKey: true });

@@ -292,7 +292,7 @@ function EntryItem({
                 onTogglePinned: canPin(row) ? togglePinned : undefined,
                 onMoveToDate: canPin(row) ? () => dispatch({ kind: "askRowDate", id }) : undefined,
                 onCopy: () => void copyText(copiedText(current, node.children)),
-                onDelete: () => dispatch({ kind: "askRowDelete", id }),
+                onDelete: () => dispatch({ kind: "deleteRow", id }),
                 onSelect: () => dispatch({ kind: "selectFrom", id, toward: 0 }),
               }}
             />
