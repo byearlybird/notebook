@@ -234,7 +234,16 @@ test("Escape stops typing and leaves the row selected, even with a modifier held
 
 test("a modified Enter or arrow is left to the textarea", () => {
   expect(commandFor(press("Enter", { shiftKey: true }), caret("ab|c"), note)).toEqual(NATIVE);
-  expect(commandFor(press("ArrowUp", { altKey: true }), caret("ab|c"), note)).toEqual(NATIVE);
+  expect(commandFor(press("ArrowLeft", { altKey: true }), caret("ab|c"), note)).toEqual(NATIVE);
+});
+
+test("⌥↑ and ⌥↓ move the row, wherever the caret is", () => {
+  expect(commandFor(press("ArrowUp", { altKey: true }), caret("ab|c"), note)).toEqual(
+    taken({ kind: "reorder", id, direction: -1 }),
+  );
+  expect(commandFor(press("ArrowDown", { altKey: true }), caret("ab|c"), note)).toEqual(
+    taken({ kind: "reorder", id, direction: 1 }),
+  );
 });
 
 test("an arrow steps to the next row only from the row's first or last line", () => {

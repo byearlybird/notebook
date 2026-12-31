@@ -2,7 +2,7 @@ import { useStore } from "@nanostores/react";
 import {
   CalendarBlankIcon,
   CheckIcon,
-  CheckCircleIcon,
+  CheckSquareIcon,
   CopyIcon,
   ArrowsInLineVerticalIcon,
   TextOutdentIcon,
@@ -112,7 +112,7 @@ export function EntryToolbar({
           </ToolTooltip>
           <ToolTooltip tool="task" label="Task">
             <ToggleGroupItem aria-label="Task" value="task">
-              <CheckCircleIcon />
+              <CheckSquareIcon />
             </ToggleGroupItem>
           </ToolTooltip>
         </ToggleGroup>

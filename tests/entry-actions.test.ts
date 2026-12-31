@@ -272,6 +272,37 @@ test("indentEntry nests under the previous sibling, unfolding it; outdentEntry f
   expect(outdented && outdented.sortKey > first.sortKey).toBe(true);
 });
 
+test("reorderEntry moves an entry one place among its siblings, and leaves it at either end", async () => {
+  const parent = entry({ text: "parent", sortKey: "a0" });
+  const one = entry({ text: "one", sortKey: "a1" });
+  await insertAll(space, [
+    parent,
+    entry({ text: "child", sortKey: "a0", parentId: parent.id }),
+    one,
+    entry({ text: "two", sortKey: "a2" }),
+    entry({ text: "another day", sortKey: "a3", date: dayKey("2026-09-02") }),
+  ]);
+  const roots = async () =>
+    (await allEntries())
+      .filter((row) => row.parentId === null && row.date === one.date)
+      .toSorted(compareEntries)
+      .map((row) => row.text);
+
+  // Pressed twice without waiting, as a held key does.
+  await Promise.all([
+    entryActions.reorderEntry(parent.id, 1),
+    entryActions.reorderEntry(parent.id, 1),
+  ]);
+  expect(await roots()).toEqual(["one", "two", "parent"]);
+
+  await entryActions.reorderEntry(parent.id, 1);
+  await entryActions.reorderEntry(one.id, -1);
+  expect(await roots()).toEqual(["one", "two", "parent"]);
+
+  await entryActions.reorderEntry(parent.id, -1);
+  expect(await roots()).toEqual(["one", "parent", "two"]);
+});
+
 test("nesting unpins an entry, and outdenting never brings a pin back, even one synced while nested", async () => {
   const parent = entry({ sortKey: "a0" });
   const second = entry({ sortKey: "a1", pinned: true });

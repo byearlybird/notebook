@@ -340,6 +340,19 @@ export const entryMutators = {
     if (refiled) refileDescendants(tx, entryId, date);
   },
 
+  /** Swaps an entry with the sibling above (-1) or below it (1). At the end of its list it stays. */
+  reorderEntry: (tx: EntryTx, id: EntryID, direction: 1 | -1) => {
+    const entry = row(tx, "entries", id);
+    if (!entry) return;
+    const ordered = entriesInScope(tx, entry.parentId, entry.date).toSorted(compareEntries);
+    const index = ordered.findIndex((sibling) => sibling.id === id);
+    const neighbour = ordered[index + direction];
+    if (!neighbour) return;
+    const beyond = ordered[index + 2 * direction];
+    const [above, below] = direction === -1 ? [beyond, neighbour] : [neighbour, beyond];
+    tx.update("entries", id, { sortKey: generateKeyBetween(above?.sortKey, below?.sortKey) });
+  },
+
   moveEntryToDay: (tx: EntryTx, id: EntryID, date: Date) => moveToDay(tx, [id], date),
 
   moveEntriesToDay: (tx: EntryTx, ids: EntryID[], date: Date) => moveToDay(tx, ids, date),

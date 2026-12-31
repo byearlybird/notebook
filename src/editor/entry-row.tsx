@@ -1,4 +1,3 @@
-import { DotsSixVerticalIcon } from "@phosphor-icons/react";
 import { isCoarsePointer } from "@byearlybird/ui";
 import { cva } from "class-variance-authority";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
@@ -22,7 +21,7 @@ import { planPaste } from "../libs/entries/entry-paste";
  * Shared by the input and the display so the text keeps its metrics -- and a
  * completed row keeps its muted colour -- the moment you click into a row.
  */
-const entryText = cva("min-w-0 flex-1 py-1 text-body", {
+const entryText = cva("col-start-1 row-start-1 w-full py-1 text-body", {
   variants: {
     status: {
       complete: "text-text-muted",
@@ -63,6 +62,7 @@ export function EntryRow({
   onCopy,
   onMoveToDate,
   glyph,
+  foldButton,
   toolbar,
   children,
 }: {
@@ -76,6 +76,7 @@ export function EntryRow({
   onCopy?: () => unknown;
   onMoveToDate?: () => void;
   glyph: ReactNode;
+  foldButton?: ReactNode;
   toolbar?: ReactNode;
   children?: ReactNode;
 }) {
@@ -197,18 +198,13 @@ export function EntryRow({
     <li data-id={id} data-entry-row data-tree-height={treeHeight} className="mt-1 -mx-2 first:mt-0">
       <div
         data-selected={selected ? "" : undefined}
-        className="group relative flex items-start gap-2 rounded-detail pl-2 transition-colors motion-reduce:transition-none data-selected:bg-accent/15 [.drag-chosen>&]:bg-surface-hover"
+        className="flex items-start gap-2 rounded-detail pl-2 transition-colors motion-reduce:transition-none data-selected:bg-accent/15 [.drag-chosen>&]:bg-surface-hover"
       >
-        <span
-          aria-hidden
-          data-drag-handle
-          className="absolute top-2 -left-2 hidden cursor-grab text-text-muted opacity-0 transition-opacity group-hover:opacity-100 motion-reduce:transition-none pointer-fine:flex"
-        >
-          <DotsSixVerticalIcon className="size-4" />
+        <span data-drag-handle className="flex shrink-0 pointer-fine:cursor-grab">
+          {glyph}
         </span>
-        {glyph}
 
-        <div className="flex min-w-0 flex-1 px-1">
+        <div className="grid min-w-0 flex-1 grid-cols-1 items-start px-1">
           {editing ? (
             <textarea
               ref={textareaRef}
@@ -268,9 +264,23 @@ export function EntryRow({
                 dispatch({ kind: "open", id, caret: { kind: "range", ...range } });
               }}
             >
+              {/* The text stays the first child, where the caret's offsets are read from. */}
               {text}
+              {foldButton}
             </p>
           )}
+          {/* A textarea can't hold the button after its text, so a hidden copy laid over it does. */}
+          {editing && foldButton ? (
+            <p
+              className={entryText({
+                status,
+                className: "pointer-events-none whitespace-pre-wrap wrap-anywhere",
+              })}
+            >
+              <span className="invisible">{text || KIND_LABEL[kind]}</span>
+              <span className="pointer-events-auto">{foldButton}</span>
+            </p>
+          ) : null}
         </div>
 
         {toolbar}

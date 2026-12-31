@@ -62,7 +62,6 @@ export const SHORTCUTS = {
   task: { key: "2", mod: true, shift: false, alt: true },
   outdent: { key: "Tab", mod: false, shift: true, alt: false },
   indent: { key: "Tab", mod: false, shift: false, alt: false },
-  // These take ⌘↑ and ⌘↓ from the textarea, where ⌥↑ and ⌥↓ still reach the ends.
   fold: { key: "ArrowUp", mod: true, shift: false, alt: false },
   unfold: { key: "ArrowDown", mod: true, shift: false, alt: false },
   // Firefox keeps ⇧⌘P for a private window and never passes it on; the button still pins there.
@@ -75,6 +74,8 @@ export const SHORTCUTS = {
 
 export type ToolName = keyof typeof SHORTCUTS;
 
+const MOVE_UP: Shortcut = { key: "ArrowUp", mod: false, shift: false, alt: true };
+const MOVE_DOWN: Shortcut = { key: "ArrowDown", mod: false, shift: false, alt: true };
 const SELECT_ALL: Shortcut = { key: "a", mod: true, shift: false, alt: false };
 
 /**
@@ -187,6 +188,12 @@ export function commandFor(press: KeyPress, caret: CaretInText, entry: KeyedEntr
   if (press.key === "Escape") return swallowingCommand({ kind: "selectFrom", id, toward: 0 });
   const toolPress = toolResult(press, caret, entry);
   if (toolPress) return toolPress;
+  if (matchesShortcut(press, MOVE_UP)) {
+    return swallowingCommand({ kind: "reorder", id, direction: -1 });
+  }
+  if (matchesShortcut(press, MOVE_DOWN)) {
+    return swallowingCommand({ kind: "reorder", id, direction: 1 });
+  }
   // Shift means nothing to a delete, and an iPhone's keyboard holds it at the
   // start of a row, ready for the capital it expects there.
   if (press.key === "Backspace" && hasNoModifierButShift(press)) {

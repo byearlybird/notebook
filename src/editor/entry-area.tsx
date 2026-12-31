@@ -8,7 +8,7 @@ import type { MoveTarget } from "../libs/entries/entry-actions";
 import { KIND_LABEL, tickedStatus, treeHeight } from "../libs/entries/entry-model";
 import type { Content, EntryNode } from "../libs/entries/entry-model";
 import type { Entry, EntryID } from "../libs/entries/entry-schema";
-import { FoldBullet, NoteBullet, TaskCheckbox } from "./entry-glyph";
+import { FoldButton, NoteBullet, TaskCheckbox } from "./entry-glyph";
 import { copiedText } from "../libs/entries/entry-copy";
 import { EntryRow } from "./entry-row";
 import { EntryToolbar } from "./entry-toolbar";
@@ -115,8 +115,10 @@ function useSortableList(
       draggable: "li[data-id]",
       // The whole row drags once held, so a click or tap still edits, a swipe
       // still scrolls, and a mouse moving off early still selects text. A
-      // press on the row's grip drags at once; see `notePress`.
+      // mouse press on the row's bullet or checkbox drags at once; see `notePress`.
       delay: HOLD_TO_DRAG_MS,
+      // A click on a checkbox may slip a little without becoming a drag.
+      fallbackTolerance: HOLD_SLOP_PX,
       touchStartThreshold: HOLD_SLOP_PX,
       chosenClass: "drag-chosen",
       forceFallback: true,
@@ -126,9 +128,11 @@ function useSortableList(
       filter: "textarea, [role=toolbar]",
       preventOnFilter: false,
       onChoose: () => {
-        heldPress = true;
+        // A press on the handle is chosen at once, and may yet be a click on the checkbox.
+        heldPress = sortable.option("delay") !== 0;
       },
       onStart: (event) => {
+        heldPress = true;
         const entryId = event.item.dataset.id;
         if (!entryId) return;
 
@@ -191,13 +195,15 @@ function useSortableList(
     });
 
     // Captured, so it runs before Sortable's own pointerdown on the list reads the delay.
-    // An outer list also sees a press on a nested row's grip, but Sortable
+    // An outer list also sees a press on a nested row's handle, but Sortable
     // only lifts its own list's direct children, so that list ignores it.
     function notePress(event: PointerEvent) {
       heldPress = false;
       const onHandle =
         event.target instanceof Element && event.target.closest("[data-drag-handle]") !== null;
-      sortable.option("delay", onHandle ? 0 : HOLD_TO_DRAG_MS);
+      // A finger there may be starting a scroll, so it has to hold like anywhere else.
+      const dragsAtOnce = onHandle && event.pointerType === "mouse";
+      sortable.option("delay", dragsAtOnce ? 0 : HOLD_TO_DRAG_MS);
     }
     list.addEventListener("pointerdown", notePress, true);
     list.addEventListener("click", swallowHeldClick, true);
@@ -227,32 +233,14 @@ function entryIds(list: HTMLElement): EntryID[] {
   });
 }
 
-function glyphFor(
-  node: EntryNode,
-  content: Content,
-  collapsed: boolean,
-  dispatch: Dispatch,
-): ReactNode {
-  if (content.kind === "task") {
-    return (
-      <TaskCheckbox
-        status={content.status}
-        collapsed={collapsed}
-        onToggle={() =>
-          dispatch({ kind: "setStatus", id: node.id, status: tickedStatus(content.status) })
-        }
-      />
-    );
-  }
-  if (node.children.length > 0) {
-    return (
-      <FoldBullet
-        collapsed={collapsed}
-        onToggle={() => dispatch({ kind: "setCollapsed", id: node.id, collapsed: !collapsed })}
-      />
-    );
-  }
-  return <NoteBullet />;
+function glyphFor(id: EntryID, content: Content, dispatch: Dispatch): ReactNode {
+  if (content.kind === "note") return <NoteBullet />;
+  return (
+    <TaskCheckbox
+      status={content.status}
+      onToggle={() => dispatch({ kind: "setStatus", id, status: tickedStatus(content.status) })}
+    />
+  );
 }
 
 function EntryItem({
@@ -308,7 +296,15 @@ function EntryItem({
       dispatch={dispatch}
       onCopy={tools.onCopy}
       onMoveToDate={tools.onMoveToDate}
-      glyph={glyphFor(node, current, collapsed, dispatch)}
+      glyph={glyphFor(id, current, dispatch)}
+      foldButton={
+        canFold(row) ? (
+          <FoldButton
+            collapsed={collapsed}
+            onToggle={() => dispatch({ kind: "setCollapsed", id, collapsed: !collapsed })}
+          />
+        ) : undefined
+      }
       toolbar={
         caret === null ? undefined : (
           <EntryToolbar

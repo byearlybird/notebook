@@ -47,6 +47,7 @@ export const IDLE: EditorState = { mode: "idle" };
 
 type PlacementWrite =
   | { kind: "move"; entryId: EntryID; target: MoveTarget; orderedIds: EntryID[] }
+  | { kind: "reorder"; id: EntryID; direction: 1 | -1 }
   | { kind: "indent"; id: EntryID }
   | { kind: "outdent"; id: EntryID }
   | { kind: "setCollapsed"; id: EntryID; collapsed: boolean }
@@ -554,6 +555,7 @@ export function applyCommand(
       return { state, effects: [write(command)] };
     }
     case "move":
+    case "reorder":
     case "moveToDay":
       return { state, effects: [write(command)] };
     default:
@@ -590,6 +592,8 @@ export function runWrite(actions: EntryActions, entryWrite: EntryWrite): Promise
       return actions.moveEntryToDay(entryWrite.id, entryWrite.date);
     case "move":
       return actions.moveEntry(entryWrite.entryId, entryWrite.target, entryWrite.orderedIds);
+    case "reorder":
+      return actions.reorderEntry(entryWrite.id, entryWrite.direction);
     case "indent":
       return actions.indentEntry(entryWrite.id);
     case "outdent":
