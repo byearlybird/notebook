@@ -86,7 +86,6 @@ export function LandingPage({ assets }: { assets: Assets }) {
   );
 }
 
-/** An early bird's sunrise, with today's page coming up over the hills. */
 function Hero({ phone }: { phone: CloseUp }) {
   return (
     <div className="relative isolate m-2 overflow-hidden rounded-4xl bg-info-border sm:m-4">
@@ -124,6 +123,7 @@ function Hero({ phone }: { phone: CloseUp }) {
                 image={phone}
                 width={1080}
                 height={2040}
+                loading="eager"
                 alt="Today’s page in Notebook on a phone, with a few notes and to-dos."
               />
             </div>
@@ -150,7 +150,7 @@ function Hero({ phone }: { phone: CloseUp }) {
   );
 }
 
-/** A passing thought on its way to the page. There's only room for them on a wide screen. */
+/** There's only room for these beside the phone on a wide screen. */
 function Jotting({ className, children }: { className: string; children: ReactNode }) {
   return (
     <p
@@ -169,9 +169,7 @@ function Jotting({ className, children }: { className: string; children: ReactNo
 function Problem() {
   return (
     <section className="mx-auto mt-24 max-w-2xl text-center sm:mt-36">
-      <h2 className="font-title text-4xl leading-tight font-medium tracking-tight text-balance sm:text-5xl">
-        You’ve been here before.
-      </h2>
+      <SectionTitle>You’ve been here before.</SectionTitle>
       <p className="mt-6 text-heading font-normal text-pretty">
         You made the folders. You picked the tags. There may have been a color system.
       </p>
@@ -260,19 +258,32 @@ function Feature({
         <p className="mt-4 text-heading font-normal text-pretty">{children}</p>
       </div>
       <div className="overflow-hidden rounded-3xl shadow-lifted lg:rounded-4xl lg:group-even:order-first">
-        <Picture image={closeUp} width={1080} height={1056} alt={alt} />
+        <Picture image={closeUp} width={1080} height={1056} loading="lazy" alt={alt} />
       </div>
     </section>
   );
 }
 
-type PictureProps = { image: CloseUp; width: number; height: number; alt: string };
+type PictureProps = {
+  image: CloseUp;
+  width: number;
+  height: number;
+  loading: "eager" | "lazy";
+  alt: string;
+};
 
-function Picture({ image, width, height, alt }: PictureProps) {
+function Picture({ image, width, height, loading, alt }: PictureProps) {
   return (
     <picture>
       <source media="(prefers-color-scheme: dark)" srcSet={image.dark} />
-      <img src={image.light} width={width} height={height} alt={alt} className="h-auto w-full" />
+      <img
+        src={image.light}
+        width={width}
+        height={height}
+        loading={loading}
+        alt={alt}
+        className="w-full"
+      />
     </picture>
   );
 }
@@ -280,9 +291,7 @@ function Picture({ image, width, height, alt }: PictureProps) {
 function More() {
   return (
     <section className="mt-24 sm:mt-36">
-      <h2 className="text-center font-title text-4xl leading-tight font-medium tracking-tight text-balance sm:text-5xl">
-        There’s more, if you want it.
-      </h2>
+      <SectionTitle>There’s more, if you want it.</SectionTitle>
       <ul className="mt-14 grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
         <Extra icon={SparklesIcon} title="Recap">
           Tap it for a short look back at your week.
@@ -328,9 +337,7 @@ function Extra({
 function Steps() {
   return (
     <section className="mt-24 sm:mt-36">
-      <h2 className="text-center font-title text-4xl leading-tight font-medium tracking-tight text-balance sm:text-5xl">
-        How to use a notebook
-      </h2>
+      <SectionTitle>How to use a notebook</SectionTitle>
       <ol className="mt-14 grid gap-x-10 gap-y-10 sm:grid-cols-3">
         <Step number={1} title="Open today’s page">
           Tap Start today, then “Not now” if it asks you to sign in.
@@ -471,6 +478,14 @@ function Close() {
         <StartButton />
       </div>
     </section>
+  );
+}
+
+function SectionTitle({ children }: { children: ReactNode }) {
+  return (
+    <h2 className="text-center font-title text-4xl leading-tight font-medium tracking-tight text-balance sm:text-5xl">
+      {children}
+    </h2>
   );
 }
 

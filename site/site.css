@@ -1,13 +1,10 @@
 /* The library's `app.css` is left out, as it stops the page scrolling. */
 @import "@fontsource-variable/besley";
 @import "@fontsource-variable/schibsted-grotesk";
-@import "@byearlybird/ui/theme.css";
+/* Tailwind would scan the whole repo. */
+@import "@byearlybird/ui/theme.css" source(none);
 
-/* Tailwind scans the whole repo. */
-@source not "../.agents";
-@source not "../.claude";
-@source not "../src";
-@source not "../src-tauri";
+@source "./";
 
 @theme {
   --animate-sunrise: sunrise 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;

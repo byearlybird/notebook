@@ -1,8 +1,8 @@
-# Notebook: landing page copy
+# Notebook: what the landing page can say
 
 For one page at byearlybird.com/notebook. Checked against version 0.7.1.
 
-**Status:** draft copy, ready for review. Anything in [NEEDS: ...] is for you to fill in.
+Anything in [NEEDS: ...] is still to be filled in.
 
 ## 1. The facts
 
@@ -98,131 +98,14 @@ None of these is unique alone. Together they make the case: **it asks less of yo
 
 The tone is kind, plain and a little funny. The readers are everyday people, not tech people. Say what they can do, not how it works: no servers, file formats or vendor names.
 
-### 1. Hero
+The copy is in `site/page.tsx`. Each section has one job:
 
-**Job:** name the problem, answer it, and get the click.
-
-- Heading: **Keep quitting notes apps?**
-- Answer: Write it down. That's the whole job.
-- Body: Notebook gives you a fresh page every day for notes and tasks. You write. It remembers where things are.
-- Button: Start today (opens notebook.byearlybird.com)
-- Under the button: No account needed. Or [get the Mac app](https://github.com/byearlybird/notebook/releases/latest).
-
-**Why:** it opens with the reader's own problem, then answers in one line.
-
-### 2. Problem
-
-**Job:** show them you know why they quit.
-
-**Heading:** You've been here before.
-
-**Body:**
-
-You made the folders. You picked the tags. There may have been a color system.
-
-Then you got busy and missed a week. Opening the app felt like being behind, so you stopped opening it.
-
-### 3. Features
-
-**Job:** show how the app takes the upkeep away. Each sits beside a picture of it.
-
-**Today: Every thought already has a place.**
-Notebook opens to today. Dinner plans, a work thing, what the vet said: it all goes on the same page, saved under the day you wrote it.
-
-**Review: Catch up on old tasks, one at a time.**
-Review shows you each one you didn't get to. Do it, move it, skip it or delete it. Deleting counts as progress.
-
-**Search: Find it later without filing it now.**
-You had great soup somewhere in October. Type "soup" in Search to see every note and task that mentions it, and the day you wrote each one.
-
-**Habits: Skip a week. Nothing nags you.**
-You won't get reminders, and there's no streak to break. Go on vacation. Today's page will be ready when you're back.
-
-**Smaller features, under "There's more, if you want it."**
-
-- Recap: Tap it for a short look back at your week.
-- Calendar: See your calendar next to your notes.
-- Notebooks: Keep work and home apart, if that helps.
-- Works offline: Write on a plane, in a basement or at the cabin.
-- Yours to keep: Save everything you wrote as Markdown, a plain text file.
-- Phone and computer: Use it in your browser, or get the Mac app.
-
-**Steps, under "How to use a notebook"**
-
-1. Open today's page: Tap Start today, then "Not now" if it asks you to sign in.
-2. Write something: Anything. "Buy milk" counts.
-3. Close it: It's saved. Go do something else.
-
-### 4. Privacy
-
-**Job:** earn enough trust that they'd write something honest.
-
-**Heading:** We can't read the notes you sync.
-
-**Body:** When you make an account, your notes are locked before they reach us. We can't open them, even if we're curious.
-
-**Small line:** The one exception is Recap. When you tap it, an AI service reads that week's notes, tasks and habits to write your recap. It never runs by itself.
-
-The full list of what the server can see, and how calendars work, belongs in the privacy policy. The facts for it are in "What leaves the device" above.
-
-**Link:** Privacy policy [NEEDS: link]
-
-### 5. Questions
-
-**Job:** clear the last doubts before the click.
-
-**Heading:** Questions
-
-**Do I have to sign up?**
-No. Tap "Not now" and start writing. Your notes stay in that one browser or app. Make an account when you want them on your other devices.
-
-If you use Safari, make an account soon. Safari can clear your notes if you don't visit for seven days. With an account, you can sign in and get them back.
-
-**Does it work offline?**
-Yes. Once you've opened it, you can write, check off tasks and search with no internet. If you have an account, your other devices catch up when you're back online. Recap and calendar updates need internet.
-
-**What can I use it on?**
-Any computer or phone with an up-to-date browser. There's also a Mac app, for up-to-date Macs with an M1 chip or newer. iPhone app: [NEEDS: public link, or leave this line out].
-
-**Can I take my notes with me?**
-Yes. You can save your notes, tasks and habits as Markdown, a plain text file, any time.
-
-**What does it cost?**
-It's free right now. Someday we plan to charge about $29 a year, but we won't ask for money until we're confident it's worth it.
-
-If you're here before then, you'll get a lower price. We're called Early Bird, so it seemed only fair.
-
-**What if I forget my password?**
-You'll get a recovery code when you sign up. Keep it somewhere safe. If you forget your password, you'll need that code to open your notes, and we can't look it up for you.
-
-**Who makes it?**
-Early Bird Studio, LLC. Or rather, me. I'm Nick Murphy.
-
-Found a problem, or have an idea? Write to me at hello@byearlybird.com.
-
-### 6. Close
-
-**Job:** one last nudge, and the same button.
-
-**Heading:** Today's page is ready.
-
-**Body:** Start with one line. You don't need an account.
-
-**Button:** Start today (opens notebook.byearlybird.com)
-
-**Footer:** Made with ☕️ in Chicago, IL
-
-### What happened to the earlier lines
-
-| Line                                    | Verdict | Why                                                                                                      |
-| --------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------- |
-| For everyone who's quit a notes app.    | Improve | It picks out the reader, but doesn't say what this is.                                                   |
-| Open. Write. Move on.                   | Cut     | One punchy line is enough, and the main heading is it.                                                   |
-| It was never you. It was the app.       | Cut     | "Not you, but the app" is a worn-out pattern. The body shows it better.                                  |
-| Every thought already has a place.      | Keep    | True: the place is today. It's the big idea as a benefit.                                                |
-| Yesterday's loose ends follow you.      | Cut     | Not true. Unfinished tasks stay on their day until you move them. The Review line says what does happen. |
-| Write like nobody's reading. Nobody is. | Cut     | Not true for recaps, which OpenAI reads. One false line here would sink the whole privacy section.       |
-| Button: Start today                     | Keep    | It's short, and it's what happens: today's page opens.                                                   |
+1. **Hero:** name the problem, answer it, and get the click.
+2. **Problem:** show them you know why they quit.
+3. **Features and steps:** show how the app takes the upkeep away.
+4. **Privacy:** earn enough trust that they'd write something honest. The full list of what the server can see belongs in the privacy policy. The facts for it are in "What leaves the device" above.
+5. **Questions:** clear the last doubts before the click.
+6. **Close:** one last nudge, and the same button.
 
 ## Open questions
 
@@ -230,7 +113,7 @@ Found a problem, or have an idea? Write to me at hello@byearlybird.com.
 2. Should the app warn people in Safari that notes without an account can be cleared? The page does, but few will read that far.
 3. Who counts as an early adopter, and what do they pay? The page promises them less than the planned $29 a year. The code has no payments, and we have no record of people who use it without an account.
 4. Why did you make it? A sentence or two in your own words would help the "Who makes it?" answer.
-5. Does hello@byearlybird.com receive mail? It has to before the page goes live. The app says "Contact support" but shows no address.
+5. Should the app give hello@byearlybird.com too? It says "Contact support" but shows no address.
 6. Is there a public TestFlight link? [NEEDS: link, or leave iPhone out]
 7. Where will the privacy policy live? [NEEDS: link]
 
