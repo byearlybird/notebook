@@ -27,6 +27,7 @@ bun dev         # the page at http://localhost:1420
 bun check       # format, lint and types
 bun run test
 bun run build   # build to dist/
+bun run build:site   # build the landing page in site/ to dist-site/
 bun start       # serve the build, given an OpenAI key
 ```
 
@@ -72,14 +73,24 @@ once its tests pass.
 the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does, with
 `railway config plan`, then `railway config apply`.
 
+The landing page (`site/`) is a service of its own, `site`, which Railway hosts
+as a static [Website](https://docs.railway.com/websites). `railway.ts` can't
+declare these, so set them in Railway:
+
+- **Website type:** Static site. Otherwise Railway runs the `start` script, which
+  is the notebook's server.
+- **Output directory:** `dist-site`
+- **Custom domain:** `byearlybird.com`
+
 To add an environment, such as `stage`, with accounts and data of its own:
 
 1. Run `railway environment new stage`, then `railway environment stage` to link it.
 2. Plan and apply.
 3. Set `OPENAI_API_KEY` on the `notebook` service, and `ADMIN_PASSWORD`, of at
    least 12 characters, on `starling`. Neither starts without its own.
-4. Generate a domain for each service, then redeploy `notebook`, which is built
-   with Starling's address and won't build without one.
+4. Set the type and output directory of `site`, as above. Generate a domain for
+   each service, then redeploy `notebook`, which is built with Starling's address
+   and won't build without one.
 5. Run `railway environment production` to link production again.
 
 To set the project up from nothing, run `railway init --name notebook`, then

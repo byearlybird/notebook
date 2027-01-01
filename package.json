@@ -12,6 +12,7 @@
     "check": "bun fmt --check && bun lint",
     "fix": "bun fmt && bun lint --fix",
     "prepare": "git config core.hooksPath .githooks || true",
+    "build:site": "bun site/build.tsx",
     "build:app": "STARLING_URL=https://notebook-sync.byearlybird.com bun build.ts --app",
     "dev:app": "PORT=1430 bun --hot dev.ts",
     "tauri": "tauri"

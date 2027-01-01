@@ -1,13 +1,11 @@
 @import "@fontsource-variable/besley";
 @import "@fontsource-variable/schibsted-grotesk";
 @import "@fontsource-variable/schibsted-grotesk/wght-italic.css";
-@import "@byearlybird/ui/theme.css";
+/* Tailwind would scan the whole repo, where the site and the skills hold other class names. */
+@import "@byearlybird/ui/theme.css" source(none);
 @import "@byearlybird/ui/app.css";
 
-/* Tailwind scans the whole repo, and the skills hold class names as examples. */
-@source not "../.agents";
-@source not "../.claude";
-@source not "../src-tauri";
+@source "./";
 
 :root {
   --safe-top: max(env(safe-area-inset-top, 0px), 8px);
