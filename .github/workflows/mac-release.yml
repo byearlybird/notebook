@@ -12,6 +12,8 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 60
     environment: release
+    env:
+      BUNDLE: src-tauri/target/aarch64-apple-darwin/release/bundle
     steps:
       - uses: actions/checkout@v7
       - name: Check the tag matches the app's version
@@ -31,24 +33,32 @@ jobs:
       - name: Build, sign and notarize
         run: |
           export APPLE_API_KEY_PATH="$RUNNER_TEMP/api-key.p8"
-          bun tauri build --ci --target aarch64-apple-darwin --bundles dmg
+          bun tauri build --ci --target aarch64-apple-darwin --bundles app,dmg \
+            --config '{"bundle":{"createUpdaterArtifacts":true}}'
         env:
           APPLE_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.MAC_UPDATER_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.MAC_UPDATER_KEY_PASSWORD }}
       - name: Check a Mac would open the app
         # Tauri only warns when it has no credentials to notarize with
         run: |
-          hdiutil attach "$DMG_DIR"/*.dmg -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg"
+          hdiutil attach "$BUNDLE"/dmg/*.dmg -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg"
           xcrun stapler validate "$RUNNER_TEMP/dmg/Notebook.app"
           spctl --assess --type execute --verbose=2 "$RUNNER_TEMP/dmg/Notebook.app"
           hdiutil detach "$RUNNER_TEMP/dmg"
-        env:
-          DMG_DIR: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg
+      - name: Write latest.json, where installed apps look for a new version
+        run: |
+          jq --null-input \
+            --arg version "${GITHUB_REF_NAME#v}" \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/Notebook.app.tar.gz" \
+            --rawfile signature "$BUNDLE/macos/Notebook.app.tar.gz.sig" \
+            '{$version, platforms: {"darwin-aarch64": {$url, $signature}}}' > latest.json
       - name: Publish the release
         run: >-
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
-          src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+          "$BUNDLE"/dmg/*.dmg "$BUNDLE/macos/Notebook.app.tar.gz" latest.json
         env:
           GH_TOKEN: ${{ github.token }}

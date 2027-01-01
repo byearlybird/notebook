@@ -1,3 +1,9 @@
+#[cfg(target_os = "macos")]
+#[tauri::command]
+fn restart(app: tauri::AppHandle) {
+    app.restart();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -11,7 +17,10 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_keyboard::init());
 
     #[cfg(target_os = "macos")]
-    let builder = builder.plugin(tauri_plugin_window_state::Builder::default().build());
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .invoke_handler(tauri::generate_handler![restart]);
 
     #[cfg(dev)]
     let builder = builder.plugin(

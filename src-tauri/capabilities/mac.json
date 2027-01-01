@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "mac",
+  "description": "What the page may also ask of the Mac app: finding, downloading and installing a new version",
+  "platforms": ["macOS"],
+  "windows": ["main"],
+  "permissions": ["updater:default"]
+}

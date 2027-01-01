@@ -3,6 +3,7 @@ import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { impactFeedback } from "@tauri-apps/plugin-haptics";
 import { fetch as shellFetch } from "@tauri-apps/plugin-http";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { startMacUpdates } from "./mac-updates";
 import type { Platform } from "./platform";
 import { sameOriginServer } from "./same-origin-server";
 
@@ -27,6 +28,10 @@ export const tauriPlatform: Platform = {
   tapFeedback() {
     impactFeedback("light").catch((error: unknown) => console.warn("No haptics", error));
   },
-  // The app carries its page, so only a new app brings a new version.
-  startUpdates() {},
+  // The app carries its page, so only a new app brings a new version. iOS installs those itself.
+  startUpdates() {
+    if (process.env.NODE_ENV === "production" && process.env.TAURI_ENV_PLATFORM === "darwin") {
+      void startMacUpdates();
+    }
+  },
 };

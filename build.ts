@@ -19,7 +19,11 @@ await Bun.build({
   naming: { chunk: "assets/[name]-[hash].[ext]", asset: "assets/[name]-[hash].[ext]" },
   publicPath: "/",
   plugins: [tailwind],
-  define: { "process.env.STARLING_URL": JSON.stringify(starlingURL) },
+  define: {
+    "process.env.STARLING_URL": JSON.stringify(starlingURL),
+    // Set by Tauri, to "darwin" or "ios"
+    "process.env.TAURI_ENV_PLATFORM": JSON.stringify(process.env.TAURI_ENV_PLATFORM ?? ""),
+  },
   // Bun would inline the fonts in the stylesheet, and the CSP in server/serve-page.ts refuses that
   loader: { ".woff2": "copy" },
   minify: true,
