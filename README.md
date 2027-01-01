@@ -15,7 +15,7 @@ Needs Safari 18.2, Chrome 140 or Firefox 133, as accounts use
 
 **Status:** beta. Live at [notebook.byearlybird.com](https://notebook.byearlybird.com).
 
-![The notebook's Home view: today's notes and tasks, with the month calendar beside them](docs/screenshot.png)
+![The notebook's Home view: today's notes and tasks, with the month calendar beside them](site/public/notebook/screenshot.png)
 
 ## Develop locally
 
@@ -27,7 +27,8 @@ bun dev         # the page at http://localhost:1420
 bun check       # format, lint and types
 bun run test
 bun run build   # build to dist/
-bun run build:site   # build the landing page in site/ to dist-site/
+bun dev:site    # the landing page in site/, at http://localhost:5173/notebook/
+bun build:site  # build it to dist-site/
 bun start       # serve the build, given an OpenAI key
 ```
 

@@ -1,13 +1,11 @@
 import { Document, EMAIL, PRIVACY_PATH, TextLink } from "./document";
-import type { Assets } from "./document";
 
 // Must stay true of what's encrypted (PRIVATE_FIELDS in src/records.ts) and what a recap sends
 // (server/ai/recap.ts).
 
-export function PrivacyPolicy({ assets }: { assets: Assets }) {
+export function PrivacyPolicy() {
   return (
     <Document
-      assets={assets}
       path={PRIVACY_PATH}
       title="Notebook: privacy policy"
       description="Your notebook is yours. We don’t read it, sell it, or use it to market to you."

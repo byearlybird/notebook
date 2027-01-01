@@ -6,22 +6,12 @@ export const MAC_APP_URL = "https://github.com/byearlybird/notebook/releases/lat
 export const PRIVACY_PATH = "/notebook/privacy";
 export const EMAIL = "hello@byearlybird.com";
 
-export type Assets = {
-  css: string;
-  fonts: string[];
-  icon: string;
-  /** What a link to a page shows when it's shared. */
-  preview: string;
-};
-
 export function Document({
-  assets,
   path,
   title,
   description,
   children,
 }: {
-  assets: Assets;
   path: string;
   title: string;
   description: string;
@@ -32,19 +22,16 @@ export function Document({
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        {assets.fonts.map((href) => (
-          <link key={href} rel="preload" href={href} as="font" type="font/woff2" crossOrigin="" />
-        ))}
-        <link rel="stylesheet" href={assets.css} />
+        <link rel="stylesheet" href="/site.css" />
         <title>{title}</title>
         <meta name="description" content={description} />
-        <link rel="icon" href={assets.icon} />
+        <link rel="icon" href="/images/favicon.png" />
         <link rel="canonical" href={SITE_URL + path} />
         <meta property="og:url" content={SITE_URL + path} />
         <meta property="og:type" content="website" />
         <meta property="og:title" content={title} />
         <meta property="og:description" content={description} />
-        <meta property="og:image" content={SITE_URL + assets.preview} />
+        <meta property="og:image" content={`${SITE_URL}/notebook/screenshot.png`} />
         <meta name="twitter:card" content="summary_large_image" />
       </head>
       <body>

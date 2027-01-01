@@ -8,7 +8,7 @@ Code is a liability. Before adding an abstraction, dependency, option, or test, 
 
 - Use exclusively ESM.
 - Bun installs packages, lints, formats, type-checks, runs tests, and builds and serves the notebook, in development and live. Scripts run as `bun <file>.ts`.
-- Run commands with `bun <script>`, `bun add` and `bunx`. No npm, pnpm, Vite, Vitest, Jest, ESLint, Prettier or dotenv.
+- Run commands with `bun <script>`, `bun add` and `bunx`. No npm, pnpm, Vitest, Jest, ESLint, Prettier or dotenv. Vite builds the landing page (`site`), and nothing else.
 - `bun check` runs format, lint and type checks; `bun fix` fixes what it can. The pre-commit hook in `.githooks` does so for staged files; `git commit --no-verify` skips it.
 - Before committing: `bun check`, `bun run test` and `bun run build` all pass.
 

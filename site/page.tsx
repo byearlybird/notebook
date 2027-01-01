@@ -13,27 +13,19 @@ import {
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { APP_URL, Document, EMAIL, MAC_APP_URL, PRIVACY_PATH, TextLink } from "./document";
-import type { Assets } from "./document";
 
 const TITLE = "Notebook: write it down. That’s the whole job.";
 const DESCRIPTION =
   "A fresh page every day for notes and tasks. Write something down, and you can search for it later.";
 
-type CloseUp = { light: string; dark: string };
-
-export type Pictures = {
-  phone: CloseUp;
-  closeUps: Record<"today" | "review" | "search" | "habits", CloseUp>;
-};
-
-export function LandingPage({ assets, pictures }: { assets: Assets; pictures: Pictures }) {
+export function LandingPage() {
   return (
-    <Document assets={assets} path="/notebook" title={TITLE} description={DESCRIPTION}>
+    <Document path="/notebook" title={TITLE} description={DESCRIPTION}>
       <main>
-        <Hero phone={pictures.phone} />
+        <Hero />
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
           <Problem />
-          <Features closeUps={pictures.closeUps} />
+          <Features />
           <More />
           <Steps />
           <Privacy />
@@ -45,7 +37,7 @@ export function LandingPage({ assets, pictures }: { assets: Assets; pictures: Pi
   );
 }
 
-function Hero({ phone }: { phone: CloseUp }) {
+function Hero() {
   return (
     <div className="relative isolate m-2 overflow-hidden rounded-4xl bg-info-border sm:m-4">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
@@ -79,7 +71,7 @@ function Hero({ phone }: { phone: CloseUp }) {
             <div className="absolute -top-6 -left-20 -z-10 size-72 animate-sunrise rounded-full bg-accent-fill motion-reduce:animate-none sm:-left-32 sm:size-96" />
             <div className="overflow-hidden rounded-4xl border-8 border-on-accent bg-bg pt-5 shadow-lifted">
               <Picture
-                image={phone}
+                image="phone"
                 width={1080}
                 height={2040}
                 loading="eager"
@@ -140,13 +132,13 @@ function Problem() {
   );
 }
 
-function Features({ closeUps }: { closeUps: Pictures["closeUps"] }) {
+function Features() {
   return (
     <div className="mt-24 flex flex-col gap-5 sm:mt-36 sm:gap-8">
       <Feature
         name="Today"
         title="Every thought already has a place."
-        closeUp={closeUps.today}
+        image="today"
         alt="Today’s page, with a few notes and to-dos written one after another."
         className="bg-accent-fill/30"
       >
@@ -156,7 +148,7 @@ function Features({ closeUps }: { closeUps: Pictures["closeUps"] }) {
       <Feature
         name="Review"
         title="Catch up on old tasks, one at a time."
-        closeUp={closeUps.review}
+        image="review"
         alt="Review, showing one old to-do with buttons to move it, complete it or delete it."
         className="bg-accent-border"
       >
@@ -166,7 +158,7 @@ function Features({ closeUps }: { closeUps: Pictures["closeUps"] }) {
       <Feature
         name="Search"
         title="Find it later without filing it now."
-        closeUp={closeUps.search}
+        image="search"
         alt="A search for “soup”, finding five notes and tasks from September to today."
         className="bg-info-border"
       >
@@ -176,7 +168,7 @@ function Features({ closeUps }: { closeUps: Pictures["closeUps"] }) {
       <Feature
         name="Habits"
         title="Skip a week. Nothing nags you."
-        closeUp={closeUps.habits}
+        image="habits"
         alt="Habits for December, with a week skipped and then picked up again."
         className="bg-success-border"
       >
@@ -190,14 +182,14 @@ function Features({ closeUps }: { closeUps: Pictures["closeUps"] }) {
 function Feature({
   name,
   title,
-  closeUp,
+  image,
   alt,
   className,
   children,
 }: {
   name: string;
   title: string;
-  closeUp: CloseUp;
+  image: ImageName;
   alt: string;
   className: string;
   children: ReactNode;
@@ -217,14 +209,17 @@ function Feature({
         <p className="mt-4 text-heading font-normal text-pretty">{children}</p>
       </div>
       <div className="overflow-hidden rounded-3xl shadow-lifted lg:rounded-4xl lg:group-even:order-first">
-        <Picture image={closeUp} width={1080} height={1056} loading="lazy" alt={alt} />
+        <Picture image={image} width={1080} height={1056} loading="lazy" alt={alt} />
       </div>
     </section>
   );
 }
 
+/** Each has a light and a dark version in `images`. */
+type ImageName = "phone" | "today" | "review" | "search" | "habits";
+
 type PictureProps = {
-  image: CloseUp;
+  image: ImageName;
   width: number;
   height: number;
   loading: "eager" | "lazy";
@@ -234,9 +229,9 @@ type PictureProps = {
 function Picture({ image, width, height, loading, alt }: PictureProps) {
   return (
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcSet={image.dark} />
+      <source media="(prefers-color-scheme: dark)" srcSet={`/images/${image}-dark.webp`} />
       <img
-        src={image.light}
+        src={`/images/${image}-light.webp`}
         width={width}
         height={height}
         loading={loading}

@@ -12,7 +12,8 @@
     "check": "bun fmt --check && bun lint",
     "fix": "bun fmt && bun lint --fix",
     "prepare": "git config core.hooksPath .githooks || true",
-    "build:site": "bun site/build.tsx",
+    "dev:site": "vite site",
+    "build:site": "vite build site",
     "build:app": "STARLING_URL=https://notebook-sync.byearlybird.com bun build.ts --app",
     "dev:app": "PORT=1430 bun --hot dev.ts",
     "tauri": "tauri"
@@ -50,6 +51,7 @@
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
+    "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
@@ -59,6 +61,7 @@
     "bun-types": "^1.5.0",
     "railway": "^3.26.0",
     "tailwindcss": "^4.3.5",
+    "vite": "^8.4.6",
     "workbox-build": "^7.4.1"
   },
   "packageManager": "bun@1.5.0"
