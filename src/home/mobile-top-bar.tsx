@@ -21,7 +21,7 @@ export function MobileTopBar({
 
   return (
     // On a phone, three columns: the outer two share what is left, so the month stays centred
-    // whatever the buttons on either side measure. Beside the sidebar only the month is left.
+    // whatever the buttons on either side measure.
     <header className="flex h-[calc(var(--safe-top)+3.5rem)] shrink-0 items-center gap-1 border-b border-vellum-edge bg-bg px-2 pt-(--safe-top) max-md:grid max-md:grid-cols-[1fr_auto_1fr] lg:hidden">
       <div className="flex md:hidden">
         <NotebookSheetButton />
