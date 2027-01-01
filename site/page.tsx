@@ -12,13 +12,10 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { APP_URL, Document, EMAIL, MAC_APP_URL, PRIVACY_PATH, TextLink } from "./document";
+import type { Assets } from "./document";
 
 // The facts behind this copy, and what isn't proven yet, are in docs/marketing-copy.md.
-
-const SITE_URL = "https://byearlybird.com";
-const APP_URL = "https://notebook.byearlybird.com";
-const MAC_APP_URL = "https://github.com/byearlybird/notebook/releases/latest";
-const EMAIL = "hello@byearlybird.com";
 
 const TITLE = "Notebook: write it down. That’s the whole job.";
 const DESCRIPTION =
@@ -26,63 +23,27 @@ const DESCRIPTION =
 
 type CloseUp = { light: string; dark: string };
 
-export type Assets = {
-  css: string;
-  fonts: string[];
-  icon: string;
-  /** What a link to the page shows when it's shared. */
-  preview: string;
+export type Pictures = {
   phone: CloseUp;
   closeUps: Record<"today" | "review" | "search" | "habits", CloseUp>;
 };
 
-export function LandingPage({ assets }: { assets: Assets }) {
+export function LandingPage({ assets, pictures }: { assets: Assets; pictures: Pictures }) {
   return (
-    <html lang="en">
-      <head>
-        <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        {assets.fonts.map((href) => (
-          <link key={href} rel="preload" href={href} as="font" type="font/woff2" crossOrigin="" />
-        ))}
-        <link rel="stylesheet" href={assets.css} />
-        <title>{TITLE}</title>
-        <meta name="description" content={DESCRIPTION} />
-        <link rel="icon" href={assets.icon} />
-        <link rel="canonical" href={`${SITE_URL}/notebook`} />
-        <meta property="og:url" content={`${SITE_URL}/notebook`} />
-        <meta property="og:type" content="website" />
-        <meta property="og:title" content={TITLE} />
-        <meta property="og:description" content={DESCRIPTION} />
-        <meta property="og:image" content={SITE_URL + assets.preview} />
-        <meta name="twitter:card" content="summary_large_image" />
-      </head>
-      <body>
-        <main>
-          <Hero phone={assets.phone} />
-          <div className="mx-auto max-w-6xl px-5 sm:px-8">
-            <Problem />
-            <Features closeUps={assets.closeUps} />
-            <More />
-            <Steps />
-            <Privacy />
-            <Questions />
-            <Close />
-          </div>
-        </main>
-        <footer className="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-2 px-5 py-10 text-control font-normal text-text-muted sm:px-8">
-          <span>Notebook by Early Bird</span>
-          <TextLink href={MAC_APP_URL}>Mac app</TextLink>
-          <span className="sm:ml-auto">
-            Made with{" "}
-            <span role="img" aria-label="coffee">
-              ☕️
-            </span>{" "}
-            in Chicago, IL
-          </span>
-        </footer>
-      </body>
-    </html>
+    <Document assets={assets} path="/notebook" title={TITLE} description={DESCRIPTION}>
+      <main>
+        <Hero phone={pictures.phone} />
+        <div className="mx-auto max-w-6xl px-5 sm:px-8">
+          <Problem />
+          <Features closeUps={pictures.closeUps} />
+          <More />
+          <Steps />
+          <Privacy />
+          <Questions />
+          <Close />
+        </div>
+      </main>
+    </Document>
   );
 }
 
@@ -181,7 +142,7 @@ function Problem() {
   );
 }
 
-function Features({ closeUps }: { closeUps: Assets["closeUps"] }) {
+function Features({ closeUps }: { closeUps: Pictures["closeUps"] }) {
   return (
     <div className="mt-24 flex flex-col gap-5 sm:mt-36 sm:gap-8">
       <Feature
@@ -379,11 +340,11 @@ function Privacy() {
         even if we’re curious.
       </p>
       <p className="mt-4 max-w-prose text-text-muted">
-        The one exception is Recap. When you tap it, an AI service reads that week’s notes, tasks
-        and habits to write your recap. It never runs by itself.
+        The one exception is Recap. It never runs unless you ask it to. When you do, we send that
+        week’s notes, tasks and habits to an AI company to write your recap.
       </p>
       <p className="mt-4 max-w-prose text-text-muted">
-        Read the privacy policy <Needs>link</Needs>.
+        Read the <TextLink href={PRIVACY_PATH}>privacy policy</TextLink>. It’s short.
       </p>
     </Section>
   );
@@ -507,20 +468,4 @@ function StartButton() {
       Start today
     </ButtonLink>
   );
-}
-
-function TextLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a
-      href={href}
-      className="text-accent underline underline-offset-2 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-    >
-      {children}
-    </a>
-  );
-}
-
-/** Copy still to be written. None may be left when the page goes live. */
-function Needs({ children }: { children: ReactNode }) {
-  return <mark className="bg-accent-fill px-1 text-on-accent">[NEEDS: {children}]</mark>;
 }

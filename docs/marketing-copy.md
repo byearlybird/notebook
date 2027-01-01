@@ -103,7 +103,7 @@ The copy is in `site/page.tsx`. Each section has one job:
 1. **Hero:** name the problem, answer it, and get the click.
 2. **Problem:** show them you know why they quit.
 3. **Features and steps:** show how the app takes the upkeep away.
-4. **Privacy:** earn enough trust that they'd write something honest. The full list of what the server can see belongs in the privacy policy. The facts for it are in "What leaves the device" above.
+4. **Privacy:** earn enough trust that they'd write something honest. The privacy policy (`site/privacy-policy.tsx`) is short on purpose. The full list of what the server can see is in "What leaves the device" above, so update both when that changes.
 5. **Questions:** clear the last doubts before the click.
 6. **Close:** one last nudge, and the same button.
 
@@ -115,12 +115,12 @@ The copy is in `site/page.tsx`. Each section has one job:
 4. Why did you make it? A sentence or two in your own words would help the "Who makes it?" answer.
 5. Should the app give hello@byearlybird.com too? It says "Contact support" but shows no address.
 6. Is there a public TestFlight link? [NEEDS: link, or leave iPhone out]
-7. Where will the privacy policy live? [NEEDS: link]
+7. Should connecting a calendar say that its login and events pass through our server unlocked? The privacy policy doesn't.
 
 ## Claims not proven
 
 - **Safari clearing notes after 7 days.** This is [WebKit's stated rule](https://webkit.org/tracking-prevention/). It wasn't tested with Notebook.
 - **That Railway keeps no record of requests.** The app's code doesn't log them, but the host's own logs weren't checked.
-- **OpenAI's 30 days.** This comes from a comment in `server/ai/recap.ts`, not from OpenAI's current terms.
+- **That recaps aren't used to train AI.** [OpenAI's terms](https://developers.openai.com/api/docs/guides/your-data) say so unless the account opts in to sharing data. The account's setting wasn't checked.
 - **That sync, calendars and recaps work in the Mac app.** The code is there, but nobody has confirmed them in the released app.
 - **The weaknesses of other apps.** They're general knowledge, so don't name rivals on the page without checking.

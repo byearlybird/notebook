@@ -2,7 +2,12 @@ import tailwind from "bun-plugin-tailwind";
 import { rm } from "node:fs/promises";
 import { basename } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
+import type { ReactNode } from "react";
+import { PRIVACY_PATH } from "./document";
+import type { Assets } from "./document";
 import { LandingPage } from "./page";
+import type { Pictures } from "./page";
+import { PrivacyPolicy } from "./privacy-policy";
 
 // Served at byearlybird.com/notebook, so everything sits under that path
 const BASE = "/notebook";
@@ -42,23 +47,27 @@ async function copyCloseUp(name: string) {
   };
 }
 
-const page = (
-  <LandingPage
-    assets={{
-      css: stylesheetUrl,
-      fonts: builtUrls.filter((url) => /\/(besley|schibsted-grotesk)-latin-wght/.test(url)),
-      icon: await copyAsset(`${ROOT}/favicon.png`),
-      preview: await copyAsset(`${ROOT}/docs/screenshot.png`),
-      phone: await copyCloseUp("phone"),
-      closeUps: {
-        today: await copyCloseUp("today"),
-        review: await copyCloseUp("review"),
-        search: await copyCloseUp("search"),
-        habits: await copyCloseUp("habits"),
-      },
-    }}
-  />
-);
+async function writePage(path: string, page: ReactNode): Promise<void> {
+  const html = `<!doctype html>${renderToStaticMarkup(page)}`;
+  await Bun.write(`${DIST}${path}/index.html`, html);
+}
+
+const assets: Assets = {
+  css: stylesheetUrl,
+  fonts: builtUrls.filter((url) => /\/(besley|schibsted-grotesk)-latin-wght/.test(url)),
+  icon: await copyAsset(`${ROOT}/favicon.png`),
+  preview: await copyAsset(`${ROOT}/docs/screenshot.png`),
+};
+const pictures: Pictures = {
+  phone: await copyCloseUp("phone"),
+  closeUps: {
+    today: await copyCloseUp("today"),
+    review: await copyCloseUp("review"),
+    search: await copyCloseUp("search"),
+    habits: await copyCloseUp("habits"),
+  },
+};
+await writePage(BASE, <LandingPage assets={assets} pictures={pictures} />);
+await writePage(PRIVACY_PATH, <PrivacyPolicy assets={assets} />);
 // Nothing else is on the domain. Temporary, as browsers would remember a permanent one
 await Bun.write(`${DIST}/_redirects`, `/ ${BASE} 302\n`);
-await Bun.write(`${DIST}${BASE}/index.html`, `<!doctype html>${renderToStaticMarkup(page)}`);
