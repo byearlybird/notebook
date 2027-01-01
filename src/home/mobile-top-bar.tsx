@@ -21,12 +21,12 @@ export function MobileTopBar({
 
   return (
     // On a phone, three columns: the outer two share what is left, so the month stays centred
-    // whatever the buttons on either side measure. Beside the sidebar it reads left to right.
+    // whatever the buttons on either side measure. Beside the sidebar only the month is left.
     <header className="flex h-[calc(var(--safe-top)+3.5rem)] shrink-0 items-center gap-1 border-b border-vellum-edge bg-bg px-2 pt-(--safe-top) max-md:grid max-md:grid-cols-[1fr_auto_1fr] lg:hidden">
       <div className="flex md:hidden">
         <NotebookSheetButton />
       </div>
-      <div className="flex min-w-0 justify-center md:flex-1 md:justify-start">
+      <div className="flex min-w-0 justify-center">
         <h1 className="flex items-center text-heading font-semibold">
           <QuietButton
             aria-haspopup="dialog"
@@ -38,13 +38,12 @@ export function MobileTopBar({
           </QuietButton>
         </h1>
       </div>
-      <div className="flex items-center justify-end gap-1">
+      <div className="flex justify-end md:hidden">
         <Button
           intent="ghost"
           size="icon"
           aria-label="Settings"
           aria-haspopup="dialog"
-          className="md:hidden"
           onClick={openSettings}
         >
           <SettingsIcon>

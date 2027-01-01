@@ -167,7 +167,7 @@ function WeekRecap({
   // Last in the scroller after the final Sunday, it takes over the room that
   // lets the last day scroll to the top.
   return (
-    <div className="w-full px-4 pb-10 last:min-h-full lg:px-6">
+    <div className="w-full pb-10 last:min-h-full">
       <RecapSlot weekStart={weekStart} days={days} lanes={lanes} recap={recap} today={today} />
     </div>
   );

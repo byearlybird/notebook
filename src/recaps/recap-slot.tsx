@@ -55,7 +55,12 @@ export function RecapSlot({
   }
 
   const failure =
-    recapping?.kind === "failed" ? <RecapFailure message={recapping.message} /> : null;
+    recapping?.kind === "failed" ? (
+      <p role="alert" className="flex items-center gap-1.5 text-caption text-text-muted">
+        <WarningCircleIcon aria-hidden="true" className="size-4 shrink-0 text-danger" />
+        {recapping.message}
+      </p>
+    ) : null;
   const retry = (
     <Button intent="ghost" size="sm" onClick={request}>
       Try again
@@ -83,10 +88,9 @@ export function RecapSlot({
 
   const generatedAt = new Date(recap.generatedAt);
   return (
-    // Cancels the page's side padding, so the band runs edge to edge with its text under the days'.
     <article
       aria-label={`Weekly recap, ${week}`}
-      className="-mx-4 border-y border-border bg-surface-hover px-4 py-5 lg:-mx-6 lg:px-6 dark:bg-surface"
+      className="border-y border-border bg-surface-hover px-4 py-5 lg:px-6 dark:bg-surface"
     >
       <h3>
         <button
@@ -154,18 +158,9 @@ export function RecapSlot({
   );
 }
 
-function RecapFailure({ message }: { message: string }) {
-  return (
-    <p role="alert" className="flex items-center gap-1.5 text-caption text-text-muted">
-      <WarningCircleIcon aria-hidden="true" className="size-4 shrink-0 text-danger" />
-      {message}
-    </p>
-  );
-}
-
 function SlotRule({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3 px-4 lg:px-6">
       <span aria-hidden="true" className="h-px flex-1 bg-border" />
       {children}
       <span aria-hidden="true" className="h-px flex-1 bg-border" />
