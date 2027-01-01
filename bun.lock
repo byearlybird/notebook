@@ -8,7 +8,7 @@
         "@byearlybird/router": "^0.5.1",
         "@byearlybird/starling-client": "^0.14.0",
         "@byearlybird/starling-db": "^0.8.1",
-        "@byearlybird/ui": "^0.11.0",
+        "@byearlybird/ui": "^0.12.0",
         "@fontsource-variable/besley": "^6.0.0",
         "@fontsource-variable/schibsted-grotesk": "^6.0.1",
         "@nanostores/react": "^2.0.1",
@@ -244,7 +244,7 @@
 
     "@byearlybird/starling-db": ["@byearlybird/starling-db@0.8.1", "", {}, "sha512-esVkCqCuoths/xn4LSdlKmTcz6bpK3l3qkrNDgG3854CfHpTPvjDnBu+OHOmVJAR4ptXCutSXZoAo5CYRmhjsw=="],
 
-    "@byearlybird/ui": ["@byearlybird/ui@0.11.0", "", { "dependencies": { "@base-ui/react": "1.10.0", "@phosphor-icons/react": "^2.1.10", "class-variance-authority": "^0.7.1" }, "peerDependencies": { "react": "^19.2.8", "react-dom": "^19.2.8", "tailwindcss": "^4.3.3" } }, "sha512-bUZYDnSg68tkROa45WCDN2lB726xgi/hou6Nw4BN2FES56AMnoH+GOS7T69dPvjdWnbScZ0aqDX1mABlOmQ2jw=="],
+    "@byearlybird/ui": ["@byearlybird/ui@0.12.0", "", { "dependencies": { "@base-ui/react": "1.10.0", "class-variance-authority": "^0.7.1", "lucide-react": "^1.97.0" }, "peerDependencies": { "react": "^19.2.8", "react-dom": "^19.2.8", "tailwindcss": "^4.3.3" } }, "sha512-jdFLE7I6W/6+JfnoaDGydioMRtdUHVpYaq2GH0uG5+qmpioA/8SlzGvpZ8dSql5InM4kojJOi/fwA555D57rzA=="],
 
     "@commitlint/cli": ["@commitlint/cli@21.3.0", "", { "dependencies": { "@commitlint/config-conventional": "^21.3.0", "@commitlint/format": "^21.3.0", "@commitlint/lint": "^21.3.0", "@commitlint/load": "^21.3.0", "@commitlint/read": "^21.3.0", "@commitlint/types": "^21.3.0", "tinyexec": "^1.0.0", "yargs": "^18.0.0" }, "bin": { "commitlint": "cli.js" } }, "sha512-64hJOwbVJJHG22QtHtJyyvksh9cvNN8fS6LhazEayjaR0vY20uug9RL5wMqyA7FV5sqfXC5PunyPMsxHqATRPA=="],
 
@@ -331,8 +331,6 @@
     "@orpc/standard-server-fetch": ["@orpc/standard-server-fetch@1.17.4", "", { "dependencies": { "@orpc/shared": "1.17.4", "@orpc/standard-server": "1.17.4" } }, "sha512-l+mFH3U+dLAIa3910KsxTZPOZjIDgAi/7OICKjAovILiEIc1KgC5s5ZCsA6be37+6nQW8STrogtjG+y6s1atCg=="],
 
     "@orpc/standard-server-peer": ["@orpc/standard-server-peer@1.17.4", "", { "dependencies": { "@orpc/shared": "1.17.4", "@orpc/standard-server": "1.17.4" } }, "sha512-Y0bEb8w6dU86qehCirH7n2/wbs9ScEKzHy/LV2DQxI5XbshomoNpTPEnAtMJFA/+sSJu6dcl8R0r+0PPQXkXOA=="],
-
-    "@phosphor-icons/react": ["@phosphor-icons/react@2.1.10", "", { "peerDependencies": { "react": ">= 16.8", "react-dom": ">= 16.8" } }, "sha512-vt8Tvq8GLjheAZZYa+YG/pW7HDbov8El/MANW8pOAz4eGxrwhnbfrQZq0Cp4q8zBEu8NIhHdnr+r8thnfRSNYA=="],
 
     "@rollup/plugin-babel": ["@rollup/plugin-babel@6.1.0", "", { "dependencies": { "@babel/helper-module-imports": "7.29.17", "@rollup/pluginutils": "5.6.0" }, "peerDependencies": { "@babel/core": "^7.0.0", "@types/babel__core": "^7.1.9", "rollup": "^1.20.0||^2.0.0||^3.0.0||^4.0.0" }, "optionalPeers": ["@types/babel__core", "rollup"] }, "sha512-dFZNuFD2YRcoomP4oYf+DvQNSUA9ih+A3vUqopQx5EdtPGo3WBnQcI/S8pwpz91UsGfL0HsMSOlaMld8HrbubA=="],
 
