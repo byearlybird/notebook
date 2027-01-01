@@ -223,7 +223,8 @@ const DayPane = memo(function DayPane({
       <DayHeader
         date={day.date}
         action={
-          <span className="flex items-center gap-0.5">
+          // The margin centers the last icon over the pins below.
+          <span className="-mr-1.5 flex items-center gap-0.5 pointer-coarse:-mr-2">
             {habits.map(({ habit, done }) => (
               <Button
                 key={habit.id}

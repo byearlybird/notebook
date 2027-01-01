@@ -1,4 +1,4 @@
-import { MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { SearchIcon } from "lucide-react";
 import { useStore } from "@nanostores/react";
 import { Button, TabBar, TabBarItem } from "@byearlybird/ui";
 import { useTabNav, VIEW_TABS } from "./tabs";
@@ -30,7 +30,7 @@ export function TabNav() {
         className="pointer-events-auto rounded-full border border-vellum-edge vellum text-text-muted"
         onClick={openSearch}
       >
-        <MagnifyingGlassIcon />
+        <SearchIcon />
       </Button>
     </div>
   );

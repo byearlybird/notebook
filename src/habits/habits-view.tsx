@@ -1,9 +1,4 @@
-import {
-  CalendarCheckIcon,
-  CaretLeftIcon,
-  CaretRightIcon,
-  PencilSimpleIcon,
-} from "@phosphor-icons/react";
+import { CalendarCheckIcon, ChevronLeftIcon, ChevronRightIcon, PencilIcon } from "lucide-react";
 import { Button, Card, EmptyState } from "@byearlybird/ui";
 import { cva } from "class-variance-authority";
 import { useMemo, useState } from "react";
@@ -89,7 +84,7 @@ export function HabitsView() {
             aria-haspopup="dialog"
             onClick={() => setManaging(true)}
           >
-            <PencilSimpleIcon aria-hidden="true" />
+            <PencilIcon aria-hidden="true" />
           </Button>
         )
       }
@@ -106,7 +101,7 @@ export function HabitsView() {
                   size="icon-sm"
                   onClick={() => setMonth(addMonths(month, -1))}
                 >
-                  <CaretLeftIcon aria-hidden="true" />
+                  <ChevronLeftIcon aria-hidden="true" />
                 </Button>
                 <Button
                   aria-label="Next month"
@@ -115,7 +110,7 @@ export function HabitsView() {
                   disabled={addMonths(month, 1) > today}
                   onClick={() => setMonth(addMonths(month, 1))}
                 >
-                  <CaretRightIcon aria-hidden="true" />
+                  <ChevronRightIcon aria-hidden="true" />
                 </Button>
               </div>
             </div>

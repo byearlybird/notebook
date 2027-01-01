@@ -1,4 +1,4 @@
-import { TextBIcon, TextItalicIcon, TextStrikethroughIcon } from "@phosphor-icons/react";
+import { BoldIcon, ItalicIcon, StrikethroughIcon } from "lucide-react";
 import { ToggleGroup, ToggleGroupItem } from "@byearlybird/ui";
 import type { ReactNode } from "react";
 import { TEXT_STYLES } from "../libs/entries/rich-text";
@@ -6,9 +6,9 @@ import type { TextStyle } from "../libs/entries/rich-text";
 import { ToolTooltip } from "./tool-button";
 
 const STYLE_TOOLS: Record<TextStyle, { label: string; icon: ReactNode }> = {
-  bold: { label: "Bold", icon: <TextBIcon /> },
-  italic: { label: "Italic", icon: <TextItalicIcon /> },
-  strikethrough: { label: "Strikethrough", icon: <TextStrikethroughIcon /> },
+  bold: { label: "Bold", icon: <BoldIcon /> },
+  italic: { label: "Italic", icon: <ItalicIcon /> },
+  strikethrough: { label: "Strikethrough", icon: <StrikethroughIcon /> },
 };
 
 export function StyleTools({

@@ -1,4 +1,4 @@
-import { ArrowSquareOutIcon } from "@phosphor-icons/react";
+import { ExternalLinkIcon } from "lucide-react";
 import { Button } from "@byearlybird/ui";
 import { platform } from "../platform/platform";
 import { ToolBar, ToolGroup } from "./tool-bar";
@@ -14,7 +14,7 @@ export function LinkToolbar({ linkURL }: { linkURL: string }) {
           onClick={() => platform.openURL(linkURL)}
         >
           Open
-          <ArrowSquareOutIcon />
+          <ExternalLinkIcon />
         </Button>
       </ToolGroup>
     </ToolBar>

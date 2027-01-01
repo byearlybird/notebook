@@ -1,4 +1,4 @@
-import { CalendarBlankIcon, NotePencilIcon } from "@phosphor-icons/react";
+import { CalendarIcon, SquarePenIcon } from "lucide-react";
 import { Button, Sheet, SheetPopup, SheetTop } from "@byearlybird/ui";
 import { useStore } from "@nanostores/react";
 import { cva } from "class-variance-authority";
@@ -111,7 +111,7 @@ export function DayEventsButton({
         className="-mx-2 mb-2 flex max-w-full pointer-coarse:min-h-9 items-center gap-1.5 text-caption font-medium text-text-muted hover:text-text [&>svg]:size-3.5"
         onClick={() => setOpen(true)}
       >
-        <CalendarBlankIcon aria-hidden="true" className="shrink-0" />
+        <CalendarIcon aria-hidden="true" className="shrink-0" />
         <span className={eventTime({ progress: shown.progress, className: "w-auto" })}>
           {timeLabel(shown.listed.event)}
         </span>
@@ -165,7 +165,7 @@ function AddToNotesButton({ className, onClick }: { className?: string; onClick:
       className={className}
       onClick={onClick}
     >
-      <NotePencilIcon aria-hidden="true" />
+      <SquarePenIcon aria-hidden="true" />
     </Button>
   );
 }

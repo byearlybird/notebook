@@ -1,4 +1,4 @@
-import { TextIndentIcon, TextOutdentIcon } from "@phosphor-icons/react";
+import { ListIndentIncreaseIcon, ListIndentDecreaseIcon } from "lucide-react";
 import { isCoarsePointer, ToggleGroup, ToggleGroupItem } from "@byearlybird/ui";
 import type { ReactNode } from "react";
 import type { EntryKind } from "../libs/entries/entry-schema";
@@ -47,10 +47,10 @@ export function EntryToolbar({
         {styleTools}
         <ToolDivider />
         <ToolButton tool="outdent" label="Outdent" onClick={onOutdent}>
-          <TextOutdentIcon />
+          <ListIndentDecreaseIcon />
         </ToolButton>
         <ToolButton tool="indent" label="Indent" onClick={onIndent}>
-          <TextIndentIcon />
+          <ListIndentIncreaseIcon />
         </ToolButton>
         <ToolDivider />
         {menu}

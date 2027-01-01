@@ -1,4 +1,4 @@
-import { CalendarCheckIcon, HouseIcon, ListChecksIcon } from "@phosphor-icons/react";
+import { CalendarCheckIcon, HouseIcon, ListTodoIcon } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { useNotebook } from "../use-notebook";
@@ -9,7 +9,7 @@ type TabItem = { tab: TabName; label: string; icon: ReactNode };
 
 export const VIEW_TABS: readonly TabItem[] = [
   { tab: "home", label: "Home", icon: <HouseIcon /> },
-  { tab: "tasks", label: "Tasks", icon: <ListChecksIcon /> },
+  { tab: "tasks", label: "Tasks", icon: <ListTodoIcon /> },
   { tab: "habits", label: "Habits", icon: <CalendarCheckIcon /> },
 ];
 

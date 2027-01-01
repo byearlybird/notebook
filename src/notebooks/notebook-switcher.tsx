@@ -1,10 +1,4 @@
-import {
-  CaretUpDownIcon,
-  CheckIcon,
-  GearSixIcon,
-  NotebookIcon,
-  PlusIcon,
-} from "@phosphor-icons/react";
+import { ChevronsUpDownIcon, CheckIcon, SettingsIcon, NotebookIcon, PlusIcon } from "lucide-react";
 import {
   Button,
   Sheet,
@@ -36,7 +30,7 @@ export function NotebookMenu() {
       >
         <NotebookIcon />
         <span className="min-w-0 flex-1 truncate text-left font-semibold">{open.name}</span>
-        <CaretUpDownIcon className="text-text-muted" />
+        <ChevronsUpDownIcon className="text-text-muted" />
       </MenuTrigger>
       <MenuPopup className="min-w-56">
         {listed.map((notebook) => (
@@ -51,7 +45,7 @@ export function NotebookMenu() {
           New notebook
         </MenuItem>
         <MenuItem onClick={openNotebookSettings}>
-          <GearSixIcon />
+          <SettingsIcon />
           Manage notebooks
         </MenuItem>
       </MenuPopup>

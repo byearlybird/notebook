@@ -1,7 +1,7 @@
 import { createAccountKey } from "@byearlybird/starling-client";
 import type { NewAccount } from "@byearlybird/starling-client";
 import { Button, Checkbox } from "@byearlybird/ui";
-import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
+import { CheckIcon, CopyIcon } from "lucide-react";
 import { useState } from "react";
 import { copyText } from "../utils/copy-text";
 import { account } from "../client";

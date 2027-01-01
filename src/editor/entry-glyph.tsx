@@ -1,19 +1,14 @@
-import {
-  CaretDownIcon,
-  CaretRightIcon,
-  CheckSquareIcon,
-  PushPinIcon,
-  SquareIcon,
-} from "@phosphor-icons/react";
-import type { Icon } from "@phosphor-icons/react";
+import { ChevronDownIcon, ChevronRightIcon, PinIcon, SquareIcon } from "lucide-react";
+import type { LucideProps } from "lucide-react";
+import { SquareCheckSolidIcon } from "../shared/solid-icons";
 import { cx } from "class-variance-authority";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ComponentType } from "react";
 import type { TaskStatus } from "../libs/entries/entry-schema";
 import { platform } from "../platform/platform";
 
-const TASK_ICON: Record<TaskStatus, Icon> = {
+const TASK_ICON: Record<TaskStatus, ComponentType<LucideProps>> = {
   incomplete: SquareIcon,
-  complete: CheckSquareIcon,
+  complete: SquareCheckSolidIcon,
 };
 
 const TASK_CHECKBOX_LABEL: Record<TaskStatus, string> = {
@@ -23,7 +18,7 @@ const TASK_CHECKBOX_LABEL: Record<TaskStatus, string> = {
 
 export function TaskStatusIcon({ status, className }: { status: TaskStatus; className?: string }) {
   const TaskIcon = TASK_ICON[status];
-  return <TaskIcon weight={status === "complete" ? "fill" : "regular"} className={className} />;
+  return <TaskIcon className={className} />;
 }
 
 /**
@@ -63,7 +58,7 @@ export function TaskCheckbox({ status, onToggle }: { status: TaskStatus; onToggl
 }
 
 export function FoldButton({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
-  const FoldIcon = collapsed ? CaretRightIcon : CaretDownIcon;
+  const FoldIcon = collapsed ? ChevronRightIcon : ChevronDownIcon;
   return (
     <GlyphButton
       aria-expanded={!collapsed}
@@ -75,7 +70,7 @@ export function FoldButton({ collapsed, onToggle }: { collapsed: boolean; onTogg
         onToggle();
       }}
     >
-      <FoldIcon weight="bold" className="size-3" />
+      <FoldIcon strokeWidth={2} className="size-3" />
     </GlyphButton>
   );
 }
@@ -87,7 +82,7 @@ export function PinButton({ onUnpin }: { onUnpin: () => void }) {
       className="mt-2 mr-2 flex size-4 shrink-0 items-center justify-center rounded-detail text-accent transition-opacity hover:opacity-70 before:-inset-1.5 pointer-coarse:before:-inset-x-3.5 pointer-coarse:before:-inset-y-2.5"
       onClick={onUnpin}
     >
-      <PushPinIcon weight="fill" className="size-4" />
+      <PinIcon className="size-4 fill-current" />
     </GlyphButton>
   );
 }

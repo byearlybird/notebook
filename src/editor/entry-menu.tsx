@@ -1,14 +1,14 @@
 import {
-  CalendarBlankIcon,
-  CheckCircleIcon,
-  CheckSquareIcon,
+  CalendarIcon,
+  CircleCheckIcon,
+  SquareCheckIcon,
   CopyIcon,
-  DotsThreeIcon,
-  PushPinIcon,
-  PushPinSlashIcon,
+  EllipsisIcon,
+  PinIcon,
+  PinOffIcon,
   SquareIcon,
-  TrashIcon,
-} from "@phosphor-icons/react";
+  Trash2Icon,
+} from "lucide-react";
 import { Button } from "@byearlybird/ui";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
@@ -87,7 +87,7 @@ export function EntryMenu({
         disabled={disabled}
         onClick={() => setOpen(!open)}
       >
-        <DotsThreeIcon weight="bold" />
+        <EllipsisIcon />
       </Button>
       {open ? (
         <div
@@ -97,16 +97,16 @@ export function EntryMenu({
         >
           {status ? (
             <MenuAction tool="complete" onClick={closing(actions.onToggleStatus)}>
-              {status === "complete" ? <SquareIcon /> : <CheckSquareIcon />}
+              {status === "complete" ? <SquareIcon /> : <SquareCheckIcon />}
               {status === "complete" ? "Reopen" : "Complete"}
             </MenuAction>
           ) : null}
           <MenuAction tool="pin" onClick={closing(actions.onTogglePinned)}>
-            {pinned ? <PushPinSlashIcon /> : <PushPinIcon />}
+            {pinned ? <PinOffIcon /> : <PinIcon />}
             {pinned ? "Unpin" : "Pin"}
           </MenuAction>
           <MenuAction tool="moveToDate" onClick={closing(actions.onMoveToDate)}>
-            <CalendarBlankIcon />
+            <CalendarIcon />
             Move to date…
           </MenuAction>
           <MenuAction onClick={closing(actions.onCopy)}>
@@ -114,12 +114,12 @@ export function EntryMenu({
             Copy text
           </MenuAction>
           <MenuAction tool="select" onClick={closing(actions.onSelect)}>
-            <CheckCircleIcon />
+            <CircleCheckIcon />
             Select more…
           </MenuAction>
           <div className="-mx-1 my-1 h-px bg-border" />
           <MenuAction tool="deleteOpen" intent="danger" onClick={closing(actions.onDelete)}>
-            <TrashIcon />
+            <Trash2Icon />
             Delete
           </MenuAction>
         </div>

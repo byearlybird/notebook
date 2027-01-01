@@ -1,4 +1,4 @@
-import { CheckIcon, PlusIcon } from "@phosphor-icons/react";
+import { CheckIcon, PlusIcon } from "lucide-react";
 import { useStore } from "@nanostores/react";
 import {
   Button,
