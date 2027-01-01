@@ -10,6 +10,9 @@ pub fn run() {
     #[cfg(target_os = "ios")]
     let builder = builder.plugin(tauri_plugin_keyboard::init());
 
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(tauri_plugin_window_state::Builder::default().build());
+
     #[cfg(dev)]
     let builder = builder.plugin(
         tauri::plugin::Builder::<tauri::Wry>::new("hot-reload-socket")

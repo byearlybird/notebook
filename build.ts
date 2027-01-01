@@ -4,7 +4,7 @@ import { bundleWorkers } from "@byearlybird/starling-client/bundle-workers";
 import { DEV_STARLING_URL } from "./src/starling-url";
 import { WORKER_ENTRYPOINTS } from "./worker-entrypoints";
 
-// The iOS app carries its own build, as it syncs with the live Starling
+// The iOS and Mac apps carry their own build, as they sync with the live Starling
 const DIST = `${import.meta.dir}/${process.argv.includes("--app") ? "dist-app" : "dist"}`;
 // Fails on "https://", which is what Railway gives while Starling has no domain
 const starlingURL = new URL(process.env.STARLING_URL ?? DEV_STARLING_URL).origin;
