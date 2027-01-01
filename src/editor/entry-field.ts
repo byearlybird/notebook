@@ -15,7 +15,7 @@ import type { CaretInText, KeyedEntry, KeyPress, KeyResult } from "../libs/entri
 import { findLinks, linkAround } from "../libs/entries/entry-links";
 import { planPaste } from "../libs/entries/entry-paste";
 import type { EntryID } from "../libs/entries/entry-schema";
-import { NO_TEXT } from "../libs/entries/rich-text";
+import { NO_TEXT, withLookOf } from "../libs/entries/rich-text";
 import type { RichText, TextStyle } from "../libs/entries/rich-text";
 import { readMarkdown } from "../libs/entries/text-markdown";
 import { absurd } from "../utils/result";
@@ -296,9 +296,9 @@ function caretIn(view: EditorView): CaretInText {
   };
 }
 
-/** The slice is read from the HTML, so its look counts only where it spells the same words. */
+/** The slice is read from the HTML, which often spaces the words unlike the plain text does. */
 function pastedText(pasted: string, data: DataTransfer | null, slice: Slice): RichText {
-  if (data?.getData("text/html")) return { ...textIn(slice.content), text: pasted };
+  if (data?.getData("text/html")) return withLookOf(textIn(slice.content), pasted);
   const read = readMarkdown(pasted);
   // A slice of plain text already looks like the text it lands in.
   return read.pieces ? read : { ...textIn(slice.content), text: pasted };

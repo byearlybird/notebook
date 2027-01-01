@@ -97,6 +97,30 @@ export function sliceText(source: RichText, start: number, end = source.text.len
   return richText(sliced);
 }
 
+/**
+ * `text` with the look of `styled`, which may space the same words differently. Of other words it
+ * stays plain.
+ */
+export function withLookOf(styled: RichText, text: string): RichText {
+  const withoutSpace = (spaced: string) => spaced.replace(/\s/g, "");
+  if (withoutSpace(styled.text) !== withoutSpace(text)) return { text };
+  const looks = piecesOf(styled).flatMap((piece) =>
+    piece.text.split("").map((character) => ({ ...piece, text: character })),
+  );
+  const isSpaceAt = (index: number) => /\s/.test(looks[index]?.text ?? "");
+  const pieces: Piece[] = [];
+  let next = 0;
+  for (const character of text.split("")) {
+    const isSpace = /\s/.test(character);
+    while (!isSpace && isSpaceAt(next)) next += 1;
+    // A space that `styled` has no match for looks like the character before it.
+    const isExtraSpace = isSpace && !isSpaceAt(next);
+    pieces.push({ ...looks[isExtraSpace ? next - 1 : next], text: character });
+    if (!isExtraSpace) next += 1;
+  }
+  return richText(pieces);
+}
+
 /** Where two looks of the same words differ. */
 export function restyledRange(before: RichText, after: RichText): { start: number; end: number } {
   const looksSameAt = (offset: number) =>
