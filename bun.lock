@@ -8,7 +8,7 @@
         "@byearlybird/router": "^0.5.1",
         "@byearlybird/starling-client": "^0.14.0",
         "@byearlybird/starling-db": "^0.8.1",
-        "@byearlybird/ui": "^0.12.0",
+        "@byearlybird/ui": "^0.13.0",
         "@fontsource-variable/besley": "^6.0.0",
         "@fontsource-variable/schibsted-grotesk": "^6.0.1",
         "@nanostores/react": "^2.0.1",
@@ -244,7 +244,7 @@
 
     "@byearlybird/starling-db": ["@byearlybird/starling-db@0.8.1", "", {}, "sha512-esVkCqCuoths/xn4LSdlKmTcz6bpK3l3qkrNDgG3854CfHpTPvjDnBu+OHOmVJAR4ptXCutSXZoAo5CYRmhjsw=="],
 
-    "@byearlybird/ui": ["@byearlybird/ui@0.12.0", "", { "dependencies": { "@base-ui/react": "1.10.0", "class-variance-authority": "^0.7.1", "lucide-react": "^1.97.0" }, "peerDependencies": { "react": "^19.2.8", "react-dom": "^19.2.8", "tailwindcss": "^4.3.3" } }, "sha512-jdFLE7I6W/6+JfnoaDGydioMRtdUHVpYaq2GH0uG5+qmpioA/8SlzGvpZ8dSql5InM4kojJOi/fwA555D57rzA=="],
+    "@byearlybird/ui": ["@byearlybird/ui@0.13.0", "", { "dependencies": { "@base-ui/react": "1.10.0", "class-variance-authority": "^0.7.1" }, "peerDependencies": { "react": "^19.2.8", "react-dom": "^19.2.8", "tailwindcss": "^4.3.3" } }, "sha512-eivizPbecUjr2HO+7fJC57HDItRBPCph7ajcx7WO9wtOafX24DLFaI7FaIW1PzDPrsn8T2iw4jb0FFhIdcegJg=="],
 
     "@commitlint/cli": ["@commitlint/cli@21.3.0", "", { "dependencies": { "@commitlint/config-conventional": "^21.3.0", "@commitlint/format": "^21.3.0", "@commitlint/lint": "^21.3.0", "@commitlint/load": "^21.3.0", "@commitlint/read": "^21.3.0", "@commitlint/types": "^21.3.0", "tinyexec": "^1.0.0", "yargs": "^18.0.0" }, "bin": { "commitlint": "cli.js" } }, "sha512-64hJOwbVJJHG22QtHtJyyvksh9cvNN8fS6LhazEayjaR0vY20uug9RL5wMqyA7FV5sqfXC5PunyPMsxHqATRPA=="],
 
