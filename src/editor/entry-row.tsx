@@ -102,7 +102,7 @@ export function EntryRow({
               className={entryText({
                 status,
                 className:
-                  "whitespace-pre-wrap wrap-anywhere outline-none before:pointer-events-none before:float-left before:h-0 before:text-text-disabled before:content-[attr(data-placeholder)] pointer-coarse:scroll-mb-20",
+                  "whitespace-pre-wrap wrap-anywhere outline-none before:pointer-events-none before:float-left before:h-0 before:text-text-disabled before:content-[attr(data-placeholder)]",
               })}
             />
           ) : (

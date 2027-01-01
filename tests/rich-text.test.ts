@@ -1,5 +1,12 @@
 import { expect, test } from "bun:test";
-import { joinText, piecesOf, richText, sliceText, trimText } from "../src/libs/entries/rich-text";
+import {
+  joinText,
+  piecesOf,
+  richText,
+  sliceText,
+  trimText,
+  withLookOf,
+} from "../src/libs/entries/rich-text";
 import type { RichText } from "../src/libs/entries/rich-text";
 
 const mixed = richText([
@@ -41,4 +48,16 @@ test("neighbours that look the same are one piece, and plain text has none", () 
 test("pieces that no longer spell the text give way to it", () => {
   const editedElsewhere: RichText = { text: "buy milk", pieces: [{ text: "buy", bold: true }] };
   expect(piecesOf(editedElsewhere)).toEqual([{ text: "buy milk" }]);
+});
+
+test("text takes the look of the same words spaced differently", () => {
+  const styled = richText([{ text: "\n  one\u00a0" }, { text: "two\n three", bold: true }]);
+  expect(withLookOf(styled, "one  two three ")).toEqual(
+    richText([{ text: "one  " }, { text: "two three ", bold: true }]),
+  );
+});
+
+test("text stays plain beside the look of other words", () => {
+  const styled = richText([{ text: "one", bold: true }]);
+  expect(withLookOf(styled, "two")).toEqual({ text: "two" });
 });

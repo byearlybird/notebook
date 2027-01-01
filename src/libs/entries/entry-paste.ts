@@ -20,7 +20,7 @@ export type SplitRow = SplitText & { depth: number };
 
 type PastePlan =
   | { kind: "native" }
-  | ({ kind: "insert"; caretOffset: number } & RichText)
+  | ({ kind: "insert" } & RichText)
   | {
       kind: "split";
       keep: SplitText;
@@ -99,23 +99,17 @@ export function planPaste(
   maxDepth: number,
 ): PastePlan {
   if (!pasted.includes("\n")) return { kind: "native" };
-  const before = sliceText(source, 0, start);
-  const after = sliceText(source, end);
   const lines = pasted.split(/\r?\n/).filter((line) => line.trim() !== "");
   const [firstLine, ...restLines] = lines;
   if (firstLine === undefined) return { kind: "native" };
-  if (restLines.length === 0) {
-    const inserted = joinText(before, readMarkdown(firstLine));
-    return { kind: "insert", ...joinText(inserted, after), caretOffset: inserted.text.length };
-  }
+  if (restLines.length === 0) return { kind: "insert", ...readMarkdown(firstLine) };
 
   const first = readLine(firstLine);
   const { firstText, rows } = readRows(first, restLines.map(readLine), maxDepth);
   const last = rows.pop();
-  if (!last) {
-    const inserted = joinText(before, firstText);
-    return { kind: "insert", ...joinText(inserted, after), caretOffset: inserted.text.length };
-  }
+  if (!last) return { kind: "insert", ...firstText };
+  const before = sliceText(source, 0, start);
+  const after = sliceText(source, end);
   return {
     kind: "split",
     keep: {

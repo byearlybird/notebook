@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import type { KeyedEntry } from "../libs/entries/entry-keys";
 import { KIND_LABEL } from "../libs/entries/entry-model";
 import { platform } from "../platform/platform";
+import { $keyboardInsetPx } from "../shared/keyboard-inset";
 import { mountEntryField } from "./entry-field";
 import type { EntryField } from "./entry-field";
 import { LinkToolbar } from "./link-toolbar";
@@ -31,7 +32,11 @@ export function EntryInput({
   useLayoutEffect(() => {
     if (!elementRef.current) return;
     const { openURL } = platform;
-    const mounted = mountEntryField(elementRef.current, id, editor, { openURL, isCoarsePointer });
+    const mounted = mountEntryField(elementRef.current, id, editor, {
+      openURL,
+      isCoarsePointer,
+      keyboardInsetPx: $keyboardInsetPx,
+    });
     setField(mounted);
     return () => mounted.destroy();
   }, [id, editor]);

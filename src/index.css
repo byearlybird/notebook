@@ -14,3 +14,10 @@
   --tab-bar-bottom: max(env(safe-area-inset-bottom, 0px), 1rem);
   --tab-bar-clearance: calc(var(--tab-bar-bottom) + 4.5rem);
 }
+
+@layer base {
+  /* The browser's 700 is heavy beside the body text. */
+  strong {
+    font-weight: var(--font-weight-semibold);
+  }
+}

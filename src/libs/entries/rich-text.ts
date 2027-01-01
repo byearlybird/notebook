@@ -97,6 +97,24 @@ export function sliceText(source: RichText, start: number, end = source.text.len
   return richText(sliced);
 }
 
+/** `text` looking as `styled` does, if they differ only in how the words are spaced. */
+export function withLookOf(styled: RichText, text: string): RichText {
+  const withoutSpace = (spaced: string) => spaced.replace(/\s/g, "");
+  if (withoutSpace(styled.text) !== withoutSpace(text)) return { text };
+  const isSpace = (character: string) => /\s/.test(character);
+  const lookAt = piecesOf(styled).flatMap((piece) => piece.text.split("").map(() => piece));
+  const pieces: Piece[] = [];
+  let at = 0;
+  for (const character of text.split("")) {
+    while (!isSpace(character) && isSpace(styled.text.charAt(at))) at += 1;
+    const isExtraSpace = isSpace(character) && !isSpace(styled.text.charAt(at));
+    // An extra space looks like the character before it.
+    pieces.push({ ...lookAt[isExtraSpace ? at - 1 : at], text: character });
+    if (!isExtraSpace) at += 1;
+  }
+  return richText(pieces);
+}
+
 /** Where two looks of the same words differ. */
 export function restyledRange(before: RichText, after: RichText): { start: number; end: number } {
   const looksSameAt = (offset: number) =>
