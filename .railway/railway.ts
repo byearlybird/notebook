@@ -1,8 +1,8 @@
 import { defineRailway, github, image, preserve, project, service, volume } from "railway/iac";
 
 // Applied with `railway config apply`, not by pushing. Anything in the linked environment that
-// isn't declared here gets deleted, but for what this can't declare: domains, and a Website's type
-// and output directory (README.md).
+// isn't declared here gets deleted, but for what this can't declare: domains, and that `site` is a
+// Website (README.md).
 export default defineRailway(() => {
   // Every account, and all it synced
   const starlingData = volume("starling-data", { sizeMB: 5000, region: "us-east4-eqdc4a" });
@@ -41,6 +41,9 @@ export default defineRailway(() => {
     source: github("byearlybird/notebook", { branch: "main", checkSuites: true }),
     build: { builder: "RAILPACK", buildCommand: "bun run build:site" },
     replicas: { "us-east4-eqdc4a": 1 },
+    // Serves the folder as files. Without it, Railway runs the `start` script, which is the app's
+    env: { RAILPACK_SPA_OUTPUT_DIR: "dist-site" },
+    // Always on for a Website
     cdn: { enabled: true },
   });
 

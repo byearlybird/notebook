@@ -75,12 +75,7 @@ the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does, with
 
 The landing page (`site/`) is a service of its own, `site`, which Railway hosts
 as a static [Website](https://docs.railway.com/websites). `railway.ts` can't
-declare these, so set them in Railway:
-
-- **Website type:** Static site. Otherwise Railway runs the `start` script, which
-  is the notebook's server.
-- **Output directory:** `dist-site`
-- **Custom domain:** `byearlybird.com`
+declare that it's a Website, or its custom domain, `byearlybird.com`.
 
 To add an environment, such as `stage`, with accounts and data of its own:
 
@@ -88,13 +83,15 @@ To add an environment, such as `stage`, with accounts and data of its own:
 2. Plan and apply.
 3. Set `OPENAI_API_KEY` on the `notebook` service, and `ADMIN_PASSWORD`, of at
    least 12 characters, on `starling`. Neither starts without its own.
-4. Set the type and output directory of `site`, as above. Generate a domain for
-   each service, then redeploy `notebook`, which is built with Starling's address
-   and won't build without one.
+4. Generate a domain for each service, then redeploy `notebook`, which is built
+   with Starling's address and won't build without one.
 5. Run `railway environment production` to link production again.
 
 To set the project up from nothing, run `railway init --name notebook`, then
-follow steps 2 to 4. A custom domain is added in Railway too, not in `railway.ts`.
+follow steps 2 to 4. For the first apply, leave out the `cdn` line of `site`, which
+Railway refused on a new service. Then make `site` a Website with the
+`serviceKindUpdate` mutation (`railway api describe ServiceKindUpdateInput`).
+Custom domains are added in Railway too.
 
 ## Accounts and sync
 
