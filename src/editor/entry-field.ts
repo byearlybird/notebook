@@ -44,7 +44,6 @@ export type FieldEditor = {
 type FieldOptions = {
   openURL: (url: string) => void;
   isCoarsePointer: () => boolean;
-  /** How much of the page's foot the touch keyboard covers. */
   keyboardInsetPx: ReadableAtom<number>;
 };
 

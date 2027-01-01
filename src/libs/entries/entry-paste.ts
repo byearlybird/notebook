@@ -20,7 +20,6 @@ export type SplitRow = SplitText & { depth: number };
 
 type PastePlan =
   | { kind: "native" }
-  /** Takes the place of what is selected. */
   | ({ kind: "insert" } & RichText)
   | {
       kind: "split";

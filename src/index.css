@@ -16,7 +16,7 @@
 }
 
 @layer base {
-  /* An entry's bold, lighter than the browser's 700, which is heavy beside the body text. */
+  /* The browser's 700 is heavy beside the body text. */
   strong {
     font-weight: var(--font-weight-semibold);
   }
