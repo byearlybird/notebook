@@ -58,6 +58,10 @@ bun tauri build
 What the apps do differently from the web page is in `src/platform/`. `src-tauri/plugins/tauri-plugin-keyboard`
 is the native keyboard handling.
 
+To release both, set `version` in `src-tauri/tauri.conf.json`, then push a tag to
+match, such as `v0.7.0`. The iOS app goes to TestFlight, and the Mac app, for
+Apple silicon, to a GitHub release as a notarized DMG.
+
 ## Deploy
 
 It runs on Railway, in one project with its Starling. A push to `main` deploys
