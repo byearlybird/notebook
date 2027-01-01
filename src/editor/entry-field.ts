@@ -214,12 +214,8 @@ export function mountEntryField(
     switch (plan.kind) {
       case "native":
         return insertText(view, pastedText(pasted, data, slice));
-      case "insert": {
-        const { tr } = view.state;
-        tr.replaceWith(0, tr.doc.content.size, docOf(plan).children);
-        tr.setSelection(TextSelection.create(tr.doc, plan.caretOffset));
-        return view.dispatch(tr.scrollIntoView());
-      }
+      case "insert":
+        return insertText(view, plan);
       case "split": {
         const { keep, rows, caretOffset } = plan;
         dispatch({ kind: "split", id, keep, rows, caretOffset });

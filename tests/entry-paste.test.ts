@@ -15,11 +15,10 @@ test("a paste without a line break is left to the text", () => {
   expect(planPaste(row("buy |"), "milk", ROOM)).toEqual({ kind: "native" });
 });
 
-test("a single line with a break is pasted at the caret as it is, without the break", () => {
+test("a single line with a break is pasted as it is, without the break", () => {
   expect(planPaste(row("buy| today"), " - milk\n", ROOM)).toEqual({
     kind: "insert",
-    text: "buy - milk today",
-    caretOffset: 10,
+    text: " - milk",
   });
 });
 
