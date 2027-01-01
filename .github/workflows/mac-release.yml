@@ -5,7 +5,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write # to create the release
+  contents: write
 
 jobs:
   mac:

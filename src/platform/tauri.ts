@@ -27,6 +27,6 @@ export const tauriPlatform: Platform = {
   tapFeedback() {
     impactFeedback("light").catch((error: unknown) => console.warn("No haptics", error));
   },
-  // The app carries its page, so a new version of one is a new version of the other.
+  // The app carries its page, so only a new app brings a new version.
   startUpdates() {},
 };
