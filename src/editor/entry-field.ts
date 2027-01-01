@@ -44,6 +44,8 @@ export type FieldEditor = {
 type FieldOptions = {
   openURL: (url: string) => void;
   isCoarsePointer: () => boolean;
+  /** How much of the page's foot the touch keyboard covers. */
+  keyboardInsetPx: ReadableAtom<number>;
 };
 
 const typedLinks = new Plugin({
@@ -67,6 +69,9 @@ const typedLinks = new Plugin({
 
 const plugins = [typedLinks];
 
+/** Keeps the caret clear of the day's stuck heading above and the toolbar below. */
+const CARET_CLEARANCE_PX = { top: 48, right: 5, bottom: 80, left: 5 };
+
 /**
  * Makes `element` the text of the open row `id`, and focuses it. The editor's state is what it shows:
  * whatever is typed or selected goes there, and whatever else changes there comes back.
@@ -75,7 +80,7 @@ export function mountEntryField(
   element: HTMLElement,
   id: EntryID,
   { state, dispatch, rowOf }: FieldEditor,
-  { openURL, isCoarsePointer }: FieldOptions,
+  { openURL, isCoarsePointer, keyboardInsetPx }: FieldOptions,
 ): EntryField {
   /**
    * The last key press left to the browser, so the edit it makes isn't taken
@@ -88,11 +93,8 @@ export function mountEntryField(
     {
       state: EditorState.create({ doc: docOf(NO_TEXT), plugins }),
       dispatchTransaction: apply,
-      handleScrollToSelection: ({ dom }) => {
-        // Unlike ProseMirror's own, it heeds the margin that keeps the row clear of the toolbar.
-        dom.scrollIntoView({ block: "nearest" });
-        return true;
-      },
+      scrollThreshold: CARET_CLEARANCE_PX,
+      scrollMargin: CARET_CLEARANCE_PX,
       handleClick: (_, offset, event) => {
         const link = event.metaKey ? linkAround(view.state.doc.textContent, offset, offset) : null;
         if (!link) return false;
@@ -229,12 +231,21 @@ export function mountEntryField(
   show(state.get());
   view.focus();
   const stopShowing = state.listen(show);
+  let frame = 0;
+  const stopAvoidingKeyboard = keyboardInsetPx.listen((insetPx) => {
+    cancelAnimationFrame(frame);
+    if (insetPx === 0) return;
+    // A frame late, so the shrunken app is laid out before the scroll.
+    frame = requestAnimationFrame(() => view.dispatch(view.state.tr.scrollIntoView()));
+  });
 
   return {
     tools,
     toggleStyle: toggle,
     destroy: () => {
       stopShowing();
+      stopAvoidingKeyboard();
+      cancelAnimationFrame(frame);
       view.destroy();
     },
   };
