@@ -6,12 +6,10 @@ import {
   addMonths,
   formatFullDate,
   formatMonthYear,
-  formatWeek,
   isSameDay,
   localDayKey,
   monthGrid,
   startOfMonth,
-  startOfWeek,
 } from "../utils/date";
 
 const weekdayInitials = ["M", "T", "W", "T", "F", "S", "S"] as const;
@@ -48,51 +46,13 @@ const dayCellVariants = cva(
   },
 );
 
-const weekRowVariants = cva(
-  "group grid h-8 w-full grid-cols-7 rounded-detail text-caption transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring max-lg:pointer-coarse:h-11",
-  {
-    variants: {
-      selected: {
-        true: "bg-accent-fill text-on-accent",
-        false: "text-text enabled:hover:bg-surface-hover disabled:text-text-disabled",
-      },
-    },
-    defaultVariants: {
-      selected: false,
-    },
-  },
-);
-
-const weekDayVariants = cva("flex items-center justify-center rounded-detail", {
-  variants: {
-    today: {
-      // Accent would vanish on a picked week's accent fill, so today's ring
-      // there takes the primary action color.
-      true: "ring-1 ring-accent ring-inset group-aria-pressed:ring-action",
-      false: "",
-    },
-    outsideMonth: {
-      true: "text-text-disabled group-aria-pressed:text-on-accent",
-      false: "",
-    },
-  },
-  defaultVariants: {
-    today: false,
-    outsideMonth: false,
-  },
-});
-
-type CalendarUnit = "day" | "week";
-
 export function MonthCalendar({
   selectedDate,
   today,
-  unit = "day",
   onSelectDate,
 }: {
   selectedDate: Date;
   today: Date;
-  unit?: CalendarUnit;
   onSelectDate: (date: Date) => void;
 }) {
   const selectedKey = localDayKey(selectedDate);
@@ -100,17 +60,10 @@ export function MonthCalendar({
   const [lastSelectedKey, setLastSelectedKey] = useState(selectedKey);
   const grid = useMemo(() => monthGrid(visibleMonth), [visibleMonth]);
 
-  // A picked week starts on its Monday, often in the month before, so the calendar stays put while
-  // that week is one of its rows.
   if (selectedKey !== lastSelectedKey) {
     setLastSelectedKey(selectedKey);
-    const weekShown =
-      unit === "week" && grid.some((week) => week.some((date) => isSameDay(date, selectedDate)));
-    if (!weekShown) setVisibleMonth(startOfMonth(selectedDate));
+    setVisibleMonth(startOfMonth(selectedDate));
   }
-
-  const thisWeek = startOfWeek(today);
-  const selectedWeek = startOfWeek(selectedDate);
 
   return (
     <section aria-label="Calendar">
@@ -153,30 +106,17 @@ export function MonthCalendar({
         <tbody>
           {grid.map((week, weekIndex) => (
             <tr key={weekIndex}>
-              {unit === "week" ? (
-                <td colSpan={7}>
-                  <WeekRow
-                    days={week}
-                    visibleMonth={visibleMonth}
-                    selectedWeek={selectedWeek}
-                    thisWeek={thisWeek}
-                    today={today}
+              {week.map((date) => (
+                <td className="text-center" key={localDayKey(date)}>
+                  <DayCell
+                    date={date}
+                    outsideMonth={date.getMonth() !== visibleMonth.getMonth()}
+                    selected={isSameDay(date, selectedDate)}
+                    today={isSameDay(date, today)}
                     onSelect={onSelectDate}
                   />
                 </td>
-              ) : (
-                week.map((date) => (
-                  <td className="text-center" key={localDayKey(date)}>
-                    <DayCell
-                      date={date}
-                      outsideMonth={date.getMonth() !== visibleMonth.getMonth()}
-                      selected={isSameDay(date, selectedDate)}
-                      today={isSameDay(date, today)}
-                      onSelect={onSelectDate}
-                    />
-                  </td>
-                ))
-              )}
+              ))}
             </tr>
           ))}
         </tbody>
@@ -210,53 +150,6 @@ function DayCell({
       onClick={() => onSelect(date)}
     >
       {date.getDate()}
-    </button>
-  );
-}
-
-function WeekRow({
-  days,
-  visibleMonth,
-  selectedWeek,
-  thisWeek,
-  today,
-  onSelect,
-}: {
-  days: Date[];
-  visibleMonth: Date;
-  selectedWeek: Date;
-  thisWeek: Date;
-  today: Date;
-  onSelect: (weekStart: Date) => void;
-}) {
-  const [monday] = days;
-  if (!monday) return null;
-  const isThisWeek = isSameDay(monday, thisWeek);
-  const selected = isSameDay(monday, selectedWeek);
-  const label = `Week of ${formatWeek(monday, today)}`;
-
-  return (
-    <button
-      type="button"
-      aria-current={isThisWeek ? "date" : undefined}
-      aria-label={isThisWeek ? `${label}, this week` : label}
-      aria-pressed={selected}
-      disabled={monday > thisWeek}
-      className={weekRowVariants({ selected })}
-      onClick={() => onSelect(monday)}
-    >
-      {days.map((date) => (
-        <span
-          key={localDayKey(date)}
-          aria-hidden="true"
-          className={weekDayVariants({
-            today: isSameDay(date, today),
-            outsideMonth: date.getMonth() !== visibleMonth.getMonth(),
-          })}
-        >
-          {date.getDate()}
-        </span>
-      ))}
     </button>
   );
 }

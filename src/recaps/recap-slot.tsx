@@ -9,7 +9,6 @@ import {
 } from "@phosphor-icons/react";
 import {
   Button,
-  Card,
   Menu,
   MenuItem,
   MenuPopup,
@@ -26,7 +25,6 @@ import type { EntryDay } from "../libs/entries/entry-model";
 import type { HabitLane } from "../libs/habits/habit-lanes";
 import { useRecapActions } from "../use-notebook";
 import type { Recap } from "../libs/recaps/recap-schema";
-import { RecapMark, RecapSummary } from "./recap-text";
 import { useRecapRequest } from "./recapping";
 
 export function RecapSlot({
@@ -57,7 +55,12 @@ export function RecapSlot({
   }
 
   const failure =
-    recapping?.kind === "failed" ? <RecapFailure message={recapping.message} /> : null;
+    recapping?.kind === "failed" ? (
+      <p role="alert" className="flex items-center gap-1.5 text-caption text-text-muted">
+        <WarningCircleIcon aria-hidden="true" className="size-4 shrink-0 text-danger" />
+        {recapping.message}
+      </p>
+    ) : null;
   const retry = (
     <Button intent="ghost" size="sm" onClick={request}>
       Try again
@@ -85,7 +88,10 @@ export function RecapSlot({
 
   const generatedAt = new Date(recap.generatedAt);
   return (
-    <Card render={<article aria-label={`Weekly recap, ${week}`} />} className="px-5 py-4">
+    <article
+      aria-label={`Weekly recap, ${week}`}
+      className="border-y border-border bg-surface-hover px-4 py-5 lg:px-6 dark:bg-surface"
+    >
       <h3>
         <button
           type="button"
@@ -94,7 +100,7 @@ export function RecapSlot({
           className="group flex w-full items-center gap-1.5 rounded-detail text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
           onClick={() => save(setRecapCollapsed(recap.id, !recap.collapsed))}
         >
-          <RecapMark />
+          <SparkleIcon aria-hidden="true" weight="fill" className="size-3.5 shrink-0 text-accent" />
           <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
             <span className="text-subhead font-semibold">Weekly recap</span>
             <span className="text-caption font-medium text-text-muted">{week}</span>
@@ -106,7 +112,7 @@ export function RecapSlot({
         </button>
       </h3>
       <div id={summaryId} hidden={recap.collapsed}>
-        <RecapSummary summary={recap.summary} />
+        <p className="mt-2 whitespace-pre-line pointer-fine:select-text">{recap.summary}</p>
         <footer className="mt-3 flex items-center justify-between gap-3 text-micro text-text-muted">
           <span>
             Generated {formatCalendarDate(generatedAt, { now: today })}, {formatTime(generatedAt)}
@@ -148,22 +154,13 @@ export function RecapSlot({
           {retry}
         </div>
       ) : null}
-    </Card>
-  );
-}
-
-export function RecapFailure({ message }: { message: string }) {
-  return (
-    <p role="alert" className="flex items-center gap-1.5 text-caption text-text-muted">
-      <WarningCircleIcon aria-hidden="true" className="size-4 shrink-0 text-danger" />
-      {message}
-    </p>
+    </article>
   );
 }
 
 function SlotRule({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3 px-4 lg:px-6">
       <span aria-hidden="true" className="h-px flex-1 bg-border" />
       {children}
       <span aria-hidden="true" className="h-px flex-1 bg-border" />

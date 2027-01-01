@@ -33,10 +33,7 @@ export function shownTab(): TabName {
  */
 export const $dayOpenCount = atom(0);
 
-/**
- * Counts presses of the Home tab while Home is already showing. Home moves to today itself rather
- * than starting over, so its mode and an edit in progress stay.
- */
+/** Counts presses of the Home tab while Home is already showing, which move it to today. */
 export const $homeTodayRequest = atom(0);
 
 let navigationCount = 0;

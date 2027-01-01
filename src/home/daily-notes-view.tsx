@@ -11,19 +11,15 @@ import { useDayHabits } from "../habits/use-habits";
 import type { DayHabit } from "../libs/habits/habit-queries";
 import type { HabitID } from "../libs/habits/habit-schema";
 import { useWeekRecaps } from "../recaps/recap-queries";
-import type { HomeMode } from "./home-mode-switch";
 import { HomeSidebar } from "./home-sidebar";
 import { MobileTopBar } from "./mobile-top-bar";
 import { SelectionTools } from "../editor/selection-tools";
 import { useEntryEditor } from "../editor/use-entry-editor";
-import { WeekView } from "./week-view";
-import { WeeksView } from "./weeks-view";
+import { DaysView } from "./days-view";
 
 const DAYS_PER_PAGE = 7 * 3;
 
 const NO_DAY_HABITS = new Map<DayKey, DayHabit[]>();
-
-const NO_DATES: Date[] = [];
 
 type DateWindow = { start: Date; days: number };
 
@@ -37,11 +33,10 @@ export function DailyNotesView({ initialDate }: { initialDate?: Date }) {
   const [scrollTargetDate, setScrollTargetDate] = useState(initialDate ?? today);
   const [dateWindow, setDateWindow] = useState(() => windowAround(initialDate ?? today));
   const [scrollRequest, setScrollRequest] = useState(0);
-  const [mode, setMode] = useState<HomeMode>("days");
 
   const dates = useMemo(
-    () => (mode === "days" ? dateRange(dateWindow.start, dateWindow.days) : NO_DATES),
-    [mode, dateWindow.days, dateWindow.start],
+    () => dateRange(dateWindow.start, dateWindow.days),
+    [dateWindow.days, dateWindow.start],
   );
   const days = useHomeEntries(dates);
   const dayNodes = useMemo(() => days.flatMap((day) => day.entries), [days]);
@@ -77,63 +72,36 @@ export function DailyNotesView({ initialDate }: { initialDate?: Date }) {
     setDateWindow((current) => (current === dateWindow ? extended : current));
   };
 
-  const openWeek = (weekStart: Date) => {
-    selectDate(weekStart);
-    setMode("days");
-  };
-
   const followVisibleDate = (date: Date) => {
     setSelectedDate((current) => (isSameDay(current, date) ? current : date));
   };
 
-  const changeMode = (next: HomeMode) => {
-    dispatch({ kind: "commit" });
-    setMode(next);
-  };
-
   return (
     <>
-      <MobileTopBar
-        selectedDate={selectedDate}
+      <MobileTopBar selectedDate={selectedDate} today={today} onSelectDate={selectDate} />
+      <DaysView
+        days={days}
         today={today}
-        mode={mode}
-        onModeChange={changeMode}
-        onSelectDate={selectDate}
+        habitsByDay={habitsByDay}
+        lanesByWeek={lanesByWeek}
+        recapsByWeek={recapsByWeek}
+        editor={editor}
+        onToggleHabit={toggleHabit}
+        scrollRequest={scrollRequest}
+        scrollTarget={scrollTargetDate}
+        onVisibleDateChange={followVisibleDate}
+        onExtendPast={() =>
+          extendWindow({
+            start: addDays(dateWindow.start, -DAYS_PER_PAGE),
+            days: dateWindow.days + DAYS_PER_PAGE,
+          })
+        }
+        onExtendFuture={() =>
+          extendWindow({ ...dateWindow, days: dateWindow.days + DAYS_PER_PAGE })
+        }
       />
-      {mode === "weeks" ? (
-        <WeeksView
-          today={today}
-          selectedDate={selectedDate}
-          scrollRequest={scrollRequest}
-          onOpenWeek={openWeek}
-        />
-      ) : (
-        <WeekView
-          days={days}
-          today={today}
-          habitsByDay={habitsByDay}
-          lanesByWeek={lanesByWeek}
-          recapsByWeek={recapsByWeek}
-          editor={editor}
-          onToggleHabit={toggleHabit}
-          scrollRequest={scrollRequest}
-          scrollTarget={scrollTargetDate}
-          onVisibleDateChange={followVisibleDate}
-          onExtendPast={() =>
-            extendWindow({
-              start: addDays(dateWindow.start, -DAYS_PER_PAGE),
-              days: dateWindow.days + DAYS_PER_PAGE,
-            })
-          }
-          onExtendFuture={() =>
-            extendWindow({ ...dateWindow, days: dateWindow.days + DAYS_PER_PAGE })
-          }
-        />
-      )}
       <HomeSidebar
         selectedDate={selectedDate}
-        mode={mode}
-        onModeChange={changeMode}
         today={today}
         onSelectDate={selectDate}
         onAddEventNote={(date, title) => dispatch({ kind: "addEventNote", date, title })}
