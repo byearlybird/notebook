@@ -1,12 +1,10 @@
-import { IconContext } from "@phosphor-icons/react";
+import { LucideProvider } from "lucide-react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/app";
 import { openAtLaunch } from "./client";
 import { startKeyboardAvoidance } from "./shared/keyboard-inset";
 import { platform } from "./platform/platform";
-
-const ICONS = { size: 24 };
 
 platform.startUpdates();
 const element = document.getElementById("root");
@@ -16,9 +14,9 @@ startKeyboardAvoidance();
 openAtLaunch();
 createRoot(element).render(
   <StrictMode>
-    <IconContext.Provider value={ICONS}>
+    <LucideProvider strokeWidth={1.5}>
       <App />
-    </IconContext.Provider>
+    </LucideProvider>
   </StrictMode>,
 );
 

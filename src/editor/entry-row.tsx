@@ -1,4 +1,5 @@
-import { CheckCircleIcon, CircleIcon } from "@phosphor-icons/react";
+import { CircleIcon } from "lucide-react";
+import { CircleCheckSolidIcon } from "../shared/solid-icons";
 import { cva } from "class-variance-authority";
 import type { MouseEvent, ReactNode } from "react";
 import { KIND_LABEL } from "../libs/entries/entry-model";
@@ -157,7 +158,7 @@ export function EntryRow({
             className="mt-1.5 mr-2 shrink-0 text-text-muted aria-pressed:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
           >
             {selected ? (
-              <CheckCircleIcon weight="fill" className="size-5" />
+              <CircleCheckSolidIcon className="size-5" />
             ) : (
               <CircleIcon className="size-5" />
             )}

@@ -1,4 +1,4 @@
-import { CaretUpDownIcon } from "@phosphor-icons/react";
+import { ChevronsUpDownIcon } from "lucide-react";
 import { useStore } from "@nanostores/react";
 import type { Session } from "@byearlybird/starling-client";
 import {
@@ -132,7 +132,7 @@ function AccountStatus({ session, onOpen, onSignOut }: AccountStatusProps) {
             render={<Button size="sm" intent="secondary" className="min-w-0 justify-between" />}
           >
             <span className="truncate">{email}</span>
-            <CaretUpDownIcon />
+            <ChevronsUpDownIcon />
           </MenuTrigger>
           <MenuPopup side="top">
             <MenuItem onClick={() => onOpen({ kind: "change-password" })}>Change password</MenuItem>

@@ -1,40 +1,36 @@
 import {
   BookOpenIcon,
-  DropIcon,
-  FlowerLotusIcon,
+  DropletIcon,
+  FlowerIcon,
   FootprintsIcon,
   MoonIcon,
-  MusicNoteIcon,
-  PencilSimpleIcon,
+  Music2Icon,
+  PencilIcon,
   PillIcon,
-  PersonSimpleRunIcon,
-  PlantIcon,
-  ToothIcon,
-  BarbellIcon,
-} from "@phosphor-icons/react";
-import type { Icon } from "@phosphor-icons/react";
+  PersonRunningIcon,
+  SproutIcon,
+  ToothbrushIcon,
+  WeightIcon,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { HabitIcon as HabitIconName } from "../libs/habits/habit-schema";
 
 const ICONS = {
   book: BookOpenIcon,
-  run: PersonSimpleRunIcon,
+  run: PersonRunningIcon,
   walk: FootprintsIcon,
-  workout: BarbellIcon,
-  water: DropIcon,
+  workout: WeightIcon,
+  water: DropletIcon,
   pill: PillIcon,
   sleep: MoonIcon,
-  meditate: FlowerLotusIcon,
-  write: PencilSimpleIcon,
-  music: MusicNoteIcon,
-  teeth: ToothIcon,
-  plant: PlantIcon,
-} as const satisfies Record<HabitIconName, Icon>;
+  meditate: FlowerIcon,
+  write: PencilIcon,
+  music: Music2Icon,
+  teeth: ToothbrushIcon,
+  plant: SproutIcon,
+} as const satisfies Record<HabitIconName, LucideIcon>;
 
 export function HabitIcon({ icon, done = false }: { icon: HabitIconName; done?: boolean }) {
   const Glyph = ICONS[icon];
-  return done ? (
-    <Glyph aria-hidden="true" weight="fill" className="text-accent-fill" />
-  ) : (
-    <Glyph aria-hidden="true" />
-  );
+  return <Glyph aria-hidden="true" className={done ? "text-accent-fill" : undefined} />;
 }

@@ -1,4 +1,4 @@
-import { GearIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { SearchIcon, SettingsIcon as GearIcon } from "lucide-react";
 import { ResizeHandle, SidebarNav, SidebarNavGroup, SidebarNavItem } from "@byearlybird/ui";
 import { useState } from "react";
 import { useTabNav, VIEW_TABS } from "./tabs";
@@ -42,7 +42,7 @@ export function NavSidebar() {
         </div>
         <SidebarNavGroup>
           <SidebarNavItem render={<button type="button" />} onClick={openSearch}>
-            <MagnifyingGlassIcon />
+            <SearchIcon />
             Search
             <kbd className="ms-auto font-sans text-caption text-text-disabled">
               {shortcutLabel(SEARCH_SHORTCUT)}

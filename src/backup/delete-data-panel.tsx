@@ -1,4 +1,4 @@
-import { TrashIcon } from "@phosphor-icons/react";
+import { Trash2Icon } from "lucide-react";
 import { Button, Dialog, DialogCancel, Message } from "@byearlybird/ui";
 import { useState } from "react";
 import { DialogForm } from "../shared/dialog-form";
@@ -24,7 +24,7 @@ export function DeleteDataPanel() {
         Deletes every entry, habit and recap in this notebook. Back up first to keep a copy.
       </p>
       <Button intent="outline-danger" size="sm" onClick={() => setStatus("confirming")}>
-        <TrashIcon aria-hidden="true" />
+        <Trash2Icon aria-hidden="true" />
         Delete all data
       </Button>
       {status === "done" && <Message tone="muted">All data deleted.</Message>}

@@ -1,4 +1,4 @@
-import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Button } from "@byearlybird/ui";
 import { cva } from "class-variance-authority";
 import { useMemo, useState } from "react";
@@ -76,7 +76,7 @@ export function MonthCalendar({
             onClick={() => setVisibleMonth((month) => addMonths(month, -1))}
             size="icon-sm"
           >
-            <CaretLeftIcon aria-hidden="true" />
+            <ChevronLeftIcon aria-hidden="true" />
           </Button>
           <Button
             aria-label="Next month"
@@ -84,7 +84,7 @@ export function MonthCalendar({
             onClick={() => setVisibleMonth((month) => addMonths(month, 1))}
             size="icon-sm"
           >
-            <CaretRightIcon aria-hidden="true" />
+            <ChevronRightIcon aria-hidden="true" />
           </Button>
         </div>
       </div>

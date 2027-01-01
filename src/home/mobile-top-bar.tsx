@@ -1,4 +1,4 @@
-import { CaretDownIcon, GearIcon } from "@phosphor-icons/react";
+import { ChevronDownIcon, SettingsIcon as GearIcon } from "lucide-react";
 import { Button, Sheet, SheetPopup, SheetTop } from "@byearlybird/ui";
 import { useState } from "react";
 import { formatMonthYear } from "../utils/date";
@@ -34,7 +34,7 @@ export function MobileTopBar({
             onClick={() => setCalendarOpen(true)}
           >
             {formatMonthYear(selectedDate)}
-            <CaretDownIcon aria-hidden="true" />
+            <ChevronDownIcon aria-hidden="true" />
           </QuietButton>
         </h1>
       </div>

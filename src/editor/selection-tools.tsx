@@ -1,17 +1,17 @@
 import { useStore } from "@nanostores/react";
 import {
-  ArrowCounterClockwiseIcon,
-  CalendarBlankIcon,
+  RotateCcwIcon,
+  CalendarIcon,
   CheckIcon,
-  CheckSquareIcon,
+  SquareCheckIcon,
   CopyIcon,
-  PushPinIcon,
-  PushPinSlashIcon,
+  PinIcon,
+  PinOffIcon,
   SquareIcon,
-  TextIndentIcon,
-  TextOutdentIcon,
-  TrashIcon,
-} from "@phosphor-icons/react";
+  ListIndentIncreaseIcon,
+  ListIndentDecreaseIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { Button } from "@byearlybird/ui";
 import { useEffect, useEffectEvent, useState } from "react";
 import type { EntryNode } from "../libs/entries/entry-model";
@@ -93,7 +93,7 @@ export function SelectionTools({
                   : undefined
               }
             >
-              <TextOutdentIcon />
+              <ListIndentDecreaseIcon />
             </ToolButton>
             <ToolButton
               tool="indent"
@@ -104,14 +104,14 @@ export function SelectionTools({
                   : undefined
               }
             >
-              <TextIndentIcon />
+              <ListIndentIncreaseIcon />
             </ToolButton>
             <ToolButton
               tool="complete"
               label={selection.nextStatus === "incomplete" ? "Reopen" : "Complete"}
               onClick={selection.nextStatus ? () => dispatch({ kind: "tickSelected" }) : undefined}
             >
-              {selection.nextStatus === "incomplete" ? <SquareIcon /> : <CheckSquareIcon />}
+              {selection.nextStatus === "incomplete" ? <SquareIcon /> : <SquareCheckIcon />}
             </ToolButton>
             <ToolButton
               tool="pin"
@@ -120,14 +120,14 @@ export function SelectionTools({
                 selection.nextPinned === null ? undefined : () => dispatch({ kind: "pinSelected" })
               }
             >
-              {selection.nextPinned === false ? <PushPinSlashIcon /> : <PushPinIcon />}
+              {selection.nextPinned === false ? <PinOffIcon /> : <PinIcon />}
             </ToolButton>
             <ToolButton
               tool="moveToDate"
               label="Move to date"
               onClick={selection.dayKey ? () => dispatch({ kind: "askDate" }) : undefined}
             >
-              <CalendarBlankIcon />
+              <CalendarIcon />
             </ToolButton>
             <CopyButton onCopy={copy} />
             <ToolButton
@@ -135,7 +135,7 @@ export function SelectionTools({
               label="Delete"
               onClick={() => dispatch({ kind: "deleteSelected" })}
             >
-              <TrashIcon />
+              <Trash2Icon />
             </ToolButton>
             <ToolDivider />
             <Button intent="ghost" size="sm" onClick={() => dispatch({ kind: "clearSelection" })}>
@@ -206,7 +206,7 @@ function DeletedBar({
           Deleted {plural(count, "entry", "entries")}
         </span>
         <Button intent="ghost" onClick={onUndo}>
-          <ArrowCounterClockwiseIcon />
+          <RotateCcwIcon />
           Undo
         </Button>
       </ToolGroup>

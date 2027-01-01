@@ -1,4 +1,4 @@
-import { CalendarBlankIcon, ListChecksIcon, TrashIcon } from "@phosphor-icons/react";
+import { CalendarIcon, ListTodoIcon, Trash2Icon } from "lucide-react";
 import {
   Button,
   Card,
@@ -83,7 +83,7 @@ export function TasksView() {
     <TabPage title="Tasks" className="gap-6">
       {empty ? (
         <EmptyState
-          icon={ListChecksIcon}
+          icon={ListTodoIcon}
           title="No open tasks"
           detail="Tasks you add show up here until they're done."
         />
@@ -216,12 +216,12 @@ function TaskRow({
         </MenuTrigger>
         <MenuPopup className="min-w-45!">
           <MenuItem disabled={!canMove(task)} onClick={() => onMoveToDate(task)}>
-            <CalendarBlankIcon />
+            <CalendarIcon />
             Move to date…
           </MenuItem>
           <MenuSeparator />
           <MenuItem intent="danger" disabled={hasChildren} onClick={() => onDelete(task)}>
-            <TrashIcon />
+            <Trash2Icon />
             Delete
           </MenuItem>
         </MenuPopup>

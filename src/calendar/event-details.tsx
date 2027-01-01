@@ -1,14 +1,13 @@
 import {
-  ArrowSquareOutIcon,
-  CalendarBlankIcon,
-  CheckCircleIcon,
+  ExternalLinkIcon,
+  CalendarIcon,
   CircleIcon,
   ClockIcon,
   MapPinIcon,
-  QuestionIcon,
+  CircleQuestionMarkIcon,
   UsersIcon,
-  XCircleIcon,
-} from "@phosphor-icons/react";
+} from "lucide-react";
+import { CircleCheckSolidIcon, CircleXSolidIcon } from "../shared/solid-icons";
 import { TextButton } from "@byearlybird/ui";
 import type { ReactNode } from "react";
 import { absurd } from "../utils/result";
@@ -36,7 +35,7 @@ export function EventFacts({
         <span className="text-text-muted"> · {duration(occurrence)}</span>
       </Fact>
       {calendarName !== null && (
-        <Fact icon={<CalendarBlankIcon />} label="Calendar">
+        <Fact icon={<CalendarIcon />} label="Calendar">
           {calendarName}
         </Fact>
       )}
@@ -55,7 +54,7 @@ function DetailFacts({ details }: { details: EventDetails }) {
         </Fact>
       )}
       {link !== null && (
-        <Fact icon={<ArrowSquareOutIcon />} label="Link">
+        <Fact icon={<ExternalLinkIcon />} label="Link">
           <TextButton className="text-left wrap-anywhere" onClick={() => platform.openURL(link)}>
             {new URL(link).host}
           </TextButton>
@@ -121,11 +120,11 @@ const STATUS_COLOR: Record<AttendeeStatus, string> = {
 function StatusIcon({ status }: { status: AttendeeStatus }) {
   switch (status) {
     case "accepted":
-      return <CheckCircleIcon weight="fill" aria-hidden="true" />;
+      return <CircleCheckSolidIcon aria-hidden="true" />;
     case "declined":
-      return <XCircleIcon weight="fill" aria-hidden="true" />;
+      return <CircleXSolidIcon aria-hidden="true" />;
     case "tentative":
-      return <QuestionIcon aria-hidden="true" />;
+      return <CircleQuestionMarkIcon aria-hidden="true" />;
     case "pending":
     case "unknown":
       return <CircleIcon aria-hidden="true" />;

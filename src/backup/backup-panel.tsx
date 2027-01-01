@@ -1,4 +1,4 @@
-import { DownloadSimpleIcon, FileTextIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import { DownloadIcon, FileTextIcon, UploadIcon } from "lucide-react";
 import {
   Button,
   Dialog,
@@ -125,7 +125,7 @@ export function BackupPanel() {
       </p>
       <div className="flex flex-wrap gap-2">
         <Button intent="secondary" size="sm" disabled={busy} onClick={() => void backUp()}>
-          <DownloadSimpleIcon aria-hidden="true" />
+          <DownloadIcon aria-hidden="true" />
           Back up
         </Button>
         <Button
@@ -134,7 +134,7 @@ export function BackupPanel() {
           disabled={busy}
           onClick={() => fileInput.current?.click()}
         >
-          <UploadSimpleIcon aria-hidden="true" />
+          <UploadIcon aria-hidden="true" />
           Restore backup
         </Button>
         <Button intent="secondary" size="sm" disabled={busy} onClick={() => void exportMarkdown()}>
