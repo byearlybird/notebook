@@ -1,7 +1,7 @@
 import type { ReadTx } from "@byearlybird/starling-client/worker";
 import { compareStrings } from "../../utils/compare-strings";
 import { daySpan, localDayKey } from "../../utils/date";
-import type { DayKey, DaySpan } from "../../utils/date";
+import type { DaySpan } from "../../utils/date";
 import { recordsIn } from "../collections";
 import { compareEntries, nestEntries, topLevelEntries } from "./entry-model";
 import type { EntryDay } from "./entry-model";
@@ -18,11 +18,6 @@ export function readHomeRows(tx: ReadTx<EntryCollections>, span: DaySpan | undef
   return rows(tx, "entries", {
     where: { date: { gte: span.first, lte: span.last } },
   }).sort(compareEntries);
-}
-
-export function readEarliestEntryDay(tx: ReadTx<EntryCollections>): DayKey | null {
-  const [earliest] = rows(tx, "entries", { orderBy: { date: "asc" }, limit: 1 });
-  return earliest?.date ?? null;
 }
 
 export function homeDays(rows: Entry[], dates: Date[]): EntryDay[] {

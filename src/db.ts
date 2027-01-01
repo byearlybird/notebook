@@ -5,7 +5,7 @@ import { backUpNotebook, restoreNotebook } from "./libs/backup/backup-actions";
 import { calendarAccountMutators } from "./libs/calendar/calendar-account-actions";
 import { entryMutators } from "./libs/entries/entry-actions";
 import { entryWriteMutators } from "./libs/entries/entry-writes";
-import { readEarliestEntryDay, readHomeRows } from "./libs/entries/entry-queries";
+import { readHomeRows } from "./libs/entries/entry-queries";
 import { habitMutators } from "./libs/habits/habit-actions";
 import { readHabitRows, readHabits } from "./libs/habits/habit-queries";
 import { recapMutators } from "./libs/recaps/recap-actions";
@@ -26,7 +26,6 @@ const Notebook = defineDatabase<NotebookSchema>()({
   privateFields: PRIVATE_FIELDS,
   queries: {
     homeRows: readHomeRows,
-    earliestEntryDay: readEarliestEntryDay,
     pinnedEntries: (tx) => rows(tx, "entries", { where: { pinned: true } }),
     listedTasks: readListedTasks,
     searchableEntries: readSearchableEntries,

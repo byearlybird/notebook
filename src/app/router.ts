@@ -35,7 +35,7 @@ export const $dayOpenCount = atom(0);
 
 /**
  * Counts presses of the Home tab while Home is already showing. Home moves to today itself rather
- * than starting over, so its mode and an edit in progress stay.
+ * than starting over, so an edit in progress stays.
  */
 export const $homeTodayRequest = atom(0);
 

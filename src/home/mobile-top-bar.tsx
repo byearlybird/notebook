@@ -3,8 +3,6 @@ import { Button, Sheet, SheetPopup, SheetTop } from "@byearlybird/ui";
 import { useState } from "react";
 import { formatMonthYear } from "../utils/date";
 import { QuietButton } from "../shared/quiet-button";
-import { HomeModeSwitch, HomeModeToggle } from "./home-mode-switch";
-import type { HomeMode } from "./home-mode-switch";
 import { MonthCalendar } from "../shared/month-calendar";
 import { NotebookSheetButton } from "../notebooks/notebook-switcher";
 import { openSettings } from "../settings/settings-state";
@@ -13,14 +11,10 @@ import { SettingsIcon } from "../settings/settings-icon";
 export function MobileTopBar({
   selectedDate,
   today,
-  mode,
-  onModeChange,
   onSelectDate,
 }: {
   selectedDate: Date;
   today: Date;
-  mode: HomeMode;
-  onModeChange: (mode: HomeMode) => void;
   onSelectDate: (date: Date) => void;
 }) {
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -45,8 +39,6 @@ export function MobileTopBar({
         </h1>
       </div>
       <div className="flex items-center justify-end gap-1">
-        <HomeModeToggle mode={mode} onChange={onModeChange} className="md:hidden" />
-        <HomeModeSwitch mode={mode} onChange={onModeChange} className="mr-2 max-md:hidden" />
         <Button
           intent="ghost"
           size="icon"
@@ -63,11 +55,10 @@ export function MobileTopBar({
 
       <Sheet side="bottom" open={calendarOpen} onOpenChange={setCalendarOpen}>
         <SheetPopup>
-          <SheetTop title={mode === "weeks" ? "Choose a week" : "Choose a date"} />
+          <SheetTop title="Choose a date" />
           <MonthCalendar
             selectedDate={selectedDate}
             today={today}
-            unit={mode === "weeks" ? "week" : "day"}
             onSelectDate={(date) => {
               setCalendarOpen(false);
               onSelectDate(date);
