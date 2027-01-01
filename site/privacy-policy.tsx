@@ -1,7 +1,8 @@
 import { Document, EMAIL, PRIVACY_PATH, TextLink } from "./document";
 import type { Assets } from "./document";
 
-// What the app sends, and who can read it, is in docs/marketing-copy.md.
+// Must stay true of what's encrypted (PRIVATE_FIELDS in src/records.ts) and what a recap sends
+// (server/ai/recap.ts).
 
 export function PrivacyPolicy({ assets }: { assets: Assets }) {
   return (

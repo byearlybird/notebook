@@ -15,8 +15,6 @@ import type { ReactNode } from "react";
 import { APP_URL, Document, EMAIL, MAC_APP_URL, PRIVACY_PATH, TextLink } from "./document";
 import type { Assets } from "./document";
 
-// The facts behind this copy, and what isn't proven yet, are in docs/marketing-copy.md.
-
 const TITLE = "Notebook: write it down. That’s the whole job.";
 const DESCRIPTION =
   "A fresh page every day for notes and tasks. Write something down, and you can search for it later.";
