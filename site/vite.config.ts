@@ -22,7 +22,7 @@ export default defineConfig({
     assetsDir: "notebook/assets",
     // Keeps the favicon a file, as Safari may not show an inlined one
     assetsInlineLimit: 0,
-    // The first with `light-dark()`. Vite's stand-in for older ones ignores `scheme-light`
+    // The oldest with `light-dark()`: what Vite swaps in for older ones ignores `scheme-light`
     cssTarget: ["chrome123", "firefox120", "safari17.5"],
     rolldownOptions: { input: Object.keys(PAGES) },
   },

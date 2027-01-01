@@ -78,6 +78,9 @@ The landing page (`site/`) is a service of its own, `site`, which Railway hosts
 as a static [Website](https://docs.railway.com/websites). `railway.ts` can't
 declare that it's a Website, or its custom domain, `byearlybird.com`.
 
+`site/public/_redirects` sends the bare domain to `/notebook`, as nothing else is on
+it yet. Keep that a 302: browsers would remember a permanent redirect.
+
 To add an environment, such as `stage`, with accounts and data of its own:
 
 1. Run `railway environment new stage`, then `railway environment stage` to link it.
