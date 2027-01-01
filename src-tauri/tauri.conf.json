@@ -42,5 +42,11 @@
       "developmentTeam": "6FQP2S525L",
       "minimumSystemVersion": "18.2"
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDUyQkM1MDc5QzhFNDVFODUKUldTRlh1VEllVkM4VWdVeVd3OUpWenM3SUpmMjFrZWYvcTVvaWo4VlkvUldrTDJDZ1RDRDVEUHgK",
+      "endpoints": ["https://github.com/byearlybird/notebook/releases/latest/download/latest.json"]
+    }
   }
 }

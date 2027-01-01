@@ -60,7 +60,8 @@ is the native keyboard handling.
 
 To release both, set `version` in `src-tauri/tauri.conf.json`, then push a tag to
 match, such as `v0.7.0`. The iOS app goes to TestFlight, and the Mac app, for
-Apple silicon, to a GitHub release as a notarized DMG.
+Apple silicon, to a GitHub release as a notarized DMG, where installed Mac apps
+find it and offer to update.
 
 ## Deploy
 
