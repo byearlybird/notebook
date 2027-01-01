@@ -42,19 +42,25 @@ The dev server (`dev.ts`) runs no service worker, so test offline and install
 behaviour against a build. Reload the page after changing what a web worker
 runs, as hot reloading only updates the page.
 
-## The iOS app
+## The iOS and Mac apps
 
 `src-tauri/` wraps the page in a [Tauri](https://tauri.app) app for iOS 18.2 and
-later. It needs Xcode and Rust, with the `aarch64-apple-ios` and
-`aarch64-apple-ios-sim` targets.
+macOS 15.2, and later. It needs Xcode and Rust and, for iOS, the
+`aarch64-apple-ios` and `aarch64-apple-ios-sim` targets.
 
 ```sh
 bun tauri ios dev "iPhone 17 Pro"   # in a simulator, with hot reloading
 bun tauri ios build                 # carries the page from dist-app/, and uses the live servers
+bun tauri dev                       # the same two, for the Mac
+bun tauri build
 ```
 
-What the app does differently from the web page is in `src/platform/`. `src-tauri/plugins/tauri-plugin-keyboard`
+What the apps do differently from the web page is in `src/platform/`. `src-tauri/plugins/tauri-plugin-keyboard`
 is the native keyboard handling.
+
+To release both, set `version` in `src-tauri/tauri.conf.json`, then push a tag to
+match, such as `v0.7.0`. The iOS app goes to TestFlight, and the Mac app, for
+Apple silicon, to a GitHub release as a notarized DMG.
 
 ## Deploy
 

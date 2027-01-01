@@ -27,6 +27,6 @@ export const tauriPlatform: Platform = {
   tapFeedback() {
     impactFeedback("light").catch((error: unknown) => console.warn("No haptics", error));
   },
-  // New versions come through TestFlight.
+  // The app carries its page, so only a new app brings a new version.
   startUpdates() {},
 };

@@ -13,6 +13,10 @@
     "windows": [
       {
         "title": "Notebook",
+        "width": 1100,
+        "height": 800,
+        "minWidth": 390,
+        "minHeight": 500,
         "disableInputAccessoryView": true
       }
     ],
@@ -30,6 +34,10 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "icon": ["icons/icon.png"],
+    "macOS": {
+      "minimumSystemVersion": "15.2"
+    },
     "iOS": {
       "developmentTeam": "6FQP2S525L",
       "minimumSystemVersion": "18.2"

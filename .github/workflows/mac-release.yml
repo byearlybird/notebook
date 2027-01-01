@@ -1,0 +1,54 @@
+name: Mac release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 60
+    environment: release
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the tag matches the app's version
+        run: |
+          version=$(jq -r .version src-tauri/tauri.conf.json)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match version $version in src-tauri/tauri.conf.json"
+            exit 1
+          fi
+      - uses: oven-sh/setup-bun@v2
+      - run: rustup target add aarch64-apple-darwin
+      - run: bun ci
+      - name: Save the App Store Connect API key
+        run: printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/api-key.p8"
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+      - name: Build, sign and notarize
+        run: |
+          export APPLE_API_KEY_PATH="$RUNNER_TEMP/api-key.p8"
+          bun tauri build --ci --target aarch64-apple-darwin --bundles dmg
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      - name: Check a Mac would open the app
+        # Tauri only warns when it has no credentials to notarize with
+        run: |
+          hdiutil attach "$DMG_DIR"/*.dmg -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg"
+          xcrun stapler validate "$RUNNER_TEMP/dmg/Notebook.app"
+          spctl --assess --type execute --verbose=2 "$RUNNER_TEMP/dmg/Notebook.app"
+          hdiutil detach "$RUNNER_TEMP/dmg"
+        env:
+          DMG_DIR: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg
+      - name: Publish the release
+        run: >-
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+          src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+        env:
+          GH_TOKEN: ${{ github.token }}
