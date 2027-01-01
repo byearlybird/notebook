@@ -96,33 +96,19 @@ None of these is unique alone. Together they make the case: **it asks less of yo
 
 ## 3. The page
 
-The readers are everyday people, not tech people. Say what they can do, not how it works: no servers, file formats or vendor names.
+The tone is kind, plain and a little funny. The readers are everyday people, not tech people. Say what they can do, not how it works: no servers, file formats or vendor names.
 
 ### 1. Hero
 
-**Job:** make the promise, and get the click.
+**Job:** name the problem, answer it, and get the click.
 
-**Option A (my pick)**
+- Heading: **Keep quitting notes apps?**
+- Answer: Write it down. That's the whole job.
+- Body: Notebook gives you a fresh page every day for notes and tasks. You write. It remembers where things are.
+- Button: Start today (opens notebook.byearlybird.com)
+- Under the button: No account needed. Or [get the Mac app](https://github.com/byearlybird/notebook/releases/latest).
 
-- Small line above: A daily notebook for people who quit notes apps
-- Heading: **Write it down. That's the whole job.**
-- Body: Notebook gives you a fresh page every day for notes and tasks. Write something down, and you can search for it later.
-
-**Option B**
-
-- Heading: **Open. Write. Move on.**
-- Body: Notebook opens to today. Type a note or a to-do, and it's saved under the day. You never have to file it.
-
-**Option C**
-
-- Heading: **The notes app you don't have to keep up with.**
-- Body: Write on today's page. Find it later with Search. Skip a week if you like.
-
-**Button, for all three:** Start today (opens notebook.byearlybird.com)
-
-**Under the button:** No account needed. Or [get the Mac app](https://github.com/byearlybird/notebook/releases/latest).
-
-**Why A:** it says what you get, and the small line tells the right reader it's for them. B is catchy, but doesn't say what the app is until the body. C is clear, but sells what you avoid rather than what you do.
+**Why:** it opens with the reader's own problem, then answers in one line.
 
 ### 2. Problem
 
@@ -132,33 +118,40 @@ The readers are everyday people, not tech people. Say what they can do, not how 
 
 **Body:**
 
-You made the folders. You picked the tags. You copied the same to-dos from one list to the next.
+You made the folders. You picked the tags. There may have been a color system.
 
 Then you got busy and missed a week. Opening the app felt like being behind, so you stopped opening it.
 
-**Link:** none
+### 3. Features
 
-### 3. Benefits
+**Job:** show how the app takes the upkeep away. Each sits beside a picture of it.
 
-**Job:** show how the app takes the upkeep away.
+**Today: Every thought already has a place.**
+Notebook opens to today. Dinner plans, a work thing, what the vet said: it all goes on the same page, saved under the day you wrote it.
 
-**Section heading:** Less to look after
+**Review: Catch up on old tasks, one at a time.**
+Review shows you each one you didn't get to. Do it, move it, skip it or delete it. Deleting counts as progress.
 
-**1. Every thought already has a place.**
-Notebook opens to today. Write a line and it's saved under that day, so you don't have to pick a folder.
+**Search: Find it later without filing it now.**
+You had great soup somewhere in October. Type "soup" in Search to see every note and task that mentions it, and the day you wrote each one.
 
-**2. Catch up on old tasks, one at a time.**
-Review shows you each one you didn't get to. Do it, move it, delete it or skip it. The rest stay together in Tasks, so you don't have to hunt for them.
+**Habits: Skip a week. Nothing nags you.**
+You won't get reminders, and there's no streak to break. Go on vacation. Today's page will be ready when you're back.
 
-**3. Find it later without filing it now.**
-You don't need to remember where you put something. Type a word in Search to see the notes and tasks that have it, and the day each one is from.
+**Smaller features, under "There's more, if you want it."**
 
-**4. Skip a week. Nothing nags you.**
-You won't get reminders, and there's no streak to break. Come back when you like, and today's page is ready.
+- Recap: Tap it for a short look back at your week.
+- Calendar: See your calendar next to your notes.
+- Notebooks: Keep work and home apart, if that helps.
+- Works offline: Write on a plane, in a basement or at the cabin.
+- Yours to keep: Save everything you wrote as Markdown, a plain text file.
+- Phone and computer: Use it in your browser, or get the Mac app.
 
-**Small line under all four:** Want more? Add habits, see your calendar, or tap Recap for a short look back at your week.
+**Steps, under "How to use a notebook"**
 
-**Link:** none
+1. Open today's page: Tap Start today, then "Not now" if it asks you to sign in.
+2. Write something: Anything. "Buy milk" counts.
+3. Close it: It's saved. Go do something else.
 
 ### 4. Privacy
 
@@ -166,7 +159,7 @@ You won't get reminders, and there's no streak to break. Come back when you like
 
 **Heading:** We can't read the notes you sync.
 
-**Body:** When you make an account, your notes are locked before they reach us. We can't open them.
+**Body:** When you make an account, your notes are locked before they reach us. We can't open them, even if we're curious.
 
 **Small line:** The one exception is Recap. When you tap it, an AI service reads that week's notes, tasks and habits to write your recap. It never runs by itself.
 
@@ -195,13 +188,17 @@ Any computer or phone with an up-to-date browser. There's also a Mac app, for up
 Yes. You can save your notes, tasks and habits as Markdown, a plain text file, any time.
 
 **What does it cost?**
-[NEEDS: price, and whether it will change]
+It's free right now. Someday we plan to charge about $29 a year, but we won't ask for money until we're confident it's worth it.
+
+If you're here before then, you'll get a lower price. We're called Early Bird, so it seemed only fair.
 
 **What if I forget my password?**
 You'll get a recovery code when you sign up. Keep it somewhere safe. If you forget your password, you'll need that code to open your notes, and we can't look it up for you.
 
 **Who makes it?**
-Early Bird. [NEEDS: one or two sentences about who that is and why you made it] Questions? [NEEDS: support email]
+Early Bird Studio, LLC. Or rather, me. I'm Nick Murphy.
+
+Found a problem, or have an idea? Write to me at hello@byearlybird.com.
 
 ### 6. Close
 
@@ -231,9 +228,9 @@ Early Bird. [NEEDS: one or two sentences about who that is and why you made it] 
 
 1. The first thing "Start today" shows is a "Sign in" box. Should new visitors skip it, so the page's "no account needed" holds up?
 2. Should the app warn people in Safari that notes without an account can be cleared? The page does, but few will read that far.
-3. What does it cost, now and later? The code has no payments. [NEEDS: price]
-4. Who makes it, in your words? The repository says only "Early Bird". [NEEDS: maker]
-5. What support address should the page give? The app says "Contact support" but shows no address. [NEEDS: support email]
+3. Who counts as an early adopter, and what do they pay? The page promises them less than the planned $29 a year. The code has no payments, and we have no record of people who use it without an account.
+4. Why did you make it? A sentence or two in your own words would help the "Who makes it?" answer.
+5. Does hello@byearlybird.com receive mail? It has to before the page goes live. The app says "Contact support" but shows no address.
 6. Is there a public TestFlight link? [NEEDS: link, or leave iPhone out]
 7. Where will the privacy policy live? [NEEDS: link]
 

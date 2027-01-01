@@ -8,3 +8,13 @@
 @source not "../.claude";
 @source not "../src";
 @source not "../src-tauri";
+
+@theme {
+  --animate-sunrise: sunrise 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+  @keyframes sunrise {
+    from {
+      translate: 0 18rem;
+    }
+  }
+}

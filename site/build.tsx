@@ -61,6 +61,7 @@ const page = (
       fonts: preloadedFonts.toSorted(),
       icon: await copyAsset(`${ROOT}/favicon.png`),
       preview: await copyAsset(`${ROOT}/docs/screenshot.png`),
+      phone: await copyCloseUp("phone"),
       closeUps: {
         today: await copyCloseUp("today"),
         review: await copyCloseUp("review"),
