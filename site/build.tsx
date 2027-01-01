@@ -71,4 +71,6 @@ const page = (
     }}
   />
 );
+// Nothing else is on the domain. Temporary, as browsers would remember a permanent one
+await Bun.write(`${DIST}/_redirects`, `/ ${BASE} 302\n`);
 await Bun.write(`${DIST}${BASE}/index.html`, `<!doctype html>${renderToStaticMarkup(page)}`);
