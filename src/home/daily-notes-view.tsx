@@ -15,7 +15,7 @@ import { HomeSidebar } from "./home-sidebar";
 import { MobileTopBar } from "./mobile-top-bar";
 import { SelectionTools } from "../editor/selection-tools";
 import { useEntryEditor } from "../editor/use-entry-editor";
-import { WeekView } from "./week-view";
+import { DaysView } from "./days-view";
 
 const DAYS_PER_PAGE = 7 * 3;
 
@@ -79,7 +79,7 @@ export function DailyNotesView({ initialDate }: { initialDate?: Date }) {
   return (
     <>
       <MobileTopBar selectedDate={selectedDate} today={today} onSelectDate={selectDate} />
-      <WeekView
+      <DaysView
         days={days}
         today={today}
         habitsByDay={habitsByDay}

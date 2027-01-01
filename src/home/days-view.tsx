@@ -21,7 +21,7 @@ const NO_HABITS: DayHabit[] = [];
 
 const EXTEND_THRESHOLD_PX = 600;
 
-export function WeekView({
+export function DaysView({
   days,
   today,
   habitsByDay,
