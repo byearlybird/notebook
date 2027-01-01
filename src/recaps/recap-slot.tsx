@@ -9,7 +9,6 @@ import {
 } from "@phosphor-icons/react";
 import {
   Button,
-  Card,
   Menu,
   MenuItem,
   MenuPopup,
@@ -84,7 +83,11 @@ export function RecapSlot({
 
   const generatedAt = new Date(recap.generatedAt);
   return (
-    <Card render={<article aria-label={`Weekly recap, ${week}`} />} className="px-5 py-4">
+    // Cancels the page's side padding, so the band runs edge to edge with its text under the days'.
+    <article
+      aria-label={`Weekly recap, ${week}`}
+      className="-mx-4 border-y border-border bg-surface-hover px-4 py-5 lg:-mx-6 lg:px-6 dark:bg-surface"
+    >
       <h3>
         <button
           type="button"
@@ -147,7 +150,7 @@ export function RecapSlot({
           {retry}
         </div>
       ) : null}
-    </Card>
+    </article>
   );
 }
 
