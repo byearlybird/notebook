@@ -1,4 +1,4 @@
-import { ChevronsUpDownIcon, CheckIcon, SettingsIcon, NotebookIcon, PlusIcon } from "lucide-react";
+import { CheckIcon, NotebookIcon, PencilIcon, PlusIcon } from "lucide-react";
 import {
   Button,
   Sheet,
@@ -30,7 +30,6 @@ export function NotebookMenu() {
       >
         <NotebookIcon />
         <span className="min-w-0 flex-1 truncate text-left font-semibold">{open.name}</span>
-        <ChevronsUpDownIcon className="text-text-muted" />
       </MenuTrigger>
       <MenuPopup className="min-w-56">
         {listed.map((notebook) => (
@@ -45,7 +44,7 @@ export function NotebookMenu() {
           New notebook
         </MenuItem>
         <MenuItem onClick={openNotebookSettings}>
-          <SettingsIcon />
+          <PencilIcon />
           Manage notebooks
         </MenuItem>
       </MenuPopup>

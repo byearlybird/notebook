@@ -1,5 +1,5 @@
 import { SearchIcon, SettingsIcon as GearIcon } from "lucide-react";
-import { ResizeHandle, SidebarNav, SidebarNavGroup, SidebarNavItem } from "@byearlybird/ui";
+import { Button, ResizeHandle, SidebarNav, SidebarNavGroup, SidebarNavItem } from "@byearlybird/ui";
 import { useState } from "react";
 import { useTabNav, VIEW_TABS } from "./tabs";
 import { shortcutLabel } from "../libs/entries/entry-keys";
@@ -37,9 +37,6 @@ export function NavSidebar() {
           columns, which `md:pt-5` in app.tsx sets: change one with the others. */}
       <div className="h-8 shrink-0 pointer-coarse:h-6.5" />
       <SidebarNav className="min-h-0 flex-1 px-3 pt-2 pb-6">
-        <div className="mb-3">
-          <NotebookMenu />
-        </div>
         <SidebarNavGroup>
           <SidebarNavItem render={<button type="button" />} onClick={openSearch}>
             <SearchIcon />
@@ -58,17 +55,17 @@ export function NavSidebar() {
         <div className="-mx-3 mt-6 min-h-0 flex-1 overflow-y-auto px-3">
           <NavPinned />
         </div>
-        <div className="border-t border-border pt-3">
-          <SidebarNavItem
-            render={<button type="button" />}
-            aria-haspopup="dialog"
-            onClick={openSettings}
-          >
+        <div className="flex items-center gap-1 border-t border-border pt-3">
+          <div className="min-w-0 flex-1">
+            <NotebookMenu />
+          </div>
+          <Button intent="ghost" size="icon" aria-haspopup="dialog" onClick={openSettings}>
+            {/* Not an aria-label, which would hide the icon's "needs attention". */}
+            <span className="sr-only">Settings</span>
             <SettingsIcon>
               <GearIcon />
             </SettingsIcon>
-            Settings
-          </SidebarNavItem>
+          </Button>
         </div>
       </SidebarNav>
       <ResizeHandle
