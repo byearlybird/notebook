@@ -27,6 +27,7 @@ bun dev         # the page at http://localhost:1420
 bun check       # format, lint and types
 bun run test
 bun run build   # build to dist/
+bun run build:site   # build the landing page in site/ to dist-site/
 bun start       # serve the build, given an OpenAI key
 ```
 

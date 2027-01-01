@@ -7,6 +7,7 @@
 /* Tailwind scans the whole repo, and the skills hold class names as examples. */
 @source not "../.agents";
 @source not "../.claude";
+@source not "../site";
 @source not "../src-tauri";
 
 :root {
