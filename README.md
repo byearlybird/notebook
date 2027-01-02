@@ -28,16 +28,12 @@ bun check       # format, lint and types
 bun run test
 bun run build   # build to dist/
 bun run build:site   # build the landing page in site/ to dist-site/
-bun start       # serve the build, given an OpenAI key
+bun start       # serve the build, given an OpenAI key and an admin password
 ```
 
-Two features need setting up; without them the page still works, signed out:
-
-- Sign-in and sync, on port 3000: clone
-  [Starling](https://github.com/byearlybird/starling) and follow its README.
-- Weekly recaps: `OPENAI_API_KEY=…` in `.env`.
-
-A build uses the Starling at `STARLING_URL`, or the local one if that's unset.
+Weekly recaps need `OPENAI_API_KEY=…` in `.env`. Accounts and what they sync are
+kept in `data/`, and Starling's dashboard is at `/starling/admin`, whose password
+in development is in `dev.ts`.
 
 The dev server (`dev.ts`) runs no service worker, so test offline and install
 behaviour against a build. Reload the page after changing what a web worker
@@ -66,7 +62,7 @@ find it and offer to update.
 
 ## Deploy
 
-It runs on Railway, in one project with its Starling. A push to `main` deploys
+It runs on Railway, as one service that runs its Starling too. A push to `main` deploys
 once its tests pass.
 
 `.railway/railway.ts` declares the project. Pushing doesn't apply a change to it;
@@ -81,10 +77,9 @@ To add an environment, such as `stage`, with accounts and data of its own:
 
 1. Run `railway environment new stage`, then `railway environment stage` to link it.
 2. Plan and apply.
-3. Set `OPENAI_API_KEY` on the `notebook` service, and `ADMIN_PASSWORD`, of at
-   least 12 characters, on `starling`. Neither starts without its own.
-4. Generate a domain for each service, then redeploy `notebook`, which is built
-   with Starling's address and won't build without one.
+3. Set `OPENAI_API_KEY` and `ADMIN_PASSWORD`, of at least 12 characters, on the
+   `notebook` service, which won't start without them.
+4. Generate a domain for each service.
 5. Run `railway environment production` to link production again.
 
 To set the project up from nothing, run `railway init --name notebook`, then
@@ -97,7 +92,8 @@ Custom domains are added in Railway too.
 
 The notebook keeps its records in [StarlingDB](https://starlingdb.dev), a
 local-first database, and signs in and syncs through
-[Starling](https://github.com/byearlybird/starling), a server written for it:
+[Starling](https://github.com/byearlybird/starling), a server written for it,
+which the notebook's own server runs at `/starling`:
 
 - **Local first.** Reads and writes go to a StarlingDB file on the device.
 - **End-to-end encrypted.** Private fields are encrypted on the device, before
@@ -108,9 +104,10 @@ local-first database, and signs in and syncs through
 
 ## Where things live
 
-`server/` serves the built page and its `/api/`: calendars, and the few features
-needing a model (`server/ai`). It keeps no data, logs none of the text it's sent,
-and reads no session but to check a calendar request's. `src/libs/recaps/recap-api.ts`
+`server/` serves the built page, Starling at `/starling`, and its `/api/`:
+calendars, and the few features needing a model (`server/ai`). Beyond what
+Starling keeps, it stores no data, logs none of the text it's sent, and reads no
+session but to check a calendar request's. `src/libs/recaps/recap-api.ts`
 is what the page and server send each other for a recap.
 
 Each notebook is a StarlingDB file of its own, and a home database lists them:

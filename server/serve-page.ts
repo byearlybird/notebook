@@ -1,18 +1,16 @@
 /**
  * Scripts, styles and fonts load only from this origin, so an injected script could not load code
- * from elsewhere, and the page connects only to its own /api/ and to Starling. Not to Starling
- * through /api/: its sign-in limits count by IP address, and there every user would come from this
- * server's. 'wasm-unsafe-eval' lets it compile StarlingDB.
+ * from elsewhere, and the page connects only to this server: its /api/ and its Starling.
+ * 'wasm-unsafe-eval' lets it compile StarlingDB.
  */
-const contentSecurityPolicy = (starlingURL: string) =>
-  [
-    "default-src 'self'",
-    "script-src 'self' 'wasm-unsafe-eval'",
-    "worker-src 'self'",
-    `connect-src 'self' ${starlingURL}`,
-    "style-src 'self' 'unsafe-inline'",
-    "frame-ancestors 'none'",
-  ].join("; ");
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "worker-src 'self'",
+  "connect-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "frame-ancestors 'none'",
+].join("; ");
 
 const COMPRESSIBLE = /\.(js|css|html|wasm|webmanifest)$/;
 
@@ -29,11 +27,7 @@ type PageFile = {
  * file gets the page, which shows the route, unless it looks like a file: a device updating while a
  * deploy lands would otherwise keep the page's HTML in place of a script.
  */
-export async function loadPage(
-  directory: string,
-  starlingURL: string,
-): Promise<(request: Request) => Response> {
-  const policy = contentSecurityPolicy(starlingURL);
+export async function loadPage(directory: string): Promise<(request: Request) => Response> {
   const files = new Map<string, PageFile>();
   for await (const path of new Bun.Glob("**/*").scan(directory)) {
     const file = Bun.file(`${directory}/${path}`);
@@ -57,7 +51,7 @@ export async function loadPage(
     const namesFile = pathname.slice(pathname.lastIndexOf("/")).includes(".");
     const file = files.get(pathname) ?? (namesFile ? undefined : page);
     if (file === undefined) return new Response("Not found", { status: 404 });
-    return answerWith(file, request, cacheControl(pathname), policy);
+    return answerWith(file, request, cacheControl(pathname));
   };
 }
 
@@ -66,13 +60,13 @@ function cacheControl(pathname: string): string {
   return pathname.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache";
 }
 
-function answerWith(file: PageFile, request: Request, caching: string, policy: string): Response {
+function answerWith(file: PageFile, request: Request, caching: string): Response {
   const headers = new Headers({
     "content-type": file.type,
     "cache-control": caching,
     etag: file.etag,
     vary: "accept-encoding",
-    "content-security-policy": policy,
+    "content-security-policy": CONTENT_SECURITY_POLICY,
     "x-content-type-options": "nosniff",
     "referrer-policy": "same-origin",
   });

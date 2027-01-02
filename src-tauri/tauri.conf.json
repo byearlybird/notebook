@@ -25,7 +25,7 @@
         "default-src": "'self'",
         "script-src": "'self' 'wasm-unsafe-eval'",
         "worker-src": "'self'",
-        "connect-src": "'self' ipc: http://ipc.localhost https://notebook-sync.byearlybird.com",
+        "connect-src": "'self' ipc: http://ipc.localhost https://notebook.byearlybird.com",
         "style-src": "'self' 'unsafe-inline'"
       },
       "dangerousDisableAssetCspModification": ["style-src"]

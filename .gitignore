@@ -5,6 +5,9 @@ dist-site
 *.log
 .DS_Store
 
+# Starling's accounts and databases, in development
+/data
+
 # Secrets
 .env
 *.p8
