@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import type { Entry } from "../src/libs/entries/entry-schema";
 import {
   $unsavedMoves,
@@ -125,6 +125,8 @@ test("a new row added after a row just nested shows behind it, not at its old pl
   expect(under.map((row) => row.text)).toEqual(["nested", "added"]);
 });
 
+afterEach(() => $unsavedMoves.set([]));
+
 function nestedUnder(parentId: string, id: string): UnsavedMove {
   return { id, parentId, position: { kind: "end" } };
 }
@@ -134,10 +136,10 @@ test("a move whose write moved nothing stops showing at once", async () => {
   const write = Promise.resolve(false);
 
   showMoveUntilSaved(move, write);
-  expect($unsavedMoves.get()).toContain(move);
+  expect($unsavedMoves.get()).toEqual([move]);
   await write;
 
-  expect($unsavedMoves.get()).not.toContain(move);
+  expect($unsavedMoves.get()).toEqual([]);
 });
 
 test("a move shows until a read finds its row under the new parent", () => {
@@ -146,21 +148,21 @@ test("a move shows until a read finds its row under the new parent", () => {
   showMoveUntilSaved(move, new Promise(() => {}));
 
   confirmUnsaved([row]);
-  expect($unsavedMoves.get()).toContain(move);
+  expect($unsavedMoves.get()).toEqual([move]);
 
   confirmUnsaved([{ ...row, parentId: move.parentId }]);
-  expect($unsavedMoves.get()).not.toContain(move);
+  expect($unsavedMoves.get()).toEqual([]);
 });
 
-test("a committed move outlasts reads without its row, and no read with it", async () => {
+test("once its write commits, a move stops showing at the first read that has its row", async () => {
   const move = nestedUnder("parent", "committed");
   const write = Promise.resolve(true);
   showMoveUntilSaved(move, write);
   await write;
 
   confirmUnsaved([stored("other", "a0")]);
-  expect($unsavedMoves.get()).toContain(move);
+  expect($unsavedMoves.get()).toEqual([move]);
 
   confirmUnsaved([stored("committed", "a1")]);
-  expect($unsavedMoves.get()).not.toContain(move);
+  expect($unsavedMoves.get()).toEqual([]);
 });

@@ -63,7 +63,7 @@ test("edits to different entries are undone last first, and redone in order", as
   expect(await outline()).toEqual(["oat milk", "rye bread"]);
 });
 
-test("a new edit leaves nothing to redo, but closing a row does", async () => {
+test("a new edit leaves nothing to redo, but one that changes only the space around the text keeps it", async () => {
   const milk = note("milk");
   await insertAll(space, [milk]);
   await retype(milk.id, "oat milk");

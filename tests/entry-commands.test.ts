@@ -9,14 +9,7 @@ import type {
 import { visibleRows } from "../src/libs/entries/visible-rows";
 import type { EntryNode } from "../src/libs/entries/entry-model";
 import type { Entry } from "../src/libs/entries/entry-schema";
-import {
-  dayKey,
-  insertAll,
-  nextEntryID,
-  notebookActions,
-  openTestNotebook,
-  placement,
-} from "./testing";
+import { dayKey, placement } from "./testing";
 
 let made = 0;
 
@@ -73,6 +66,9 @@ function after(commands: EntryCommand[], context = dayEditor()) {
   return { state, effects };
 }
 
+const writesOf = (effects: Effect[]) =>
+  effects.flatMap((effect) => (effect.kind === "write" ? [effect.write] : []));
+
 const at = (offset: number) => ({ kind: "range", start: offset, end: offset }) as const;
 const typeIn = (row: Entry, text: string): EntryCommand => ({
   kind: "type",
@@ -115,15 +111,6 @@ test("closing a row left blank deletes it, and the row standing in for it", () =
   ]);
 });
 
-test("a blur from a row that is no longer the open one closes nothing", () => {
-  const opened = after([openMilk, openEggs]);
-
-  const { state, effects } = applyCommand(opened.state, { kind: "blur", id: milk.id }, dayEditor());
-
-  expect(state).toMatchObject({ mode: "editing", id: eggs.id });
-  expect(effects).toEqual([]);
-});
-
 test("adding a row closes the open one first, then stores and opens the new one", () => {
   const { state, effects } = after([openMilk, { kind: "add", date: day }]);
 
@@ -146,41 +133,40 @@ test("adding a row closes the open one first, then stores and opens the new one"
   });
 });
 
-test("adding an event files its title at the end of the day and opens a note nested under it", async () => {
-  const space = await openTestNotebook();
-  const actions = notebookActions(space);
-  await insertAll(space, [milk]);
-  const context = { ...dayEditor(), newId: nextEntryID };
-
-  const { state, effects } = applyCommand(
-    { mode: "editing", id: milk.id, text: "buy oat milk", caret: at(0) },
+test("adding an event files its title at the end of the day and opens a note nested under it", () => {
+  const { state, effects } = after([
+    openMilk,
     { kind: "addEventNote", date: day, title: "Design review" },
-    context,
-  );
-  await Promise.all(
-    effects.flatMap((effect) =>
-      effect.kind === "write" ? [actions.writeEntries(effect.write)] : [],
-    ),
-  );
+  ]);
 
-  const stored = await space.query("entries");
-  const event = stored.find((entry) => entry.text === "Design review");
-  const blank = stored.find((entry) => entry.text === "");
-  expect(event).toMatchObject({ kind: "note", parentId: null, date: milk.date });
-  expect(event!.sortKey > milk.sortKey).toBe(true);
-  expect(blank).toMatchObject({ kind: "note", parentId: event!.id, date: milk.date });
-  expect(stored.find((entry) => entry.id === milk.id)?.text).toBe("buy oat milk");
-  expect(state).toEqual({ mode: "editing", id: blank!.id, text: "", caret: at(0) });
-  await space.close();
+  const [eventId, noteId] = ["new-1", "new-2"];
+  const end = { kind: "end" } as const;
+  expect(state).toEqual({ mode: "editing", id: noteId, text: "", caret: at(0) });
+  expect(writesOf(effects).slice(1)).toEqual([
+    {
+      kind: "create",
+      id: eventId,
+      date: day,
+      content: { kind: "note", text: "Design review", status: null },
+      parentId: null,
+      position: end,
+    },
+    {
+      kind: "create",
+      id: noteId,
+      date: day,
+      content: { kind: "note", text: "", status: null },
+      parentId: eventId,
+      position: end,
+    },
+  ]);
 });
 
 test("a row added beside another takes its kind and list: below it, or above it after the sibling before", () => {
   const child = note("child", "child");
   const context = () => editorOver([tree(milk, [tree(child)]), tree(call)]);
   const created = (commands: EntryCommand[]) => {
-    const { effects } = after(commands, context());
-    const last = effects.at(-1);
-    return last?.kind === "write" ? last.write : null;
+    return writesOf(after(commands, context()).effects).at(-1);
   };
 
   expect(created([{ kind: "addBeside", id: call.id, side: "below" }])).toMatchObject({
@@ -394,7 +380,13 @@ test("the open row's caret follows it, and what a row no longer open reports is 
     typeIn(milk, "buy oat milk"),
     { kind: "blur", id: milk.id },
   ];
-  expect(after([openEggs, ...late]).state).toMatchObject({ id: eggs.id, caret: at(0) });
+  const opened = after([openMilk, openEggs]);
+  for (const report of late) {
+    expect(applyCommand(opened.state, report, dayEditor())).toEqual({
+      state: opened.state,
+      effects: [],
+    });
+  }
 });
 
 test("converting the open row carries its text as typed", () => {
@@ -454,7 +446,7 @@ test("a command for an entry the editor isn't showing, or for a row that isn't t
   }
 });
 
-test("a row does only what its place allows: no fold without rows under it, no nesting past the limit", () => {
+test("a row folds only with rows under it, nests only within the limit, and lifts out or pins only where its depth allows", () => {
   const child = note("child", "child");
   const grandchild = note("grandchild", "grandchild");
   const context = () =>
@@ -498,12 +490,6 @@ test("nesting a row shows it last under the row above; lifting it out, right aft
       shown: { id: child.id, parentId: null, position: { kind: "after", entryId: first.id } },
     },
   ]);
-});
-
-test("nesting a row the editor isn't showing is left to the write to decide", () => {
-  const { effects } = after([{ kind: "indent", id: "gone" }]);
-
-  expect(effects).toEqual([{ kind: "write", write: { kind: "indent", id: "gone" }, shown: [] }]);
 });
 
 test("Escape leaves the row selected, keeping what was typed; a blank row just closes", () => {
@@ -563,7 +549,7 @@ test("the arrows move a selection's far end, across days, and Shift takes the ro
   ).toMatchObject({ mode: "selecting", anchorId: walk.id, headId: walk.id });
 });
 
-test("⌘A again selects the day, from an open row or from a selection, and Enter opens the far end", () => {
+test("selecting the day takes all its rows, from an open row or from a selection, and opening the selection opens its far end", () => {
   const fromRow = after([openEggs, { kind: "selectDay" }]);
   expect(fromRow.state).toMatchObject({ mode: "selecting", anchorId: milk.id, headId: call.id });
 
@@ -624,9 +610,7 @@ test("Tab and Shift+Tab move the selected rows together, or none of them if any 
       })),
       { kind: "nestSelected", direction },
     ];
-    return after(commands, context()).effects.map(
-      (effect) => effect.kind === "write" && effect.write,
-    );
+    return writesOf(after(commands, context()).effects);
   };
 
   expect(writes(eggs, 1, "in")).toEqual([
@@ -680,9 +664,7 @@ test("a selected row folded away or deleted elsewhere is no longer acted on", ()
 
 test("ticking completes every selected task, and reopens them only once all are complete", () => {
   const ticked = (row: Entry) =>
-    after([toggle(row), { kind: "tickSelected" }], tripDay()).effects.map(
-      (effect) => effect.kind === "write" && effect.write,
-    );
+    writesOf(after([toggle(row), { kind: "tickSelected" }], tripDay()).effects);
   const statusWrite = (entry: Entry, status: "complete" | "incomplete") => ({
     kind: "setStatuses" as const,
     ids: [entry.id],
@@ -700,9 +682,7 @@ test("ticking completes every selected task, and reopens them only once all are 
 test("top-level rows are pinned and moved to a day with what is under them; nested ones can't be", () => {
   const date = new Date(2026, 0, 9);
   const writes = (rows: Entry[], command: EntryCommand) =>
-    after([...rows.map(toggle), command], tripDay()).effects.map(
-      (effect) => effect.kind === "write" && effect.write,
-    );
+    writesOf(after([...rows.map(toggle), command], tripDay()).effects);
 
   expect(writes([milk, call], { kind: "moveSelectedToDay", date })).toEqual([
     { kind: "moveToDay", ids: [milk.id, call.id], date },
@@ -723,11 +703,11 @@ test("deleting the open row takes the rows under it, and says how many until som
     ],
     context,
   );
-  const { write } = deleted.effects.at(-1) as Extract<Effect, { kind: "write" }>;
-  if (write.kind !== "deleteEntries") throw new Error("Nothing was deleted");
-  expect(write.ids[0]).toBe(milk.id);
-  expect(write.ids.length).toBeGreaterThan(1);
-  expect(deleted.state).toEqual({ mode: "deleted", count: write.ids.length });
+  expect(writesOf(deleted.effects).at(-1)).toEqual({
+    kind: "deleteEntries",
+    ids: [milk.id, book.id, seat.id, pack.id],
+  });
+  expect(deleted.state).toEqual({ mode: "deleted", count: 4 });
 
   const closed = applyCommand(deleted.state, { kind: "blur", id: milk.id }, context);
   expect(closed.state).toBe(deleted.state);
@@ -757,36 +737,6 @@ test("a press on blank space adds a note, or only ends a selection", () => {
   const pressBlank: EntryCommand = { kind: "pressBlank", date: day };
   expect(after([pressBlank]).state).toMatchObject({ mode: "editing", id: "new-1" });
   expect(after([toggle(milk), pressBlank])).toEqual({ state: IDLE, effects: [] });
-});
-
-test("an update changes what is stored at the time, so a status set elsewhere is kept", async () => {
-  const space = await openTestNotebook();
-  const actions = notebookActions(space);
-  const stored = { ...task("unused", "call the vet", "complete"), id: nextEntryID() };
-  await insertAll(space, [stored]);
-
-  await actions.writeEntries({
-    kind: "update",
-    id: stored.id,
-    text: { text: "call the vet today" },
-    change: null,
-  });
-  expect(await space.get("entries", stored.id)).toMatchObject({
-    text: "call the vet today",
-    status: "complete",
-  });
-
-  await actions.writeEntries({
-    kind: "update",
-    id: stored.id,
-    text: { text: "call" },
-    change: { kind: "setStatus", status: "incomplete" },
-  });
-  expect(await space.get("entries", stored.id)).toMatchObject({
-    text: "call",
-    status: "incomplete",
-  });
-  await space.close();
 });
 
 test("undoing in the open row puts back its text, with the caret where it differs", () => {

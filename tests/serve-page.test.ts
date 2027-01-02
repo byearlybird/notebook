@@ -48,7 +48,7 @@ test("a browser that takes gzip gets the same file gzipped", async () => {
 });
 
 test("the page can't be framed, and connects only to itself and Starling", () => {
-  const policy = get("/").headers.get("content-security-policy");
-  expect(policy).toContain("frame-ancestors 'none'");
-  expect(policy).toContain("connect-src 'self' https://starling.example.com;");
+  const directives = get("/").headers.get("content-security-policy")?.split("; ");
+  expect(directives).toContain("frame-ancestors 'none'");
+  expect(directives).toContain("connect-src 'self' https://starling.example.com");
 });

@@ -41,8 +41,6 @@ function on(calendar: ParsedCalendar, day: Date): CalendarEvent[] {
 const titlesOn = (calendar: ParsedCalendar, day: Date) =>
   on(calendar, day).map((event) => event.title);
 
-const dayOf = (ms: number) => new Date(ms);
-
 test("an all-day event shows on each day it covers, its end date exclusive", () => {
   const calendar = feed([
     `
@@ -97,7 +95,7 @@ DTEND;TZID=America/New_York:20261027T094500
   );
   // 9am in New York is 1pm UTC until the clocks change on November 1st.
   const startMs = Date.UTC(2026, 9, 27, 13, 0);
-  expect(on(calendar, dayOf(startMs))).toEqual([
+  expect(on(calendar, new Date(startMs))).toEqual([
     { kind: "timed", title: "Dentist", startMs, endMs: Date.UTC(2026, 9, 27, 13, 45) },
   ]);
 });
@@ -130,20 +128,20 @@ DTSTART:20261026T150000Z
 DTEND:20261026T153000Z
 `,
   ]);
-  expect(on(calendar, dayOf(weekly))).toEqual([
+  expect(on(calendar, new Date(weekly))).toEqual([
     { kind: "timed", title: "Weekly planning", startMs: weekly, endMs: weekly + 30 * 60_000 },
   ]);
-  expect(titlesOn(calendar, dayOf(weekly + week))).toEqual([]);
+  expect(titlesOn(calendar, new Date(weekly + week))).toEqual([]);
   const moved = Date.UTC(2026, 9, 19, 17, 0);
-  expect(on(calendar, dayOf(moved))).toEqual([
+  expect(on(calendar, new Date(moved))).toEqual([
     { kind: "timed", title: "Weekly planning (moved)", startMs: moved, endMs: moved + 30 * 60_000 },
   ]);
-  expect(titlesOn(calendar, dayOf(weekly + 3 * week))).toEqual([]);
-  expect(titlesOn(calendar, dayOf(weekly + 5 * week))).toEqual(["Weekly planning"]);
-  expect(titlesOn(calendar, dayOf(weekly + 6 * week))).toEqual([]);
+  expect(titlesOn(calendar, new Date(weekly + 3 * week))).toEqual([]);
+  expect(titlesOn(calendar, new Date(weekly + 5 * week))).toEqual(["Weekly planning"]);
+  expect(titlesOn(calendar, new Date(weekly + 6 * week))).toEqual([]);
 });
 
-test("a moved occurrence stays with its own event when another moves at the same time", () => {
+test("a moved occurrence leaves another event due at the same time where it was", () => {
   const calendar = feed([
     `
 UID:yoga
@@ -167,10 +165,10 @@ DTSTART:20261012T090000Z
 DTEND:20261012T100000Z
 `,
   ]);
-  const due = Date.UTC(2026, 9, 12, 7, 0);
-  const moved = Date.UTC(2026, 9, 12, 9, 0);
-  const titles = [...on(calendar, dayOf(due)), ...on(calendar, dayOf(moved))].map((e) => e.title);
-  expect(new Set(titles)).toEqual(new Set(["Standup", "Yoga, late class"]));
+  expect(titlesOn(calendar, new Date(Date.UTC(2026, 9, 12)))).toEqual([
+    "Standup",
+    "Yoga, late class",
+  ]);
 });
 
 test("an event past midnight ends on the next day, and one spanning a whole day counts as all-day there", () => {
@@ -255,8 +253,8 @@ DTEND:20261012T153000Z
     ],
     CONTEXT,
   );
-  expect(titlesOn(calendar, dayOf(Date.UTC(2026, 9, 12, 15)))).toEqual(["Team sync (moved)"]);
-  expect(titlesOn(calendar, dayOf(Date.UTC(2026, 9, 13, 15)))).toEqual([]);
+  expect(titlesOn(calendar, new Date(Date.UTC(2026, 9, 12, 15)))).toEqual(["Team sync (moved)"]);
+  expect(titlesOn(calendar, new Date(Date.UTC(2026, 9, 13, 15)))).toEqual([]);
 });
 
 test("a text that isn't iCalendar is left out, and the rest still read", () => {

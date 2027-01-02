@@ -182,35 +182,28 @@ test("with rows selected, the keys act on the rows as they would on selected tex
     kind: "command" as const,
     command: entryCommand,
   });
-  expect(selectionCommandFor(press("ArrowDown"))).toEqual(
-    selection({ kind: "moveSelection", direction: 1, extend: false }),
-  );
-  expect(selectionCommandFor(press("ArrowUp", { shiftKey: true }))).toEqual(
-    selection({ kind: "moveSelection", direction: -1, extend: true }),
-  );
-  expect(selectionCommandFor(press("Enter"))).toEqual(selection({ kind: "openSelected" }));
-  expect(selectionCommandFor(press("Escape"))).toEqual(selection({ kind: "clearSelection" }));
-  expect(selectionCommandFor(press("Backspace"))).toEqual(selection({ kind: "deleteSelected" }));
-  const moveToDate = press("m", { metaKey: true, shiftKey: true });
-  expect(selectionCommandFor(moveToDate)).toEqual(selection({ kind: "askDate" }));
-  const pin = press("p", { metaKey: true, shiftKey: true });
-  expect(selectionCommandFor(pin)).toEqual(selection({ kind: "pinSelected" }));
-  expect(selectionCommandFor(press("Enter", { metaKey: true }))).toEqual(
-    selection({ kind: "tickSelected" }),
-  );
-  expect(selectionCommandFor(press("c", { metaKey: true }))).toEqual({ kind: "copy" });
-  expect(selectionCommandFor(press("x", { metaKey: true }))).toEqual({ kind: "cut" });
-  expect(selectionCommandFor(press("a", { metaKey: true }))).toEqual(
-    selection({ kind: "selectDay" }),
-  );
-  expect(selectionCommandFor(press("Tab"))).toEqual(
-    selection({ kind: "nestSelected", direction: "in" }),
-  );
-  expect(selectionCommandFor(press("Tab", { shiftKey: true }))).toEqual(
-    selection({ kind: "nestSelected", direction: "out" }),
-  );
-  expect(selectionCommandFor(press("a"))).toEqual(NATIVE);
-  expect(selectionCommandFor(press("k", { metaKey: true }))).toEqual(NATIVE);
+  const mod = { metaKey: true };
+  const shift = { shiftKey: true };
+  const keymap: [KeyPress, ReturnType<typeof selectionCommandFor>][] = [
+    [press("ArrowDown"), selection({ kind: "moveSelection", direction: 1, extend: false })],
+    [press("ArrowUp", shift), selection({ kind: "moveSelection", direction: -1, extend: true })],
+    [press("Enter"), selection({ kind: "openSelected" })],
+    [press("Escape"), selection({ kind: "clearSelection" })],
+    [press("Backspace"), selection({ kind: "deleteSelected" })],
+    [press("m", { ...mod, ...shift }), selection({ kind: "askDate" })],
+    [press("p", { ...mod, ...shift }), selection({ kind: "pinSelected" })],
+    [press("Enter", mod), selection({ kind: "tickSelected" })],
+    [press("c", mod), { kind: "copy" }],
+    [press("x", mod), { kind: "cut" }],
+    [press("a", mod), selection({ kind: "selectDay" })],
+    [press("Tab"), selection({ kind: "nestSelected", direction: "in" })],
+    [press("Tab", shift), selection({ kind: "nestSelected", direction: "out" })],
+    [press("a"), NATIVE],
+    [press("k", mod), NATIVE],
+  ];
+  for (const [pressed, expected] of keymap) {
+    expect(selectionCommandFor(pressed)).toEqual(expected);
+  }
 });
 
 test("Tab indents and Shift+Tab outdents, the press taken even where the row can't move", () => {
@@ -245,9 +238,8 @@ test("an arrow steps to the next row only from the row's first or last line", ()
   const onLastLine = caret("ab|c", { first: false, last: true });
   expect(commandFor(press("ArrowUp"), onFirstLine, note)).toEqual({ kind: "step", direction: -1 });
   expect(commandFor(press("ArrowDown"), onLastLine, note)).toEqual({ kind: "step", direction: 1 });
-});
-
-test("an arrow inside a wrapped row moves a line, as the text does", () => {
+  expect(commandFor(press("ArrowDown"), onFirstLine, note)).toEqual(NATIVE);
+  expect(commandFor(press("ArrowUp"), onLastLine, note)).toEqual(NATIVE);
   const onMiddleLine = caret("ab|c", { first: false, last: false });
   expect(commandFor(press("ArrowUp"), onMiddleLine, note)).toEqual(NATIVE);
   expect(commandFor(press("ArrowDown"), onMiddleLine, note)).toEqual(NATIVE);

@@ -10,6 +10,17 @@ import {
   startOfWeek,
 } from "../src/utils/date";
 
+// Bun runs tests in UTC, where a local day and a UTC day never differ.
+function inNewYork(run: () => void): void {
+  const realTimeZone = process.env.TZ;
+  process.env.TZ = "America/New_York";
+  try {
+    run();
+  } finally {
+    process.env.TZ = realTimeZone ?? "UTC";
+  }
+}
+
 test("monthGrid starts on Monday and fills boundary weeks with adjacent-month dates", () => {
   const grid = monthGrid(new Date(2026, 7, 15));
 
@@ -45,9 +56,14 @@ test("startOfWeek uses a Monday-to-Sunday local week", () => {
   expect(localDayKey(startOfWeek(new Date(2026, 8, 6)))).toBe("2026-08-31");
 });
 
-test("local day keys round trip without a timezone shift", () => {
-  const key = "2026-08-31";
-  expect(localDayKey(localDayFromKey(key))).toBe("2026-08-31");
+test("a day key reads as that local day, west of UTC too", () => {
+  inNewYork(() => {
+    const day = localDayFromKey("2026-08-31");
+    expect([day.getFullYear(), day.getMonth(), day.getDate(), day.getHours()]).toEqual([
+      2026, 7, 31, 0,
+    ]);
+    expect(localDayKey(day)).toBe("2026-08-31");
+  });
 });
 
 test("DayKeySchema refuses anything but a zero-padded YYYY-MM-DD", () => {
@@ -63,15 +79,10 @@ test("addDays crosses month and year boundaries in both directions", () => {
 });
 
 test("addDays lands on the calendar day across a DST transition", () => {
-  // Bun runs tests in UTC, which has no transitions.
-  const realTimeZone = process.env.TZ;
-  process.env.TZ = "America/New_York";
-  try {
+  inNewYork(() => {
     // November 1st has 25 hours, so adding 24 of them would stay on it.
     expect(localDayKey(addDays(new Date(2026, 10, 1), 1))).toBe("2026-11-02");
-  } finally {
-    process.env.TZ = realTimeZone ?? "UTC";
-  }
+  });
 });
 
 test("formatDateRange keeps the month on both ends only when the span crosses one", () => {

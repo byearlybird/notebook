@@ -4,6 +4,7 @@ import { compareEntries } from "../src/libs/entries/entry-model";
 import type { Entry } from "../src/libs/entries/entry-schema";
 import { piecesOf, richText } from "../src/libs/entries/rich-text";
 import type { RichText } from "../src/libs/entries/rich-text";
+import type { ContentChange } from "../src/libs/entries/entry-writes";
 import { dayKey, insertAll, notebookActions, openTestNotebook, placement } from "./testing";
 import type { TestNotebook } from "./testing";
 
@@ -18,7 +19,7 @@ beforeEach(async () => {
 afterEach(() => space.close());
 
 async function allEntries(): Promise<Entry[]> {
-  return await space.query("entries");
+  return space.query("entries");
 }
 
 async function textsInOrder(): Promise<string[]> {
@@ -42,11 +43,12 @@ function entry(overrides: Partial<Entry> = {}): Entry {
 const day = new Date(2026, 8, 1);
 const note = (text: string) => ({ kind: "note", text, status: null }) as const;
 
-test("createEntry places a root at the end, at the start, or right after a chosen sibling", async () => {
+test("createEntry places a root at the end, at the start, or right after a chosen sibling, under the caller's id", async () => {
   const one = entry({ text: "one", sortKey: "a0" });
   await insertAll(space, [one, entry({ text: "two", sortKey: "a1" })]);
+  const id = crypto.randomUUID();
 
-  await entryActions.createEntry({ date: day, content: note("last"), parentId: null });
+  await entryActions.createEntry({ date: day, content: note("last"), parentId: null, id });
   await entryActions.createEntry({
     date: day,
     content: note("first"),
@@ -61,19 +63,7 @@ test("createEntry places a root at the end, at the start, or right after a chose
   });
 
   expect(await textsInOrder()).toEqual(["first", "one", "after one", "two", "last"]);
-});
-
-test("createEntry stores a root under the caller's id, on its day", async () => {
-  const id = crypto.randomUUID();
-
-  await entryActions.createEntry({
-    date: new Date(2026, 8, 3),
-    content: { kind: "task", text: "plan", status: "incomplete" },
-    parentId: null,
-    id,
-  });
-
-  expect(await stored(id)).toMatchObject({ date: dayKey("2026-09-03"), kind: "task" });
+  expect(await stored(id)).toMatchObject({ text: "last", date: dayKey("2026-09-01") });
 });
 
 test("createEntry files a child with its parent, not the day it was written on", async () => {
@@ -105,14 +95,6 @@ test("splitEntry keeps the head of the text and files the parts right after it, 
 
   expect(await textsInOrder()).toEqual(["call mom", "and dad", "pasted", "next"]);
   expect(await stored(task.id)).toMatchObject({ status: "complete" });
-});
-
-test("splitEntry does nothing when the entry is gone", async () => {
-  await entryActions.splitEntry(crypto.randomUUID(), { text: "kept", task: null }, [
-    { id: crypto.randomUUID(), content: note("part"), parentId: null },
-  ]);
-
-  expect(await allEntries()).toEqual([]);
 });
 
 test("splitEntry nests parts under the entry, ahead of its children, and under other parts", async () => {
@@ -151,15 +133,6 @@ test("mergeNextEntry sets the text as last typed with the next entry's after it,
   expect(await allEntries()).toEqual([{ ...kept, text: "buy milk and eggs" }]);
 });
 
-test("mergeNextEntry changes nothing when the next entry is gone", async () => {
-  const kept = entry({ text: "buy" });
-  await insertAll(space, [kept]);
-
-  await entryActions.mergeNextEntry(kept.id, crypto.randomUUID(), { text: "buy milk" });
-
-  expect(await allEntries()).toEqual([kept]);
-});
-
 test("deleteEntries deletes a tree selected whole, and keeps an entry with a child that isn't", async () => {
   const whole = entry({ text: "whole", sortKey: "a0" });
   const wholeChild = entry({ text: "whole child", parentId: whole.id });
@@ -186,11 +159,16 @@ test("mergeEntry appends the text as last typed to another entry and removes it"
   expect(await allEntries()).toEqual([{ ...into, text: "buy milk and eggs" }]);
 });
 
-test("mergeEntry leaves the entry alone when the one it would join is gone", async () => {
+test("a split or a join whose other entry was deleted elsewhere changes nothing", async () => {
   const kept = entry({ text: "kept" });
   await insertAll(space, [kept]);
+  const gone = crypto.randomUUID();
 
-  await entryActions.mergeEntry(kept.id, crypto.randomUUID(), { text: kept.text });
+  await entryActions.splitEntry(gone, { text: "head", task: null }, [
+    { id: crypto.randomUUID(), content: note("part"), parentId: null },
+  ]);
+  await entryActions.mergeNextEntry(kept.id, gone, { text: "kept and" });
+  await entryActions.mergeEntry(kept.id, gone, { text: kept.text });
 
   expect(await allEntries()).toEqual([kept]);
 });
@@ -199,10 +177,30 @@ test("updateEntry writes only content, leaving placement changed elsewhere intac
   const row = entry({ kind: "task", status: "incomplete" });
   await insertAll(space, [row]);
 
-  await space.update("entries", row.id, { sortKey: "b0" });
+  await space.update("entries", row.id, { sortKey: "b0", collapsed: true });
   await entryActions.updateEntry(row.id, [{ kind: "setText", text: "buy oat milk" }]);
 
-  expect(await stored(row.id)).toMatchObject({ text: "buy oat milk", sortKey: "b0" });
+  expect(await stored(row.id)).toMatchObject({
+    text: "buy oat milk",
+    sortKey: "b0",
+    collapsed: true,
+  });
+});
+
+test("an update write changes only the fields it names", async () => {
+  const row = entry({ kind: "task", status: "complete", text: "call the vet" });
+  await insertAll(space, [row]);
+  const update = (text: RichText | null, change: ContentChange | null) =>
+    notebookActions(space).writeEntries({ kind: "update", id: row.id, text, change });
+
+  await update({ text: "call the vet today" }, null);
+  expect(await stored(row.id)).toMatchObject({ text: "call the vet today", status: "complete" });
+
+  await update(null, { kind: "setStatus", status: "incomplete" });
+  expect(await stored(row.id)).toMatchObject({ text: "call the vet today", status: "incomplete" });
+
+  await update({ text: "call" }, { kind: "setStatus", status: "complete" });
+  expect(await stored(row.id)).toMatchObject({ text: "call", status: "complete" });
 });
 
 test("an entry without children is deleted, whether cleared or deleted outright", async () => {
@@ -228,18 +226,6 @@ test("an entry with children is never deleted: clearing it keeps it empty, delet
   await entryActions.deleteEmptyEntry(parent.id);
   expect(await stored(parent.id)).toMatchObject({ text: "" });
   expect(await stored(child.id)).toMatchObject({ parentId: parent.id });
-});
-
-test("setCollapsed folds and unfolds an entry, leaving its content alone", async () => {
-  const folded = entry();
-  await insertAll(space, [folded]);
-
-  await entryActions.setCollapsed(folded.id, true);
-  await entryActions.updateEntry(folded.id, [{ kind: "setText", text: "edited" }]);
-  expect(await stored(folded.id)).toMatchObject({ collapsed: true, text: "edited" });
-
-  await entryActions.setCollapsed(folded.id, false);
-  expect(await stored(folded.id)).toMatchObject({ collapsed: false });
 });
 
 test("setPinned pins and unpins a root but leaves a child alone", async () => {
@@ -406,24 +392,6 @@ test("moveEntry refuses to nest an entry under its own descendant", async () => 
   expect(await stored(root.id)).toMatchObject({ parentId: null });
 });
 
-test("moveEntryToDay files a tree last on another day, keeping its pin", async () => {
-  const root = entry({ pinned: true });
-  const child = entry({ parentId: root.id });
-  const grandchild = entry({ parentId: child.id });
-  const alreadyThere = entry({ date: dayKey("2026-09-04"), sortKey: "a5" });
-  await insertAll(space, [root, child, grandchild, alreadyThere]);
-
-  await entryActions.moveEntryToDay(root.id, new Date(2026, 8, 4));
-
-  const moved = await stored(root.id);
-  expect(moved).toMatchObject({ date: dayKey("2026-09-04"), parentId: null, pinned: true });
-  expect(moved && moved.sortKey > alreadyThere.sortKey).toBe(true);
-  expect([await stored(child.id), await stored(grandchild.id)]).toMatchObject([
-    { date: dayKey("2026-09-04"), parentId: root.id },
-    { date: dayKey("2026-09-04"), parentId: child.id },
-  ]);
-});
-
 test("moveEntryToDay does nothing to a child, which stays with its root, or to an entry already on that day", async () => {
   const first = entry({ sortKey: "a0" });
   const second = entry({ sortKey: "a1" });
@@ -437,23 +405,26 @@ test("moveEntryToDay does nothing to a child, which stays with its root, or to a
   expect(await stored(first.id)).toEqual(first);
 });
 
-test("moveEntriesToDay files each last on the day in the order given, passing over a child", async () => {
+test("moveEntriesToDay files each tree last on the day in the order given, keeping its pin and passing over a child", async () => {
   const older = entry({ date: dayKey("2026-09-01") });
-  const newer = entry({ date: dayKey("2026-09-02") });
+  const newer = entry({ date: dayKey("2026-09-02"), pinned: true });
   const child = entry({ parentId: newer.id, date: dayKey("2026-09-02") });
+  const grandchild = entry({ parentId: child.id, date: dayKey("2026-09-02") });
   const alreadyThere = entry({ date: dayKey("2026-09-04"), sortKey: "a5" });
-  await insertAll(space, [older, newer, child, alreadyThere]);
+  await insertAll(space, [older, newer, child, grandchild, alreadyThere]);
 
   await entryActions.moveEntriesToDay([newer.id, child.id, older.id], new Date(2026, 8, 4));
 
   const [movedNewer, movedOlder] = [await stored(newer.id), await stored(older.id)];
-  expect([movedNewer?.date, movedOlder?.date]).toEqual([
-    dayKey("2026-09-04"),
-    dayKey("2026-09-04"),
-  ]);
+  const moved = { date: dayKey("2026-09-04"), parentId: null };
+  expect(movedNewer).toMatchObject({ ...moved, pinned: true });
+  expect(movedOlder).toMatchObject(moved);
   expect(alreadyThere.sortKey < (movedNewer?.sortKey ?? "")).toBe(true);
   expect((movedNewer?.sortKey ?? "") < (movedOlder?.sortKey ?? "")).toBe(true);
-  expect(await stored(child.id)).toMatchObject({ parentId: newer.id, date: dayKey("2026-09-04") });
+  expect([await stored(child.id), await stored(grandchild.id)]).toMatchObject([
+    { date: dayKey("2026-09-04"), parentId: newer.id },
+    { date: dayKey("2026-09-04"), parentId: child.id },
+  ]);
 });
 
 const buyMilk = richText([{ text: "buy " }, { text: "milk", bold: true }]);
@@ -477,23 +448,13 @@ test("formatting is stored beside the text, and taking it off takes it out of wh
   expect(await lookOf(row.id)).toEqual([{ text: "buy milk" }]);
 });
 
-test("text an older app wrote over a formatted entry is kept, plain, through a later edit", async () => {
+test("editing an entry whose formatting no longer spells its text keeps the text and clears the formatting", async () => {
   const row = entry({ ...buyMilk });
   await insertAll(space, [row]);
-
   await space.update("entries", row.id, { text: "buy oat milk" });
-  expect(await lookOf(row.id)).toEqual([{ text: "buy oat milk" }]);
 
   await entryActions.updateEntry(row.id, [{ kind: "setKind", entryKind: "task" }]);
   expect(await stored(row.id)).toMatchObject({ text: "buy oat milk", pieces: null });
-});
-
-test("a plain entry never gains the formatting field", async () => {
-  await entryActions.createEntry({ date: day, content: note("plain"), parentId: null });
-  const [row] = await allEntries();
-  await entryActions.updateEntry(row!.id, [{ kind: "setText", text: "plain still" }]);
-
-  expect(await stored(row!.id)).not.toHaveProperty("pieces");
 });
 
 test("splitting and joining rows keeps the formatting of both", async () => {

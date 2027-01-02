@@ -45,13 +45,14 @@ async function listedTexts(keptIds: EntryID[] = []): Promise<string[]> {
 
 const today = new Date(2026, 9, 22);
 
-test("tasks split into today, past and upcoming by their day", () => {
+test("tasks split into today, past and upcoming, nearest day first, in the order given within a day", () => {
   const sections = taskSections(
     [
       listed("today", dayKey("2026-10-22")),
       listed("yesterday", dayKey("2026-10-21")),
       listed("last week", dayKey("2026-10-11")),
       listed("earlier this week", dayKey("2026-10-19")),
+      listed("also yesterday", dayKey("2026-10-21")),
       listed("tomorrow", dayKey("2026-10-23")),
       listed("next month", dayKey("2026-11-02")),
     ],
@@ -60,21 +61,13 @@ test("tasks split into today, past and upcoming by their day", () => {
 
   const texts = (tasks: ListedTask[]) => tasks.map(({ task }) => task.text);
   expect(texts(sections.today)).toEqual(["today"]);
-  expect(texts(sections.past)).toEqual(["yesterday", "earlier this week", "last week"]);
+  expect(texts(sections.past)).toEqual([
+    "yesterday",
+    "also yesterday",
+    "earlier this week",
+    "last week",
+  ]);
   expect(texts(sections.upcoming)).toEqual(["tomorrow", "next month"]);
-});
-
-test("tasks filed on the same day keep their order within a section", () => {
-  const sections = taskSections(
-    [
-      listed("first", dayKey("2026-10-20")),
-      listed("second", dayKey("2026-10-20")),
-      listed("newer", dayKey("2026-10-21")),
-    ],
-    today,
-  );
-
-  expect(sections.past.map(({ task }) => task.text)).toEqual(["newer", "first", "second"]);
 });
 
 test("only incomplete tasks are listed, in the order their day shows them", async () => {
@@ -122,11 +115,11 @@ test("a task whose parent was deleted on another device is still listed", async 
 });
 
 test("a review steps through Past's open tasks in its order, then ends", () => {
-  const kept = { ...listed("done already", dayKey("2026-10-21")) };
-  kept.task = { ...kept.task, status: "complete" };
+  const done = listed("done already", dayKey("2026-10-21"));
+  done.task = { ...done.task, status: "complete" };
   let review = startReview([
     listed("yesterday", dayKey("2026-10-21")),
-    kept,
+    done,
     listed("last week", dayKey("2026-10-11")),
   ]);
 
@@ -135,8 +128,7 @@ test("a review steps through Past's open tasks in its order, then ends", () => {
   expect(currentTask(review)?.task.text).toBe("last week");
   review = recordOutcome(review, "skipped");
   expect(currentTask(review)).toBeNull();
-  expect(recordOutcome(review, "closed")).toBe(review);
-  expect(tallyReview(review)).toEqual({ moved: 1, closed: 0, skipped: 1 });
+  expect(tallyReview(recordOutcome(review, "closed"))).toEqual({ moved: 1, closed: 0, skipped: 1 });
 });
 
 test("moving the rest leaves tasks under another entry where they are", () => {

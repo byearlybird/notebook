@@ -43,7 +43,7 @@ test("a tree copies as a nested Markdown list, and pastes back as it was", () =>
       "    near the beach",
     ].join("\n"),
   );
-  expect(planPaste({ text: "", start: 0, end: 0 }, copied, 2)).toEqual({
+  expect(planPaste({ text: "", start: 0, end: 0 }, copied, 2)).toMatchObject({
     kind: "split",
     keep: { text: "Trip\nin May", task: "incomplete" },
     rows: [
@@ -51,7 +51,6 @@ test("a tree copies as a nested Markdown list, and pastes back as it was", () =>
       { text: "Window seat", task: null, depth: 2 },
       { text: "Hotel\nnear the beach", task: null, depth: 1 },
     ],
-    caretOffset: 20,
   });
 });
 

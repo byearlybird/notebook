@@ -33,15 +33,11 @@ test("rows read down the page: children after their parent, each day in turn, no
   ]);
 });
 
-test("a row's height counts what is folded under it, and a day's first row has none above it", () => {
-  expect(row("plan")).toMatchObject({ treeHeight: 3, hasSiblingAbove: false });
-  expect(row("folded")).toMatchObject({ treeHeight: 2, hasSiblingAbove: true });
-  expect(row("pack")).toMatchObject({ treeHeight: 1, hasSiblingAbove: true });
-  expect(row("call")).toMatchObject({ treeHeight: 1, hasSiblingAbove: false });
-});
-
-test("a row nests only under a row above it, and only if its deepest row still fits", () => {
+test("a row nests only under a row above it on its day, and only if its deepest row, folded or not, still fits", () => {
   expect(canNest(row("pack"))).toBe(true);
+  expect(canNest(row("folded"))).toBe(true);
+  expect(canNest(row("plan"))).toBe(false);
+  expect(canNest(row("call"))).toBe(false);
   expect(canNest(row("book"))).toBe(false);
   expect(canNest({ depth: 2, treeHeight: 1, hasSiblingAbove: true })).toBe(false);
   expect(canNest({ ...row("folded"), depth: 1 })).toBe(false);
