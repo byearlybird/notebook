@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 import { Err, Ok } from "../src/utils/result";
-import { discoverCalendars, readCalendarObjects } from "../src/libs/calendar/caldav";
+import {
+  discoverCalendars,
+  readCalendarObjects,
+  sendThroughServer,
+} from "../src/libs/calendar/caldav";
 import type { CalDAVReply, CalDAVRequest, SendCalDAV } from "../src/libs/calendar/caldav";
 
 function provider(...replies: CalDAVReply[]): { send: SendCalDAV; sent: CalDAVRequest[] } {
@@ -135,4 +139,23 @@ test("a wrong app password, a refusal and an unreadable answer each say which", 
     const result = await discoverCalendars(provider(reply).send, "fastmail");
     expect(result.ok ? null : result.error.kind).toBe("failed");
   }
+});
+
+test("the server's refusal is read, and an error page in front of it is a failure", async () => {
+  const server = (response: Response) => ({
+    url: "https://notebook.example/api/",
+    readToken: () => "ada-token",
+    fetch: async () => response,
+  });
+  const credentials = { username: "a@example.com", appPassword: "secret" };
+  const request: CalDAVRequest = { method: "PROPFIND", url: "https://x/", depth: "0", body: "" };
+
+  const refusing = server(Response.json({ error: "Sign in to read calendars" }, { status: 401 }));
+  expect(await sendThroughServer(credentials, refusing)(request)).toEqual(
+    Err({ kind: "refused", error: "Sign in to read calendars" }),
+  );
+
+  const errorPage = server(new Response("<html>Bad gateway</html>", { status: 502 }));
+  const result = await sendThroughServer(credentials, errorPage)(request);
+  expect(result.ok ? null : result.error.kind).toBe("failed");
 });
