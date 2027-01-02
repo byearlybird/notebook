@@ -5,7 +5,7 @@ import { defineRailway, github, preserve, project, service, volume } from "railw
 // Website (README.md).
 export default defineRailway(() => {
   // Every account, and all it synced
-  const starlingData = volume("starling-data", { sizeMB: 5000, region: "us-east4-eqdc4a" });
+  const starlingData = volume("notebook-data", { sizeMB: 5000, region: "us-east4-eqdc4a" });
 
   const notebook = service("notebook", {
     // Waits for the Test workflow, then deploys
