@@ -24,17 +24,15 @@ function caldavRequest(headers: Record<string, string>, method = "POST") {
   });
 }
 
-const STARLING = "https://starling.example/";
-
-/** Starling knows Ada's token alone. Every other request goes to the provider. */
+/** Starling knows Ada's token alone. */
 function serve(request: Request, fetch: typeof globalThis.fetch) {
-  const withStarling: typeof globalThis.fetch = async (input, init) => {
-    const { url, headers } = new Request(input, init);
-    if (url !== `${STARLING}api/auth/user`) return fetch(input, init);
-    const isAda = headers.get("authorization") === "Bearer ada-token";
-    return new Response(null, { status: isAda ? 200 : 401 });
-  };
-  return serveCalDAV(request, { starlingURL: STARLING, fetch: withStarling });
+  return serveCalDAV(request, {
+    authenticate: (asUser) =>
+      asUser.headers.get("authorization") === "Bearer ada-token"
+        ? { id: "ada", email: "ada@example.com", createdAtMs: 0 }
+        : null,
+    fetch,
+  });
 }
 
 const PROPFIND = {
@@ -105,20 +103,4 @@ test("a redirect to a host not allowed is refused, not followed", async () => {
   const answer = await serve(caldavRequest(PROPFIND), fetch);
   expect(answer.status).toBe(502);
   expect(sent).toHaveLength(1);
-});
-
-test("no calendar is read while Starling can't say whose the token is", async () => {
-  for (const starling of [
-    async () => new Response(null, { status: 503 }),
-    async () => Promise.reject(new TypeError("connection reset")),
-  ]) {
-    const { fetch, sent } = provider();
-    const answer = await serveCalDAV(caldavRequest(PROPFIND), {
-      starlingURL: STARLING,
-      fetch: (input, init) =>
-        new Request(input, init).url.startsWith(STARLING) ? starling() : fetch(input, init),
-    });
-    expect(answer.status).toBe(502);
-    expect(sent).toEqual([]);
-  }
 });

@@ -1,12 +1,21 @@
 import { createAI } from "./server/ai/create-ai";
 import { bundleWorkers } from "@byearlybird/starling-client/bundle-workers";
+import { createStarling } from "@byearlybird/starling-server";
 import page from "./index.html";
-import { DEV_STARLING_URL } from "./src/starling-url";
 import { WORKER_ENTRYPOINTS } from "./worker-entrypoints";
 import { serveAPI } from "./server/serve-api";
 
+// As in server/index.ts, but for a password that only guards this machine's accounts
+const starling = createStarling({
+  dataDir: "data",
+  adminPassword: process.env.ADMIN_PASSWORD ?? "notebook in development",
+  // A browser drops Secure cookies on plain HTTP
+  secureCookie: false,
+  dashboardName: "Notebook",
+});
+
 const services = {
-  starlingURL: DEV_STARLING_URL,
+  authenticate: starling.authenticate,
   // Without a key the page still works, and only recaps fail
   serveAI: createAI(process.env.OPENAI_API_KEY ?? ""),
 };
@@ -30,6 +39,7 @@ const server = Bun.serve({
   idleTimeout: 120,
   routes: {
     "/*": page,
+    "/starling/*": starling.handle,
     "/api/*": (request) => serveAPI(request, services),
     "/workers/:name": (request) => serveWorker(request.params.name),
   },

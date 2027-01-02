@@ -12,8 +12,8 @@ const { count, size, warnings } = await generateSW({
   dontCacheBustURLsMatching: /^assets\//,
   cleanupOutdatedCaches: true,
   navigateFallback: "/index.html",
-  // The server answers /api/, so the service worker never serves the page there
-  navigateFallbackDenylist: [/^\/api\//],
+  // The server answers these, so the service worker never serves the page there
+  navigateFallbackDenylist: [/^\/api\//, /^\/starling\//],
   sourcemap: false,
 });
 

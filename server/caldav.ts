@@ -1,3 +1,5 @@
+import type { Starling } from "@byearlybird/starling-server";
+
 /**
  * `POST /api/caldav`: passes one CalDAV request to iCloud or Fastmail for a signed-in notebook
  * user. A browser can't send it itself, since neither host answers CORS.
@@ -15,16 +17,18 @@
  */
 export async function serveCalDAV(
   request: Request,
-  { starlingURL, fetch }: { starlingURL: string; fetch: typeof globalThis.fetch },
+  {
+    authenticate,
+    fetch,
+  }: { authenticate: Starling["authenticate"]; fetch: typeof globalThis.fetch },
 ): Promise<Response> {
   if (request.method !== "POST") return refuse(405, "Method not allowed");
   const token = request.headers.get("starling-token");
-  if (token === null) return refuse(401, "Sign in to read calendars");
-  const account = await fetch(new URL("/api/auth/user", starlingURL), {
-    headers: { authorization: `Bearer ${token}` },
-  }).catch(() => null);
-  if (account?.status === 401) return refuse(401, "Sign in to read calendars");
-  if (!account?.ok) return refuse(502, "Couldn't check your account. Try again in a moment.");
+  // Starling reads the token from `authorization`, which here holds the app password
+  const asUser = new Request(request.url, { headers: { authorization: `Bearer ${token ?? ""}` } });
+  if (token === null || authenticate(asUser) === null) {
+    return refuse(401, "Sign in to read calendars");
+  }
 
   const method = request.headers.get("caldav-method");
   if (method !== "PROPFIND" && method !== "REPORT") {

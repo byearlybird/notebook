@@ -3,12 +3,11 @@ import { createStarlingHooks } from "@byearlybird/starling-client/react";
 import { watchSyncFailing } from "./account/sync-failing";
 import { databases } from "./db";
 import type { HomeHandle, NotebookID } from "./libs/notebooks/notebook-list";
-import { DEV_STARLING_URL } from "./starling-url";
 import { platform } from "./platform/platform";
 
 const starling = createStarlingClient(databases, {
-  // Only build.ts puts STARLING_URL in the page
-  url: (process.env.NODE_ENV === "production" && process.env.STARLING_URL) || DEV_STARLING_URL,
+  // The notebook's server runs Starling too, at /starling beside its /api/
+  url: new URL(platform.server.url).origin,
   // Bundled from db.worker.ts (worker-entrypoints.ts)
   worker: () => new Worker("/workers/db.worker.js", { type: "module" }),
   open: {

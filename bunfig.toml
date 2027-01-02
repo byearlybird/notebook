@@ -6,6 +6,7 @@ minimumReleaseAgeExcludes = [
   "@byearlybird/router",
   "@byearlybird/starling-client",
   "@byearlybird/starling-db",
+  "@byearlybird/starling-server",
   "@byearlybird/ui",
 ]
 

@@ -11,7 +11,7 @@ const PAGE = "<!doctype html><title>Notebook</title>";
 await Bun.write(`${directory}/index.html`, PAGE);
 await Bun.write(`${directory}/sw.js`, "self.skipWaiting();");
 await Bun.write(`${directory}/assets/index-abc123.js`, "console.log('hello');");
-const servePage = await loadPage(directory, "https://starling.example.com");
+const servePage = await loadPage(directory);
 
 const get = (path: string, headers: Record<string, string> = {}) =>
   servePage(new Request(new URL(path, "https://notebook.byearlybird.com"), { headers }));
@@ -40,8 +40,8 @@ test("a browser that takes gzip gets the same file gzipped", async () => {
   expect(Bun.gunzipSync(await answer.bytes())).toEqual(new TextEncoder().encode(PAGE));
 });
 
-test("the page can't be framed, and connects only to itself and Starling", () => {
+test("the page can't be framed, and connects only to its own server", () => {
   const directives = get("/").headers.get("content-security-policy")?.split("; ");
   expect(directives).toContain("frame-ancestors 'none'");
-  expect(directives).toContain("connect-src 'self' https://starling.example.com");
+  expect(directives).toContain("connect-src 'self'");
 });
