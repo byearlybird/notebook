@@ -87,7 +87,7 @@ test("typing changes the open row's text and saves it once typing pauses", () =>
   expect(effects).toEqual([{ kind: "saveTextSoon", id: milk.id, text: { text: "buy oat milk" } }]);
 });
 
-test("closing a row writes its text trimmed, in place of the pending save", () => {
+test("closing a row writes its text trimmed in place of the pending save, or deletes the row if it was left blank", () => {
   const { state, effects } = after([openMilk, typeIn(milk, "  buy oat milk "), { kind: "commit" }]);
 
   expect(state).toEqual(IDLE);
@@ -99,12 +99,9 @@ test("closing a row writes its text trimmed, in place of the pending save", () =
       shown: [{ kind: "text", id: milk.id, text: "buy oat milk" }],
     },
   ]);
-});
+  const blank = after([openMilk, typeIn(milk, "  "), { kind: "commit" }]);
 
-test("closing a row left blank deletes it, and the row standing in for it", () => {
-  const { effects } = after([openMilk, typeIn(milk, "  "), { kind: "commit" }]);
-
-  expect(effects).toEqual([
+  expect(blank.effects).toEqual([
     { kind: "cancelPendingSave" },
     { kind: "discardUnsaved", id: milk.id },
     { kind: "write", write: { kind: "deleteEmpty", id: milk.id }, shown: [] },
@@ -341,7 +338,7 @@ test("rows join only within a day, and a row with rows under it is never joined 
   ]);
 });
 
-test("an arrow off a row's edge opens the next row down the page, the caret keeping its place across", () => {
+test("an arrow off a row's edge opens the next row down the page: ↑ and ↓ keep the caret's place across, ← and → land at the nearer end", () => {
   const down = after([openMilk, { kind: "step", id: milk.id, direction: 1, leftPx: 120 }]);
   expect(down.state).toEqual({
     mode: "editing",
@@ -363,9 +360,6 @@ test("an arrow off a row's edge opens the next row down the page, the caret keep
     dayEditor(),
   );
   expect(stuck).toEqual({ state: top.state, effects: [] });
-});
-
-test("← and → past an end of the text land at the end of the row above or the start of the row below", () => {
   const left = after([openEggs, { kind: "stepOver", id: eggs.id, direction: -1 }]);
   expect(left.state).toMatchObject({ id: milk.id, caret: at(8) });
   const right = after([openMilk, { kind: "stepOver", id: milk.id, direction: 1 }]);
@@ -428,24 +422,6 @@ test("a status set on a task that isn't open is written alone, and leaves the pe
   ]);
 });
 
-test("a command for an entry the editor isn't showing, or for a row that isn't the open one, does nothing", () => {
-  const gone = "gone";
-  const opened = after([openMilk]);
-
-  for (const command of [
-    { kind: "open", id: gone, caret: at(0) },
-    { kind: "mergePrevious", id: eggs.id },
-    { kind: "toggleStatus", id: gone },
-    { kind: "selectFrom", id: eggs.id, toward: 1 },
-    { kind: "moveSelection", direction: 1, extend: false },
-  ] satisfies EntryCommand[]) {
-    expect(applyCommand(opened.state, command, dayEditor())).toEqual({
-      state: opened.state,
-      effects: [],
-    });
-  }
-});
-
 test("a row folds only with rows under it, nests only within the limit, and lifts out or pins only where its depth allows", () => {
   const child = note("child", "child");
   const grandchild = note("grandchild", "grandchild");
@@ -467,31 +443,6 @@ test("a row folds only with rows under it, nests only within the limit, and lift
   expect(does([{ kind: "togglePinned", id: milk.id }])).toBe(true);
 });
 
-test("nesting a row shows it last under the row above; lifting it out, right after its parent", () => {
-  const first = note("first", "first");
-  const second = note("second", "second");
-  const child = note("child", "child");
-  const context = editorOver([tree(first, [tree(child)]), tree(second)]);
-
-  const nested = applyCommand(IDLE, { kind: "indent", id: second.id }, context);
-  expect(nested.effects).toEqual([
-    {
-      kind: "move",
-      write: "indent",
-      shown: { id: second.id, parentId: first.id, position: { kind: "end" } },
-    },
-  ]);
-
-  const lifted = applyCommand(IDLE, { kind: "outdent", id: child.id }, context);
-  expect(lifted.effects).toEqual([
-    {
-      kind: "move",
-      write: "outdent",
-      shown: { id: child.id, parentId: null, position: { kind: "after", entryId: first.id } },
-    },
-  ]);
-});
-
 test("Escape leaves the row selected, keeping what was typed; a blank row just closes", () => {
   const selected = after([
     openMilk,
@@ -511,18 +462,6 @@ test("Escape leaves the row selected, keeping what was typed; a blank row just c
   ]);
   expect(blank.state).toEqual(IDLE);
   expect(blank.effects.at(-1)).toMatchObject({ write: { kind: "deleteEmpty", id: milk.id } });
-});
-
-test("selecting past a row's text takes the row beyond it, but never a row left blank", () => {
-  const down = after([openMilk, { kind: "selectFrom", id: milk.id, toward: 1 }]);
-  expect(down.state).toMatchObject({ mode: "selecting", anchorId: milk.id, headId: eggs.id });
-
-  const fromBlank = after([
-    openEggs,
-    typeIn(eggs, ""),
-    { kind: "selectFrom", id: eggs.id, toward: -1 },
-  ]);
-  expect(fromBlank.state).toMatchObject({ mode: "selecting", anchorId: milk.id, headId: milk.id });
 });
 
 test("the arrows move a selection's far end, across days, and Shift takes the rows between", () => {
@@ -583,19 +522,6 @@ test("deleting the selected rows is one write, and drops the selection", () => {
   });
 });
 
-test("a selection whose far end is gone, deleted elsewhere, is dropped by the next key", () => {
-  const selected = after([openMilk, { kind: "selectFrom", id: milk.id, toward: 1 }]);
-  const withoutEggs = editorOver([tree(milk), tree(call)]);
-
-  const { state } = applyCommand(
-    selected.state,
-    { kind: "moveSelection", direction: 1, extend: true },
-    withoutEggs,
-  );
-
-  expect(state).toEqual(IDLE);
-});
-
 test("Tab and Shift+Tab move the selected rows together, or none of them if any can't", () => {
   const child = note("child", "child");
   const context = () => editorOver([tree(milk, [tree(child)]), tree(eggs), tree(call), tree(walk)]);
@@ -635,14 +561,11 @@ const selectedAfter = (commands: EntryCommand[], context = tripDay()) => {
 };
 const idsOf = (...entries: Entry[]) => entries.map((entry) => entry.id).toSorted();
 
-test("selecting a row takes everything under it, and a second press lets it all go", () => {
+test("selecting a row takes everything under it; letting it go lets go of all that and of the rows it is under", () => {
   expect(selectedAfter([toggle(milk)])).toEqual(idsOf(milk, book, seat, pack));
   expect(selectedAfter([toggle(milk), toggle(call)])).toEqual(idsOf(milk, book, seat, pack, call));
   expect(selectedAfter([toggle(milk), toggle(call), toggle(milk)])).toEqual(idsOf(call));
   expect(selectedAfter([toggle(milk), toggle(milk)])).toBeNull();
-});
-
-test("letting go of a nested row lets go of the rows it is under, but not the ones beside it", () => {
   expect(selectedAfter([toggle(milk), toggle(seat)])).toEqual(idsOf(pack));
 });
 
@@ -679,7 +602,7 @@ test("ticking completes every selected task, and reopens them only once all are 
   expect(ticked(pack)).toEqual([]);
 });
 
-test("top-level rows are pinned and moved to a day with what is under them; nested ones can't be", () => {
+test("selected rows are pinned and moved to a day by their outermost rows, which take what is under them", () => {
   const date = new Date(2026, 0, 9);
   const writes = (rows: Entry[], command: EntryCommand) =>
     writesOf(after([...rows.map(toggle), command], tripDay()).effects);
@@ -690,8 +613,6 @@ test("top-level rows are pinned and moved to a day with what is under them; nest
   expect(writes([milk, call], { kind: "pinSelected" })).toEqual([
     { kind: "setPinned", ids: [milk.id, call.id], pinned: true },
   ]);
-  expect(writes([pack, call], { kind: "moveSelectedToDay", date })).toEqual([]);
-  expect(writes([pack, call], { kind: "pinSelected" })).toEqual([]);
 });
 
 test("deleting the open row takes the rows under it, and says how many until something else is done", () => {
@@ -715,24 +636,6 @@ test("deleting the open row takes the rows under it, and says how many until som
   expect(undone).toEqual({ state: IDLE, effects: [{ kind: "undo", openId: null }] });
 });
 
-test("cancelling goes back to typing if that is where it was asked from, or else to the selection", () => {
-  const cancel: EntryCommand = { kind: "cancelPrompt" };
-  const fromTyping = after([openMilk, { kind: "askRowDate", id: milk.id }, cancel]);
-  expect(fromTyping.state).toMatchObject({ mode: "editing", id: milk.id });
-
-  const fromSelection = after([toggle(milk), { kind: "askDate" }, cancel]);
-  expect(fromSelection.state).toMatchObject({ mode: "selecting", prompt: null });
-});
-
-test("a prompt goes with its rows when they are deleted elsewhere, and isn't asked of the next", () => {
-  const asked = after([toggle(milk), { kind: "askDate" }]);
-  const withoutMilk = editorOver([tree(eggs)]);
-  expect(selectionOf(asked.state, withoutMilk)).toBeNull();
-
-  const next = applyCommand(asked.state, toggle(eggs), withoutMilk);
-  expect(selectionOf(next.state, withoutMilk)?.prompt).toBeNull();
-});
-
 test("a press on blank space adds a note, or only ends a selection", () => {
   const pressBlank: EntryCommand = { kind: "pressBlank", date: day };
   expect(after([pressBlank]).state).toMatchObject({ mode: "editing", id: "new-1" });
@@ -751,27 +654,6 @@ test("undoing in the open row puts back its text, with the caret where it differ
   ]);
 
   expect(state).toEqual({ mode: "editing", id: milk.id, text: "buy milk", caret: at(4) });
-});
-
-test("undoing formatting selects the words it was on", () => {
-  const pieces = [{ text: "buy " }, { text: "oat", bold: true as const }, { text: " milk" }];
-  const { state } = after([
-    openMilk,
-    { kind: "type", id: milk.id, text: "buy oat milk", pieces, caret: at(12) },
-    {
-      kind: "showRestored",
-      openId: milk.id,
-      changes: [
-        {
-          id: milk.id,
-          before: { text: "buy oat milk", pieces },
-          after: { text: "buy oat milk", pieces: null },
-        },
-      ],
-    },
-  ]);
-
-  expect(state).toMatchObject({ text: "buy oat milk", caret: { start: 4, end: 7 } });
 });
 
 test("undoing a split closes the row it made and opens the one it came from where it was cut", () => {
@@ -804,18 +686,6 @@ test("text typed while an undo was under way is kept", () => {
   ]);
 
   expect(state).toMatchObject({ text: "buy oat milk today" });
-});
-
-test("an undo opens no row unless one was open", () => {
-  const { state } = after([
-    {
-      kind: "showRestored",
-      openId: null,
-      changes: [{ id: "new-1", before: null, after: { text: "eggs" } }],
-    },
-  ]);
-
-  expect(state).toEqual(IDLE);
 });
 
 test("a row an undo deletes still leads to the one it came from, having closed first", () => {

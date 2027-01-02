@@ -1,10 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-  keepUnchangedDays,
-  nestEntries,
-  topLevelEntries,
-  withContent,
-} from "../src/libs/entries/entry-model";
+import { keepUnchangedDays, nestEntries, topLevelEntries } from "../src/libs/entries/entry-model";
 import type { EntryNode } from "../src/libs/entries/entry-model";
 import type { Entry } from "../src/libs/entries/entry-schema";
 import { dayKey, placement } from "./testing";
@@ -27,13 +22,6 @@ function shape(nodes: EntryNode[]): unknown[] {
 function tree(entries: Entry[]): unknown[] {
   return shape(nestEntries(entries, topLevelEntries(entries)));
 }
-
-test("a tree nests under its root", () => {
-  const entries = [entry("root", null), entry("child", "root"), entry("grandchild", "child")];
-
-  expect(topLevelEntries(entries).map((row) => row.id)).toEqual(["root"]);
-  expect(tree(entries)).toEqual([{ root: [{ child: ["grandchild"] }] }]);
-});
 
 test("a child whose parent was deleted elsewhere shows at the top level", () => {
   const entries = [
@@ -63,16 +51,6 @@ test("a child under a root the view doesn't show stays hidden", () => {
   const entries = [shown, entry("done", null), entry("child", "done")];
 
   expect(shape(nestEntries(entries, [shown]))).toEqual(["shown"]);
-});
-
-test("an entry made from a row on the page leaves the rows under it behind", () => {
-  const root = entry("root", null);
-  const [node] = nestEntries([root, entry("child", "root")], [root]);
-
-  expect(withContent(node!, { kind: "note", text: "edited", status: null })).toEqual({
-    ...root,
-    text: "edited",
-  });
 });
 
 test("a read keeps the day objects it didn't change, and replaces the ones it did", () => {

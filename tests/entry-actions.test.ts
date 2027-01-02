@@ -173,28 +173,20 @@ test("a split or a join whose other entry was deleted elsewhere changes nothing"
   expect(await allEntries()).toEqual([kept]);
 });
 
-test("updateEntry writes only content, leaving placement changed elsewhere intact", async () => {
-  const row = entry({ kind: "task", status: "incomplete" });
-  await insertAll(space, [row]);
-
-  await space.update("entries", row.id, { sortKey: "b0", collapsed: true });
-  await entryActions.updateEntry(row.id, [{ kind: "setText", text: "buy oat milk" }]);
-
-  expect(await stored(row.id)).toMatchObject({
-    text: "buy oat milk",
-    sortKey: "b0",
-    collapsed: true,
-  });
-});
-
-test("an update write changes only the fields it names", async () => {
+test("an edit changes only the content it names, leaving the rest and placement changed elsewhere intact", async () => {
   const row = entry({ kind: "task", status: "complete", text: "call the vet" });
   await insertAll(space, [row]);
   const update = (text: RichText | null, change: ContentChange | null) =>
     notebookActions(space).writeEntries({ kind: "update", id: row.id, text, change });
 
+  await space.update("entries", row.id, { sortKey: "b0", collapsed: true });
   await update({ text: "call the vet today" }, null);
-  expect(await stored(row.id)).toMatchObject({ text: "call the vet today", status: "complete" });
+  expect(await stored(row.id)).toMatchObject({
+    text: "call the vet today",
+    status: "complete",
+    sortKey: "b0",
+    collapsed: true,
+  });
 
   await update(null, { kind: "setStatus", status: "incomplete" });
   expect(await stored(row.id)).toMatchObject({ text: "call the vet today", status: "incomplete" });
@@ -203,7 +195,7 @@ test("an update write changes only the fields it names", async () => {
   expect(await stored(row.id)).toMatchObject({ text: "call", status: "complete" });
 });
 
-test("an entry without children is deleted, whether cleared or deleted outright", async () => {
+test("only an entry without children is deleted: one with children stays, emptied if it was cleared", async () => {
   const cleared = entry({ text: "" });
   const doomed = entry({ text: "Typo" });
   const other = entry();
@@ -213,9 +205,6 @@ test("an entry without children is deleted, whether cleared or deleted outright"
   await entryActions.deleteEntry(doomed.id);
 
   expect((await allEntries()).map((row) => row.id)).toEqual([other.id]);
-});
-
-test("an entry with children is never deleted: clearing it keeps it empty, deleting it does nothing", async () => {
   const parent = entry({ text: "Project" });
   const child = entry({ parentId: parent.id });
   await insertAll(space, [parent, child]);

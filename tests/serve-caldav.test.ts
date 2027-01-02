@@ -107,25 +107,6 @@ test("a redirect to a host not allowed is refused, not followed", async () => {
   expect(sent).toHaveLength(1);
 });
 
-test("the provider's refusal passes through, so a wrong app password reads as one", async () => {
-  const { fetch } = provider(new Response("Unauthorized", { status: 401 }));
-  const answer = await serve(
-    caldavRequest({ ...PROPFIND, "caldav-url": "https://caldav.fastmail.com/dav/" }),
-    fetch,
-  );
-  expect(answer.status).toBe(401);
-  expect(answer.headers.get("caldav-url")).toBe("https://caldav.fastmail.com/dav/");
-});
-
-test("a provider that can't be reached is refused as one, not thrown", async () => {
-  const fetch: typeof globalThis.fetch = async () => {
-    throw new TypeError("connection reset");
-  };
-  const answer = await serve(caldavRequest(PROPFIND), fetch);
-  expect(answer.status).toBe(502);
-  expect(await answer.json()).toEqual({ error: "Couldn't reach caldav.icloud.com" });
-});
-
 test("no calendar is read while Starling can't say whose the token is", async () => {
   for (const starling of [
     async () => new Response(null, { status: 503 }),

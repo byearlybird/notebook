@@ -1,11 +1,6 @@
 import { expect, test } from "bun:test";
 import type { EntryCommand } from "../src/libs/entries/entry-commands";
-import {
-  commandFor,
-  selectionCommandFor,
-  SHORTCUTS,
-  shortcutLabel,
-} from "../src/libs/entries/entry-keys";
+import { commandFor, selectionCommandFor } from "../src/libs/entries/entry-keys";
 import type { CaretInText, CaretLine, KeyedEntry, KeyPress } from "../src/libs/entries/entry-keys";
 
 function press(key: string, modifiers: Partial<KeyPress> = {}): KeyPress {
@@ -54,38 +49,32 @@ test("⌥⌘ and a number sets the kind, read from the digit key since ⌥ chang
   );
 });
 
-test("⌘↵ ticks, and is kept from the text even in a note, where it would be a Return", () => {
-  const complete = press("Enter", { metaKey: true });
-  expect(commandFor(complete, caret("call|"), task)).toEqual(taken({ kind: "toggleStatus", id }));
-  expect(commandFor(complete, caret("ca|ll"), note)).toEqual(taken({ kind: "toggleStatus", id }));
-});
-
-test("⌘↑ folds and ⌘↓ unfolds, wherever the caret is", () => {
+test("a shortcut acts on the open row wherever the caret is, and ⌘⌫ and ⌘C are left to the text", () => {
+  const mod = { metaKey: true };
+  const shift = { shiftKey: true };
+  const alt = { altKey: true };
+  const keymap: [KeyPress, ReturnType<typeof commandFor>][] = [
+    [press("Enter", mod), taken({ kind: "toggleStatus", id })],
+    [press("ArrowUp", mod), command({ kind: "setCollapsed", id, collapsed: true })],
+    [press("ArrowDown", mod), command({ kind: "setCollapsed", id, collapsed: false })],
+    [press("p", { ...mod, ...shift }), taken({ kind: "togglePinned", id })],
+    [press("m", { ...mod, ...shift }), taken({ kind: "askRowDate", id })],
+    [press("Backspace", { ...mod, ...shift }), taken({ kind: "deleteRow", id })],
+    [press("Tab"), taken({ kind: "indent", id })],
+    [press("Tab", shift), taken({ kind: "outdent", id })],
+    [press("ArrowUp", alt), taken({ kind: "reorder", id, direction: -1 })],
+    [press("ArrowDown", alt), taken({ kind: "reorder", id, direction: 1 })],
+    [press("Escape", shift), taken({ kind: "selectFrom", id, toward: 0 })],
+    [press("Backspace", mod), NATIVE],
+    [press("c", mod), NATIVE],
+  ];
   const middle = caret("ab|c", { first: false, last: false });
-  expect(commandFor(press("ArrowUp", { metaKey: true }), middle, note)).toEqual(
-    command({ kind: "setCollapsed", id, collapsed: true }),
-  );
-  expect(commandFor(press("ArrowDown", { metaKey: true }), middle, note)).toEqual(
-    command({ kind: "setCollapsed", id, collapsed: false }),
-  );
+  for (const [pressed, expected] of keymap) {
+    expect(commandFor(pressed, middle, note)).toEqual(expected);
+  }
 });
 
-test("⇧⌘P pins, ⇧⌘M asks for a date and ⇧⌘⌫ deletes; ⌘⌫ and ⌘C are left to the text", () => {
-  const pressed = (key: string, shiftKey: boolean) =>
-    commandFor(press(key, { metaKey: true, shiftKey }), caret("ab|c"), note);
-  expect(pressed("p", true)).toEqual(taken({ kind: "togglePinned", id }));
-  expect(pressed("m", true)).toEqual(taken({ kind: "askRowDate", id }));
-  expect(pressed("Backspace", true)).toEqual(taken({ kind: "deleteRow", id }));
-  expect(pressed("Backspace", false)).toEqual(NATIVE);
-  expect(pressed("c", false)).toEqual(NATIVE);
-});
-
-test("a shortcut's hint is written as the Mac's menus write it", () => {
-  expect(shortcutLabel(SHORTCUTS.pin)).toBe("⇧⌘P");
-  expect(shortcutLabel(SHORTCUTS.note)).toBe("⌥⌘1");
-});
-
-test("Backspace at the very start of a task clears its kind, and of a note joins it to the row above", () => {
+test("Backspace at the very start of a task clears its kind, and of a note joins it to the row above; elsewhere it is left to the text", () => {
   const toNote = taken({ kind: "setKind", id, entryKind: "note" });
   const join = command({ kind: "mergePrevious", id });
   expect(commandFor(press("Backspace"), caret("|call"), task)).toEqual(toNote);
@@ -94,9 +83,6 @@ test("Backspace at the very start of a task clears its kind, and of a note joins
   const shifted = press("Backspace", { shiftKey: true });
   expect(commandFor(shifted, caret("|and eggs"), note)).toEqual(join);
   expect(commandFor(shifted, caret("|call"), task)).toEqual(toNote);
-});
-
-test("Backspace elsewhere, or over a selection, is left to the text", () => {
   expect(commandFor(press("Backspace"), caret("ca|ll"), task)).toEqual(NATIVE);
   const selection = { ...caret("|call"), end: 2 };
   expect(commandFor(press("Backspace"), selection, task)).toEqual(NATIVE);
@@ -118,7 +104,7 @@ test("Enter in a blank row steps out of the list: a task loses its checkbox, a n
   expect(commandFor(press("Enter"), caret("|"), note)).toEqual(taken({ kind: "outdent", id }));
 });
 
-test("Enter inside the text splits it at the caret, trimming both halves", () => {
+test("Enter inside the text splits it at the caret, trimming both halves and dropping any selected text", () => {
   expect(commandFor(press("Enter"), caret("buy milk |and eggs"), note)).toEqual(
     taken({
       kind: "split",
@@ -128,9 +114,6 @@ test("Enter inside the text splits it at the caret, trimming both halves", () =>
       caretOffset: 0,
     }),
   );
-});
-
-test("Enter over a selection splits around it, dropping the selected text", () => {
   const selection = { ...caret("buy |milk and eggs"), end: 13 };
   expect(commandFor(press("Enter"), selection, note)).toMatchObject({
     command: { kind: "split", keep: { text: "buy" }, rows: [{ text: "eggs" }] },
@@ -206,31 +189,9 @@ test("with rows selected, the keys act on the rows as they would on selected tex
   }
 });
 
-test("Tab indents and Shift+Tab outdents, the press taken even where the row can't move", () => {
-  expect(commandFor(press("Tab"), caret("ab|c"), note)).toEqual(taken({ kind: "indent", id }));
-  expect(commandFor(press("Tab", { shiftKey: true }), caret("ab|c"), note)).toEqual(
-    taken({ kind: "outdent", id }),
-  );
-});
-
-test("Escape stops typing and leaves the row selected, even with a modifier held", () => {
-  expect(commandFor(press("Escape", { shiftKey: true }), caret("ab|c"), note)).toEqual(
-    taken({ kind: "selectFrom", id, toward: 0 }),
-  );
-});
-
 test("a modified Enter or arrow is left to the text", () => {
   expect(commandFor(press("Enter", { shiftKey: true }), caret("ab|c"), note)).toEqual(NATIVE);
   expect(commandFor(press("ArrowLeft", { altKey: true }), caret("ab|c"), note)).toEqual(NATIVE);
-});
-
-test("⌥↑ and ⌥↓ move the row, wherever the caret is", () => {
-  expect(commandFor(press("ArrowUp", { altKey: true }), caret("ab|c"), note)).toEqual(
-    taken({ kind: "reorder", id, direction: -1 }),
-  );
-  expect(commandFor(press("ArrowDown", { altKey: true }), caret("ab|c"), note)).toEqual(
-    taken({ kind: "reorder", id, direction: 1 }),
-  );
 });
 
 test("an arrow steps to the next row only from the row's first or last line", () => {

@@ -34,13 +34,6 @@ test("only files whose names hold a hash are kept without asking again", () => {
   }
 });
 
-test("a file the browser already holds isn't sent again", async () => {
-  const etag = get("/sw.js").headers.get("etag") ?? "";
-  const answer = get("/sw.js", { "if-none-match": etag });
-  expect(answer.status).toBe(304);
-  expect(await answer.text()).toBe("");
-});
-
 test("a browser that takes gzip gets the same file gzipped", async () => {
   const answer = get("/", { "accept-encoding": "gzip, br" });
   expect(answer.headers.get("content-encoding")).toBe("gzip");

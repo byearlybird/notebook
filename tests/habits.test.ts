@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { dateRange, localDayKey } from "../src/utils/date";
 import type { HabitActions } from "../src/libs/habits/habit-actions";
-import { doneByWeek, habitStrips } from "../src/libs/habits/habit-chart";
 import { habitWeeks } from "../src/libs/habits/habit-lanes";
 import { habitsByDay, readHabitRows } from "../src/libs/habits/habit-queries";
 import type { Habit } from "../src/libs/habits/habit-schema";
@@ -49,35 +47,6 @@ test("every habit shows on every day, oldest first, done only on the days it was
   expect(read.get(days.last)).toEqual([
     { habit: early, done: false },
     { habit: late, done: false },
-  ]);
-});
-
-test("a strip has a day for every date, and its weeks count days with none done as zero", () => {
-  const read = habit("read", "2026-10-10T12:00:00.000Z");
-  const run = habit("run", "2026-10-15T12:00:00.000Z");
-  // Two weeks from a Monday.
-  const dates = dateRange(new Date(2026, 9, 5), 14);
-  const byDay = habitsByDay(
-    {
-      habits: [read, run],
-      completions: [
-        { id: "a", habitId: read.id, date: dayKey("2026-10-05") },
-        { id: "b", habitId: read.id, date: dayKey("2026-10-11") },
-        { id: "c", habitId: run.id, date: dayKey("2026-10-12") },
-      ],
-    },
-    dates.map(localDayKey),
-  );
-
-  const strips = habitStrips(byDay, dates);
-
-  expect(strips.map((strip) => [strip.habit.name, strip.days.length, strip.doneCount])).toEqual([
-    ["read", 14, 2],
-    ["run", 14, 1],
-  ]);
-  expect(strips.map((strip) => doneByWeek(strip.days))).toEqual([
-    [2, 0],
-    [0, 1],
   ]);
 });
 

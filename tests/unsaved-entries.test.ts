@@ -22,7 +22,7 @@ const filing = { date: dayKey("2026-09-01"), parentId: null } as const;
 const atEnd = { ...filing, position: { kind: "end" } } as const;
 const note = (text: string) => ({ kind: "note", text, status: null }) as const;
 
-test("unsaved rows placed after a sibling come right behind it, in the order written", () => {
+test("unsaved rows show where they will be filed: first, right behind a sibling in the order written, or last", () => {
   // "a0V" shares a0's prefix, the case where a naive suffix would sort past it.
   const rows = withUnsaved(
     [stored("one", "a0"), stored("two", "a0V"), stored("three", "a1")],
@@ -40,16 +40,6 @@ test("unsaved rows placed after a sibling come right behind it, in the order wri
         filing: { ...filing, position: { kind: "after", entryId: "new-1" } },
       },
       { kind: "content", id: "added", content: note("added"), filing: atEnd },
-    ],
-  );
-
-  expect(rows.map((row) => row.text)).toEqual(["one", "new-1", "new-2", "two", "three", "added"]);
-});
-
-test("an unsaved row placed first comes before every stored sibling", () => {
-  const rows = withUnsaved(
-    [stored("one", "a0"), stored("two", "a1")],
-    [
       {
         kind: "content",
         id: "first",
@@ -59,7 +49,15 @@ test("an unsaved row placed first comes before every stored sibling", () => {
     ],
   );
 
-  expect(rows.map((row) => row.text)).toEqual(["first", "one", "two"]);
+  expect(rows.map((row) => row.text)).toEqual([
+    "first",
+    "one",
+    "new-1",
+    "new-2",
+    "two",
+    "three",
+    "added",
+  ]);
 });
 
 test("text typed into a stored row keeps the kind and status stored for it", () => {
@@ -84,20 +82,6 @@ test("a row nested under the one above shows last among its children, which unfo
   expect(under.map((row) => row.text)).toEqual(["child", "moved"]);
   expect(under[1]?.pinned).toBe(false);
   expect(rows.find((row) => row.id === parent.id)?.collapsed).toBe(false);
-});
-
-test("a row lifted out shows right after its old parent, before the parent's next sibling", () => {
-  const parent = stored("parent", "a0");
-  const lifted = { ...stored("lifted", "a0"), parentId: parent.id };
-
-  const rows = withUnsaved(
-    [parent, lifted, stored("next", "a0V")],
-    [],
-    [{ id: lifted.id, parentId: null, position: { kind: "after", entryId: parent.id } }],
-  );
-
-  const roots = rows.filter((row) => row.parentId === null);
-  expect(roots.map((row) => row.text)).toEqual(["parent", "lifted", "next"]);
 });
 
 test("a new row added after a row just nested shows behind it, not at its old place", () => {

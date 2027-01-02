@@ -11,8 +11,9 @@ const flat = (text: string) => ({ text, task: null, depth: 0 });
 
 const ROOM = 2;
 
-test("a paste without a line break is left to the text", () => {
+test("a paste without a line break, or of only blank lines, is left to the text", () => {
   expect(planPaste(row("buy |"), "milk", ROOM)).toEqual({ kind: "native" });
+  expect(planPaste(row("buy |"), "\n\n", ROOM)).toEqual({ kind: "native" });
 });
 
 test("a single line with a break is pasted as it is, without the break", () => {
@@ -48,10 +49,6 @@ test("a paste over a selection replaces it", () => {
     rows: [flat("eggs today")],
     caretOffset: 4,
   });
-});
-
-test("a paste of only blank lines is left to the text", () => {
-  expect(planPaste(row("buy |"), "\n\n", ROOM)).toEqual({ kind: "native" });
 });
 
 test("a row with text of its own keeps its kind when a checkbox is pasted into it", () => {

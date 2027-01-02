@@ -78,7 +78,7 @@ test("formatted rows copy as Markdown, line by line, and paste back formatted", 
   expect(copiedText(trip, [])).toBe("**Trip in**\n**May,** or June");
 });
 
-test("selected rows copy as a list in reading order, indented from the shallowest of them", () => {
+test("selected rows copy as a list in reading order, indented from the shallowest of them, and one alone as its text", () => {
   const tree = [
     node("trip", "Trip", [node("book", "Book", [node("seat", "Seat")]), node("pack", "Pack")]),
     taskNode("call", "Call", "complete"),
@@ -86,9 +86,6 @@ test("selected rows copy as a list in reading order, indented from the shallowes
   const selected = new Set(["book", "seat", "call"]);
 
   expect(copiedRows(tree, selected)).toBe(["  - Book", "    - Seat", "- [x] Call"].join("\n"));
-});
-
-test("one selected row copies as its text", () => {
   expect(copiedRows([node("milk", "Buy milk\nand eggs")], new Set(["milk"]))).toBe(
     "Buy milk\nand eggs",
   );
