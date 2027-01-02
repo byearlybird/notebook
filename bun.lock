@@ -6,9 +6,9 @@
       "name": "studio",
       "dependencies": {
         "@byearlybird/router": "^0.5.1",
-        "@byearlybird/starling-client": "/tmp/claude-0/s/898209385812/scratchpad/starling-client-0.15.0.tgz",
-        "@byearlybird/starling-db": "0.10.0",
-        "@byearlybird/starling-server": "0.5.0",
+        "@byearlybird/starling-client": "^0.15.0",
+        "@byearlybird/starling-db": "^0.10.0",
+        "@byearlybird/starling-server": "^0.5.0",
         "@byearlybird/ui": "^0.13.0",
         "@fontsource-variable/besley": "^6.0.0",
         "@fontsource-variable/schibsted-grotesk": "^6.0.1",
@@ -242,7 +242,7 @@
 
     "@byearlybird/router": ["@byearlybird/router@0.5.1", "", { "dependencies": { "@nanostores/router": "^2.0.1", "nanostores": "^1.5.5" }, "peerDependencies": { "react": "^19" } }, "sha512-DPTChgoYANAHfadrcFgrpGNUnTX9qdgSwzHi9XtXpzAMAG8CW++nqg8ZJdLgtFeA6licTryKJ6brJJ3GDwGTgA=="],
 
-    "@byearlybird/starling-client": ["@byearlybird/starling-client@/tmp/claude-0/s/898209385812/scratchpad/starling-client-0.15.0.tgz", { "dependencies": { "@noble/ciphers": "^2.5.0", "@noble/hashes": "^2.5.1", "@orpc/client": "^1.17.4", "@orpc/contract": "^1.17.4", "@orpc/openapi-client": "^1.17.4", "zod": "^4.6.7" }, "peerDependencies": { "@byearlybird/starling-db": "^0.10.0", "react": "^19" }, "optionalPeers": ["react"] }, "sha512-0H22nd9lDa13yBbTbOP4KCiofPu3/POeM92j/cvslpIx/jpUaPWGI2npwsD4InntYYmO7aCQnS5zHm5uklsoIg=="],
+    "@byearlybird/starling-client": ["@byearlybird/starling-client@0.15.0", "", { "dependencies": { "@noble/ciphers": "^2.5.0", "@noble/hashes": "^2.5.1", "@orpc/client": "^1.17.4", "@orpc/contract": "^1.17.4", "@orpc/openapi-client": "^1.17.4", "zod": "^4.6.7" }, "peerDependencies": { "@byearlybird/starling-db": "^0.10.0", "react": "^19" }, "optionalPeers": ["react"] }, "sha512-3d9UlBEXYxExDWd5cqolKMwq4FYxjC17gCFzig+Hb/oRWXu6USeYap2V0xgH1WhJW7yM46zRJQtUpjgWSRlWBA=="],
 
     "@byearlybird/starling-db": ["@byearlybird/starling-db@0.10.0", "", {}, "sha512-4i97lkQqePMLCoZPtengxTs2O1YSqXh5jx7fVjd5rx34YVJEx2PlOMF1sF5JtIz1hSFxJGbhaxqFeVceHaI1gQ=="],
 
