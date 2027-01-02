@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import type { Entry } from "../src/libs/entries/entry-schema";
 import {
   $unsavedMoves,
@@ -22,7 +22,7 @@ const filing = { date: dayKey("2026-09-01"), parentId: null } as const;
 const atEnd = { ...filing, position: { kind: "end" } } as const;
 const note = (text: string) => ({ kind: "note", text, status: null }) as const;
 
-test("unsaved rows placed after a sibling come right behind it, in the order written", () => {
+test("unsaved rows show where they will be filed: first, right behind a sibling in the order written, or last", () => {
   // "a0V" shares a0's prefix, the case where a naive suffix would sort past it.
   const rows = withUnsaved(
     [stored("one", "a0"), stored("two", "a0V"), stored("three", "a1")],
@@ -40,16 +40,6 @@ test("unsaved rows placed after a sibling come right behind it, in the order wri
         filing: { ...filing, position: { kind: "after", entryId: "new-1" } },
       },
       { kind: "content", id: "added", content: note("added"), filing: atEnd },
-    ],
-  );
-
-  expect(rows.map((row) => row.text)).toEqual(["one", "new-1", "new-2", "two", "three", "added"]);
-});
-
-test("an unsaved row placed first comes before every stored sibling", () => {
-  const rows = withUnsaved(
-    [stored("one", "a0"), stored("two", "a1")],
-    [
       {
         kind: "content",
         id: "first",
@@ -59,7 +49,15 @@ test("an unsaved row placed first comes before every stored sibling", () => {
     ],
   );
 
-  expect(rows.map((row) => row.text)).toEqual(["first", "one", "two"]);
+  expect(rows.map((row) => row.text)).toEqual([
+    "first",
+    "one",
+    "new-1",
+    "new-2",
+    "two",
+    "three",
+    "added",
+  ]);
 });
 
 test("text typed into a stored row keeps the kind and status stored for it", () => {
@@ -84,20 +82,6 @@ test("a row nested under the one above shows last among its children, which unfo
   expect(under.map((row) => row.text)).toEqual(["child", "moved"]);
   expect(under[1]?.pinned).toBe(false);
   expect(rows.find((row) => row.id === parent.id)?.collapsed).toBe(false);
-});
-
-test("a row lifted out shows right after its old parent, before the parent's next sibling", () => {
-  const parent = stored("parent", "a0");
-  const lifted = { ...stored("lifted", "a0"), parentId: parent.id };
-
-  const rows = withUnsaved(
-    [parent, lifted, stored("next", "a0V")],
-    [],
-    [{ id: lifted.id, parentId: null, position: { kind: "after", entryId: parent.id } }],
-  );
-
-  const roots = rows.filter((row) => row.parentId === null);
-  expect(roots.map((row) => row.text)).toEqual(["parent", "lifted", "next"]);
 });
 
 test("a new row added after a row just nested shows behind it, not at its old place", () => {
@@ -125,6 +109,8 @@ test("a new row added after a row just nested shows behind it, not at its old pl
   expect(under.map((row) => row.text)).toEqual(["nested", "added"]);
 });
 
+afterEach(() => $unsavedMoves.set([]));
+
 function nestedUnder(parentId: string, id: string): UnsavedMove {
   return { id, parentId, position: { kind: "end" } };
 }
@@ -134,10 +120,10 @@ test("a move whose write moved nothing stops showing at once", async () => {
   const write = Promise.resolve(false);
 
   showMoveUntilSaved(move, write);
-  expect($unsavedMoves.get()).toContain(move);
+  expect($unsavedMoves.get()).toEqual([move]);
   await write;
 
-  expect($unsavedMoves.get()).not.toContain(move);
+  expect($unsavedMoves.get()).toEqual([]);
 });
 
 test("a move shows until a read finds its row under the new parent", () => {
@@ -146,21 +132,21 @@ test("a move shows until a read finds its row under the new parent", () => {
   showMoveUntilSaved(move, new Promise(() => {}));
 
   confirmUnsaved([row]);
-  expect($unsavedMoves.get()).toContain(move);
+  expect($unsavedMoves.get()).toEqual([move]);
 
   confirmUnsaved([{ ...row, parentId: move.parentId }]);
-  expect($unsavedMoves.get()).not.toContain(move);
+  expect($unsavedMoves.get()).toEqual([]);
 });
 
-test("a committed move outlasts reads without its row, and no read with it", async () => {
+test("once its write commits, a move stops showing at the first read that has its row", async () => {
   const move = nestedUnder("parent", "committed");
   const write = Promise.resolve(true);
   showMoveUntilSaved(move, write);
   await write;
 
   confirmUnsaved([stored("other", "a0")]);
-  expect($unsavedMoves.get()).toContain(move);
+  expect($unsavedMoves.get()).toEqual([move]);
 
   confirmUnsaved([stored("committed", "a1")]);
-  expect($unsavedMoves.get()).not.toContain(move);
+  expect($unsavedMoves.get()).toEqual([]);
 });

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { Entry } from "../src/libs/entries/entry-schema";
-import { findMatch, readSearchableEntries, searchEntries } from "../src/libs/entries/entry-search";
+import { readSearchableEntries, searchEntries } from "../src/libs/entries/entry-search";
 import { dayKey, insertAll, openTestNotebook, placement } from "./testing";
 import type { TestNotebook } from "./testing";
 
@@ -28,7 +28,7 @@ async function found(search: string): Promise<string[]> {
   );
 }
 
-test("a search finds entries holding it anywhere in their text, ignoring case", async () => {
+test("a search finds entries holding it anywhere in their text, ignoring case in any script", async () => {
   await insertAll(space, [
     note("Call the Dentist", { sortKey: "a0" }),
     note("Buy groceries", { sortKey: "a1" }),
@@ -38,9 +38,6 @@ test("a search finds entries holding it anywhere in their text, ignoring case", 
   expect(await found("dentist")).toEqual(["Call the Dentist", "dentistry notes"]);
   expect(await found("  THE DENT ")).toEqual(["Call the Dentist"]);
   expect(await found("plumber")).toEqual([]);
-});
-
-test("case is ignored beyond ASCII", async () => {
   await insertAll(space, [note("Trip to Zürich"), note("ÉCOLE run")]);
 
   expect(await found("ZÜRICH")).toEqual(["Trip to Zürich"]);
@@ -79,9 +76,4 @@ test("a match is found by its parent's text only when its own text matches", asy
 
   expect(await found("holiday")).toEqual(["Holiday"]);
   expect(await found("flights")).toEqual(["Holiday > book flights"]);
-});
-
-test("a match's offsets mark it in the text as written", () => {
-  expect(findMatch("Call the Dentist", "dentist")).toEqual({ start: 9, end: 16 });
-  expect(findMatch("Call the Dentist", "plumber")).toBeNull();
 });

@@ -117,9 +117,8 @@ END:VCALENDAR</C:calendar-data></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:
     ]),
   );
   expect(sent[0]?.method).toBe("REPORT");
-  expect(sent[0]?.body).toContain(
-    '<c:time-range start="20260101T000000Z" end="20270101T000000Z"/>',
-  );
+  expect(sent[0]?.body).toContain('start="20260101T000000Z"');
+  expect(sent[0]?.body).toContain('end="20270101T000000Z"');
 });
 
 test("a wrong app password, a refusal and an unreadable answer each say which", async () => {

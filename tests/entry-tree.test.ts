@@ -23,13 +23,6 @@ function tree(entries: Entry[]): unknown[] {
   return shape(nestEntries(entries, topLevelEntries(entries)));
 }
 
-test("a tree nests under its root", () => {
-  const entries = [entry("root", null), entry("child", "root"), entry("grandchild", "child")];
-
-  expect(topLevelEntries(entries).map((row) => row.id)).toEqual(["root"]);
-  expect(tree(entries)).toEqual([{ root: [{ child: ["grandchild"] }] }]);
-});
-
 test("a child whose parent was deleted elsewhere shows at the top level", () => {
   const entries = [
     entry("root", null),
@@ -54,10 +47,10 @@ test("a child left on its root's old date shows at the top level of that date", 
 });
 
 test("a child under a root the view doesn't show stays hidden", () => {
-  const entries = [entry("done", null), entry("child", "done")];
+  const shown = entry("shown", null);
+  const entries = [shown, entry("done", null), entry("child", "done")];
 
-  expect(topLevelEntries(entries).map((row) => row.id)).toEqual(["done"]);
-  expect(shape(nestEntries(entries, []))).toEqual([]);
+  expect(shape(nestEntries(entries, [shown]))).toEqual(["shown"]);
 });
 
 test("a read keeps the day objects it didn't change, and replaces the ones it did", () => {

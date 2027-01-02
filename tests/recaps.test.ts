@@ -18,7 +18,7 @@ function week(entriesByDay: Record<number, EntryNode[]> = {}): EntryDay[] {
 }
 
 function node(content: Content, children: EntryNode[] = []): EntryNode {
-  const placed = placement({ id: content.text, date: dayKey("2026-10-12") });
+  const placed = placement({ date: dayKey("2026-10-12") });
   return { ...withContent(placed, content), children };
 }
 
@@ -32,7 +32,7 @@ function lane(name: string, doneCount: number): HabitLane {
   return { habit, doneCount };
 }
 
-test("weekOutline writes a heading per day written in, with tasks marked", () => {
+test("weekOutline writes a heading per day written in, with tasks marked, then the habits done", () => {
   const outline = weekOutline(
     week({
       0: [
@@ -113,28 +113,36 @@ beforeEach(async () => {
 
 afterEach(() => space.close());
 
-test("recapping a week again replaces its recap, unfolded, and deleting removes every copy", async () => {
+const storedRecaps = async () =>
+  (await space.query("recaps"))
+    .map(({ weekStart, summary, collapsed }) => ({ weekStart, summary, collapsed }))
+    .sort((a, b) => a.weekStart.localeCompare(b.weekStart));
+
+test("recapping a week again replaces its recap, unfolded, and leaves other weeks alone", async () => {
   const recaps = notebookActions(space);
   await recaps.saveRecap(dayKey("2026-10-12"), "First", new Date(2026, 9, 18).toISOString());
-  const [first] = await space.query("recaps");
-  await recaps.setRecapCollapsed(first!.id, true);
-  expect(await space.query("recaps")).toMatchObject([{ collapsed: true }]);
-  await recaps.saveRecap(dayKey("2026-10-12"), "Second", new Date(2026, 9, 23).toISOString());
   await recaps.saveRecap(dayKey("2026-10-05"), "Other week", new Date(2026, 9, 11).toISOString());
+  const first = (await space.query("recaps")).find(({ summary }) => summary === "First");
+  await recaps.setRecapCollapsed(first!.id, true);
 
-  const stored = await space.query("recaps");
-  expect(
-    stored.map(({ weekStart, summary, collapsed }) => ({ weekStart, summary, collapsed })),
-  ).toEqual(
-    expect.arrayContaining([
-      { weekStart: dayKey("2026-10-12"), summary: "Second", collapsed: false },
-      { weekStart: dayKey("2026-10-05"), summary: "Other week", collapsed: false },
-    ]),
-  );
-  expect(stored).toHaveLength(2);
+  await recaps.saveRecap(dayKey("2026-10-12"), "Second", new Date(2026, 9, 23).toISOString());
 
-  await space.insert("recaps", { ...stored[0]!, id: "from-elsewhere" });
-  await recaps.deleteRecap(stored[0]!.weekStart);
+  expect(await storedRecaps()).toEqual([
+    { weekStart: dayKey("2026-10-05"), summary: "Other week", collapsed: false },
+    { weekStart: dayKey("2026-10-12"), summary: "Second", collapsed: false },
+  ]);
+});
 
-  expect(await space.query("recaps")).toEqual([stored[1]!]);
+test("deleting a week's recap removes every copy of it, as when two devices both recapped it", async () => {
+  const recaps = notebookActions(space);
+  await recaps.saveRecap(dayKey("2026-10-12"), "Here", new Date(2026, 9, 18).toISOString());
+  await recaps.saveRecap(dayKey("2026-10-05"), "Other week", new Date(2026, 9, 11).toISOString());
+  const [here] = await space.query("recaps", { where: { weekStart: dayKey("2026-10-12") } });
+  await space.insert("recaps", { ...here!, id: "from-elsewhere", summary: "Elsewhere" });
+
+  await recaps.deleteRecap(dayKey("2026-10-12"));
+
+  expect(await storedRecaps()).toEqual([
+    { weekStart: dayKey("2026-10-05"), summary: "Other week", collapsed: false },
+  ]);
 });

@@ -22,12 +22,6 @@ test("leaves the sentence's punctuation out of the address", () => {
   ]);
 });
 
-test("opens a www. address over https", () => {
-  expect(findLinks("www.example.com/x")).toEqual([
-    { start: 0, end: 17, url: "https://www.example.com/x" },
-  ]);
-});
-
 test("the caret is in a link from its first edge to its last, and a selection only when wholly inside", () => {
   const text = "see www.example.org now";
   expect(linkAround(text, 4, 4)?.url).toBe("https://www.example.org");

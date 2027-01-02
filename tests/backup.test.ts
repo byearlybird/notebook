@@ -20,30 +20,25 @@ async function backupThroughFile(from: TestNotebook): Promise<NotebookBackup> {
 }
 
 async function writeSample(): Promise<void> {
-  const entries = notebookActions(space);
-  await entries.createEntry({
+  const actions = notebookActions(space);
+  await actions.createEntry({
     date: new Date(2026, 8, 1),
     content: { kind: "note", text: "groceries", status: null },
     parentId: null,
   });
   const [parent] = await space.query("entries");
-  await entries.setPinned([parent!.id], true);
-  await entries.createEntry({
+  await actions.setPinned([parent!.id], true);
+  await actions.createEntry({
     date: new Date(2026, 8, 1),
     content: { kind: "task", text: "milk", status: "incomplete" },
     parentId: parent!.id,
   });
 
-  const habits = notebookActions(space);
-  await habits.addHabit({ name: "read", icon: "book" });
+  await actions.addHabit({ name: "read", icon: "book" });
   const [habit] = await space.query("habits");
-  await habits.toggleHabit(habit!.id, dayKey("2026-09-01"));
+  await actions.toggleHabit(habit!.id, dayKey("2026-09-01"));
 
-  await notebookActions(space).saveRecap(
-    dayKey("2026-08-31"),
-    "You shopped.",
-    new Date(2026, 8, 6).toISOString(),
-  );
+  await actions.saveRecap(dayKey("2026-08-31"), "You shopped.", new Date(2026, 8, 6).toISOString());
 }
 
 async function contents(of: TestNotebook) {
@@ -182,17 +177,32 @@ test("an entry stored without a valid kind is left out of the backup, which stil
   expect(NotebookBackupSchema.safeParse(json).success).toBe(true);
 });
 
-test("a backup carries formatting, with what a newer app says of it, and outlives pieces it can't read", async () => {
+async function groceriesEntry() {
+  const groceries = (await space.query("entries")).find((entry) => entry.text === "groceries");
+  if (!groceries) throw new Error("Sample has no groceries note");
+  return groceries;
+}
+
+test("a backup carries an entry's formatting, with any a newer app added that this one doesn't know", async () => {
   await writeSample();
-  const groceries = (await space.query("entries")).find((entry) => entry.text === "groceries")!;
+  const groceries = await groceriesEntry();
   const pieces = [{ text: "groceries", bold: true as const, colour: "red" }];
   await space.update("entries", groceries.id, { pieces });
 
   const backup = await backupThroughFile(space);
-  const saved = backup.entries.find((entry) => entry.id === groceries.id)!;
-  expect(piecesOf(saved)).toEqual(pieces);
+
+  const saved = backup.entries.find((entry) => entry.id === groceries.id);
+  expect(piecesOf(saved!)).toEqual(pieces);
+});
+
+test("a backup with formatting that can't be read is still read, that entry as plain text", async () => {
+  await writeSample();
+  const groceries = await groceriesEntry();
+  const backup = await backupThroughFile(space);
+  const saved = backup.entries.find((entry) => entry.id === groceries.id);
 
   const damaged = { ...backup, entries: [{ ...saved, pieces: [{ words: 1 }] }] };
+
   const [read] = NotebookBackupSchema.parse(damaged).entries;
   expect(piecesOf(read!)).toEqual([{ text: "groceries" }]);
 });
